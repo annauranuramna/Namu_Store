@@ -121,23 +121,36 @@ create function fun.adalah_admin() returns boolean
 language sql stable security definer set search_path = public, fun as
 $$ select coalesce(fun.peran_saya() = 'admin', false) $$;
 
--- Akun pertama yang mendaftar jadi admin; sesudah itu staff.
-create function fun.profil_saat_daftar() returns trigger
+-- Akun pertama yang mengklaim dirinya jadi admin; sesudah itu staff.
+-- Sengaja lewat fungsi yang dipanggil aplikasi, bukan pemicu pada auth.users:
+-- Supabase kini membatasi modifications pada schema auth.
+create function public.klaim_akun(p_nama text default '') returns public.peran
 language plpgsql security definer set search_path = public, fun as
 $$
+declare
+  v_uid uuid := auth.uid();
+  v_peran public.peran;
 begin
+  if v_uid is null then
+    raise exception 'Harus login dulu sebelum mengklaim akun';
+  end if;
+
+  if exists (select 1 from public.profil p where p.id = v_uid) then
+    select p.peran into v_peran from public.profil p where p.id = v_uid;
+    return v_peran;
+  end if;
+
+  v_peran := case
+    when not exists (select 1 from public.profil where peran = 'admin') then 'admin'
+    else 'staff'
+  end;
+
   insert into public.profil (id, nama, peran)
-  values (
-    new.id,
-    coalesce(new.raw_user_meta_data ->> 'nama', split_part(new.email, '@', 1)),
-    case when exists (select 1 from public.profil where peran = 'admin') then 'staff' else 'admin' end
-  );
-  return new;
+  values (v_uid, nullif(trim(p_nama), ''), v_peran);
+
+  return v_peran;
 end
 $$;
-
-create trigger akun_baru_profil after insert on auth.users
-for each row execute function fun.profil_saat_daftar();
 
 -- === aturan mutasi ===
 
@@ -356,6 +369,8 @@ create policy catat_mutasi on public.mutasi for insert to authenticated
   with check (pembuat_id = auth.uid() and fun.peran_saya() is not null);
 
 revoke all on function public.batalkan_mutasi(uuid, text) from public, anon;
+revoke all on function public.klaim_akun(text) from public, anon;
 revoke all on function fun.adalah_admin(), fun.peran_saya() from public, anon;
 grant execute on function public.batalkan_mutasi(uuid, text) to authenticated;
+grant execute on function public.klaim_akun(text) to authenticated;
 grant execute on function fun.adalah_admin(), fun.peran_saya() to authenticated;
