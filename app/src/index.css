@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+/* Palet sementara: menunggu arah desain dari DESIGN.md. Jangan dianggap keputusan. */
+@theme {
+  --color-kerja: #eef1f4;
+  --color-tinta: #14181d;
+  --color-masuk: #17724a;
+  --color-keluar: #b3261e;
+  --color-selisih: #a86a00;
+}
+
+:root {
+  --surat: color-mix(in oklab, var(--color-kerja) 100%, white);
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(90rem 40rem at 8% -10%, #cfe3dd 0%, transparent 60%),
+    radial-gradient(70rem 38rem at 100% 0%, #dfe4ef 0%, transparent 55%),
+    var(--surat);
+  color: var(--color-tinta);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  min-height: 100vh;
+}
+
+/* Kaca: hanya untuk lapisan, tidak untuk angka kerja. */
+.kaca {
+  background: color-mix(in oklab, white 62%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-tinta) 12%, transparent);
+  border-radius: 14px;
+}
+
+@supports (backdrop-filter: blur(8px)) {
+  .kaca {
+    backdrop-filter: blur(10px) saturate(1.2);
+  }
+}
+
+/* Mode hemat: blur dimatikan untuk PC tua / preferensi reduce-motion. */
+html[data-kaca="tipis"] .kaca {
+  backdrop-filter: none;
+  background: white;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Angka & tabel: latar solid, kontras penuh. */
+.kerta {
+  background: white;
+  border: 1px solid color-mix(in oklab, var(--color-tinta) 14%, transparent);
+  border-radius: 10px;
+}
+
+.angka {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
