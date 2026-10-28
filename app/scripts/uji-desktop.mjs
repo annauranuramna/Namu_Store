@@ -1,0 +1,107 @@
+// Uji aplikasi desktop tanpa jendela terlihat.
+// Pemakaian: node scripts/uji-desktop.mjs [--dev | --exe "F:\...\Namu Store.exe"]
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import process from 'node:process'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+
+const require = createRequire(import.meta.url)
+const akar = fileURLToPath(new URL('../../', import.meta.url))
+const folderApp = fileURLToPath(new URL('..', import.meta.url))
+const envPath = path.join(akar, '.env')
+
+const arg = process.argv.slice(2)
+const modeDev = arg.includes('--dev')
+const iExe = arg.indexOf('--exe')
+const exe = iExe >= 0 ? arg[iExe + 1] : ''
+if (iExe >= 0 && !exe) {
+  console.error('Sebutkan lokasi .exe setelah --exe')
+  process.exit(1)
+}
+
+if (!fs.existsSync(envPath)) {
+  console.error('.env tidak ditemukan')
+  process.exit(1)
+}
+
+const env = {}
+for (const baris of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+  const pos = baris.indexOf('=')
+  if (pos < 1 || baris.trimStart().startsWith('#')) continue
+  env[baris.slice(0, pos).trim()] = baris.slice(pos + 1).trim()
+}
+if (!env.DEMO_EMAIL || !env.DEMO_PASSWORD) {
+  console.error('DEMO_EMAIL / DEMO_PASSWORD tidak ada di .env')
+  process.exit(1)
+}
+
+const layar = path.join(akar, 'tangkapan-layar', modeDev ? 'desktop-dev.png' : 'desktop.png')
+const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'namu-desktop-'))
+const driveUji = fs.mkdtempSync(path.join(os.tmpdir(), 'namu-drive-'))
+const fotoUji = path.join(driveUji, 'foto', 'UJI-FOTO-01', '1.webp')
+const tanggalUji = new Date()
+const tanggalFolder = `${tanggalUji.getFullYear()}-${String(tanggalUji.getMonth() + 1).padStart(2, '0')}-${String(
+  tanggalUji.getDate(),
+).padStart(2, '0')}`
+const cadanganUji = path.join(driveUji, 'cadangan', tanggalFolder, 'lengkap.json')
+const perintah = exe || require('electron')
+const argumen = exe ? ['--smoke'] : ['.', '--smoke']
+const pakaiEnv = {
+  ...process.env,
+  DEMO_EMAIL: env.DEMO_EMAIL,
+  DEMO_PASSWORD: env.DEMO_PASSWORD,
+  NAMI_SMOKE_OUT: layar,
+  NAMI_SMOKE_PROFIL: profil,
+  NAMI_AKAR_DATA: driveUji,
+  VITE_SUPABASE_URL: env.VITE_SUPABASE_URL,
+  VITE_SUPABASE_ANON_KEY: env.VITE_SUPABASE_ANON_KEY,
+}
+if (modeDev) pakaiEnv.NAMI_DEV_URL = process.env.NAMI_DEV_URL || 'http://127.0.0.1:5173'
+
+console.log('menjalankan', exe ? path.basename(exe) : 'electron (hasil build)', modeDev ? 'mode dev' : 'mode berkas lokal')
+
+const anak = spawn(perintah, argumen, {
+  cwd: folderApp,
+  env: pakaiEnv,
+  stdio: 'inherit',
+  windowsHide: true,
+})
+
+const waktu = setTimeout(() => {
+  console.error('uji desktop melewati 150 detik, dihentikan')
+  anak.kill()
+  process.exit(1)
+}, 150000)
+
+anak.on('exit', (kode) => {
+  clearTimeout(waktu)
+  const adaFoto = fs.existsSync(fotoUji)
+  let adaCadangan = fs.existsSync(cadanganUji)
+  if (adaCadangan) {
+    try {
+      const isi = JSON.parse(fs.readFileSync(cadanganUji, 'utf8'))
+      if (!isi.tabel || !Array.isArray(isi.tabel.barang) || !Array.isArray(isi.tabel.mutasi)) adaCadangan = false
+    } catch {
+      adaCadangan = false
+    }
+  }
+  try {
+    fs.rmSync(profil, { recursive: true, force: true })
+    fs.rmSync(driveUji, { recursive: true, force: true })
+  } catch {}
+  if (kode !== 0) {
+    console.error('uji desktop gagal, kode', kode)
+    process.exit(kode ?? 1)
+  }
+  if (!adaFoto || !adaCadangan) {
+    if (!adaFoto) console.error('foto uji tidak ditemukan di', fotoUji)
+    if (!adaCadangan) console.error('cadangan uji tidak lengkap di', cadanganUji)
+    process.exit(1)
+  }
+  console.log('layar tersimpan di', layar)
+  console.log('foto uji tersimpan di Drive tiruan:', fotoUji)
+  console.log('cadangan uji tersimpan di', cadanganUji)
+})

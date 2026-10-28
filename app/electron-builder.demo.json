@@ -1,0 +1,42 @@
+{
+  "appId": "id.namustore.demo",
+  "productName": "Namu Store Demo",
+  "asar": true,
+  "npmRebuild": false,
+  "extraMetadata": {
+    "name": "namu-store-demo",
+    "productName": "Namu Store Demo",
+    "namuDemo": true
+  },
+  "directories": {
+    "output": "rilis-demo",
+    "buildResources": "build"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json",
+    "!electron/oauth.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "build/icon.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "runAfterFinish": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Namu Store Demo",
+    "artifactName": "Namu-Store-Demo-Setup-${version}.${ext}",
+    "deleteAppDataOnUninstall": true
+  }
+}

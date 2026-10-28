@@ -6,3 +6,15 @@ dist/
 .DS_Store
 *.log
 supabase/.temp/
+
+# Hasil build aplikasi desktop
+app/rilis/
+app/rilis-demo/
+app/rilis-dev/
+tangkapan-layar/
+
+# Kredensial OAuth yang ditanam ke build
+app/electron/oauth.json
+
+# Penanda mode untuk pintasan "Buka Namu Store.bat" dan profil uji headless
+app/uji-*

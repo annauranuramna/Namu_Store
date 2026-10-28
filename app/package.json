@@ -1,30 +1,80 @@
 {
   "name": "namu-store-app",
+  "productName": "Namu Store",
+  "version": "0.1.0",
+  "description": "Aplikasi gudang Namu Store",
+  "author": "Namu Store",
   "private": true,
-  "version": "0.0.1",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:demo": "tsc && vite build --mode demo",
     "preview": "vite preview",
     "db:migrate": "node --env-file=../.env scripts/migrate.mjs",
     "db:sql": "node --env-file=../.env scripts/sql.mjs",
-    "db:test": "node --env-file=../.env scripts/sql.mjs ../supabase/tests/fondo.sql"
-  },
-  "dependencies": {
-    "@supabase/supabase-js": "^2.58.0",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "react-router-dom": "^7.9.0"
+    "db:test": "node --env-file=../.env scripts/sql.mjs ../supabase/tests/fondo.sql",
+    "api:sql": "node --env-file=../.env scripts/api-sql.mjs",
+    "uji:lokal": "node scripts/uji-lokal.mjs",
+    "uji:alur": "node --env-file=../.env scripts/uji-alur.mjs",
+    "app:coba": "electron .",
+    "app:uji": "node scripts/uji-desktop.mjs",
+    "app:bangun": "npm run build && electron-builder --win dir",
+    "app:bangun-demo": "npm run build:demo && electron-builder --win nsis --config electron-builder.demo.json"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.11",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+    "@supabase/supabase-js": "^2.58.0",
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0",
+    "lucide-react": "^1.61.0",
     "pg": "^8.16.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.0",
     "vite": "^7.0.0"
+  },
+  "build": {
+    "appId": "id.namustore.desktop",
+    "productName": "Namu Store",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "output": "rilis-dev",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Namu Store",
+      "artifactName": "Namu-Store-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": true
+    }
   }
 }
