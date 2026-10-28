@@ -96,6 +96,12 @@ if (SMOKE && process.env.NAMI_SMOKE_PROFIL) {
   app.setPath('sessionData', process.env.NAMI_SMOKE_PROFIL)
 }
 
+// Mesin uji memakai akar data sementara, sama seperti aturan di penyimpanan.cjs.
+function akarFotoUji() {
+  const uji = String(process.env.NAMI_AKAR_DATA || '').trim()
+  return uji || path.join(process.env.NAMI_SMOKE_PROFIL || '', 'data')
+}
+
 if (!app.requestSingleInstanceLock() && !SMOKE) {
   app.quit()
 }
@@ -398,7 +404,7 @@ async function ujiDemo(jendela, keluar) {
     if (!fotoSimpan.adaGambar) throw new Error('gambar barang demo tidak tampil di daftar')
 
     if (process.env.NAMI_SMOKE_PROFIL) {
-      const berkasFoto = path.join(process.env.NAMI_SMOKE_PROFIL, 'data', 'foto', 'DEMO-UJI-01', '1.webp')
+      const berkasFoto = path.join(akarFotoUji(), 'foto', 'DEMO-UJI-01', '1.webp')
       if (!fs.existsSync(berkasFoto)) throw new Error('berkas foto demo tidak ada di perangkat')
       const ukuran = fs.statSync(berkasFoto).size
       console.log('SMOKE_DEMO_FOTO_BERKAS ' + berkasFoto + ' ukuran=' + ukuran)
@@ -630,7 +636,7 @@ async function ujiDemo(jendela, keluar) {
     if (reset.foto.length) throw new Error('foto demo masih terdaftar setelah reset')
     if (reset.simpanan) throw new Error('simpanan localStorage demo tidak terhapus')
     if (process.env.NAMI_SMOKE_PROFIL) {
-      const folderFoto = path.join(process.env.NAMI_SMOKE_PROFIL, 'data', 'foto', 'DEMO-UJI-01')
+      const folderFoto = path.join(akarFotoUji(), 'foto', 'DEMO-UJI-01')
       if (fs.existsSync(folderFoto)) throw new Error('folder foto demo masih ada setelah reset')
     }
 

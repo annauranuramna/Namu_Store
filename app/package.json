@@ -20,7 +20,7 @@
     "uji:alur": "node --env-file=../.env scripts/uji-alur.mjs",
     "app:coba": "electron .",
     "app:uji": "node scripts/uji-desktop.mjs",
-    "app:bangun": "npm run build && electron-builder --win dir",
+    "app:bangun": "npm run build && electron-builder --win nsis",
     "app:bangun-demo": "npm run build:demo && electron-builder --win nsis --config electron-builder.demo.json"
   },
   "devDependencies": {
@@ -47,7 +47,7 @@
     "asar": true,
     "npmRebuild": false,
     "directories": {
-      "output": "rilis-dev",
+      "output": "rilis",
       "buildResources": "build"
     },
     "files": [

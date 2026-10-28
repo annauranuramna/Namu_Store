@@ -1,5 +1,6 @@
 // Uji aplikasi desktop tanpa jendela terlihat.
-// Pemakaian: node scripts/uji-desktop.mjs [--dev | --exe "F:\...\Namu Store.exe"]
+// Pemakaian: node scripts/uji-desktop.mjs [--dev | --exe "F:\...\Namu Store.exe"] [--demo]
+// --demo dipakai untuk build demo: Drive dan cadangan memang dimatikan di build itu.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -15,6 +16,7 @@ const envPath = path.join(akar, '.env')
 
 const arg = process.argv.slice(2)
 const modeDev = arg.includes('--dev')
+const demo = arg.includes('--demo')
 const iExe = arg.indexOf('--exe')
 const exe = iExe >= 0 ? arg[iExe + 1] : ''
 if (iExe >= 0 && !exe) {
@@ -60,6 +62,7 @@ const pakaiEnv = {
   VITE_SUPABASE_ANON_KEY: env.VITE_SUPABASE_ANON_KEY,
 }
 if (modeDev) pakaiEnv.NAMI_DEV_URL = process.env.NAMI_DEV_URL || 'http://127.0.0.1:5173'
+if (demo) pakaiEnv.NAMU_DEMO = '1'
 
 console.log('menjalankan', exe ? path.basename(exe) : 'electron (hasil build)', modeDev ? 'mode dev' : 'mode berkas lokal')
 
@@ -78,9 +81,9 @@ const waktu = setTimeout(() => {
 
 anak.on('exit', (kode) => {
   clearTimeout(waktu)
-  const adaFoto = fs.existsSync(fotoUji)
-  let adaCadangan = fs.existsSync(cadanganUji)
-  if (adaCadangan) {
+  const adaFoto = demo || fs.existsSync(fotoUji)
+  let adaCadangan = demo || fs.existsSync(cadanganUji)
+  if (!demo && adaCadangan) {
     try {
       const isi = JSON.parse(fs.readFileSync(cadanganUji, 'utf8'))
       if (!isi.tabel || !Array.isArray(isi.tabel.barang) || !Array.isArray(isi.tabel.mutasi)) adaCadangan = false
@@ -102,6 +105,8 @@ anak.on('exit', (kode) => {
     process.exit(1)
   }
   console.log('layar tersimpan di', layar)
-  console.log('foto uji tersimpan di Drive tiruan:', fotoUji)
-  console.log('cadangan uji tersimpan di', cadanganUji)
+  if (!demo) {
+    console.log('foto uji tersimpan di Drive tiruan:', fotoUji)
+    console.log('cadangan uji tersimpan di', cadanganUji)
+  }
 })
