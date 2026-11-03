@@ -45,6 +45,7 @@ const TABEL = [
   'barang_harga',
   'barang_satuan',
   'barang_pengganti',
+  'resep',
   'mutasi',
   'profil',
   'v_stok_barang',

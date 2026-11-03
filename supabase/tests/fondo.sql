@@ -798,7 +798,152 @@ begin
           'staff baca=' || v_baca || ', anon klaim ditolak=' || v_anon || ' ' || msg);
 end $$;
 
+-- === 29. resep produksi menghitung biaya 1 produk ===
+
+insert into public.barang (id, kode_sku, nama, satuan) values
+  ('00000000-0000-4000-8000-000000000051', 'CLG-001', 'Celengan Kaleng', 'pcs'),
+  ('00000000-0000-4000-8000-000000000052', 'BHN-101', 'Badan Kaleng', 'pcs'),
+  ('00000000-0000-4000-8000-000000000053', 'BHN-102', 'Stiker Pembungkus', 'lembar'),
+  ('00000000-0000-4000-8000-000000000054', 'BHN-103', 'Tutup Celengan', 'pcs'),
+  ('00000000-0000-4000-8000-000000000055', 'BHN-104', 'Pack Kiriman', 'pcs'),
+  ('00000000-0000-4000-8000-000000000056', 'PAK-001', 'Paket Lebaran', 'paket');
+
+insert into public.barang_harga (barang_id, harga_modal) values
+  ('00000000-0000-4000-8000-000000000052', 3000),
+  ('00000000-0000-4000-8000-000000000053', 800),
+  ('00000000-0000-4000-8000-000000000054', 1200),
+  ('00000000-0000-4000-8000-000000000055', 1500);
+
+do $$
+declare v_biaya numeric; v_bahan int; v_terkecil numeric; msg text := '';
+begin
+  insert into public.resep (produk_id, bahan_id, jumlah) values
+    ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000052', 1),
+    ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000053', 2),
+    ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000054', 1),
+    ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000055', 1);
+
+  select b.biaya_satuan, b.jumlah_bahan into v_biaya, v_bahan
+    from public.v_biaya_produk b where b.barang_id = '00000000-0000-4000-8000-000000000051';
+  select min(r.biaya) into v_terkecil from public.v_resep_bahan r
+   where r.produk_id = '00000000-0000-4000-8000-000000000051';
+  msg := 'biaya 1 produk=' || v_biaya || ', bahan=' || v_bahan || ', baris termurah=' || v_terkecil;
+
+  insert into uji (nama, lulus, catatan)
+  values ('29. resep menghitung biaya 1 produk', v_biaya = 7300 and v_bahan = 4 and v_terkecil = 1200, msg);
+end $$;
+
+-- === 30. rantai resep dijaga tetap satu tingkat ===
+
+do $$
+declare jumlah int; msg text := '';
+begin
+  begin
+    insert into public.resep (produk_id, bahan_id, jumlah)
+    values ('00000000-0000-4000-8000-000000000056', '00000000-0000-4000-8000-000000000051', 1);
+    msg := 'DATA MASUK — produk berresep dipakai jadi bahan';
+  exception when others then msg := sqlerrm;
+  end;
+
+  begin
+    insert into public.resep (produk_id, bahan_id, jumlah)
+    values ('00000000-0000-4000-8000-000000000052', '00000000-0000-4000-8000-000000000053', 1);
+    msg := 'DATA MASUK — bahan yang sudah terpakai diberi resep sendiri';
+  exception when others then msg := msg || ' | ' || sqlerrm;
+  end;
+
+  begin
+    insert into public.resep (produk_id, bahan_id, jumlah)
+    values ('00000000-0000-4000-8000-000000000023', '00000000-0000-4000-8000-000000000052', 1);
+    msg := msg || ' | DATA MASUK — jasa diberi resep';
+  exception when others then msg := msg || ' | ' || sqlerrm;
+  end;
+
+  begin
+    insert into public.resep (produk_id, bahan_id, jumlah)
+    values ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000051', 1);
+    msg := msg || ' | DATA MASUK — produk jadi bahannya sendiri';
+  exception when others then msg := msg || ' | ' || sqlerrm;
+  end;
+
+  begin
+    insert into public.resep (produk_id, bahan_id, jumlah)
+    values ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000054', 0);
+    msg := msg || ' | DATA MASUK — jumlah nol diterima';
+  exception when others then msg := msg || ' | ' || sqlerrm;
+  end;
+
+  -- satu bahan boleh dipakai di beberapa produk, jadi baris ini harus lolos
+  insert into public.resep (produk_id, bahan_id, jumlah)
+  values ('00000000-0000-4000-8000-000000000056', '00000000-0000-4000-8000-000000000055', 3);
+
+  select count(*) into jumlah from public.resep
+   where produk_id = '00000000-0000-4000-8000-000000000051';
+
+  insert into uji (nama, lulus, catatan)
+  values ('30. rantai resep tetap satu tingkat', jumlah = 4, 'baris resep celengan=' || jumlah || ' ' || msg);
+end $$;
+
+-- === 31. staff tidak bisa membaca maupun menambah resep ===
+
+do $$
+declare staff_resep int := -1; staff_biaya int := -1; n int := -1; admin_resep int := -1; msg text := '';
+begin
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+    select count(*) into staff_resep from public.resep;
+    select count(*) into staff_biaya from public.v_biaya_produk;
+    insert into public.resep (produk_id, bahan_id, jumlah)
+    values ('00000000-0000-4000-8000-000000000056', '00000000-0000-4000-8000-000000000052', 1);
+    get diagnostics n = row_count;
+  exception when others then
+    n := 0; msg := sqlerrm;
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    select count(*) into admin_resep from public.resep;
+  exception when others then
+    msg := msg || ' | admin: ' || sqlerrm;
+  end;
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('31. resep dan biaya hanya terlihat oleh admin',
+          staff_resep = 0 and staff_biaya = 0 and n = 0 and admin_resep = 5,
+          'staff baca resep=' || staff_resep || ', staff baca biaya=' || staff_biaya ||
+          ', staff tambah=' || n || ', admin baca=' || admin_resep || ' ' || msg);
+end $$;
+
+-- === 32. hapus produk membersihkan resepnya, hapus bahan yang terpakai ditolak ===
+
+do $$
+declare sisa int := -1; ok_bahan boolean := false; msg text := '';
+begin
+  delete from public.barang where id = '00000000-0000-4000-8000-000000000056';
+  select count(*) into sisa from public.resep where produk_id = '00000000-0000-4000-8000-000000000056';
+
+  begin
+    delete from public.barang where id = '00000000-0000-4000-8000-000000000052';
+    msg := 'DATA TERHAPUS — bahan yang terpakai dihapus dari master barang';
+  exception when others then
+    ok_bahan := true; msg := sqlerrm;
+  end;
+
+  insert into uji (nama, lulus, catatan)
+  values ('32. resep ikut terhapus saat produk dihapus, bahan terpakai terlindungi',
+          sisa = 0 and ok_bahan, 'sisa resep paket=' || sisa || ' ' || msg);
+
+  delete from public.resep where produk_id = '00000000-0000-4000-8000-000000000051';
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
+
+delete from public.barang_harga where barang_id in ('00000000-0000-4000-8000-000000000052', '00000000-0000-4000-8000-000000000053', '00000000-0000-4000-8000-000000000054', '00000000-0000-4000-8000-000000000055');
+delete from public.barang where id in ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000052', '00000000-0000-4000-8000-000000000053', '00000000-0000-4000-8000-000000000054', '00000000-0000-4000-8000-000000000055', '00000000-0000-4000-8000-000000000056');
 
 delete from public.mutasi where pembuat_id in ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000034');
 delete from public.barang_harga where barang_id = '00000000-0000-4000-8000-000000000021';

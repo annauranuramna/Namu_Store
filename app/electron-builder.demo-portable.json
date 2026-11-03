@@ -1,0 +1,36 @@
+{
+  "appId": "id.namustore.demo",
+  "productName": "Namu Store Demo",
+  "asar": true,
+  "npmRebuild": false,
+  "extraMetadata": {
+    "name": "namu-store-demo",
+    "productName": "Namu Store Demo",
+    "namuDemo": true
+  },
+  "directories": {
+    "output": "rilis-demo-portabel",
+    "buildResources": "build"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json",
+    "!electron/oauth.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "portable",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "build/icon.png"
+  },
+  "portable": {
+    "artifactName": "Namu-Store-Demo.exe",
+    "requestExecutionLevel": "user"
+  }
+}

@@ -21,7 +21,8 @@
     "app:coba": "electron .",
     "app:uji": "node scripts/uji-desktop.mjs",
     "app:bangun": "npm run build && electron-builder --win nsis",
-    "app:bangun-demo": "npm run build:demo && electron-builder --win nsis --config electron-builder.demo.json"
+    "app:bangun-demo": "npm run build:demo && electron-builder --win nsis --config electron-builder.demo.json",
+    "app:bangun-demo-portabel": "npm run build:demo && electron-builder --win portable --config electron-builder.demo-portable.json"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.11",

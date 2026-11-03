@@ -11,6 +11,7 @@ supabase/.temp/
 app/rilis/
 app/rilis-demo/
 app/rilis-dev/
+app/rilis-demo-portabel/
 tangkapan-layar/
 
 # Kredensial OAuth yang ditanam ke build

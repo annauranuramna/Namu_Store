@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import {
   ArrowLeftRight,
   Boxes,
+  Calculator,
   CalendarDays,
   Info,
   Layers,
@@ -22,10 +23,11 @@ import { DEMO, KUNCI_DEMO } from './lib/mode'
 import { jalankanCadangan } from './lib/cadangan'
 import InputMutasi from './pages/InputMutasi'
 import DaftarBarang from './pages/DaftarBarang'
+import DataProduksi from './pages/DataProduksi'
 import PengaturanGudang from './pages/PengaturanGudang'
 
 type Profil = { nama: string; peran: 'admin' | 'staff'; aktif: boolean }
-type Tab = 'input' | 'barang' | 'gudang'
+type Tab = 'input' | 'barang' | 'produksi' | 'gudang'
 
 const SESI_DEMO = {
   user: { id: 'demo-admin', email: 'demo@namustore.local' },
@@ -34,6 +36,7 @@ const SESI_DEMO = {
 const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon; adminSaja?: boolean }[] = [
   { id: 'input', label: 'Input stok', sub: 'Masuk, keluar, pindah', ikon: ArrowLeftRight },
   { id: 'barang', label: 'Barang', sub: 'Tambah, ubah, hapus', ikon: Boxes },
+  { id: 'produksi', label: 'Data produksi', sub: 'Isi barang & biaya pokok', ikon: Calculator, adminSaja: true },
   { id: 'gudang', label: 'Gudang & rak', sub: 'Atur lokasi', ikon: Warehouse, adminSaja: true },
 ]
 
@@ -47,6 +50,11 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
     eyebrow: 'Master data',
     judul: 'Daftar barang',
     teks: 'Tambah barang, ubah datanya, atau hapus yang salah. Kode barang terkunci setelah dibuat.',
+  },
+  produksi: {
+    eyebrow: 'Biaya pokok',
+    judul: 'Data produksi',
+    teks: 'Isi bahan pembentuk satu barang jadi. Biaya satu barang dihitung dari harga beli tiap bahan.',
   },
   gudang: {
     eyebrow: 'Lokasi',
@@ -614,6 +622,7 @@ export default function App() {
           {tab === 'barang' && (
             <DaftarBarang admin={admin} uid={session.user.id} onBukaGudang={() => setTab('gudang')} />
           )}
+          {tab === 'produksi' && admin && <DataProduksi />}
           {tab === 'gudang' && admin && <PengaturanGudang uid={session.user.id} />}
         </div>
       </main>

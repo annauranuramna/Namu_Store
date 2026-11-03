@@ -21,6 +21,7 @@ const NAMA_BERKAS = {
   barang_harga: 'harga.csv',
   barang_satuan: 'satuan.csv',
   barang_pengganti: 'pengganti.csv',
+  resep: 'resep.csv',
   mutasi: 'mutasi.csv',
   profil: 'pengguna.csv',
   v_stok_barang: 'stok.csv',

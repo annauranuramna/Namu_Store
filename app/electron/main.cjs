@@ -86,9 +86,14 @@ app.setAppUserModelId(DEMO ? 'id.namustore.demo' : 'id.namustore.desktop')
 app.setName(NAMA_APP)
 
 if (DEMO) {
-  const akar = app.getPath('appData')
-  app.setPath('userData', path.join(akar, 'Namu Store Demo'))
-  app.setPath('sessionData', path.join(akar, 'Namu Store Demo'))
+  // Build portable menaruh datanya di folder 'data' di sebelah exenya, jadi flashdisk
+  // yang sama bisa dicolok ke laptop lain dan isinya tetap ikut.
+  const folderPortabel = String(process.env.PORTABLE_EXECUTABLE_DIR || '').trim()
+  const akar = folderPortabel
+    ? path.join(folderPortabel, 'data')
+    : path.join(app.getPath('appData'), 'Namu Store Demo')
+  app.setPath('userData', akar)
+  app.setPath('sessionData', akar)
 }
 
 if (SMOKE && process.env.NAMI_SMOKE_PROFIL) {
@@ -263,14 +268,21 @@ async function ujiDemo(jendela, keluar) {
     }
     if (!(await tungguDemo())) throw new Error('halaman demo tidak muncul')
 
-    const awal = await jendela.webContents.executeJavaScript(`(() => ({
-      adaFormMasuk: !!document.querySelector('input[name="email"]'),
-      adaSari: document.body.innerText.includes('Sari Wulandari'),
-      adaContoh: document.body.innerText.includes('Alas Kue 15 cm'),
-      asing: performance.getEntriesByType('resource')
-        .map((r) => r.name)
-        .filter((n) => /supabase|googleapis|accounts\\.google/i.test(n)),
-    }))()`)
+    const awal = await jendela.webContents.executeJavaScript(`(async () => {
+      const batas = Date.now() + 15000;
+      while (Date.now() < batas) {
+        if (document.body.innerText.includes('Alas Kue 15 cm')) break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      return {
+        adaFormMasuk: !!document.querySelector('input[name="email"]'),
+        adaSari: document.body.innerText.includes('Sari Wulandari'),
+        adaContoh: document.body.innerText.includes('Alas Kue 15 cm'),
+        asing: performance.getEntriesByType('resource')
+          .map((r) => r.name)
+          .filter((n) => /supabase|googleapis|accounts\\.google/i.test(n)),
+      }
+    })()`)
     console.log('SMOKE_DEMO_AWAL ' + JSON.stringify(awal))
     if (awal.adaFormMasuk) throw new Error('form login masih muncul di mode demo')
     if (!awal.adaSari) throw new Error('profil admin demo tidak tampil')
@@ -548,6 +560,155 @@ async function ujiDemo(jendela, keluar) {
     if (!gudang.ok) throw new Error('uji gudang demo gagal: ' + gudang.pesan)
     if (gudang.adaDrive) throw new Error('kartu Google Drive masih tampil di mode demo')
     if (!gudang.adaGudang) throw new Error('gudang contoh tidak tampil')
+
+    const produksi = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      // Halaman ini punya dua tabel begitu resep dibuka, jadi setiap pencarian baris
+      // harus dikunci ke tabel yang benar lewat judul kolomnya.
+      const tabel = (ket) => [...document.querySelectorAll('table')].find(
+        (t) => ((t.querySelector('thead') || {}).textContent || '').toLowerCase().includes(ket),
+      );
+      const barisBahan = () => { const t = tabel('harga (rp)'); return t ? [...t.querySelectorAll('tbody tr')] : []; };
+      const barisResep = () => { const t = tabel('biaya 1 (rp)'); return t ? [...t.querySelectorAll('tbody tr')] : []; };
+      const bersih = (el) => el.innerText.replace(/\\s+/g, ' ').trim();
+
+      const menu = await sampai(() => nav('Data produksi'), 8000, 'menu data produksi');
+      menu.click();
+      await sampai(() => teks().includes('Barang yang dibuat sendiri'), 8000, 'halaman data produksi');
+      const daftar = await sampai(
+        () => barisResep().find((tr) => tr.innerText.includes('Celengan Kaleng Polos')),
+        10000,
+        'baris resep contoh',
+      );
+      const ringkas = bersih(daftar);
+      daftar.querySelector('button').click();
+      await sampai(() => teks().includes('Isi 1 Celengan Kaleng Polos'), 10000, 'rincian bahan');
+      const isi = await sampai(() => (barisBahan().length === 4 ? barisBahan() : null), 8000, 'daftar bahan resep');
+      const bahan = isi.map(bersih);
+      const totalAwal = teks().includes('Rp 6.500');
+      const layarProduksi = teks().includes('Biaya 1 Celengan Kaleng Polos');
+      const satuanDipakai = teks().includes('per pcs');
+
+      const cariBahan = await sampai(() => document.querySelector('input[aria-label="Cari bahan"]'), 8000, 'kolom cari bahan');
+      cariBahan.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await tunggu(80);
+      cariBahan.focus();
+      cariBahan.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await tunggu(150);
+      const saatFokus = !!document.querySelector('.saran-barang');
+      setNilai(cariBahan, 'P');
+      await tunggu(150);
+      const satuHuruf = !!document.querySelector('.saran-barang');
+      setNilai(cariBahan, 'Celengan');
+      const bahanBerresep = await (async () => {
+        try {
+          await sampai(() => (/Tidak ada bahan yang cocok/.test(teks()) ? true : null), 4000, 'penolakan bahan berresep');
+        } catch {}
+        return [...document.querySelectorAll('.saran-baris')].some((x) => x.innerText.includes('CG-6001'));
+      })();
+
+      setNilai(cariBahan, 'Pita');
+      const opsi = await sampai(
+        () => [...document.querySelectorAll('.saran-baris')].find((x) => x.innerText.includes('AK-1003')),
+        8000,
+        'saran bahan pita',
+      );
+      setNilai(document.querySelector('input[aria-label="Jumlah bahan untuk satu produk"]'), '2');
+      await tunggu(120);
+      opsi.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      await sampai(() => teks().includes('Rp 12.500'), 10000, 'total setelah bahan ditambah');
+      const daftarBaru = await sampai(() => barisBahan().find((tr) => tr.innerText.includes('AK-1003')), 8000, 'baris bahan baru');
+      const biayaBaru = bersih(daftarBaru);
+      daftarBaru.querySelector('button[aria-label^="Keluarkan"]').click();
+      await sampai(() => teks().includes('Rp 6.500'), 10000, 'total setelah bahan dihapus');
+      const kembali = await sampai(() => barisBahan().length === 4, 8000, 'resep kembali');
+
+      // Jumlah bisa diedit langsung di tabel: stiker 1 -> 2 lembar (naik 800) lalu kembalikan.
+      const kolomStiker = async () =>
+        (await sampai(() => barisBahan().find((tr) => tr.innerText.includes('Stiker')), 8000, 'baris stiker')).querySelector('input');
+      const kolom1 = await kolomStiker();
+      setNilai(kolom1, '2');
+      kolom1.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await sampai(() => teks().includes('Rp 7.300'), 10000, 'total setelah jumlah diubah');
+      const ikut = await sampai(
+        () => barisResep().find((tr) => tr.innerText.includes('Celengan Kaleng Polos') && tr.innerText.includes('7.300')),
+        8000,
+        'daftar resep ikut berubah',
+      );
+      const biayaIkut = bersih(ikut);
+      const kolom2 = await kolomStiker();
+      setNilai(kolom2, '1');
+      kolom2.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await sampai(() => teks().includes('Rp 6.500'), 10000, 'jumlah stiker dikembalikan');
+
+      return {
+        ok: true,
+        ringkas,
+        bahan,
+        totalAwal,
+        layarProduksi,
+        satuanDipakai,
+        saatFokus,
+        satuHuruf,
+        bahanBerresep,
+        biayaBaru,
+        kembali,
+        biayaIkut,
+      };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-500) }))`)
+    console.log('SMOKE_DEMO_PRODUKSI ' + JSON.stringify(produksi))
+    if (!produksi.ok) throw new Error('uji data produksi demo gagal: ' + produksi.pesan)
+    if (!produksi.ringkas.includes('6.500')) throw new Error('biaya 1 produk contoh tidak tampil: ' + produksi.ringkas)
+    if (produksi.bahan.length !== 4) throw new Error('isi resep contoh tidak lengkap: ' + produksi.bahan.length)
+    if (!produksi.totalAwal || !produksi.layarProduksi) throw new Error('rincian bahan atau angka biaya tidak muncul')
+    if (!produksi.satuanDipakai) throw new Error('satuan produk tidak ikut tampil di angka biaya')
+    if (produksi.saatFokus) throw new Error('daftar saran bahan muncul hanya karena kolom difokuskan')
+    if (produksi.satuHuruf) throw new Error('daftar saran bahan muncul padahal baru satu huruf')
+    if (produksi.bahanBerresep) throw new Error('barang yang sudah punya resep masih bisa dipakai sebagai bahan')
+    if (!produksi.biayaBaru.includes('6.000')) throw new Error('bahan baru tidak ikut dihitung: ' + produksi.biayaBaru)
+    if (!produksi.kembali) throw new Error('bahan gagal dikeluarkan lagi')
+    if (!produksi.biayaIkut.includes('7.300')) throw new Error('perubahan jumlah tidak tersimpan: ' + produksi.biayaIkut)
+
+    // Tangkapan layar diambil lewat muat ulang: di jendela tersembunyi Chromium bisa
+    // mengirim bingkai lama, jadi angka pada gambar belum tentu keadaan terkini.
+    const muatProduksi = new Promise((r) => jendela.webContents.once('did-finish-load', r))
+    await jendela.webContents.reload()
+    await Promise.race([muatProduksi, tunggu(15000)])
+    const gambarProduksiSiap = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      const tabelResep = () => {
+        const t = [...document.querySelectorAll('table')].find((x) =>
+          ((x.querySelector('thead') || {}).textContent || '').toLowerCase().includes('biaya 1 (rp)'),
+        );
+        return t ? [...t.querySelectorAll('tbody tr')] : [];
+      };
+      const menu = await sampai(() => nav('Data produksi'), 15000, 'menu data produksi setelah muat ulang');
+      menu.click();
+      const baris = await sampai(() => tabelResep().find((tr) => tr.innerText.includes('Celengan Kaleng Polos')), 15000, 'resep tersimpan');
+      const angka = baris.innerText.replace(/\\s+/g, ' ').trim();
+      baris.querySelector('button').click();
+      await sampai(() => teks().includes('Isi 1 Celengan Kaleng Polos') && teks().includes('Rp 6.500'), 15000, 'resep terbuka utuh');
+      window.scrollTo(0, 0);
+      document.querySelector('.kaca').scrollIntoView({ block: 'start' });
+      return { ok: true, angka };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e) }))`)
+    console.log('SMOKE_DEMO_PRODUKSI_TERKHIR ' + JSON.stringify(gambarProduksiSiap))
+    if (!gambarProduksiSiap.ok) throw new Error('resep tidak utuh setelah muat ulang: ' + gambarProduksiSiap.pesan)
+    if (!gambarProduksiSiap.angka.includes('6.500'))
+      throw new Error('biaya tersimpan tidak kembali ke angka awal: ' + gambarProduksiSiap.angka)
+
+    await tunggu(700)
+    // Jendela tersembunyi tidak menghasilkan bingkai baru, jadi digeser 1 piksel
+    // supaya Chromium benar-benar menggambar ulang sebelum difoto.
+    const [lebarAwal, tinggiAwal] = jendela.getContentSize()
+    jendela.setContentSize(lebarAwal - 1, tinggiAwal)
+    await tunggu(400)
+    jendela.setContentSize(lebarAwal, tinggiAwal)
+    await tunggu(700)
+    const gambarProduksi = (await jendela.webContents.capturePage()).toPNG()
+    const keluarProduksi = keluar.replace(/\.png$/i, '-produksi.png')
+    if (gambarProduksi.length > 1000) fs.writeFileSync(keluarProduksi, gambarProduksi)
+    console.log('SMOKE_DEMO_PRODUKSI_LAYAR ' + keluarProduksi + ' ukuran=' + gambarProduksi.length)
 
     const muatLayar = new Promise((r) => jendela.webContents.once('did-finish-load', r))
     await jendela.webContents.reload()
