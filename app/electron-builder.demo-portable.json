@@ -27,7 +27,7 @@
         ]
       }
     ],
-    "icon": "build/icon.png"
+    "icon": "build/icon.ico"
   },
   "portable": {
     "artifactName": "Namu-Store-Demo.exe",

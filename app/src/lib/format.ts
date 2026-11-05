@@ -1,5 +1,13 @@
 export const angka = (n: number | string | null | undefined) =>
   new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(Number(n ?? 0))
 
-export const jam = (iso: string) =>
-  new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
+// Rupiah diketik dengan titik ribuan ("3.000"), kuantitas boleh desimal ("12,5" atau "12.5").
+export function numerik(teks: string) {
+  const mentah = teks.trim().replace(/\s/g, '')
+  if (!mentah) return Number.NaN
+  const bersih = mentah.includes(',')
+    ? mentah.replace(/\./g, '').replace(',', '.')
+    : mentah.replace(/\.(?=\d{3}(\D|$))/g, '')
+  const n = Number(bersih)
+  return Number.isFinite(n) ? n : Number.NaN
+}

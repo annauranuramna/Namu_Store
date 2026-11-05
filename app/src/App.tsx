@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import {
-  ArrowLeftRight,
   Boxes,
-  Calculator,
   CalendarDays,
+  Factory,
   Info,
   Layers,
   Loader2,
@@ -15,51 +14,37 @@ import {
   Search,
   ShieldCheck,
   UserPlus,
-  Warehouse,
   type LucideIcon,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { DEMO, KUNCI_DEMO } from './lib/mode'
 import { jalankanCadangan } from './lib/cadangan'
-import InputMutasi from './pages/InputMutasi'
-import DaftarBarang from './pages/DaftarBarang'
-import DataProduksi from './pages/DataProduksi'
-import PengaturanGudang from './pages/PengaturanGudang'
+import DaftarBahan from './pages/DaftarBahan'
+import Produksi from './pages/Produksi'
 
 type Profil = { nama: string; peran: 'admin' | 'staff'; aktif: boolean }
-type Tab = 'input' | 'barang' | 'produksi' | 'gudang'
+type Tab = 'bahan' | 'produksi'
 
 const SESI_DEMO = {
   user: { id: 'demo-admin', email: 'demo@namustore.local' },
 } as unknown as Session
 
-const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon; adminSaja?: boolean }[] = [
-  { id: 'input', label: 'Input stok', sub: 'Masuk, keluar, pindah', ikon: ArrowLeftRight },
-  { id: 'barang', label: 'Barang', sub: 'Tambah, ubah, hapus', ikon: Boxes },
-  { id: 'produksi', label: 'Data produksi', sub: 'Isi barang & biaya pokok', ikon: Calculator, adminSaja: true },
-  { id: 'gudang', label: 'Gudang & rak', sub: 'Atur lokasi', ikon: Warehouse, adminSaja: true },
+const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
+  { id: 'bahan', label: 'Daftar Bahan', sub: 'Kategori, kode, harga', ikon: Boxes },
+  { id: 'produksi', label: 'Produksi', sub: 'Template & catatan harian', ikon: Factory },
 ]
 
 const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
-  input: {
-    eyebrow: 'Pergerakan stok',
-    judul: 'Input stok',
-    teks: 'Pilih barang, tentukan rak, lalu simpan. Setiap perubahan masuk ke riwayat.',
-  },
-  barang: {
-    eyebrow: 'Master data',
-    judul: 'Daftar barang',
-    teks: 'Tambah barang, ubah datanya, atau hapus yang salah. Kode barang terkunci setelah dibuat.',
+  bahan: {
+    eyebrow: 'Bahan produksi',
+    judul: 'Daftar Bahan',
+    teks: 'Isi kategori, nama, kode, harga dan kuantitas bahan. Setiap yang disimpan langsung muncul di daftar bawah.',
   },
   produksi: {
-    eyebrow: 'Biaya pokok',
-    judul: 'Data produksi',
-    teks: 'Isi bahan pembentuk satu barang jadi. Biaya satu barang dihitung dari harga beli tiap bahan.',
-  },
-  gudang: {
-    eyebrow: 'Lokasi',
-    judul: 'Gudang & rak',
-    teks: 'Atur gudang dan rak tempat barang disimpan. Hanya admin yang bisa mengubah.',
+    eyebrow: 'Produksi harian',
+    judul: 'Produksi',
+    teks:
+      'Buat template barang dari daftar bahan, lalu catat berapa yang jadi hari ini. Biaya pokok per barang dihitung sendiri.',
   },
 }
 
@@ -112,7 +97,7 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(DEMO ? SESI_DEMO : null)
   const [profil, setProfil] = useState<Profil | null>(null)
   const [cek, setCek] = useState<'memuat' | 'ada' | 'belum' | 'menunggu'>('memuat')
-  const [tab, setTab] = useState<Tab>('barang')
+  const [tab, setTab] = useState<Tab>('bahan')
   const [pesan, setPesan] = useState('')
   const [namaKlaim, setNamaKlaim] = useState('')
   const [kodePemilik, setKodePemilik] = useState('')
@@ -543,7 +528,7 @@ export default function App() {
         <Merek sub={DEMO ? 'Gudang · demo' : 'Gudang'} />
 
         <nav className="rail-nav" aria-label="Halaman">
-          {TAB.filter((t) => !t.adminSaja || admin).map((t) => {
+          {TAB.map((t) => {
             const Ikon = t.ikon
             return (
               <button
@@ -592,8 +577,9 @@ export default function App() {
             <div className="demo-banner-teks">
               <span className="demo-lencana">Mode demo</span>
               <p>
-                Semua data dan foto yang kamu masukkan disimpan di perangkat ini saja, tidak ke Google Drive dan
-                tidak tersambung ke toko asli. Tekan Reset data untuk kembali ke contoh awal.
+                Semua yang kamu ketik di sini hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli.
+                Setiap kali aplikasi dibuka lagi, isinya kembali ke contoh awal. Tekan Reset data untuk membersihkannya
+                sekarang.
               </p>
             </div>
             <button
@@ -618,12 +604,7 @@ export default function App() {
         </header>
 
         <div key={tab} className="halaman-masuk">
-          {tab === 'input' && <InputMutasi uid={session.user.id} admin={admin} />}
-          {tab === 'barang' && (
-            <DaftarBarang admin={admin} uid={session.user.id} onBukaGudang={() => setTab('gudang')} />
-          )}
-          {tab === 'produksi' && admin && <DataProduksi />}
-          {tab === 'gudang' && admin && <PengaturanGudang uid={session.user.id} />}
+          {tab === 'bahan' ? <DaftarBahan /> : <Produksi />}
         </div>
       </main>
     </div>

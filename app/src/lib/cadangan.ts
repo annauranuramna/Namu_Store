@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 
-export type StatusCadangan = {
+type StatusCadangan = {
   tersambung: boolean
   hariIni: boolean
   tanggal: string
@@ -14,7 +14,7 @@ export type StatusCadangan = {
   tautan?: string
 }
 
-export type HasilCadangan = {
+type HasilCadangan = {
   ok: boolean
   pesan: string
   folder: string
@@ -46,6 +46,12 @@ const TABEL = [
   'barang_satuan',
   'barang_pengganti',
   'resep',
+  'bahan',
+  'kategori_bahan',
+  'template',
+  'template_bahan',
+  'produksi',
+  'produksi_bahan',
   'mutasi',
   'profil',
   'v_stok_barang',
@@ -128,30 +134,4 @@ export function jalankanCadangan(paksa = false) {
     berjalan = null
   })
   return berjalan
-}
-
-export async function statusCadangan() {
-  if (!window.namuCadangan) return null
-  try {
-    return await window.namuCadangan.status()
-  } catch {
-    return null
-  }
-}
-
-export async function bukaFolderCadangan() {
-  if (!window.namuCadangan) return { ok: false, pesan: 'Hanya tersedia di aplikasi desktop.' }
-  try {
-    return await window.namuCadangan.buka()
-  } catch {
-    return { ok: false, pesan: 'Folder cadangan tidak bisa dibuka.' }
-  }
-}
-
-export function tanggalIndonesia(tanggal: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return tanggal
-  const [tahun, bulan, hari] = tanggal.split('-').map(Number)
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(
-    new Date(tahun, bulan - 1, hari),
-  )
 }

@@ -940,7 +940,388 @@ begin
   delete from public.resep where produk_id = '00000000-0000-4000-8000-000000000051';
 end $$;
 
+-- === 33. bahan tersimpan, kode kembar dan nilai jelek ditolak ===
+
+do $$
+declare n_bahan int := -1; harga_cek numeric := -1; qty_cek numeric := -1;
+        ok_kode boolean := false; ok_kosong boolean := false; ok_negatif boolean := false; msg text := '';
+begin
+  insert into public.bahan (kategori, nama, kode, harga, kuantitas)
+  values ('Kaleng', 'Badan Kaleng Kosong', 'BHN-UJI-01', 3000, 96),
+         ('Kemasan', 'Bubble Pack 50 cm', 'BHN-UJI-02', 1500, 120);
+
+  select count(*) into n_bahan from public.bahan where kode like 'BHN-UJI-%';
+  select harga, kuantitas into harga_cek, qty_cek from public.bahan where kode = 'BHN-UJI-01';
+
+  begin
+    insert into public.bahan (kategori, nama, kode, harga, kuantitas)
+    values ('Kaleng', 'Kode kembar', 'BHN-UJI-01', 100, 1);
+    msg := msg || 'kode kembar diterima; ';
+  exception when unique_violation then ok_kode := true;
+  end;
+
+  begin
+    insert into public.bahan (kategori, nama, kode, harga, kuantitas)
+    values ('', 'Tanpa kategori', 'BHN-UJI-03', 100, 1);
+    msg := msg || 'kategori kosong diterima; ';
+  exception when check_violation then ok_kosong := true;
+  end;
+
+  begin
+    insert into public.bahan (kategori, nama, kode, harga, kuantitas)
+    values ('Kaleng', 'Harga minus', 'BHN-UJI-04', -100, 1);
+    msg := msg || 'harga minus diterima; ';
+  exception when check_violation then ok_negatif := true;
+  end;
+
+  insert into uji (nama, lulus, catatan)
+  values ('33. bahan tersimpan, kode kembar dan nilai negatif ditolak',
+          n_bahan = 2 and harga_cek = 3000 and qty_cek = 96 and ok_kode and ok_kosong and ok_negatif,
+          'bahan=' || n_bahan || ', harga=' || harga_cek || ', kuantitas=' || qty_cek || ' ' || msg);
+end $$;
+
+-- === 34. semua akun yang login boleh mengisi daftar, anonim tidak ===
+
+do $$
+declare staff_lihat int := -1; staff_tulis int := -1; anon_lihat int := -1; msg text := '';
+begin
+  begin
+    set local role anon;
+    select count(*) into anon_lihat from public.bahan;
+  exception when others then
+    anon_lihat := 0; msg := 'anon ditolak: ' || sqlerrm;
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+    select count(*) into staff_lihat from public.bahan where kode like 'BHN-UJI-%';
+    insert into public.bahan (kategori, nama, kode, harga, kuantitas)
+    values ('Kaleng', 'Tutup Celengan Plastik', 'BHN-UJI-05', 1200, 84);
+    get diagnostics staff_tulis = row_count;
+  exception when others then
+    msg := msg || ' staff: ' || sqlerrm;
+  end;
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('34. staff bisa membaca dan menambah bahan, anonim tidak',
+          staff_lihat = 2 and staff_tulis = 1 and anon_lihat = 0,
+          'staff lihat=' || staff_lihat || ', staff tambah=' || staff_tulis || ', anonim=' || anon_lihat || ' ' || msg);
+end $$;
+
+-- === 35. kuantitas boleh desimal dan kategori dipakai bersama beberapa bahan ===
+
+do $$
+declare qty numeric := -1; n_kaleng int := -1; msg text := '';
+begin
+  update public.bahan set kuantitas = 12.5 where kode = 'BHN-UJI-02';
+  select kuantitas into qty from public.bahan where kode = 'BHN-UJI-02';
+  select count(*) into n_kaleng from public.bahan where kategori = 'Kaleng';
+
+  insert into uji (nama, lulus, catatan)
+  values ('35. kuantitas desimal tersimpan, kategori bisa dipakai ulang',
+          qty = 12.5 and n_kaleng = 2,
+          'kuantitas=' || qty || ', bahan kategori Kaleng=' || n_kaleng || ' ' || msg);
+end $$;
+
+-- === 36. kategori bahan tersimpan, nama kembar dan kosong ditolak ===
+
+do $$
+declare n_kategori int := -1; ok_kembar boolean := false; ok_kosong boolean := false; msg text := '';
+begin
+  insert into public.kategori_bahan (nama) values ('Kaleng'), ('Kemasan'), ('Cetak');
+  select count(*) into n_kategori from public.kategori_bahan where nama in ('Kaleng', 'Kemasan', 'Cetak');
+
+  begin
+    insert into public.kategori_bahan (nama) values ('kaleng');
+    msg := msg || 'nama kembar beda huruf besar diterima; ';
+  exception when unique_violation then ok_kembar := true;
+  end;
+
+  begin
+    insert into public.kategori_bahan (nama) values ('');
+    msg := msg || 'nama kosong diterima; ';
+  exception when check_violation then ok_kosong := true;
+  end;
+
+  insert into uji (nama, lulus, catatan)
+  values ('36. kategori tersimpan, nama kembar dan kosong ditolak',
+          n_kategori = 3 and ok_kembar and ok_kosong, 'kategori=' || n_kategori || ' ' || msg);
+end $$;
+
+-- === 37. semua akun login boleh menambah kategori, anonim tidak ===
+
+do $$
+declare staff_tambah int := -1; staff_pakai int := -1; anon_lihat int := -1; msg text := '';
+begin
+  begin
+    set local role anon;
+    select count(*) into anon_lihat from public.kategori_bahan;
+  exception when others then
+    anon_lihat := 0; msg := 'anon ditolak: ' || sqlerrm;
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+    insert into public.kategori_bahan (nama) values ('Bahan Baku')
+      on conflict do nothing;
+    get diagnostics staff_tambah = row_count;
+    insert into public.bahan (kategori, nama, kode, harga, kuantitas)
+    values ('Bahan Baku', 'Kayu Poplar 1 cm', 'BHN-UJI-09', 25000, 10);
+    select count(*) into staff_pakai from public.bahan where kategori = 'Bahan Baku';
+  exception when others then
+    msg := msg || ' staff: ' || sqlerrm;
+  end;
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('37. staff bisa menambah dan memakai kategori, anonim tidak',
+          staff_tambah = 1 and staff_pakai = 1 and anon_lihat = 0,
+          'staff tambah=' || staff_tambah || ', bahan kategori baru=' || staff_pakai || ', anonim=' || anon_lihat || ' ' || msg);
+end $$;
+
+-- === 38. template tersimpan, nama kembar/kosong dan pemakaian nol ditolak ===
+
+do $$
+declare n_template int := -1; ok_nama boolean := false; ok_kosong boolean := false;
+        ok_nol boolean := false; ok_takaran boolean := false; msg text := '';
+begin
+  insert into public.bahan (id, kategori, nama, kode, harga, kuantitas, satuan, cara_hitung, produk_per_kemasan)
+  values ('00000000-0000-4000-8000-000000000061', 'Kayu', 'Triplek 4 mm', 'BHN-UJI-10', 25000, 200, 'lembar', 'piece', 0),
+         ('00000000-0000-4000-8000-000000000062', 'Cetak', 'Stiker Ka''bah', 'BHN-UJI-11', 700, 500, 'lembar', 'piece', 0),
+         ('00000000-0000-4000-8000-000000000063', 'Keras', 'Baud M4 x 10', 'BHN-UJI-12', 500, 1000, 'buah', 'piece', 0),
+         ('00000000-0000-4000-8000-000000000064', 'Lem', 'Lem K2 Kaleng Besar', 'BHN-UJI-13', 12000, 5, 'kaleng', 'kemasan', 200);
+
+  insert into public.template (id, nama)
+  values ('00000000-0000-4000-8000-000000000071', 'Celengan Ka''bah');
+
+  insert into public.template_bahan (template_id, bahan_id, jumlah, urutan)
+  values ('00000000-0000-4000-8000-000000000071', '00000000-0000-4000-8000-000000000061', 1, 1),
+         ('00000000-0000-4000-8000-000000000071', '00000000-0000-4000-8000-000000000062', 2, 2),
+         ('00000000-0000-4000-8000-000000000071', '00000000-0000-4000-8000-000000000063', 4, 3),
+         -- bahan berkemasan tidak punya angka per produk: takarannya sudah ada di bahan
+         ('00000000-0000-4000-8000-000000000071', '00000000-0000-4000-8000-000000000064', null, 4);
+
+  select count(*) into n_template from public.template_bahan
+   where template_id = '00000000-0000-4000-8000-000000000071';
+
+  begin
+    insert into public.template (nama) values ('celengan ka''bah');
+    msg := msg || 'nama kembar beda huruf diterima; ';
+  exception when unique_violation then ok_nama := true;
+  end;
+
+  begin
+    insert into public.template (nama) values ('');
+    msg := msg || 'nama kosong diterima; ';
+  exception when check_violation then ok_kosong := true;
+  end;
+
+  begin
+    insert into public.template_bahan (template_id, bahan_id, jumlah)
+    values ('00000000-0000-4000-8000-000000000071', '00000000-0000-4000-8000-000000000061', 0);
+    msg := msg || 'pemakaian nol diterima; ';
+  exception when check_violation then ok_nol := true;
+  end;
+
+  begin
+    insert into public.bahan (kategori, nama, kode, harga, kuantitas, satuan, cara_hitung, produk_per_kemasan)
+    values ('Lem', 'Lem tanpa takaran', 'BHN-UJI-14', 9000, 3, 'kaleng', 'kemasan', 0);
+    msg := msg || 'bahan kemasan tanpa takaran diterima; ';
+  exception when check_violation then ok_takaran := true;
+  end;
+
+  insert into uji (nama, lulus, catatan)
+  values ('38. template tersimpan, nama kembar/kosong dan pemakaian nol ditolak',
+          n_template = 4 and ok_nama and ok_kosong and ok_nol and ok_takaran,
+          'bahan template=' || n_template || ' ' || msg);
+end $$;
+
+-- === 39. catat_produksi memotong stok dan menghitung HPP per buah & total ===
+
+do $$
+declare v public.produksi; tri numeric := -1; stiker numeric := -1; baud numeric := -1;
+        lem numeric := -1; n_rinci int := -1; jml_rinci numeric := -1; msg text := '';
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  v := public.catat_produksi('00000000-0000-4000-8000-000000000071', 50, date '2026-11-04', 'shift pagi');
+
+  select kuantitas into tri from public.bahan where kode = 'BHN-UJI-10';
+  select kuantitas into stiker from public.bahan where kode = 'BHN-UJI-11';
+  select kuantitas into baud from public.bahan where kode = 'BHN-UJI-12';
+  select kuantitas into lem from public.bahan where kode = 'BHN-UJI-13';
+  select count(*), coalesce(sum(biaya), 0) into n_rinci, jml_rinci from public.produksi_bahan
+   where produksi_id = v.id;
+
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('39. catat produksi memotong stok dan menghitung HPP',
+          v.hpp_total = 1423000 and v.hpp_buah = 28460 and v.jumlah = 50 and v.template_nama = 'Celengan Ka''bah'
+          and tri = 150 and stiker = 400 and baud = 800 and lem = 4.75
+          and n_rinci = 4 and jml_rinci = 1423000,
+          'total=' || v.hpp_total || ', per buah=' || v.hpp_buah || ', stok triplek/stiker/baud/lem='
+          || tri || '/' || stiker || '/' || baud || '/' || lem
+          || ', rincian=' || n_rinci || ' ' || msg);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan) values ('39. catat produksi memotong stok dan menghitung HPP', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 40. bahan kurang: semua yang kurang disebut beserta sisanya, stok tidak berubah ===
+
+do $$
+declare ok_tolak boolean := false; pesan text := ''; tri numeric := -1; stiker numeric := -1;
+        n_produksi int := 0;
+begin
+  update public.bahan set kuantitas = 12.5 where kode = 'BHN-UJI-10';
+  update public.bahan set kuantitas = 50 where kode = 'BHN-UJI-11';
+
+  select count(*) into n_produksi from public.produksi;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.catat_produksi('00000000-0000-4000-8000-000000000071', 50);
+    reset role;
+    pesan := 'kekurangan bahan diterima begitu saja; ';
+  exception when raise_exception then
+    reset role;
+    ok_tolak := true;
+    pesan := sqlerrm;
+  end;
+
+  select kuantitas into tri from public.bahan where kode = 'BHN-UJI-10';
+  select kuantitas into stiker from public.bahan where kode = 'BHN-UJI-11';
+
+  insert into uji (nama, lulus, catatan)
+  values ('40. kekurangan bahan ditolak lengkap dengan sisa di gudang',
+          ok_tolak and pesan like '%Triplek 4 mm: perlu 50 lembar, sisa 12,5 lembar, kurang 37,5 lembar%'
+          and pesan like '%Stiker Ka''bah: perlu 100 lembar, sisa 50 lembar, kurang 50 lembar%'
+          and pesan like '%Bahan belum cukup%'
+          and tri = 12.5 and stiker = 50
+          and n_produksi = (select count(*) from public.produksi),
+          'pesan=' || pesan || ', stok=' || tri || '/' || stiker);
+end $$;
+
+-- === 41. bahan berkemasan: stok pecahan ikut terpotong dan bisa menolak ===
+
+do $$
+declare ok_tolak boolean := false; pesan text := ''; v public.produksi;
+        tri numeric := -1; lem numeric := -1; pakai_lem numeric := -1; biaya_lem numeric := -1;
+        n_produksi int := 0; msg text := '';
+begin
+  update public.bahan set kuantitas = 0  where kode = 'BHN-UJI-13';
+  update public.bahan set kuantitas = 10 where kode = 'BHN-UJI-10';
+  update public.bahan set kuantitas = 20 where kode = 'BHN-UJI-11';
+  update public.bahan set kuantitas = 40 where kode = 'BHN-UJI-12';
+
+  select count(*) into n_produksi from public.produksi;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    v := public.catat_produksi('00000000-0000-4000-8000-000000000071', 10);
+    reset role;
+    msg := 'lem habis tapi produksi diterima; ';
+  exception when raise_exception then
+    reset role;
+    ok_tolak := true;
+    pesan := sqlerrm;
+  end;
+
+  select kuantitas into tri from public.bahan where kode = 'BHN-UJI-10';
+
+  update public.bahan set kuantitas = 1 where kode = 'BHN-UJI-13';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  v := public.catat_produksi('00000000-0000-4000-8000-000000000071', 10);
+  select kuantitas into lem from public.bahan where kode = 'BHN-UJI-13';
+  select pb.terpakai, pb.biaya into pakai_lem, biaya_lem from public.produksi_bahan pb
+   where pb.produksi_id = v.id and pb.bahan_id = '00000000-0000-4000-8000-000000000064';
+
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('41. bahan berkemasan memotong stok pecahan dan ikut menolak kalau habis',
+          ok_tolak and pesan like '%Lem K2 Kaleng Besar: perlu 0,05 kaleng, sisa 0 kaleng, kurang 0,05 kaleng%'
+          and tri = 10 and n_produksi = (select count(*) from public.produksi) - 1
+          and lem = 0.95 and pakai_lem = 0.05 and biaya_lem = 600
+          and v.hpp_total = 284600 and v.hpp_buah = 28460,
+          'tolak=' || ok_tolak || ', terpakai=' || pakai_lem || ', stok lem=' || lem
+          || ', total=' || v.hpp_total || ', per buah=' || v.hpp_buah
+          || ' ' || msg || 'pesan=' || pesan);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan) values ('41. bahan berkemasan memotong stok pecahan dan ikut menolak kalau habis', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 42. catatan produksi tidak bisa ditulis langsung & nama/harga lama tetap terkunci ===
+
+do $$
+declare ok_langsung boolean := false; ok_anon boolean := false; ok_bahan boolean := false;
+        nama_lama text := ''; harga_lama numeric := -1; msg text := '';
+begin
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    insert into public.produksi (template_id, template_nama, jumlah)
+    values ('00000000-0000-4000-8000-000000000071', 'Palsu', 999);
+    msg := msg || 'produksi bisa ditulis langsung; ';
+  exception when insufficient_privilege then
+    ok_langsung := true;
+  when others then
+    msg := msg || 'galat lain: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    set local role anon;
+    perform public.catat_produksi('00000000-0000-4000-8000-000000000071', 1);
+    msg := msg || 'anon bisa mencatat produksi; ';
+  exception when insufficient_privilege then
+    ok_anon := true;
+  when others then
+    msg := msg || 'anon galat: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    delete from public.bahan where kode = 'BHN-UJI-10';
+    msg := msg || 'bahan terpakai bisa dihapus; ';
+  exception when others then
+    -- RESTRICT punya sqlstate sendiri yang beda antar versi Postgres, jadi pesannya yang dipakai.
+    ok_bahan := sqlerrm like '%RESTRICT%' or sqlerrm like '%foreign key%';
+    msg := msg || case when ok_bahan then '' else 'hapus bahan: ' || sqlerrm || '; ' end;
+  end;
+
+  update public.bahan set nama = 'Triplek 4 mm (revisi harga)', harga = 99000 where kode = 'BHN-UJI-10';
+  select pb.bahan_nama, pb.harga into nama_lama, harga_lama from public.produksi_bahan pb
+    join public.produksi p on p.id = pb.produksi_id
+   where pb.bahan_id = '00000000-0000-4000-8000-000000000061'
+   order by p.dibuat_pada limit 1;
+
+  insert into uji (nama, lulus, catatan)
+  values ('42. produksi terkunci lewat fungsi, bahan terpakai terlindungi, laporan tidak berubah',
+          ok_langsung and ok_anon and ok_bahan and nama_lama = 'Triplek 4 mm' and harga_lama = 25000,
+          'langsung=' || ok_langsung || ', anon=' || ok_anon || ', bahan=' || ok_bahan
+          || ', nama lama=' || nama_lama || ', harga lama=' || harga_lama || ' ' || msg);
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
+
+delete from public.produksi;
+delete from public.template;
+delete from public.bahan where kode like 'BHN-UJI-%';
+delete from public.kategori_bahan where nama in ('Kaleng', 'Kemasan', 'Cetak', 'Bahan Baku');
 
 delete from public.barang_harga where barang_id in ('00000000-0000-4000-8000-000000000052', '00000000-0000-4000-8000-000000000053', '00000000-0000-4000-8000-000000000054', '00000000-0000-4000-8000-000000000055');
 delete from public.barang where id in ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000052', '00000000-0000-4000-8000-000000000053', '00000000-0000-4000-8000-000000000054', '00000000-0000-4000-8000-000000000055', '00000000-0000-4000-8000-000000000056');
@@ -967,6 +1348,10 @@ select 999,
        count(*) || ' uji, ' || count(*) filter (where lulus) || ' lulus, ' ||
        count(*) filter (where not lulus) || ' gagal; sisa data contoh: mutasi=' ||
        (select count(*) from public.mutasi) || ', barang=' || (select count(*) from public.barang) ||
-       ', gudang=' || (select count(*) from public.gudang)
+       ', gudang=' || (select count(*) from public.gudang) ||
+       ', bahan=' || (select count(*) from public.bahan) ||
+       ', kategori_bahan=' || (select count(*) from public.kategori_bahan) ||
+       ', template=' || (select count(*) from public.template) ||
+       ', produksi=' || (select count(*) from public.produksi)
   from pg_temp.uji
  order by 1;

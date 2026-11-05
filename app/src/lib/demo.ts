@@ -8,11 +8,10 @@ import { KUNCI_DEMO } from './mode'
 
 type Baris = Record<string, any>
 type Galat = { message: string; code?: string } | null
-type Hasil = { data: any; error: Galat; count?: number | null }
+type Hasil = { data: any; error: Galat }
 type Filter = (baris: Baris) => boolean
 type Urutan = { kolom: string; naik: boolean }
-type Operasi = 'pilih' | 'tambah' | 'ubah' | 'hapus' | 'upsert'
-type JenisMutasi = 'masuk' | 'keluar' | 'pindah'
+type Operasi = 'pilih' | 'tambah' | 'ubah' | 'hapus'
 
 function buatGalat(pesan: string, kode?: string) {
   const galat = new Error(pesan) as Error & { code?: string }
@@ -36,6 +35,16 @@ function bulat(n: number) {
   return Math.round(n * 1000) / 1000
 }
 
+// Pembulatan rupiah: dua desimal, sama seperti kolom numeric(16,2) di database.
+function uang(n: number) {
+  return Math.round(n * 100) / 100
+}
+
+// Angka di pesan memakai koma, seperti fun.angka_id() di database.
+function angkaId(n: number) {
+  return String(bulat(Math.round(n * 1e6) / 1e6)).replace('.', ',')
+}
+
 function banding(a: unknown, b: unknown, naik: boolean) {
   const kiri = a ?? ''
   const kanan = b ?? ''
@@ -48,17 +57,14 @@ function banding(a: unknown, b: unknown, naik: boolean) {
 type SimpananDemo = {
   versi: 1
   nomor: number
-  gudang: Baris[]
-  lokasi: Baris[]
-  kategori: Baris[]
-  barang: Baris[]
-  harga: Baris[]
-  satuan: Baris[]
   profil: Baris[]
-  mutasi: Baris[]
-  stok: [string, [string, number][]][]
-  // Belum ada di simpanan lama, jadi tetap boleh hilang saat dibaca kembali.
-  resep?: Baris[]
+  // Tabel produksi belum ada di simpanan lama, jadi boleh hilang saat dibaca kembali.
+  bahan?: Baris[]
+  kategori_bahan?: Baris[]
+  template?: Baris[]
+  template_bahan?: Baris[]
+  produksi?: Baris[]
+  produksi_bahan?: Baris[]
 }
 
 function bacaSimpananDemo(): SimpananDemo | null {
@@ -67,10 +73,7 @@ function bacaSimpananDemo(): SimpananDemo | null {
     if (!mentah) return null
     const data = JSON.parse(mentah) as SimpananDemo
     if (!data || data.versi !== 1 || !Number.isFinite(data.nomor)) return null
-    const daftar = ['gudang', 'lokasi', 'kategori', 'barang', 'harga', 'satuan', 'profil', 'mutasi', 'stok'] as const
-    for (const nama of daftar) {
-      if (!Array.isArray(data[nama])) return null
-    }
+    if (!Array.isArray(data.profil)) return null
     return data
   } catch {
     return null
@@ -81,330 +84,213 @@ export function buatKlienDemo() {
   let nomor = 1000
   const idBaru = (awalan: string) => `${awalan}-${++nomor}`
   const sekarang = Date.now()
-  const menitLalu = (menit: number) => new Date(sekarang - menit * 60_000).toISOString()
   const hariLalu = (hari: number) => {
     const tanggal = new Date(sekarang - hari * 86_400_000)
     tanggal.setHours(9, 0, 0, 0)
     return tanggal.toISOString()
   }
 
-  const gudang: Baris[] = [
-    {
-      id: 'gdg-utama',
-      kode: 'GDG-UTAMA',
-      nama: 'Gudang utama',
-      alamat: 'Jl. Melati No. 12, Jakarta',
-      aktif: true,
-      dibuat_pada: hariLalu(120),
-    },
-    {
-      id: 'gdg-cabang',
-      kode: 'GDG-CABANG',
-      nama: 'Gudang cabang',
-      alamat: 'Ruko Bekasi Mas Blok C',
-      aktif: true,
-      dibuat_pada: hariLalu(80),
-    },
+  // Daftar bahan produksi: kategori bebas, kode unik, harga per satuan.
+  const kategoriBahan: Baris[] = [
+    { id: 'kbn-1', nama: 'Bahan Baku', dibuat_pada: hariLalu(6) },
+    { id: 'kbn-2', nama: 'Cetak', dibuat_pada: hariLalu(6) },
+    { id: 'kbn-3', nama: 'Kaleng', dibuat_pada: hariLalu(6) },
+    { id: 'kbn-4', nama: 'Kemasan', dibuat_pada: hariLalu(5) },
+    { id: 'kbn-5', nama: 'Kayu', dibuat_pada: hariLalu(4) },
   ]
 
-  const lokasi: Baris[] = [
-    { id: 'rak-a01', gudang_id: 'gdg-utama', kode: 'A-01', label: 'Rak depan', aktif: true },
-    { id: 'rak-a02', gudang_id: 'gdg-utama', kode: 'A-02', label: 'Rak tengah', aktif: true },
-    { id: 'rak-b01', gudang_id: 'gdg-utama', kode: 'B-01', label: 'Rak belakang', aktif: true },
-    { id: 'rak-c01', gudang_id: 'gdg-cabang', kode: 'C-01', label: 'Rak cabang', aktif: true },
-  ]
-
-  const kategori: Baris[] = [
-    { id: 'kat-kemasan', nama: 'Kemasan & kado', aktif: true },
-    { id: 'kat-alat-tulis', nama: 'Alat tulis', aktif: true },
-    { id: 'kat-elektronik', nama: 'Elektronik', aktif: true },
-    { id: 'kat-rumah', nama: 'Perawatan rumah', aktif: true },
-  ]
-
-  const barang: Baris[] = [
+  // Cara pakai bahan ditentukan di sini, sama seperti kolom bahan di database:
+  //   'piece'   = kebutuhannya per produk ditulis di template
+  //   'kemasan' = satu kemasan dipakai sedikit-sedikit, di sini ditulis untuk berapa produk
+  const bahan: Baris[] = [
     {
-      id: 'brg-ak-1001',
-      kode_sku: 'AK-1001',
-      barcode: '8990001000011',
-      nama: 'Alas Kue 15 cm',
-      satuan: 'pcs',
-      satuan_beli: 'pack',
-      jenis: 'barang',
-      kategori_id: 'kat-kemasan',
-      stok_min: 20,
-      aktif: true,
-      dibuat_pada: hariLalu(100),
+      id: 'bhn-kl-01',
+      kategori: 'Kaleng',
+      nama: 'Body Celengan Kaleng 10x12 cm',
+      kode: 'BHN-KLK-01',
+      harga: 3000,
+      kuantitas: 96,
+      satuan: 'buah',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(6),
     },
     {
-      id: 'brg-ak-1002',
-      kode_sku: 'AK-1002',
-      barcode: '8990001000028',
-      nama: 'Alas Kue 20 cm',
-      satuan: 'pcs',
-      satuan_beli: 'pack',
-      jenis: 'barang',
-      kategori_id: 'kat-kemasan',
-      stok_min: 15,
-      aktif: true,
-      dibuat_pada: hariLalu(100),
+      id: 'bhn-kl-02',
+      kategori: 'Kaleng',
+      nama: 'Tutup Kaleng Bundar 10 cm',
+      kode: 'BHN-KLK-02',
+      harga: 1200,
+      kuantitas: 240,
+      satuan: 'buah',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(6),
     },
     {
-      id: 'brg-ak-1003',
-      kode_sku: 'AK-1003',
-      barcode: '8990001000035',
-      nama: 'Pita Kado 2 cm',
-      satuan: 'roll',
-      satuan_beli: 'pack',
-      jenis: 'barang',
-      kategori_id: 'kat-kemasan',
-      stok_min: 10,
-      aktif: true,
-      dibuat_pada: hariLalu(95),
-    },
-    {
-      id: 'brg-at-2001',
-      kode_sku: 'AT-2001',
-      barcode: '8990002000010',
-      nama: 'Kertas HVS A4 80 gsm',
-      satuan: 'rim',
-      satuan_beli: 'dus',
-      jenis: 'barang',
-      kategori_id: 'kat-alat-tulis',
-      stok_min: 10,
-      aktif: true,
-      dibuat_pada: hariLalu(90),
-    },
-    {
-      id: 'brg-at-2002',
-      kode_sku: 'AT-2002',
-      barcode: '8990002000027',
-      nama: 'Pulpen Gel Hitam',
-      satuan: 'pcs',
-      satuan_beli: 'box',
-      jenis: 'barang',
-      kategori_id: 'kat-alat-tulis',
-      stok_min: 24,
-      aktif: true,
-      dibuat_pada: hariLalu(90),
-    },
-    {
-      id: 'brg-at-2003',
-      kode_sku: 'AT-2003',
-      barcode: '8990002000034',
-      nama: 'Spidol Papan Putih',
-      satuan: 'pcs',
-      satuan_beli: 'pack',
-      jenis: 'barang',
-      kategori_id: 'kat-alat-tulis',
-      stok_min: 12,
-      aktif: true,
-      dibuat_pada: hariLalu(85),
-    },
-    {
-      id: 'brg-el-3001',
-      kode_sku: 'EL-3001',
-      barcode: '8990003000019',
-      nama: 'Kabel USB-C 1 m',
-      satuan: 'pcs',
-      satuan_beli: 'pack',
-      jenis: 'barang',
-      kategori_id: 'kat-elektronik',
-      stok_min: 10,
-      aktif: true,
-      dibuat_pada: hariLalu(70),
-    },
-    {
-      id: 'brg-el-3002',
-      kode_sku: 'EL-3002',
-      barcode: '8990003000026',
-      nama: 'Adaptor 20 W',
-      satuan: 'pcs',
-      satuan_beli: 'pack',
-      jenis: 'barang',
-      kategori_id: 'kat-elektronik',
-      stok_min: 8,
-      aktif: true,
-      dibuat_pada: hariLalu(70),
-    },
-    {
-      id: 'brg-el-3003',
-      kode_sku: 'EL-3003',
-      barcode: '8990003000033',
-      nama: 'Baterai AA',
-      satuan: 'pcs',
-      satuan_beli: 'pack',
-      jenis: 'barang',
-      kategori_id: 'kat-elektronik',
-      stok_min: 30,
-      aktif: true,
-      dibuat_pada: hariLalu(65),
-    },
-    {
-      id: 'brg-el-3004',
-      kode_sku: 'EL-3004',
-      barcode: '8990003000040',
-      nama: 'Lampu LED 9 W',
-      satuan: 'pcs',
-      satuan_beli: 'pack',
-      jenis: 'barang',
-      kategori_id: 'kat-elektronik',
-      stok_min: 6,
-      aktif: false,
-      dibuat_pada: hariLalu(60),
-    },
-    {
-      id: 'brg-pr-4001',
-      kode_sku: 'PR-4001',
-      barcode: '8990004000018',
-      nama: 'Sabun Cuci Piring 800 ml',
-      satuan: 'botol',
-      satuan_beli: 'dus',
-      jenis: 'barang',
-      kategori_id: 'kat-rumah',
-      stok_min: 12,
-      aktif: true,
-      dibuat_pada: hariLalu(45),
-    },
-    {
-      id: 'brg-pr-4002',
-      kode_sku: 'PR-4002',
-      barcode: '8990004000025',
-      nama: 'Tisu Gulung',
-      satuan: 'roll',
-      satuan_beli: 'pack',
-      jenis: 'barang',
-      kategori_id: 'kat-rumah',
-      stok_min: 24,
-      aktif: true,
-      dibuat_pada: hariLalu(45),
-    },
-    {
-      id: 'brg-js-5001',
-      kode_sku: 'JS-5001',
-      barcode: '',
-      nama: 'Jasa Bungkus Kado',
-      satuan: 'jasa',
-      satuan_beli: 'jasa',
-      jenis: 'jasa',
-      kategori_id: 'kat-kemasan',
-      stok_min: 0,
-      aktif: true,
-      dibuat_pada: hariLalu(30),
-    },
-    {
-      id: 'brg-cg-6001',
-      kode_sku: 'CG-6001',
-      barcode: '8990006000017',
-      nama: 'Celengan Kaleng Polos',
-      satuan: 'pcs',
-      satuan_beli: 'pcs',
-      jenis: 'barang',
-      kategori_id: 'kat-rumah',
-      stok_min: 5,
-      aktif: true,
-      dibuat_pada: hariLalu(20),
-    },
-    {
-      id: 'brg-bh-7001',
-      kode_sku: 'BH-7001',
-      barcode: '',
-      nama: 'Badan Kaleng Kosong',
-      satuan: 'pcs',
-      satuan_beli: 'lusin',
-      jenis: 'barang',
-      kategori_id: 'kat-rumah',
-      stok_min: 24,
-      aktif: true,
-      dibuat_pada: hariLalu(20),
-    },
-    {
-      id: 'brg-bh-7002',
-      kode_sku: 'BH-7002',
-      barcode: '',
-      nama: 'Stiker Pembungkus Kaleng',
+      id: 'bhn-km-01',
+      kategori: 'Kemasan',
+      nama: 'Bubble Pack 50 cm',
+      kode: 'BHN-KMS-01',
+      harga: 1500,
+      kuantitas: 120,
       satuan: 'lembar',
-      satuan_beli: 'roll',
-      jenis: 'barang',
-      kategori_id: 'kat-kemasan',
-      stok_min: 50,
-      aktif: true,
-      dibuat_pada: hariLalu(20),
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(5),
     },
     {
-      id: 'brg-bh-7003',
-      kode_sku: 'BH-7003',
-      barcode: '',
-      nama: 'Tutup Celengan Plastik',
-      satuan: 'pcs',
-      satuan_beli: 'lusin',
-      jenis: 'barang',
-      kategori_id: 'kat-rumah',
-      stok_min: 24,
-      aktif: true,
-      dibuat_pada: hariLalu(20),
+      id: 'bhn-km-02',
+      kategori: 'Kemasan',
+      nama: 'Lakban Cokelat 2 inch',
+      kode: 'BHN-KMS-02',
+      harga: 9500,
+      kuantitas: 18,
+      satuan: 'roll',
+      cara_hitung: 'kemasan',
+      produk_per_kemasan: 50,
+      dibuat_pada: hariLalu(3),
     },
     {
-      id: 'brg-bh-7004',
-      kode_sku: 'BH-7004',
-      barcode: '',
-      nama: 'Pack Kiriman Bubble',
-      satuan: 'pcs',
-      satuan_beli: 'bal',
-      jenis: 'barang',
-      kategori_id: 'kat-kemasan',
-      stok_min: 20,
-      aktif: true,
-      dibuat_pada: hariLalu(20),
+      id: 'bhn-ct-01',
+      kategori: 'Cetak',
+      nama: 'Stiker Logo Bundar 4 cm',
+      kode: 'BHN-CTK-01',
+      harga: 400,
+      kuantitas: 1000,
+      satuan: 'lembar',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(2),
+    },
+    {
+      id: 'bhn-bb-01',
+      kategori: 'Bahan Baku',
+      nama: 'Resin Epoxy Set 1 kg',
+      kode: 'BHN-BBK-01',
+      harga: 85000,
+      kuantitas: 6,
+      satuan: 'set',
+      cara_hitung: 'kemasan',
+      produk_per_kemasan: 12,
+      dibuat_pada: hariLalu(1),
+    },
+    // Bahan simulasi celengan ka'bah: satu lembar triplek jadi ±5 badan, lem dipakai
+    // dikit-dikit sehingga satu kalengnya dihitung untuk ratusan produk.
+    {
+      id: 'bhn-tp-01',
+      kategori: 'Kayu',
+      nama: "Triplek Lwp 3 mm 120x240",
+      kode: 'BHN-KYU-01',
+      harga: 42000,
+      kuantitas: 25,
+      satuan: 'lembar',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(4),
+    },
+    {
+      id: 'bhn-sk-01',
+      kategori: 'Cetak',
+      nama: "Stiker Ka'bah Cutting 10 cm",
+      kode: 'BHN-CTK-02',
+      harga: 1800,
+      kuantitas: 600,
+      satuan: 'lembar',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(4),
+    },
+    {
+      id: 'bhn-lm-01',
+      kategori: 'Bahan Baku',
+      nama: 'Lem Fox Putih 1 kg',
+      kode: 'BHN-BBK-02',
+      harga: 18000,
+      kuantitas: 8,
+      satuan: 'kaleng',
+      cara_hitung: 'kemasan',
+      produk_per_kemasan: 150,
+      dibuat_pada: hariLalu(4),
+    },
+    {
+      id: 'bhn-lm-02',
+      kategori: 'Bahan Baku',
+      nama: 'Lem Fox Putih 5 kg',
+      kode: 'BHN-BBK-04',
+      harga: 72000,
+      kuantitas: 3,
+      satuan: 'kaleng',
+      cara_hitung: 'kemasan',
+      produk_per_kemasan: 750,
+      dibuat_pada: hariLalu(4),
+    },
+    {
+      id: 'bhn-bd-01',
+      kategori: 'Bahan Baku',
+      nama: 'Baud 3/8 x 2 cm + Mur',
+      kode: 'BHN-BBK-03',
+      harga: 350,
+      kuantitas: 1200,
+      satuan: 'set',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(4),
+    },
+    {
+      id: 'bhn-kd-01',
+      kategori: 'Cetak',
+      nama: 'Kertas Duplex Motif A3',
+      kode: 'BHN-CTK-03',
+      harga: 900,
+      kuantitas: 400,
+      satuan: 'lembar',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(3),
+    },
+    {
+      id: 'bhn-kr-01',
+      kategori: 'Kemasan',
+      nama: 'Kardus Box 20x20x20',
+      kode: 'BHN-KMS-03',
+      harga: 2500,
+      kuantitas: 150,
+      satuan: 'buah',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(3),
     },
   ]
 
-  const harga: Baris[] = [
-    ['brg-ak-1001', 1200, 2000, 10],
-    ['brg-ak-1002', 1500, 2500, 10],
-    ['brg-ak-1003', 3000, 5500, 12],
-    ['brg-at-2001', 48000, 58000, 5],
-    ['brg-at-2002', 2500, 4000, 12],
-    ['brg-at-2003', 6500, 9500, 12],
-    ['brg-el-3001', 18000, 32000, 6],
-    ['brg-el-3002', 85000, 135000, 6],
-    ['brg-el-3003', 3500, 5500, 24],
-    ['brg-el-3004', 14000, 24000, 6],
-    ['brg-pr-4001', 14500, 21000, 6],
-    ['brg-pr-4002', 4200, 6500, 10],
-    ['brg-js-5001', 0, 5000, 1],
-    ['brg-cg-6001', 6500, 15000, 1],
-    ['brg-bh-7001', 3000, 0, 12],
-    ['brg-bh-7002', 800, 0, 50],
-    ['brg-bh-7003', 1200, 0, 12],
-    ['brg-bh-7004', 1500, 0, 25],
-  ].map(([barang_id, harga_modal, harga_jual, minimum_beli]) => ({
-    id: `hrg-${String(barang_id).slice(4)}`,
-    barang_id,
-    harga_modal,
-    harga_jual,
-    minimum_beli,
-    akun_persediaan: '110401',
-    akun_beban_pokok_penjualan: '5101',
-    akun_retur_penjualan: '400003',
-    akun_retur_pembelian: '110401',
-  }))
-
-  // Contoh satu barang jadi dan bahan pembentuknya, sama seperti aturan tabel resep di database.
-  const resep: Baris[] = [
-    { produk_id: 'brg-cg-6001', bahan_id: 'brg-bh-7001', jumlah: 1, catatan: '', diubah_pada: hariLalu(4) },
-    { produk_id: 'brg-cg-6001', bahan_id: 'brg-bh-7002', jumlah: 1, catatan: 'dua sisi', diubah_pada: hariLalu(4) },
-    { produk_id: 'brg-cg-6001', bahan_id: 'brg-bh-7003', jumlah: 1, catatan: '', diubah_pada: hariLalu(4) },
-    { produk_id: 'brg-cg-6001', bahan_id: 'brg-bh-7004', jumlah: 1, catatan: '', diubah_pada: hariLalu(4) },
+  // Template contoh: kebutuhannya per produk hanya untuk bahan 'piece'. Bahan 'kemasan'
+  // (resin, lem Fox) tidak menulis angka di template karena takarannya sudah ada di bahan.
+  const template: Baris[] = [
+    { id: 'tpl-1', nama: 'Celengan Kaleng Motif', catatan: 'contoh template', dibuat_pada: hariLalu(1) },
+    { id: 'tpl-2', nama: "Celengan Ka'bah 20 cm", catatan: 'triplek + stiker + lem + baud', dibuat_pada: hariLalu(4) },
+    { id: 'tpl-3', nama: "Celengan Ka'bah Mini 12 cm", catatan: 'varian kecil', dibuat_pada: hariLalu(4) },
   ]
 
-  const satuan: Baris[] = [
-    { id: 'sat-1', barang_id: 'brg-ak-1001', satuan: 'pack', rasio: 10, urutan: 1 },
-    { id: 'sat-2', barang_id: 'brg-at-2001', satuan: 'dus', rasio: 5, urutan: 1 },
-    { id: 'sat-3', barang_id: 'brg-at-2002', satuan: 'pack', rasio: 12, urutan: 1 },
-    { id: 'sat-4', barang_id: 'brg-at-2002', satuan: 'box', rasio: 144, urutan: 2 },
-    { id: 'sat-5', barang_id: 'brg-el-3003', satuan: 'pack', rasio: 4, urutan: 1 },
-    { id: 'sat-6', barang_id: 'brg-pr-4002', satuan: 'pack', rasio: 10, urutan: 1 },
+  const templateBahan: Baris[] = [
+    { id: 'tbp-1', template_id: 'tpl-1', bahan_id: 'bhn-kl-01', jumlah: 1, urutan: 1 },
+    { id: 'tbp-2', template_id: 'tpl-1', bahan_id: 'bhn-kl-02', jumlah: 1, urutan: 2 },
+    { id: 'tbp-3', template_id: 'tpl-1', bahan_id: 'bhn-ct-01', jumlah: 2, urutan: 3 },
+    { id: 'tbp-4', template_id: 'tpl-1', bahan_id: 'bhn-bb-01', jumlah: null, urutan: 4 },
+    { id: 'tbp-11', template_id: 'tpl-2', bahan_id: 'bhn-tp-01', jumlah: 0.2, urutan: 1 },
+    { id: 'tbp-12', template_id: 'tpl-2', bahan_id: 'bhn-sk-01', jumlah: 2, urutan: 2 },
+    { id: 'tbp-13', template_id: 'tpl-2', bahan_id: 'bhn-lm-01', jumlah: null, urutan: 3 },
+    { id: 'tbp-14', template_id: 'tpl-2', bahan_id: 'bhn-bd-01', jumlah: 4, urutan: 4 },
+    { id: 'tbp-15', template_id: 'tpl-2', bahan_id: 'bhn-kd-01', jumlah: 1, urutan: 5 },
+    { id: 'tbp-16', template_id: 'tpl-2', bahan_id: 'bhn-kr-01', jumlah: 1, urutan: 6 },
+    { id: 'tbp-21', template_id: 'tpl-3', bahan_id: 'bhn-tp-01', jumlah: 0.1, urutan: 1 },
+    { id: 'tbp-22', template_id: 'tpl-3', bahan_id: 'bhn-sk-01', jumlah: 1, urutan: 2 },
+    { id: 'tbp-23', template_id: 'tpl-3', bahan_id: 'bhn-lm-01', jumlah: null, urutan: 3 },
+    { id: 'tbp-24', template_id: 'tpl-3', bahan_id: 'bhn-bd-01', jumlah: 4, urutan: 4 },
+    { id: 'tbp-25', template_id: 'tpl-3', bahan_id: 'bhn-kr-01', jumlah: 1, urutan: 5 },
   ]
+
+  const produksi: Baris[] = []
+  const produksiBahan: Baris[] = []
 
   const profil: Baris[] = [
     { id: 'demo-admin', nama: 'Sari Wulandari', peran: 'admin', aktif: true },
@@ -412,214 +298,22 @@ export function buatKlienDemo() {
     { id: 'demo-pending', nama: 'Nadia Putri', peran: 'staff', aktif: false },
   ]
 
-  const mutasi: Baris[] = [
-    {
-      id: 'mut-1',
-      gudang_id: 'gdg-utama',
-      barang_id: 'brg-ak-1001',
-      jenis: 'masuk',
-      jumlah: 20,
-      dari_lokasi_id: null,
-      ke_lokasi_id: 'rak-a01',
-      pembuat_id: 'demo-admin',
-      referensi: 'PO-2601',
-      satuan_pakai: 'pack',
-      rasio_pakai: 10,
-      dibuat_pada: menitLalu(18),
-    },
-    {
-      id: 'mut-2',
-      gudang_id: 'gdg-utama',
-      barang_id: 'brg-at-2002',
-      jenis: 'keluar',
-      jumlah: 6,
-      dari_lokasi_id: 'rak-a02',
-      ke_lokasi_id: null,
-      pembuat_id: 'demo-staff',
-      referensi: 'SO-1042',
-      satuan_pakai: 'pcs',
-      rasio_pakai: 1,
-      dibuat_pada: menitLalu(52),
-    },
-    {
-      id: 'mut-3',
-      gudang_id: 'gdg-utama',
-      barang_id: 'brg-el-3001',
-      jenis: 'pindah',
-      jumlah: 4,
-      dari_lokasi_id: 'rak-b01',
-      ke_lokasi_id: 'rak-c01',
-      pembuat_id: 'demo-admin',
-      referensi: 'Pindah rak',
-      satuan_pakai: 'pcs',
-      rasio_pakai: 1,
-      dibuat_pada: menitLalu(125),
-    },
-    {
-      id: 'mut-4',
-      gudang_id: 'gdg-utama',
-      barang_id: 'brg-pr-4002',
-      jenis: 'masuk',
-      jumlah: 10,
-      dari_lokasi_id: null,
-      ke_lokasi_id: 'rak-b01',
-      pembuat_id: 'demo-staff',
-      referensi: 'PO-2598',
-      satuan_pakai: 'pack',
-      rasio_pakai: 10,
-      dibuat_pada: menitLalu(180),
-    },
-    {
-      id: 'mut-5',
-      gudang_id: 'gdg-utama',
-      barang_id: 'brg-el-3002',
-      jenis: 'keluar',
-      jumlah: 2,
-      dari_lokasi_id: 'rak-b01',
-      ke_lokasi_id: null,
-      pembuat_id: 'demo-staff',
-      referensi: 'SO-1041',
-      satuan_pakai: 'pcs',
-      rasio_pakai: 1,
-      dibuat_pada: menitLalu(300),
-    },
-    {
-      id: 'mut-6',
-      gudang_id: 'gdg-utama',
-      barang_id: 'brg-ak-1002',
-      jenis: 'masuk',
-      jumlah: 12,
-      dari_lokasi_id: null,
-      ke_lokasi_id: 'rak-a01',
-      pembuat_id: 'demo-admin',
-      referensi: 'PO-2590',
-      satuan_pakai: 'pack',
-      rasio_pakai: 10,
-      dibuat_pada: hariLalu(1),
-    },
-    {
-      id: 'mut-7',
-      gudang_id: 'gdg-utama',
-      barang_id: 'brg-at-2003',
-      jenis: 'keluar',
-      jumlah: 8,
-      dari_lokasi_id: 'rak-a02',
-      ke_lokasi_id: null,
-      pembuat_id: 'demo-staff',
-      referensi: 'SO-1038',
-      satuan_pakai: 'pcs',
-      rasio_pakai: 1,
-      dibuat_pada: hariLalu(1),
-    },
-    {
-      id: 'mut-8',
-      gudang_id: 'gdg-utama',
-      barang_id: 'brg-ak-1001',
-      jenis: 'pindah',
-      jumlah: 5,
-      dari_lokasi_id: 'rak-a01',
-      ke_lokasi_id: 'rak-c01',
-      pembuat_id: 'demo-admin',
-      referensi: 'Pindah rak',
-      satuan_pakai: 'pcs',
-      rasio_pakai: 1,
-      dibuat_pada: hariLalu(2),
-    },
-    {
-      id: 'mut-9',
-      gudang_id: 'gdg-cabang',
-      barang_id: 'brg-ak-1001',
-      jenis: 'masuk',
-      jumlah: 10,
-      dari_lokasi_id: null,
-      ke_lokasi_id: 'rak-c01',
-      pembuat_id: 'demo-admin',
-      referensi: 'PO-CAB-01',
-      satuan_pakai: 'pack',
-      rasio_pakai: 10,
-      dibuat_pada: menitLalu(240),
-    },
-    {
-      id: 'mut-10',
-      gudang_id: 'gdg-cabang',
-      barang_id: 'brg-at-2001',
-      jenis: 'keluar',
-      jumlah: 3,
-      dari_lokasi_id: 'rak-c01',
-      ke_lokasi_id: null,
-      pembuat_id: 'demo-staff',
-      referensi: 'SO-CAB-08',
-      satuan_pakai: 'rim',
-      rasio_pakai: 1,
-      dibuat_pada: hariLalu(1),
-    },
-    {
-      id: 'mut-11',
-      gudang_id: 'gdg-cabang',
-      barang_id: 'brg-el-3001',
-      jenis: 'masuk',
-      jumlah: 8,
-      dari_lokasi_id: null,
-      ke_lokasi_id: 'rak-c01',
-      pembuat_id: 'demo-admin',
-      referensi: 'PO-CAB-02',
-      satuan_pakai: 'pcs',
-      rasio_pakai: 1,
-      dibuat_pada: hariLalu(2),
-    },
-  ]
-
-  const stok = new Map<string, Map<string, number>>()
-
-  function aturStok(barangId: string, lokasiId: string, jumlah: number) {
-    let peta = stok.get(barangId)
-    if (!peta) {
-      peta = new Map()
-      stok.set(barangId, peta)
-    }
-    peta.set(lokasiId, bulat(jumlah))
-  }
-
-  aturStok('brg-ak-1001', 'rak-a01', 48)
-  aturStok('brg-ak-1001', 'rak-c01', 10)
-  aturStok('brg-ak-1002', 'rak-a01', 12)
-  aturStok('brg-ak-1003', 'rak-a01', 25)
-  aturStok('brg-at-2001', 'rak-a02', 18)
-  aturStok('brg-at-2001', 'rak-c01', 4)
-  aturStok('brg-at-2002', 'rak-a02', 60)
-  aturStok('brg-at-2003', 'rak-a02', 8)
-  aturStok('brg-el-3001', 'rak-b01', 22)
-  aturStok('brg-el-3001', 'rak-c01', 8)
-  aturStok('brg-el-3002', 'rak-b01', 5)
-  aturStok('brg-el-3003', 'rak-b01', 80)
-  aturStok('brg-pr-4001', 'rak-a01', 30)
-  aturStok('brg-pr-4002', 'rak-b01', 36)
-  aturStok('brg-cg-6001', 'rak-b01', 14)
-  aturStok('brg-bh-7001', 'rak-a02', 96)
-  aturStok('brg-bh-7002', 'rak-a02', 400)
-  aturStok('brg-bh-7003', 'rak-a02', 84)
-  aturStok('brg-bh-7004', 'rak-a02', 120)
-
   const simpanan = bacaSimpananDemo()
   if (simpanan) {
     nomor = Math.max(1000, simpanan.nomor)
-    gudang.splice(0, gudang.length, ...simpanan.gudang)
-    lokasi.splice(0, lokasi.length, ...simpanan.lokasi)
-    kategori.splice(0, kategori.length, ...simpanan.kategori)
-    barang.splice(0, barang.length, ...simpanan.barang)
-    harga.splice(0, harga.length, ...simpanan.harga)
-    satuan.splice(0, satuan.length, ...simpanan.satuan)
     profil.splice(0, profil.length, ...simpanan.profil)
-    mutasi.splice(0, mutasi.length, ...simpanan.mutasi)
-    resep.splice(0, resep.length, ...(simpanan.resep ?? []))
-    stok.clear()
-    for (const [barangId, isi] of simpanan.stok) {
-      if (typeof barangId !== 'string' || !Array.isArray(isi)) continue
-      const peta = new Map<string, number>()
-      for (const [lokasiId, jumlah] of isi) {
-        if (typeof lokasiId === 'string' && Number.isFinite(jumlah)) peta.set(lokasiId, jumlah)
-      }
-      if (peta.size) stok.set(barangId, peta)
+    // Simpanan lama belum kenal bahan; kalau kuncinya tidak ada, biarkan contoh awal terpakai.
+    if (Array.isArray(simpanan.bahan)) bahan.splice(0, bahan.length, ...simpanan.bahan)
+    if (Array.isArray(simpanan.kategori_bahan)) {
+      kategoriBahan.splice(0, kategoriBahan.length, ...simpanan.kategori_bahan)
+    }
+    if (Array.isArray(simpanan.template)) template.splice(0, template.length, ...simpanan.template)
+    if (Array.isArray(simpanan.template_bahan)) {
+      templateBahan.splice(0, templateBahan.length, ...simpanan.template_bahan)
+    }
+    if (Array.isArray(simpanan.produksi)) produksi.splice(0, produksi.length, ...simpanan.produksi)
+    if (Array.isArray(simpanan.produksi_bahan)) {
+      produksiBahan.splice(0, produksiBahan.length, ...simpanan.produksi_bahan)
     }
   }
 
@@ -628,370 +322,252 @@ export function buatKlienDemo() {
       const data: SimpananDemo = {
         versi: 1,
         nomor,
-        gudang,
-        lokasi,
-        kategori,
-        barang,
-        harga,
-        satuan,
         profil,
-        mutasi,
-        resep,
-        stok: [...stok].map(([barangId, peta]) => [barangId, [...peta]]),
+        bahan,
+        kategori_bahan: kategoriBahan,
+        template,
+        template_bahan: templateBahan,
+        produksi,
+        produksi_bahan: produksiBahan,
       }
       localStorage.setItem(KUNCI_DEMO, JSON.stringify(data))
     } catch {}
   }
 
-  function stokDi(barangId: string, lokasiId: string) {
-    return stok.get(barangId)?.get(lokasiId) ?? 0
-  }
-
-  function totalStok(barangId: string) {
-    let total = 0
-    for (const jumlah of stok.get(barangId)?.values() ?? []) total += jumlah
-    return bulat(total)
-  }
-
-  function ubahStok(barangId: string, lokasiId: string, selisih: number) {
-    const baru = bulat(stokDi(barangId, lokasiId) + selisih)
-    if (baru < -0.0005) {
-      const namaRak = lokasi.find((l) => l.id === lokasiId)?.kode ?? 'rak asal'
-      throw buatGalat(`Stok di ${namaRak} tidak cukup. Tersedia ${stokDi(barangId, lokasiId)}.`)
-    }
-    let peta = stok.get(barangId)
-    if (!peta) {
-      peta = new Map()
-      stok.set(barangId, peta)
-    }
-    if (baru <= 0.0005) peta.delete(lokasiId)
-    else peta.set(lokasiId, baru)
-    if (peta.size === 0) stok.delete(barangId)
-  }
-
   function tabelData(nama: string) {
-    if (nama === 'gudang') return gudang
-    if (nama === 'lokasi') return lokasi
-    if (nama === 'kategori') return kategori
-    if (nama === 'barang') return barang
-    if (nama === 'barang_harga') return harga
-    if (nama === 'barang_satuan') return satuan
-    if (nama === 'resep') return resep
-    if (nama === 'mutasi') return mutasi
+    if (nama === 'bahan') return bahan
+    if (nama === 'kategori_bahan') return kategoriBahan
+    if (nama === 'template') return template
+    if (nama === 'template_bahan') return templateBahan
+    if (nama === 'produksi') return produksi
+    if (nama === 'produksi_bahan') return produksiBahan
     if (nama === 'profil') return profil
     return null
   }
 
-  function stokBarang() {
-    return barang.map((b) => {
-      const jumlah = b.jenis === 'jasa' ? 0 : totalStok(String(b.id))
-      const minimum = Number(b.stok_min ?? 0)
-      return {
-        barang_id: b.id,
-        kode_sku: b.kode_sku,
-        nama: b.nama,
-        satuan: b.satuan,
-        jenis: b.jenis,
-        jumlah,
-        stok_min: minimum,
-        aktif: b.aktif,
-        di_bawah_min: Boolean(b.aktif) && b.jenis === 'barang' && jumlah < minimum,
-      }
-    })
-  }
-
-  function stokLokasi() {
-    const hasil: Baris[] = []
-    for (const [barangId, peta] of stok) {
-      for (const [lokasiId, jumlah] of peta) {
-        if (jumlah > 0) hasil.push({ barang_id: barangId, lokasi_id: lokasiId, jumlah })
-      }
-    }
-    return hasil
-  }
-
-  function resepBahan() {
-    return resep.map((r) => {
-      const bahan = barang.find((b) => String(b.id) === String(r.bahan_id))
-      const hargaBahan = Number(harga.find((h) => String(h.barang_id) === String(r.bahan_id))?.harga_modal ?? 0)
-      const jumlah = Number(r.jumlah)
-      return {
-        produk_id: r.produk_id,
-        bahan_id: r.bahan_id,
-        kode_sku: bahan?.kode_sku ?? '',
-        nama: bahan?.nama ?? '',
-        satuan: bahan?.satuan ?? 'pcs',
-        jumlah,
-        catatan: r.catatan ?? '',
-        harga_modal: hargaBahan,
-        biaya: Math.round(jumlah * hargaBahan * 100) / 100,
-      }
-    })
-  }
-
-  function biayaProduk() {
-    const peta = new Map<string, { jumlah_bahan: number; biaya_satuan: number }>()
-    for (const r of resepBahan()) {
-      const kunci = String(r.produk_id)
-      const lama = peta.get(kunci)
-      peta.set(kunci, {
-        jumlah_bahan: (lama?.jumlah_bahan ?? 0) + 1,
-        biaya_satuan: Math.round(((lama?.biaya_satuan ?? 0) + Number(r.biaya)) * 100) / 100,
-      })
-    }
-    return barang
-      .filter((b) => peta.has(String(b.id)))
-      .map((b) => {
-        const ringkas = peta.get(String(b.id))!
-        return {
-          barang_id: b.id,
-          kode_sku: b.kode_sku,
-          nama: b.nama,
-          satuan: b.satuan,
-          jumlah_bahan: ringkas.jumlah_bahan,
-          biaya_satuan: ringkas.biaya_satuan,
-        }
-      })
-  }
-
   function barisDasar(nama: string): Baris[] {
-    if (nama === 'v_stok_barang') return stokBarang()
-    if (nama === 'v_stok_lokasi') return stokLokasi()
-    if (nama === 'v_resep_bahan') return resepBahan()
-    if (nama === 'v_biaya_produk') return biayaProduk()
     return tabelData(nama) ?? []
   }
 
-  function tambahBarang(muatan: Baris) {
-    const kode = String(muatan.kode_sku ?? '').trim()
+  function bahanDibersihkan(calon: Baris, sendiri?: Baris) {
+    const kategori = String(calon.kategori ?? '').trim()
+    const nama = String(calon.nama ?? '').trim()
+    const kode = String(calon.kode ?? '').trim()
+    const satuan = String(calon.satuan ?? '').trim()
+    const harga = Number(calon.harga ?? 0)
+    const kuantitas = Number(calon.kuantitas ?? 0)
+    const cara = String(calon.cara_hitung ?? 'piece')
+    const perKemasan = Number(calon.produk_per_kemasan ?? 0)
+    if (!kategori) throw buatGalat('Kategori wajib diisi.', '23514')
+    if (!nama) throw buatGalat('Nama barang wajib diisi.', '23514')
     if (!kode) throw buatGalat('Kode barang wajib diisi.')
-    if (barang.some((b) => b.kode_sku === kode)) {
-      throw buatGalat('Kode barang itu sudah dipakai barang lain.', '23505')
+    if (bahan.some((b) => b !== sendiri && String(b.kode) === kode)) {
+      throw buatGalat('Kode barang itu sudah dipakai bahan lain.', '23505')
     }
-    const row: Baris = {
-      id: idBaru('brg'),
-      barcode: kode,
-      nama: '',
-      satuan: 'pcs',
-      satuan_beli: 'pcs',
-      jenis: 'barang',
-      kategori_id: null,
-      stok_min: 0,
-      aktif: true,
-      dibuat_pada: new Date().toISOString(),
-      ...muatan,
-      kode_sku: kode,
+    if (!Number.isFinite(harga) || harga < 0) throw buatGalat('Harga tidak boleh negatif.', '23514')
+    if (!Number.isFinite(kuantitas) || kuantitas < 0) throw buatGalat('Kuantitas tidak boleh negatif.', '23514')
+    if (cara !== 'piece' && cara !== 'kemasan') throw buatGalat('Cara pakai bahan tidak dikenal.', '23514')
+    if (!Number.isFinite(perKemasan) || perKemasan < 0) throw buatGalat('Takaran kemasan tidak boleh negatif.', '23514')
+    if (cara === 'kemasan' && perKemasan <= 0) {
+      throw buatGalat('Tulis dulu 1 kemasan bahan ini untuk berapa produk.', '23514')
     }
-    barang.push(row)
-    return row
-  }
-
-  function tambahGudang(muatan: Baris) {
-    const kode = String(muatan.kode ?? '').trim().toUpperCase()
-    if (!kode) throw buatGalat('Kode gudang wajib diisi.')
-    if (gudang.some((g) => String(g.kode).toUpperCase() === kode)) {
-      throw buatGalat('Kode gudang itu sudah dipakai.', '23505')
-    }
-    const row: Baris = {
-      id: idBaru('gdg'),
-      nama: '',
-      alamat: '',
-      aktif: true,
-      dibuat_pada: new Date().toISOString(),
-      ...muatan,
+    return {
+      kategori,
+      nama,
       kode,
+      harga,
+      kuantitas,
+      satuan,
+      cara_hitung: cara,
+      produk_per_kemasan: bulat(perKemasan),
     }
-    gudang.push(row)
-    return row
   }
 
-  function tambahLokasi(muatan: Baris) {
-    const gudangId = String(muatan.gudang_id ?? '')
-    if (!gudang.some((g) => g.id === gudangId)) throw buatGalat('Gudang tidak ditemukan.')
-    const kode = String(muatan.kode ?? '').trim().toUpperCase()
-    if (!kode) throw buatGalat('Kode rak wajib diisi.')
-    if (lokasi.some((l) => l.gudang_id === gudangId && String(l.kode).toUpperCase() === kode)) {
-      throw buatGalat('Kode rak itu sudah dipakai di gudang ini.', '23505')
-    }
+  function tambahBahan(muatan: Baris) {
     const row: Baris = {
-      id: idBaru('rak'),
-      gudang_id: gudangId,
-      label: '',
-      aktif: true,
-      ...muatan,
-      kode,
-    }
-    lokasi.push(row)
-    return row
-  }
-
-  function tambahMutasi(muatan: Baris) {
-    const item = barang.find((b) => b.id === muatan.barang_id)
-    if (!item) throw buatGalat('Barang tidak ditemukan di data demo.')
-    if (item.jenis === 'jasa') throw buatGalat('Jasa tidak punya stok.')
-    const jenis = String(muatan.jenis) as JenisMutasi
-    if (jenis !== 'masuk' && jenis !== 'keluar' && jenis !== 'pindah') {
-      throw buatGalat('Jenis pergerakan tidak dikenal.')
-    }
-    const jumlah = bulat(Number(muatan.jumlah))
-    if (!Number.isFinite(jumlah) || jumlah <= 0) throw buatGalat('Jumlah harus lebih dari nol.')
-
-    const dari = muatan.dari_lokasi_id ? String(muatan.dari_lokasi_id) : null
-    const ke = muatan.ke_lokasi_id ? String(muatan.ke_lokasi_id) : null
-    const gudangId = String(muatan.gudang_id ?? '')
-    if (!gudang.some((g) => g.id === gudangId)) throw buatGalat('Gudang tidak ditemukan.')
-    if (jenis !== 'masuk' && !dari) throw buatGalat('Rak asal wajib dipilih.')
-    if (jenis !== 'keluar' && !ke) throw buatGalat('Rak tujuan wajib dipilih.')
-    if (jenis === 'pindah' && dari === ke) throw buatGalat('Rak asal dan tujuan tidak boleh sama.')
-
-    if (jenis !== 'masuk' && dari && stokDi(String(item.id), dari) < jumlah) {
-      const rak = lokasi.find((l) => l.id === dari)?.kode ?? 'rak asal'
-      throw buatGalat(`Stok di ${rak} tidak cukup. Tersedia ${stokDi(String(item.id), dari)}.`)
-    }
-
-    if (jenis === 'masuk' && ke) ubahStok(String(item.id), ke, jumlah)
-    if (jenis === 'keluar' && dari) ubahStok(String(item.id), dari, -jumlah)
-    if (jenis === 'pindah' && dari && ke) {
-      ubahStok(String(item.id), dari, -jumlah)
-      ubahStok(String(item.id), ke, jumlah)
-    }
-
-    const row: Baris = {
-      id: idBaru('mut'),
-      gudang_id: gudangId,
-      barang_id: item.id,
-      jenis,
-      jumlah,
-      dari_lokasi_id: dari,
-      ke_lokasi_id: ke,
-      pembuat_id: muatan.pembuat_id ?? 'demo-admin',
-      referensi: String(muatan.referensi ?? ''),
-      satuan_pakai: muatan.satuan_pakai ?? item.satuan,
-      rasio_pakai: muatan.rasio_pakai ?? 1,
+      id: idBaru('bhn'),
       dibuat_pada: new Date().toISOString(),
+      ...bahanDibersihkan(muatan),
     }
-    mutasi.push(row)
+    bahan.push(row)
     return row
   }
 
-  function tambahResep(muatan: Baris) {
-    const produkId = String(muatan.produk_id ?? '')
-    const bahanId = String(muatan.bahan_id ?? '')
-    const jumlah = Number(String(muatan.jumlah ?? '').replace(',', '.'))
-    const produk = barang.find((b) => String(b.id) === produkId)
-    const bahan = barang.find((b) => String(b.id) === bahanId)
-    if (!produk || !bahan) throw buatGalat('Produk atau bahan tidak ditemukan.')
-    if (produkId === bahanId) throw buatGalat('Produk tidak bisa menjadi bahannya sendiri.')
-    if (produk.jenis === 'jasa') throw buatGalat('Jasa tidak bisa diberi resep produksi.')
-    if (!Number.isFinite(jumlah) || jumlah <= 0) throw buatGalat('Jumlah bahan harus lebih dari nol.', '23514')
-    if (resep.some((r) => String(r.produk_id) === produkId && String(r.bahan_id) === bahanId)) {
-      throw buatGalat('Bahan itu sudah ada di resep ini.', '23505')
+  function tambahKategoriBahan(muatan: Baris) {
+    const nama = String(muatan.nama ?? '').trim()
+    if (!nama) throw buatGalat('Nama kategori wajib diisi.', '23514')
+    if (kategoriBahan.some((k) => String(k.nama).trim().toLowerCase() === nama.toLowerCase())) {
+      throw buatGalat('Kategori dengan nama itu sudah ada.', '23505')
     }
-    if (resep.some((r) => String(r.produk_id) === bahanId)) {
-      throw buatGalat('Bahan ini sudah punya resep sendiri, jadi tidak bisa dipakai sebagai bahan.')
+    const row: Baris = { id: idBaru('kbn'), nama, dibuat_pada: new Date().toISOString() }
+    kategoriBahan.push(row)
+    return row
+  }
+
+  function templateDibersihkan(calon: Baris, sendiri?: Baris) {
+    const nama = String(calon.nama ?? '').trim()
+    const catatan = String(calon.catatan ?? '')
+    if (!nama) throw buatGalat('Nama template wajib diisi.', '23514')
+    if (template.some((t) => t !== sendiri && String(t.nama).trim().toLowerCase() === nama.toLowerCase())) {
+      throw buatGalat('Template dengan nama itu sudah ada.', '23505')
     }
-    if (resep.some((r) => String(r.bahan_id) === produkId)) {
-      throw buatGalat('Barang ini sudah dipakai sebagai bahan di produk lain.')
-    }
+    return { nama, catatan }
+  }
+
+  function tambahTemplate(muatan: Baris) {
     const row: Baris = {
-      produk_id: produkId,
+      id: idBaru('tpl'),
+      dibuat_pada: new Date().toISOString(),
+      ...templateDibersihkan(muatan),
+    }
+    template.push(row)
+    return row
+  }
+
+  function bahanTemplateDibersihkan(calon: Baris, sendiri?: Baris) {
+    const templateId = String(calon.template_id ?? '')
+    const bahanId = String(calon.bahan_id ?? '')
+    const mentah = calon.jumlah
+    const jumlah =
+      mentah === null || mentah === undefined || String(mentah).trim() === ''
+        ? null
+        : Number(String(mentah).replace(',', '.'))
+    const b = bahan.find((x) => String(x.id) === bahanId)
+    if (!template.some((t) => String(t.id) === templateId)) throw buatGalat('Template tidak ditemukan.')
+    if (!b) throw buatGalat('Bahan tidak ditemukan.', '23503')
+    if (jumlah !== null && (!Number.isFinite(jumlah) || jumlah <= 0)) {
+      throw buatGalat('Jumlah pemakaian harus lebih dari nol.', '23514')
+    }
+    if (jumlah === null && String(b.cara_hitung) !== 'kemasan') {
+      throw buatGalat('Tulis dulu kebutuhan bahan ini untuk 1 produk.', '23514')
+    }
+    if (
+      templateBahan.some(
+        (m) => m !== sendiri && String(m.template_id) === templateId && String(m.bahan_id) === bahanId,
+      )
+    ) {
+      throw buatGalat('Bahan itu sudah ada di template ini.', '23505')
+    }
+    return {
+      template_id: templateId,
       bahan_id: bahanId,
-      jumlah: bulat(jumlah),
-      catatan: String(muatan.catatan ?? ''),
-      diubah_pada: new Date().toISOString(),
+      jumlah: jumlah === null ? null : bulat(jumlah),
+      urutan: Number(calon.urutan ?? 1),
     }
-    resep.push(row)
+  }
+
+  function tambahTemplateBahan(muatan: Baris) {
+    const row: Baris = { id: idBaru('tbp'), ...bahanTemplateDibersihkan(muatan) }
+    templateBahan.push(row)
     return row
   }
 
-  function hapusBarang(barangId: string) {
-    if (resep.some((r) => String(r.bahan_id) === barangId)) {
-      throw buatGalat('Barang ini masih dipakai sebagai bahan di resep produksi.', '23503')
-    }
-    for (let i = resep.length - 1; i >= 0; i--) {
-      if (resep[i].produk_id === barangId) resep.splice(i, 1)
-    }
-    for (let i = harga.length - 1; i >= 0; i--) {
-      if (harga[i].barang_id === barangId) harga.splice(i, 1)
-    }
-    for (let i = satuan.length - 1; i >= 0; i--) {
-      if (satuan[i].barang_id === barangId) satuan.splice(i, 1)
-    }
-    stok.delete(barangId)
+  // Bahan yang tersusun di sebuah template, urut seperti di database.
+  function susunBahanTemplate(templateId: string) {
+    return templateBahan
+      .filter((m) => String(m.template_id) === templateId)
+      .map((m) => ({ m, b: bahan.find((x) => String(x.id) === String(m.bahan_id)) }))
+      .filter((x): x is { m: Baris; b: Baris } => Boolean(x.b))
+      .sort(
+        (a, b) =>
+          Number(a.m.urutan ?? 1) - Number(b.m.urutan ?? 1) ||
+          String(a.b.nama).localeCompare(String(b.b.nama), 'id'),
+      )
   }
 
-  function batalkanMutasi(mutasiId: string, alasan: string) {
-    const asal = mutasi.find((m) => m.id === mutasiId)
-    if (!asal) throw buatGalat('Catatan stok tidak ditemukan.')
-    if (!alasan.trim()) throw buatGalat('Alasan pembatalan wajib diisi.')
-
-    const barangId = String(asal.barang_id)
-    const jumlah = Number(asal.jumlah)
-    const dari = asal.dari_lokasi_id ? String(asal.dari_lokasi_id) : null
-    const ke = asal.ke_lokasi_id ? String(asal.ke_lokasi_id) : null
-    const jenis = String(asal.jenis) as JenisMutasi
-
-    if ((jenis === 'masuk' || jenis === 'pindah') && ke && stokDi(barangId, ke) < jumlah) {
-      throw buatGalat('Stok sudah berubah, jadi catatan ini belum bisa dibatalkan.')
+  // Satukan dengan fun.perlu_bahan() di database: satuan beli bahan yang habis untuk
+  // sejumlah produk. Bahan berkemasan tidak butuh angka dari template.
+  function perluBahan(b: Baris, m: Baris, jumlah: number) {
+    if (String(b.cara_hitung) === 'kemasan') {
+      const perKemasan = Number(b.produk_per_kemasan ?? 0)
+      if (!(perKemasan > 0)) {
+        throw buatGalat(`Bahan "${b.nama}": tulis dulu 1 kemasan untuk berapa produk di Daftar Bahan.`)
+      }
+      return bulat(jumlah / perKemasan)
     }
-    if (jenis === 'keluar' && dari) ubahStok(barangId, dari, jumlah)
-    if (jenis === 'masuk' && ke) ubahStok(barangId, ke, -jumlah)
-    if (jenis === 'pindah' && dari && ke) {
-      ubahStok(barangId, ke, -jumlah)
-      ubahStok(barangId, dari, jumlah)
-    }
+    const pemakaian = Number(m.jumlah ?? 0)
+    if (!(pemakaian > 0)) throw buatGalat(`Bahan "${b.nama}": tulis dulu kebutuhannya untuk 1 produk.`)
+    return bulat(pemakaian * jumlah)
+  }
 
-    const kebalikan: JenisMutasi = jenis === 'masuk' ? 'keluar' : jenis === 'keluar' ? 'masuk' : 'pindah'
-    mutasi.push({
-      id: idBaru('mut'),
-      gudang_id: asal.gudang_id,
-      barang_id: barangId,
-      jenis: kebalikan,
+  // Bahan berkemasan dinilai dari pecahan aslinya, bukan dari terpakai yang sudah dibulatkan,
+  // sama seperti di catat_produksi.
+  function biayaBahan(b: Baris, jumlah: number, perlu: number) {
+    const harga = Number(b.harga ?? 0)
+    if (String(b.cara_hitung) === 'kemasan') return uang((jumlah / Number(b.produk_per_kemasan)) * harga)
+    return uang(perlu * harga)
+  }
+
+  function catatProduksi(args: Record<string, any>) {
+    const templateId = String(args.p_template_id ?? '')
+    const jumlah = Number(args.p_jumlah ?? 0)
+    const tpl = template.find((t) => String(t.id) === templateId)
+    if (!tpl) throw buatGalat('Template tidak ditemukan.')
+    if (!Number.isFinite(jumlah) || jumlah <= 0) {
+      throw buatGalat('Jumlah produk yang dibuat harus lebih dari nol.')
+    }
+    const isi = susunBahanTemplate(templateId)
+    if (!isi.length) throw buatGalat('Template ini belum punya bahan, jadi tidak bisa diproduksi.')
+
+    const kurang: string[] = []
+    for (const { m, b } of isi) {
+      const perlu = perluBahan(b, m, jumlah)
+      if (Number(b.kuantitas) < perlu) {
+        const satuan = b.satuan ? ` ${String(b.satuan)}` : ''
+        kurang.push(
+          `${b.nama}: perlu ${angkaId(perlu)}${satuan}, sisa ${angkaId(Number(b.kuantitas))}${satuan}, ` +
+            `kurang ${angkaId(perlu - Number(b.kuantitas))}${satuan}`,
+        )
+      }
+    }
+    if (kurang.length) throw buatGalat(`Bahan belum cukup — ${kurang.join('; ')}`)
+
+    const row: Baris = {
+      id: idBaru('prd'),
+      tanggal: args.p_tanggal ? String(args.p_tanggal) : new Date().toISOString().slice(0, 10),
+      template_id: templateId,
+      template_nama: String(tpl.nama),
       jumlah,
-      dari_lokasi_id: jenis === 'masuk' ? ke : jenis === 'pindah' ? ke : null,
-      ke_lokasi_id: jenis === 'keluar' ? dari : jenis === 'pindah' ? dari : null,
+      hpp_buah: 0,
+      hpp_total: 0,
+      catatan: String(args.p_catatan ?? ''),
       pembuat_id: 'demo-admin',
-      referensi: `Pembatalan: ${alasan.trim()}`,
-      satuan_pakai: asal.satuan_pakai,
-      rasio_pakai: asal.rasio_pakai,
       dibuat_pada: new Date().toISOString(),
-    })
-  }
+    }
+    produksi.push(row)
 
-  function hapusGudang(gudangId: string) {
-    const target = gudang.find((g) => g.id === gudangId)
-    if (!target) throw buatGalat('Gudang tidak ditemukan.')
-    const rak = lokasi.filter((l) => l.gudang_id === gudangId)
-    const jumlahMutasi = mutasi.filter((m) => m.gudang_id === gudangId).length
-    if (jumlahMutasi > 0) {
-      target.aktif = false
-      return { dihapus: false, rak: rak.length, mutasi: jumlahMutasi }
+    let total = 0
+    let urut = 0
+    for (const { m, b } of isi) {
+      urut += 1
+      const harga = Number(b.harga ?? 0)
+      const terpakai = perluBahan(b, m, jumlah)
+      const biaya = biayaBahan(b, jumlah, terpakai)
+      b.kuantitas = bulat(Number(b.kuantitas) - terpakai)
+      total = uang(total + biaya)
+      produksiBahan.push({
+        id: idBaru('prb'),
+        produksi_id: row.id,
+        bahan_id: b.id,
+        bahan_nama: String(b.nama),
+        bahan_satuan: String(b.satuan ?? ''),
+        harga,
+        terpakai,
+        biaya,
+        urutan: urut,
+      })
     }
 
-    for (const l of rak) {
-      for (const peta of stok.values()) peta.delete(String(l.id))
-    }
-    for (const [barangId, peta] of [...stok]) {
-      if (peta.size === 0) stok.delete(barangId)
-    }
-    for (let i = lokasi.length - 1; i >= 0; i--) {
-      if (lokasi[i].gudang_id === gudangId) lokasi.splice(i, 1)
-    }
-    const posisi = gudang.findIndex((g) => g.id === gudangId)
-    if (posisi >= 0) gudang.splice(posisi, 1)
-    return { dihapus: true, rak: rak.length, mutasi: 0 }
+    row.hpp_total = total
+    row.hpp_buah = uang(total / jumlah)
+    return salin(row)
   }
 
   function jalankanRpc(nama: string, args: Record<string, any>): Hasil {
     try {
       if (nama === 'klaim_akun') return { data: null, error: null }
-      if (nama === 'batalkan_mutasi') {
-        batalkanMutasi(String(args.p_mutasi ?? ''), String(args.p_alasan ?? ''))
-        simpanDemo()
-        return { data: null, error: null }
-      }
-      if (nama === 'hapus_gudang') {
-        const hasil = hapusGudang(String(args.p_id ?? ''))
+      if (nama === 'catat_produksi') {
+        const hasil = catatProduksi(args)
         simpanDemo()
         return { data: hasil, error: null }
       }
@@ -1007,22 +583,16 @@ export function buatKlienDemo() {
     muatan: Baris | Baris[] | null = null
     filter: Filter[] = []
     urutan: Urutan[] = []
-    batas: number | null = null
     rentang: [number, number] | null = null
-    hitung = false
-    kepala = false
     mode: 'banyak' | 'satu' | 'mungkin' = 'banyak'
     ambilData = false
-    konflik = ''
 
     constructor(tabel: string) {
       this.tabel = tabel
     }
 
-    select(_kolom = '*', opsi?: { count?: 'exact' | 'planned' | 'estimated'; head?: boolean }) {
+    select(_kolom = '*') {
       if (this.operasi !== 'pilih') this.ambilData = true
-      if (opsi?.count) this.hitung = true
-      if (opsi?.head) this.kepala = true
       return this
     }
 
@@ -1031,32 +601,8 @@ export function buatKlienDemo() {
       return this
     }
 
-    in(kolom: string, nilai: unknown[]) {
-      const kumpulan = new Set(nilai)
-      this.filter.push((b) => kumpulan.has(b[kolom]))
-      return this
-    }
-
-    or(ekspresi: string) {
-      const syarat = ekspresi
-        .split(',')
-        .map((bagian) => {
-          const posisi = bagian.indexOf('.eq.')
-          if (posisi < 1) return null
-          return { kolom: bagian.slice(0, posisi), nilai: bagian.slice(posisi + 4) }
-        })
-        .filter((x): x is { kolom: string; nilai: string } => Boolean(x))
-      this.filter.push((b) => syarat.some(({ kolom, nilai }) => String(b[kolom] ?? '') === nilai))
-      return this
-    }
-
     order(kolom: string, opsi?: { ascending?: boolean }) {
       this.urutan.push({ kolom, naik: opsi?.ascending !== false })
-      return this
-    }
-
-    limit(jumlah: number) {
-      this.batas = jumlah
       return this
     }
 
@@ -1074,13 +620,6 @@ export function buatKlienDemo() {
     update(muatan: Baris) {
       this.operasi = 'ubah'
       this.muatan = muatan
-      return this
-    }
-
-    upsert(muatan: Baris | Baris[], opsi?: { onConflict?: string }) {
-      this.operasi = 'upsert'
-      this.muatan = muatan
-      if (opsi?.onConflict) this.konflik = opsi.onConflict
       return this
     }
 
@@ -1120,7 +659,6 @@ export function buatKlienDemo() {
     pilih(): Hasil {
       let rows = barisDasar(this.tabel)
       for (const saring of this.filter) rows = rows.filter(saring)
-      const jumlah = rows.length
       if (this.urutan.length) {
         for (let i = this.urutan.length - 1; i >= 0; i--) {
           const { kolom, naik } = this.urutan[i]
@@ -1128,19 +666,17 @@ export function buatKlienDemo() {
         }
       }
       if (this.rentang) rows = rows.slice(this.rentang[0], this.rentang[1] + 1)
-      if (this.batas !== null) rows = rows.slice(0, this.batas)
 
-      if (this.kepala) return { data: null, error: null, count: jumlah }
       if (this.mode === 'satu') {
         if (!rows.length) {
-          return { data: null, error: { message: 'Data demo tidak ditemukan.', code: 'PGRST116' }, count: 0 }
+          return { data: null, error: { message: 'Data demo tidak ditemukan.', code: 'PGRST116' } }
         }
-        return { data: salin(rows[0]), error: null, count: this.hitung ? jumlah : null }
+        return { data: salin(rows[0]), error: null }
       }
       if (this.mode === 'mungkin') {
-        return { data: rows[0] ? salin(rows[0]) : null, error: null, count: this.hitung ? jumlah : null }
+        return { data: rows[0] ? salin(rows[0]) : null, error: null }
       }
-      return { data: rows.map(salin), error: null, count: this.hitung ? jumlah : null }
+      return { data: rows.map(salin), error: null }
     }
 
     tulis(): Hasil {
@@ -1154,37 +690,28 @@ export function buatKlienDemo() {
         const daftar = tabelData(this.tabel)
         if (!daftar) throw buatGalat(`Tabel ${this.tabel} tidak tersedia di mode demo.`)
         const target = daftar.filter((b) => this.filter.every((saring) => saring(b)))
-        for (const row of target) Object.assign(row, this.muatan)
-        return this.balikkan(target)
-      }
-
-      if (this.operasi === 'upsert') {
-        const daftar = tabelData(this.tabel)
-        if (!daftar) throw buatGalat(`Tabel ${this.tabel} tidak tersedia di mode demo.`)
-        const muatan = Array.isArray(this.muatan) ? this.muatan : this.muatan ? [this.muatan] : []
-        const hasil: Baris[] = []
-        for (const m of muatan) {
-          const kunci = this.konflik || 'id'
-          const ketemu = m[kunci] !== undefined ? daftar.find((row) => row[kunci] === m[kunci]) : undefined
-          if (ketemu) {
-            Object.assign(ketemu, m)
-            hasil.push(ketemu)
+        for (const row of target) {
+          if (this.tabel === 'bahan') {
+            Object.assign(row, bahanDibersihkan({ ...row, ...(this.muatan as Baris) }, row))
+          } else if (this.tabel === 'template') {
+            Object.assign(row, templateDibersihkan({ ...row, ...(this.muatan as Baris) }, row))
+          } else if (this.tabel === 'template_bahan') {
+            Object.assign(row, bahanTemplateDibersihkan({ ...row, ...(this.muatan as Baris) }, row))
           } else {
-            hasil.push(this.tambahSatu(m))
+            Object.assign(row, this.muatan)
           }
         }
-        return this.balikkan(hasil)
+        return this.balikkan(target)
       }
 
       return { data: null, error: { message: 'Operasi demo tidak dikenal.' } }
     }
 
     tambahSatu(muatan: Baris) {
-      if (this.tabel === 'mutasi') return tambahMutasi(muatan)
-      if (this.tabel === 'resep') return tambahResep(muatan)
-      if (this.tabel === 'barang') return tambahBarang(muatan)
-      if (this.tabel === 'gudang') return tambahGudang(muatan)
-      if (this.tabel === 'lokasi') return tambahLokasi(muatan)
+      if (this.tabel === 'bahan') return tambahBahan(muatan)
+      if (this.tabel === 'kategori_bahan') return tambahKategoriBahan(muatan)
+      if (this.tabel === 'template') return tambahTemplate(muatan)
+      if (this.tabel === 'template_bahan') return tambahTemplateBahan(muatan)
 
       const daftar = tabelData(this.tabel)
       if (!daftar) throw buatGalat(`Tabel ${this.tabel} tidak tersedia di mode demo.`)
@@ -1201,7 +728,17 @@ export function buatKlienDemo() {
       if (!daftar) throw buatGalat(`Tabel ${this.tabel} tidak tersedia di mode demo.`)
       const target = daftar.filter((b) => this.filter.every((saring) => saring(b)))
       for (const row of target) {
-        if (this.tabel === 'barang') hapusBarang(String(row.id))
+        if (this.tabel === 'bahan' && templateBahan.some((m) => String(m.bahan_id) === String(row.id))) {
+          throw buatGalat(`Bahan "${row.nama}" masih dipakai di template produksi.`, '23503')
+        }
+        if (this.tabel === 'template') {
+          if (produksi.some((p) => String(p.template_id) === String(row.id))) {
+            throw buatGalat(`Template "${row.nama}" sudah punya catatan produksi, jadi tidak bisa dihapus.`, '23503')
+          }
+          for (let i = templateBahan.length - 1; i >= 0; i--) {
+            if (String(templateBahan[i].template_id) === String(row.id)) templateBahan.splice(i, 1)
+          }
+        }
         const posisi = daftar.indexOf(row)
         if (posisi >= 0) daftar.splice(posisi, 1)
       }
