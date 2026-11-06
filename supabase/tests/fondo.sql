@@ -948,7 +948,7 @@ declare n_bahan int := -1; harga_cek numeric := -1; qty_cek numeric := -1;
 begin
   insert into public.bahan (kategori, nama, kode, harga, kuantitas)
   values ('Kaleng', 'Badan Kaleng Kosong', 'BHN-UJI-01', 3000, 96),
-         ('Kemasan', 'Bubble Pack 50 cm', 'BHN-UJI-02', 1500, 120);
+         ('Kayu', 'Triplek Lwp 3 mm 120x240', 'BHN-UJI-02', 1500, 120);
 
   select count(*) into n_bahan from public.bahan where kode like 'BHN-UJI-%';
   select harga, kuantitas into harga_cek, qty_cek from public.bahan where kode = 'BHN-UJI-01';
@@ -1031,8 +1031,8 @@ end $$;
 do $$
 declare n_kategori int := -1; ok_kembar boolean := false; ok_kosong boolean := false; msg text := '';
 begin
-  insert into public.kategori_bahan (nama) values ('Kaleng'), ('Kemasan'), ('Cetak');
-  select count(*) into n_kategori from public.kategori_bahan where nama in ('Kaleng', 'Kemasan', 'Cetak');
+  insert into public.kategori_bahan (nama) values ('Kaleng'), ('Kayu'), ('Cetak');
+  select count(*) into n_kategori from public.kategori_bahan where nama in ('Kaleng', 'Kayu', 'Cetak');
 
   begin
     insert into public.kategori_bahan (nama) values ('kaleng');
@@ -1316,12 +1316,1525 @@ begin
           || ', nama lama=' || nama_lama || ', harga lama=' || harga_lama || ' ' || msg);
 end $$;
 
--- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
+-- === 43. rejeck per biji: takaran 1 satuan beli mengubah biji jadi potongan stok ===
 
+do $$
+declare v public.rejeck_bahan; stok numeric := -1;
+begin
+  insert into public.bahan (id, kategori, nama, kode, harga, kuantitas, satuan, cara_hitung, produk_per_kemasan, isi_per_kemasan)
+  values ('00000000-0000-4000-8000-000000000065', 'Besi', 'Baud M8 Kaleng', 'BHN-UJI-15', 10000, 10, 'kaleng', 'piece', 0, 100),
+         ('00000000-0000-4000-8000-000000000066', 'Besi', 'Paku 3/8 x 40 mm', 'BHN-UJI-16', 18000, 25, 'kg', 'piece', 0, 320),
+         ('00000000-0000-4000-8000-000000000067', 'Besi', 'Ring Karet Kecil', 'BHN-UJI-17', 200, 8, 'bungkus', 'piece', 0, 0);
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  v := public.catat_rejeck('00000000-0000-4000-8000-000000000065', p_biji => 30,
+                           p_tanggal => date '2026-11-03', p_alasan => '  kaleng penyok  ');
+
+  select kuantitas into stok from public.bahan where id = '00000000-0000-4000-8000-000000000065';
+
+  reset role;
+
+  -- harga dan nama bahan dikoreksi setelah catatan dibuat: kerugian lama tidak boleh ikut berubah
+  update public.bahan set harga = 12500, nama = 'Baud M8 Kaleng (revisi)'
+   where id = '00000000-0000-4000-8000-000000000065';
+
+  insert into uji (nama, lulus, catatan)
+  values ('43. rejeck per biji memakai takaran bahan dan membekukan harga',
+          v.jumlah = 0.3 and v.biji = 30 and v.isi_per_kemasan = 100 and v.harga = 10000
+          and v.rugi = 3000 and v.bahan_nama = 'Baud M8 Kaleng' and v.bahan_satuan = 'kaleng'
+          and v.tanggal = date '2026-11-03' and v.alasan = 'kaleng penyok'
+          and v.pencatat_id = '00000000-0000-4000-8000-000000000031'
+          and stok = 9.7,
+          'jumlah=' || v.jumlah || ', rugi=' || v.rugi || ', nama beku=' || v.bahan_nama || ', stok=' || stok);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan) values ('43. rejeck per biji memakai takaran bahan dan membekukan harga', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 44. bahan per kilo memotong pecahan stok; rugi selalu = jumlah x harga ===
+
+do $$
+declare p public.rejeck_bahan; l public.rejeck_bahan; paku numeric := -1; lem numeric := -1;
+begin
+  update public.bahan set kuantitas = 25 where id = '00000000-0000-4000-8000-000000000066';
+  update public.bahan set kuantitas = 4 where kode = 'BHN-UJI-13';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  p := public.catat_rejeck('00000000-0000-4000-8000-000000000066', p_biji => 30, p_alasan => 'patah');
+  l := public.catat_rejeck('00000000-0000-4000-8000-000000000064', p_jumlah => 0.5, p_alasan => 'kedaluwarsa');
+
+  select kuantitas into paku from public.bahan where id = '00000000-0000-4000-8000-000000000066';
+  select kuantitas into lem from public.bahan where kode = 'BHN-UJI-13';
+
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('44. rejeck satuan beli memotong pecahan stok dan ruginya cocok dengan angkanya',
+          p.jumlah = 0.094 and p.biji = 30 and p.isi_per_kemasan = 320 and p.rugi = 1692 and paku = 24.906
+          and l.jumlah = 0.5 and l.biji is null and l.isi_per_kemasan = 0 and l.rugi = 6000 and lem = 3.5
+          and round(p.jumlah * p.harga, 2) = p.rugi and round(l.jumlah * l.harga, 2) = l.rugi,
+          'paku=' || p.jumlah || ' kg rugi=' || p.rugi || ' stok=' || paku
+          || ', lem=' || l.jumlah || ' kaleng rugi=' || l.rugi || ' stok=' || lem);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan) values ('44. rejeck satuan beli memotong pecahan stok dan ruginya cocok dengan angkanya', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 45. catatan rejeck ditolak sebelum stok berubah ===
+
+do $$
+declare ok_takaran boolean := false; p_takaran text := '';
+        ok_kurang boolean := false; p_kurang text := '';
+        ok_dua boolean := false; p_dua text := '';
+        ok_nol boolean := false; p_nol text := '';
+        ok_kosong boolean := false; p_kosong text := '';
+        ok_kecil boolean := false; p_kecil text := '';
+        n int := -1; baud numeric := -1; paku numeric := -1; ring numeric := -1;
+begin
+  update public.bahan set kuantitas = 10 where id = '00000000-0000-4000-8000-000000000065';
+  update public.bahan set kuantitas = 25 where id = '00000000-0000-4000-8000-000000000066';
+  update public.bahan set kuantitas = 8 where id = '00000000-0000-4000-8000-000000000067';
+  select count(*) into n from public.rejeck_bahan;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.catat_rejeck('00000000-0000-4000-8000-000000000067', p_biji => 5);
+    p_takaran := 'rejeck per biji tanpa takaran diterima; ';
+  exception when raise_exception then
+    p_takaran := sqlerrm;
+    ok_takaran := p_takaran like '%tulis dulu 1 bungkus isi berapa biji%';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.catat_rejeck('00000000-0000-4000-8000-000000000065', p_jumlah => 99);
+    p_kurang := 'rejeck melebihi stok diterima; ';
+  exception when raise_exception then
+    p_kurang := sqlerrm;
+    ok_kurang := p_kurang like '%rejeck 99 kaleng, sisa di gudang cuma 10 kaleng, stok akan jadi minus%';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.catat_rejeck('00000000-0000-4000-8000-000000000065', p_jumlah => 1, p_biji => 10);
+    p_dua := 'jumlah dan biji diisi bareng diterima; ';
+  exception when raise_exception then
+    p_dua := sqlerrm;
+    ok_dua := p_dua like '%Isi salah satu saja%';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.catat_rejeck('00000000-0000-4000-8000-000000000065', p_jumlah => 0);
+    p_nol := 'jumlah nol diterima; ';
+  exception when raise_exception then
+    p_nol := sqlerrm;
+    ok_nol := p_nol like '%Jumlah rejeck harus lebih dari nol%';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.catat_rejeck('00000000-0000-4000-8000-000000000065');
+    p_kosong := 'catatan tanpa angka diterima; ';
+  exception when raise_exception then
+    p_kosong := sqlerrm;
+    ok_kosong := p_kosong like '%Tulis dulu berapa bahan yang dibuang%';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.catat_rejeck('00000000-0000-4000-8000-000000000066', p_jumlah => 0.0004);
+    p_kecil := 'rejeck 0,0004 kg diterima; ';
+  exception when raise_exception then
+    p_kecil := sqlerrm;
+    ok_kecil := p_kecil like '%terlalu kecil untuk stok bahan ini, minimal 0,001 kg%';
+  end;
+  reset role;
+
+  select kuantitas into baud from public.bahan where id = '00000000-0000-4000-8000-000000000065';
+  select kuantitas into paku from public.bahan where id = '00000000-0000-4000-8000-000000000066';
+  select kuantitas into ring from public.bahan where id = '00000000-0000-4000-8000-000000000067';
+
+  insert into uji (nama, lulus, catatan)
+  values ('45. enam cara salah catat rejeck ditolak tanpa mengubah stok',
+          ok_takaran and ok_kurang and ok_dua and ok_nol and ok_kosong and ok_kecil
+          and baud = 10 and paku = 25 and ring = 8
+          and n = (select count(*) from public.rejeck_bahan),
+          'takaran=' || ok_takaran || ', kurang=' || ok_kurang || ', dua=' || ok_dua
+          || ', nol=' || ok_nol || ', kosong=' || ok_kosong || ', kecil=' || ok_kecil
+          || ', stok=' || baud || '/' || paku || '/' || ring
+          || ' | ' || p_takaran || ' | ' || p_kurang || ' | ' || p_dua || ' | ' || p_nol
+          || ' | ' || p_kosong || ' | ' || p_kecil);
+end $$;
+
+-- === 46. mengoreksi catatan hanya menyesuaikan selisih stok ===
+
+do $$
+declare v_id uuid; v public.rejeck_bahan; awal numeric := -1; lama numeric := -1;
+        s1 numeric := -1; s2 numeric := -1; s3 numeric := -1; s5 numeric := -1;
+        ok_tolak boolean := false; pesan text := ''; alasan_sebelum text := '';
+begin
+  select id into v_id from public.rejeck_bahan
+   where bahan_id = '00000000-0000-4000-8000-000000000065' order by dibuat_pada limit 1;
+  select kuantitas into awal from public.bahan where id = '00000000-0000-4000-8000-000000000065';
+  select jumlah into lama from public.rejeck_bahan where id = v_id;
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  -- naik: 30 biji -> 50 biji, gudang hanya kehilangan selisihnya (0,2 kaleng)
+  v := public.ubah_rejeck(v_id, p_biji => 50);
+  select kuantitas into s1 from public.bahan where id = '00000000-0000-4000-8000-000000000065';
+  alasan_sebelum := v.alasan;
+
+  -- turun lagi: 50 -> 20 biji, selisih 0,3 kaleng kembali ke gudang
+  v := public.ubah_rejeck(v_id, p_biji => 20);
+  select kuantitas into s2 from public.bahan where id = '00000000-0000-4000-8000-000000000065';
+
+  begin
+    v := public.ubah_rejeck(v_id, p_jumlah => 99);
+    pesan := 'koreksi melebihi stok diterima; ';
+  exception when raise_exception then
+    pesan := sqlerrm;
+    ok_tolak := pesan like '%rejeck 99 kaleng%' and pesan like '%sisa di gudang cuma 10,3 kaleng, stok akan jadi minus%';
+  end;
+  select kuantitas into s3 from public.bahan where id = '00000000-0000-4000-8000-000000000065';
+
+  -- hanya alasan: angka dan harga beku tidak tersentuh
+  v := public.ubah_rejeck(v_id, p_alasan => 'biji aus');
+
+  -- koreksi pakai satuan beli: hitungan biji dilepas, rugi tetap pakai harga beku (10.000, bukan 12.500)
+  v := public.ubah_rejeck(v_id, p_jumlah => 1);
+  select kuantitas into s5 from public.bahan where id = '00000000-0000-4000-8000-000000000065';
+
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('46. ubah rejeck menyesuaikan selisih stok tanpa menyentuh harga beku',
+          awal = 10 and lama = 0.3
+          and s1 = 9.8 and s2 = 10.1 and s3 = 10.1 and s5 = 9.3
+          and ok_tolak and alasan_sebelum = 'kaleng penyok'
+          and v.jumlah = 1 and v.biji is null and v.harga = 10000 and v.rugi = 10000
+          and v.alasan = 'biji aus',
+          'awal=' || awal || ', lama=' || lama || ', stok=' || s1 || '/' || s2 || '/' || s3 || '/' || s5
+          || ', tolak=' || ok_tolak || ', akhir=' || coalesce(v.jumlah::text, 'null')
+          || '/' || coalesce(v.biji::text, 'tanpa biji') || '/' || coalesce(v.rugi::text, 'null')
+          || ' | ' || pesan);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan) values ('46. ubah rejeck menyesuaikan selisih stok tanpa menyentuh harga beku', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 47. hapus catatan mengembalikan bahan ke gudang ===
+
+do $$
+declare v_id uuid; sebelum numeric := -1; sesudah numeric := -1; n int := -1;
+        ok_tolak boolean := false; pesan text := '';
+begin
+  select id into v_id from public.rejeck_bahan
+   where bahan_id = '00000000-0000-4000-8000-000000000064' order by dibuat_pada limit 1;
+  select kuantitas into sebelum from public.bahan where id = '00000000-0000-4000-8000-000000000064';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  perform public.hapus_rejeck(v_id);
+  reset role;
+
+  select count(*) into n from public.rejeck_bahan where id = v_id;
+  select kuantitas into sesudah from public.bahan where id = '00000000-0000-4000-8000-000000000064';
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.hapus_rejeck(v_id);
+    pesan := 'catatan yang sudah hilang bisa dihapus lagi; ';
+  exception when raise_exception then
+    pesan := sqlerrm;
+    ok_tolak := pesan like '%Catatan rejeck tidak ditemukan%';
+  end;
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('47. hapus rejeck menghapus catatan dan mengembalikan stok',
+          n = 0 and sesudah = sebelum + 0.5 and ok_tolak,
+          'sisa=' || n || ', stok=' || sebelum || ' -> ' || sesudah || ', tolak=' || ok_tolak || ' | ' || pesan);
+end $$;
+
+-- === 48. rejeck terkunci lewat fungsi: tidak bisa ditulis sendiri, bisa dibaca, bahan terlindungi ===
+
+do $$
+declare ok_langsung boolean := false; ok_ubah_langsung boolean := false; ok_anon boolean := false;
+        ok_tanpa_akun boolean := false; ok_baca boolean := false; ok_bahan boolean := false;
+        msg text := ''; n int := 0;
+begin
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    insert into public.rejeck_bahan (bahan_id, bahan_nama, harga, jumlah, rugi)
+    values ('00000000-0000-4000-8000-000000000066', 'Palsu', 1, 1, 1);
+    msg := msg || 'rejeck bisa ditulis langsung; ';
+  exception when insufficient_privilege then
+    ok_langsung := true;
+  when others then
+    msg := msg || 'tulis langsung galat lain: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    delete from public.rejeck_bahan;
+    msg := msg || 'rejeck bisa dihapus langsung; ';
+  exception when insufficient_privilege then
+    ok_ubah_langsung := true;
+  when others then
+    msg := msg || 'hapus langsung galat lain: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    set local role anon;
+    perform public.catat_rejeck('00000000-0000-4000-8000-000000000066', p_jumlah => 1);
+    msg := msg || 'anon bisa mencatat rejeck; ';
+  exception when insufficient_privilege then
+    ok_anon := true;
+  when others then
+    msg := msg || 'anon galat: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{}';
+    perform public.catat_rejeck('00000000-0000-4000-8000-000000000066', p_jumlah => 1);
+    msg := msg || 'rejeck tercatat tanpa akun login; ';
+  exception when raise_exception then
+    ok_tanpa_akun := sqlerrm like '%butuh akun yang login%';
+    msg := msg || case when ok_tanpa_akun then '' else 'tanpa akun: ' || sqlerrm || '; ' end;
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    select count(*) into n from public.rejeck_bahan;
+    reset role;
+    ok_baca := n > 0;
+  exception when others then
+    reset role;
+    msg := msg || 'baca rejeck: ' || sqlerrm || '; ';
+  end;
+
+  begin
+    delete from public.bahan where id = '00000000-0000-4000-8000-000000000066';
+    msg := msg || 'bahan yang ada rejecknya bisa dihapus; ';
+  exception when others then
+    ok_bahan := sqlerrm like '%RESTRICT%' or sqlerrm like '%foreign key%';
+    msg := msg || case when ok_bahan then '' else 'hapus bahan: ' || sqlerrm || '; ' end;
+  end;
+
+  insert into uji (nama, lulus, catatan)
+  values ('48. catatan rejeck hanya lahir lewat fungsi, bisa dibaca semua akun, bahan terlindungi',
+          ok_langsung and ok_ubah_langsung and ok_anon and ok_tanpa_akun and ok_baca and ok_bahan,
+          'langsung=' || ok_langsung || ', ubah=' || ok_ubah_langsung || ', anon=' || ok_anon
+          || ', tanpa akun=' || ok_tanpa_akun || ', baca=' || ok_baca || ' (' || n || ' baris)'
+          || ', bahan=' || ok_bahan || ' ' || msg);
+end $$;
+
+-- === 49. takaran sekali pakai: satu catatan boleh pakai hitungan sendiri tanpa mengubah bahan ===
+
+do $$
+declare v public.rejeck_bahan; u public.rejeck_bahan; u2 public.rejeck_bahan;
+        isi_ring numeric := -1; baud_awal numeric := -1; baud_akhir numeric := -1;
+        ok_isi boolean := false; pesan text := '';
+begin
+  update public.bahan set kuantitas = 8, isi_per_kemasan = 0 where id = '00000000-0000-4000-8000-000000000067';
+  update public.bahan set kuantitas = 10 where id = '00000000-0000-4000-8000-000000000065';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  -- Bahan tanpa takaran tetap bisa dicatat per biji kalau hitungannya ditulis untuk catatan itu.
+  v := public.catat_rejeck('00000000-0000-4000-8000-000000000067', p_biji => 5, p_isi => 20,
+                           p_alasan => '  set aus  ');
+  select isi_per_kemasan into isi_ring from public.bahan where id = '00000000-0000-4000-8000-000000000067';
+
+  -- Bahan yang sudah punya takaran: takaran catatan boleh beda, takaran bahan tidak disentuh.
+  select kuantitas into baud_awal from public.bahan where id = '00000000-0000-4000-8000-000000000065';
+  u := public.catat_rejeck('00000000-0000-4000-8000-000000000065', p_biji => 10, p_isi => 25);
+
+  -- Mengoreksi bijinya saja: takaran yang dibekukan di catatan yang dipakai, bukan takaran bahan.
+  u2 := public.ubah_rejeck(u.id, p_biji => 5);
+  select kuantitas into baud_akhir from public.bahan where id = '00000000-0000-4000-8000-000000000065';
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.catat_rejeck('00000000-0000-4000-8000-000000000065', p_jumlah => 1, p_isi => 50);
+    pesan := 'takaran sekali pakai tanpa biji diterima; ';
+  exception when raise_exception then
+    pesan := sqlerrm;
+    ok_isi := pesan like '%Takaran sekali pakai cuma dipakai kalau mencatat per biji%';
+  end;
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('49. takaran sekali dipakai hanya untuk catatannya, takaran bahan tidak berubah',
+          v.jumlah = 0.25 and v.isi_per_kemasan = 20 and v.biji = 5 and v.rugi = 50
+          and v.alasan = 'set aus' and isi_ring = 0
+          and u.jumlah = 0.4 and u.isi_per_kemasan = 25 and u.rugi = 5000
+          and u2.jumlah = 0.2 and u2.isi_per_kemasan = 25 and u2.rugi = 2500
+          and baud_awal - baud_akhir = 0.2 and ok_isi,
+          'ring=' || v.jumlah || ' bungkus rugi=' || v.rugi || ' takaran bahan=' || isi_ring
+          || ', baud=' || u.jumlah || '->' || u2.jumlah || ' kaleng rugi=' || u2.rugi
+          || ' stok=' || baud_awal || '->' || baud_akhir || ' | ' || pesan);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('49. takaran sekali dipakai hanya untuk catatannya, takaran bahan tidak berubah', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === bekal untuk uji pengiriman + format paket (Tahap D) ===
+-- Dus L muat 7, Dus M muat 4. Satu paket L memakai 1 dus + seperempat roll lakban; satu paket
+-- M memakai 1 dus + seperlima roll. Angka-angkanya sengaja pecahan supaya pemotongan stok
+-- packing terukur sampai digit terakhir.
+
+insert into public.kategori_packing (id, nama) values
+  ('00000000-0000-4000-8000-000000000091', 'Dus Uji'),
+  ('00000000-0000-4000-8000-000000000092', 'Lakban Uji');
+
+insert into public.packing (id, kategori, nama, kode, satuan, harga, kuantitas) values
+  ('00000000-0000-4000-8000-000000000081', 'Dus Uji', 'Dus L Uji', 'PKG-UJI-11', 'buah', 3500, 40),
+  ('00000000-0000-4000-8000-000000000082', 'Dus Uji', 'Dus M Uji', 'PKG-UJI-12', 'buah', 2500, 30),
+  ('00000000-0000-4000-8000-000000000083', 'Lakban Uji', 'Lakban Uji', 'PKG-UJI-13', 'roll', 10000, 10);
+
+insert into public.template_packing (id, nama, muat) values
+  ('00000000-0000-4000-8000-0000000000a1', 'Paket L Uji', 7),
+  ('00000000-0000-4000-8000-0000000000a2', 'Paket M Uji', 4);
+
+insert into public.template_packing_bagian (id, paket_id, packing_id, jumlah, urutan) values
+  ('00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-000000000081', 1, 1),
+  ('00000000-0000-4000-8000-0000000000a4', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-000000000083', 0.25, 2),
+  ('00000000-0000-4000-8000-0000000000a5', '00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-000000000082', 1, 1),
+  ('00000000-0000-4000-8000-0000000000a6', '00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-000000000083', 0.2, 2);
+
+-- === 50. satu catatan kirim = satu hari berisi beberapa barang, stok bahan tidak bergerak ===
+
+do $$
+declare v public.pengiriman; n_baris int := 0; n_total int := 0; nama_baris text := '';
+        sebelum numeric := -1; sesudah numeric := -1;
+        ok_nol boolean := false; ok_palsu boolean := false; ok_kosong boolean := false;
+        ok_kembar boolean := false; ok_hari boolean := false; msg text := '';
+begin
+  update public.bahan set kuantitas = 100 where id = '00000000-0000-4000-8000-000000000061';
+  select kuantitas into sebelum from public.bahan where id = '00000000-0000-4000-8000-000000000061';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  -- Sekali simpan untuk seharian: dua baris barang, satu kop tanggal.
+  v := public.catat_pengiriman(date '2026-11-05',
+    '[{"template_id":"00000000-0000-4000-8000-000000000071","jumlah":20,"pembeli":"Bu Rina","paket_id":"00000000-0000-4000-8000-0000000000a1","jumlah_paket":3},
+      {"template_id":"00000000-0000-4000-8000-000000000071","jumlah":8,"pembeli":"Pak Dion","paket_id":"00000000-0000-4000-8000-0000000000a1","jumlah_paket":2}]'::jsonb);
+
+  select count(*), coalesce(sum(b.jumlah), 0)::int, min(b.template_nama)
+    into n_baris, n_total, nama_baris
+    from public.pengiriman_barang b where b.pengiriman_id = v.id;
+
+  begin
+    perform public.catat_pengiriman(date '2026-11-06',
+      '[{"template_id":"00000000-0000-4000-8000-000000000071","jumlah":0,"pembeli":""}]'::jsonb);
+    msg := msg || 'baris nol diterima; ';
+  exception when raise_exception then
+    ok_nol := sqlerrm like '%Tulis dulu berapa buah%';
+    msg := msg || case when ok_nol then '' else 'nol: ' || sqlerrm || '; ' end;
+  end;
+
+  begin
+    perform public.catat_pengiriman(date '2026-11-06',
+      '[{"template_id":"00000000-0000-4000-8000-0000000000ff","jumlah":5,"pembeli":""}]'::jsonb);
+    msg := msg || 'produk palsu diterima; ';
+  exception when raise_exception then
+    ok_palsu := sqlerrm like '%Produk tidak ditemukan di template Produksi.%';
+    msg := msg || case when ok_palsu then '' else 'produk: ' || sqlerrm || '; ' end;
+  end;
+
+  begin
+    perform public.catat_pengiriman(date '2026-11-06', '[]'::jsonb);
+    msg := msg || 'hari tanpa barang diterima; ';
+  exception when raise_exception then
+    ok_kosong := sqlerrm like '%Tulis dulu daftar barang yang dikirim.%';
+    msg := msg || case when ok_kosong then '' else 'kosong: ' || sqlerrm || '; ' end;
+  end;
+
+  -- Produk dan pembeli yang sama cukup satu baris; kalau kurang, barisnya yang dinaikkan.
+  begin
+    perform public.catat_pengiriman(date '2026-11-06',
+      '[{"template_id":"00000000-0000-4000-8000-000000000071","jumlah":3,"pembeli":"Bu Rina","paket_id":"00000000-0000-4000-8000-0000000000a1","jumlah_paket":1},
+        {"template_id":"00000000-0000-4000-8000-000000000071","jumlah":4,"pembeli":"Bu Rina","paket_id":"00000000-0000-4000-8000-0000000000a1","jumlah_paket":1}]'::jsonb);
+    msg := msg || 'baris kembar diterima; ';
+  exception when raise_exception then
+    ok_kembar := sqlerrm like '%ditulis dua kali%';
+    msg := msg || case when ok_kembar then '' else 'kembar: ' || sqlerrm || '; ' end;
+  end;
+
+  begin
+    perform public.catat_pengiriman(date '2026-11-05',
+      '[{"template_id":"00000000-0000-4000-8000-000000000071","jumlah":1,"pembeli":"Toko Lain"}]'::jsonb);
+    msg := msg || 'satu tanggal punya dua catatan kirim; ';
+  exception when raise_exception then
+    ok_hari := sqlerrm like '%2026-11-05 sudah punya catatan kirim%';
+    msg := msg || case when ok_hari then '' else 'tanggal: ' || sqlerrm || '; ' end;
+  end;
+
+  reset role;
+
+  select kuantitas into sesudah from public.bahan where id = '00000000-0000-4000-8000-000000000061';
+
+  insert into uji (nama, lulus, catatan)
+  values ('50. satu catatan kirim menyimpan beberapa barang sekaligus tanpa memotong stok bahan',
+          v.id is not null and v.tanggal = date '2026-11-05'
+          and n_baris = 2 and n_total = 28 and nama_baris = 'Celengan Ka''bah'
+          and sebelum = 100 and sesudah = 100
+          and ok_nol and ok_palsu and ok_kosong and ok_kembar and ok_hari,
+          'baris=' || n_baris || ' total=' || n_total || ' stok=' || sebelum || '->' || sesudah
+          || ', nol=' || ok_nol || ', produk=' || ok_palsu || ', kosong=' || ok_kosong
+          || ', kembar=' || ok_kembar || ', tanggal=' || ok_hari || ' ' || msg);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('50. satu catatan kirim menyimpan beberapa barang sekaligus tanpa memotong stok bahan', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 51. return membagi bagian yang balik: masuk stok, dibuang jadi rugi, atau menunggu perbaikan ===
+
+do $$
+declare v public.return_barang; v_baris uuid; t1 numeric := -1; t2 numeric := -1; t3 numeric := -1;
+        a1 numeric := -1; a2 numeric := -1; a3 numeric := -1;
+        n_bagian int := -1; n_rejeck int := -1; r_jumlah numeric := -1; r_alasan text := '';
+        r_rugi numeric := -1; ada_rejeck boolean := false;
+        p_jumlah numeric := -1; p_rugi numeric := -1; ada_punya_rejeck boolean := true;
+begin
+  select b.id into v_baris
+    from public.pengiriman_barang b
+    join public.pengiriman k on k.id = b.pengiriman_id
+   where k.tanggal = date '2026-11-05' and b.pembeli = 'Bu Rina';
+
+  update public.bahan set kuantitas = 100 where id = '00000000-0000-4000-8000-000000000061';
+  update public.bahan set kuantitas = 500 where id = '00000000-0000-4000-8000-000000000062';
+  update public.bahan set kuantitas = 1000 where id = '00000000-0000-4000-8000-000000000063';
+  select kuantitas into t1 from public.bahan where id = '00000000-0000-4000-8000-000000000061';
+  select kuantitas into t2 from public.bahan where id = '00000000-0000-4000-8000-000000000062';
+  select kuantitas into t3 from public.bahan where id = '00000000-0000-4000-8000-000000000063';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  v := public.catat_return(
+    v_baris, 2,
+    '[{"bahan_id":"00000000-0000-4000-8000-000000000061","jumlah":2,"tindakan":"stok"},
+      {"bahan_id":"00000000-0000-4000-8000-000000000062","jumlah":4,"tindakan":"buang","alasan":"Rusak"},
+      {"bahan_id":"00000000-0000-4000-8000-000000000063","jumlah":8,"tindakan":"perbaiki"}]'::jsonb,
+    date '2026-11-06', 'pembeli komplain');
+  reset role;
+
+  select kuantitas into a1 from public.bahan where id = '00000000-0000-4000-8000-000000000061';
+  select kuantitas into a2 from public.bahan where id = '00000000-0000-4000-8000-000000000062';
+  select kuantitas into a3 from public.bahan where id = '00000000-0000-4000-8000-000000000063';
+
+  select count(*) into n_bagian from public.return_bagian where return_id = v.id;
+  select count(*) into n_rejeck from public.rejeck_bahan
+   where bahan_id = '00000000-0000-4000-8000-000000000062';
+  select jumlah, alasan, rugi into r_jumlah, r_alasan, r_rugi from public.rejeck_bahan
+   where bahan_id = '00000000-0000-4000-8000-000000000062'
+   order by dibuat_pada desc limit 1;
+  select exists (
+    select 1 from public.return_bagian g join public.rejeck_bahan r on r.id = g.rejeck_id
+     where g.return_id = v.id and g.tindakan = 'buang' and r.bahan_id = g.bahan_id
+  ) into ada_rejeck;
+
+  -- Yang menunggu perbaikan harus tetap tercatat: jumlahnya ada, ruginya nol, tidak
+  -- menumpang di catatan rejeck mana pun.
+  select g.jumlah, g.rugi, g.rejeck_id is not null into p_jumlah, p_rugi, ada_punya_rejeck
+    from public.return_bagian g
+   where g.return_id = v.id and g.tindakan = 'perbaiki';
+
+  insert into uji (nama, lulus, catatan)
+  values ('51. bagian return: yang bagus masuk stok, yang dibuang jadi rugi rejeck, yang menunggu perbaikan tidak menggeser stok',
+          v.jumlah = 2 and v.rugi = 2800 and v.catatan = 'pembeli komplain'
+          and n_bagian = 3
+          and a1 = t1 + 2 and a2 = t2 and a3 = t3
+          and p_jumlah = 8 and p_rugi = 0 and not ada_punya_rejeck
+          and n_rejeck = 1 and r_jumlah = 4 and r_rugi = 2800 and r_alasan = 'Rusak' and ada_rejeck,
+          'rugi=' || v.rugi || ' stok triplek=' || t1 || '->' || a1 || ', stiker=' || t2 || '->' || a2
+          || ', baud=' || t3 || '->' || a3 || ', rejeck=' || n_rejeck || ' (' || r_jumlah || ' ' || r_alasan
+          || ' Rp' || r_rugi || '), bagian=' || n_bagian || ', terhubung=' || ada_rejeck
+          || ', diperbaiki=' || p_jumlah || ' Rp' || p_rugi);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('51. bagian return: yang bagus masuk stok, yang dibuang jadi rugi rejeck, yang menunggu perbaikan tidak menggeser stok',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 52. return ditolak: melebihi sisa kirim, tanpa bagian, bahan/tindakan/jumlah tidak sah ===
+
+do $$
+declare ok_sisa boolean := false; ok_nol boolean := false; ok_kosong boolean := false;
+        ok_bahan boolean := false; ok_tindakan boolean := false; ok_bagian boolean := false;
+        ok_kirim boolean := false; p text := ''; msg text := ''; v_baris uuid;
+begin
+  select b.id into v_baris
+    from public.pengiriman_barang b
+    join public.pengiriman k on k.id = b.pengiriman_id
+   where k.tanggal = date '2026-11-05' and b.pembeli = 'Bu Rina';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  begin
+    perform public.catat_return(v_baris, 19,
+      '[{"bahan_id":"00000000-0000-4000-8000-000000000061","jumlah":1,"tindakan":"stok"}]'::jsonb);
+    msg := msg || 'balik melebihi sisa kirim diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_sisa := p like '%Pengiriman ini 20 buah, sudah dicatat return 2 buah, sisa yang bisa di-return 18 buah.%';
+    msg := msg || case when ok_sisa then '' else 'sisa: ' || p || '; ' end;
+  end;
+
+  begin
+    perform public.catat_return(v_baris, 0,
+      '[{"bahan_id":"00000000-0000-4000-8000-000000000061","jumlah":1,"tindakan":"stok"}]'::jsonb);
+    msg := msg || 'balik nol diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_nol := p like '%Jumlah return harus lebih dari nol.%';
+    msg := msg || case when ok_nol then '' else 'nol: ' || p || '; ' end;
+  end;
+
+  begin
+    perform public.catat_return(v_baris, 1, '[]'::jsonb);
+    msg := msg || 'return tanpa bagian diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_kosong := p like '%Tulis dulu bahan yang ikut dalam return.%';
+    msg := msg || case when ok_kosong then '' else 'kosong: ' || p || '; ' end;
+  end;
+
+  begin
+    perform public.catat_return(v_baris, 1,
+      '[{"bahan_id":"00000000-0000-4000-8000-0000000000ff","jumlah":1,"tindakan":"stok"}]'::jsonb);
+    msg := msg || 'bagian bahan palsu diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_bahan := p like '%Bahan tidak ditemukan di Daftar Bahan.%';
+    msg := msg || case when ok_bahan then '' else 'bahan: ' || p || '; ' end;
+  end;
+
+  begin
+    perform public.catat_return(v_baris, 1,
+      '[{"bahan_id":"00000000-0000-4000-8000-000000000061","jumlah":1,"tindakan":"bakar"}]'::jsonb);
+    msg := msg || 'tindakan asing diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_tindakan := p like '%Tindakan bagian bahan tidak dikenal: bakar%';
+    msg := msg || case when ok_tindakan then '' else 'tindakan: ' || p || '; ' end;
+  end;
+
+  begin
+    perform public.catat_return(v_baris, 1,
+      '[{"bahan_id":"00000000-0000-4000-8000-000000000061","jumlah":0,"tindakan":"stok"}]'::jsonb);
+    msg := msg || 'jumlah bagian nol diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_bagian := p like '%Jumlah bahan return harus lebih dari nol.%';
+    msg := msg || case when ok_bagian then '' else 'bagian: ' || p || '; ' end;
+  end;
+
+  begin
+    perform public.catat_return('00000000-0000-4000-8000-0000000000fe', 1,
+      '[{"bahan_id":"00000000-0000-4000-8000-000000000061","jumlah":1,"tindakan":"stok"}]'::jsonb);
+    msg := msg || 'return tanpa baris kirim diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_kirim := p like '%Barang kiriman tidak ditemukan di Data Pengiriman.%';
+    msg := msg || case when ok_kirim then '' else 'kirim: ' || p || '; ' end;
+  end;
+
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('52. return ditolak sebelum stok bergerak: sisa kirim, bahan, tindakan, jumlah, pengiriman',
+          ok_sisa and ok_nol and ok_kosong and ok_bahan and ok_tindakan and ok_bagian and ok_kirim, msg);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('52. return ditolak sebelum stok bergerak: sisa kirim, bahan, tindakan, jumlah, pengiriman', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 53. menghapus return mengembalikan stok persis dan menghapus rugi rejecknya ===
+
+do $$
+declare t1 numeric := -1; t2 numeric := -1; a1 numeric := -1; a2 numeric := -1;
+        v_id uuid; n_rejeck int := -1; n_bagian int := -1; n_return int := -1; msg text := '';
+begin
+  select kuantitas into t1 from public.bahan where id = '00000000-0000-4000-8000-000000000061';
+  select kuantitas into t2 from public.bahan where id = '00000000-0000-4000-8000-000000000062';
+  select id into v_id from public.return_barang order by dibuat_pada desc limit 1;
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  perform public.hapus_return(v_id);
+  begin
+    perform public.hapus_return(v_id);
+    msg := msg || 'hapus dua kali diterima; ';
+  exception when raise_exception then
+    msg := msg || case when sqlerrm like '%Catatan return tidak ditemukan.%' then '' else 'hapus lagi: ' || sqlerrm || '; ' end;
+  end;
+  reset role;
+
+  select kuantitas into a1 from public.bahan where id = '00000000-0000-4000-8000-000000000061';
+  select kuantitas into a2 from public.bahan where id = '00000000-0000-4000-8000-000000000062';
+  select count(*) into n_rejeck from public.rejeck_bahan where bahan_id = '00000000-0000-4000-8000-000000000062';
+  select count(*) into n_bagian from public.return_bagian where return_id = v_id;
+  select count(*) into n_return from public.return_barang where id = v_id;
+
+  insert into uji (nama, lulus, catatan)
+  values ('53. hapus return: stok kembali persis, rugi rejecknya ikut hilang',
+          a1 = t1 - 2 and a2 = t2 and n_rejeck = 0 and n_bagian = 0 and n_return = 0,
+          'triplek=' || t1 || '->' || a1 || ', stiker=' || t2 || '->' || a2 || ', rejeck=' || n_rejeck
+          || ', bagian=' || n_bagian || ' ' || msg);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('53. hapus return: stok kembali persis, rugi rejecknya ikut hilang', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 54. catatan rejeck turunan return dan baris kirim yang sudah di-return terkunci ===
+
+do $$
+declare v public.return_barang; v_kop uuid; v_baris uuid; v_lain uuid; r_id uuid;
+        ok_ubah boolean := false; ok_hapus boolean := false;
+        ok_jumlah boolean := false; ok_hapus_baris boolean := false; ok_hapus_hari boolean := false;
+        ok_boleh boolean := false; n_baris int := -1; p text := ''; msg text := '';
+begin
+  select b.id, b.pengiriman_id into v_baris, v_kop
+    from public.pengiriman_barang b
+    join public.pengiriman k on k.id = b.pengiriman_id
+   where k.tanggal = date '2026-11-05' and b.pembeli = 'Bu Rina';
+  select b.id into v_lain
+    from public.pengiriman_barang b
+    join public.pengiriman k on k.id = b.pengiriman_id
+   where k.tanggal = date '2026-11-05' and b.pembeli = 'Pak Dion';
+
+  update public.bahan set kuantitas = 500 where id = '00000000-0000-4000-8000-000000000062';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  v := public.catat_return(v_baris, 3,
+    '[{"bahan_id":"00000000-0000-4000-8000-000000000062","jumlah":2,"tindakan":"buang"}]'::jsonb);
+  select rejeck_id into r_id from public.return_bagian where return_id = v.id;
+
+  begin
+    perform public.ubah_rejeck(r_id, p_jumlah => 5);
+    msg := msg || 'rejeck return bisa diubah; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_ubah := p like '%bagian dari Data Return%';
+    msg := msg || case when ok_ubah then '' else 'ubah rejeck: ' || p || '; ' end;
+  end;
+
+  begin
+    perform public.hapus_rejeck(r_id);
+    msg := msg || 'rejeck return bisa dihapus; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_hapus := p like '%bagian dari Data Return%';
+    msg := msg || case when ok_hapus then '' else 'hapus rejeck: ' || p || '; ' end;
+  end;
+
+  -- Menurunkan jumlah baris yang sudah di-return membuat hitungan "berapa yang balik" tidak
+  -- nyambung lagi dengan catatannya, jadi seluruh daftar hari itu ikut batal.
+  begin
+    perform public.ubah_pengiriman(v_kop, date '2026-11-05', jsonb_build_array(
+      jsonb_build_object('id', v_baris, 'template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 10, 'pembeli', 'Bu Rina',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 3),
+      jsonb_build_object('id', v_lain, 'template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 8, 'pembeli', 'Pak Dion',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 2)));
+    msg := msg || 'baris yang di-return bisa diubah; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_jumlah := p like '%sudah punya catatan return%';
+    msg := msg || case when ok_jumlah then '' else 'ubah baris: ' || p || '; ' end;
+  end;
+
+  begin
+    perform public.ubah_pengiriman(v_kop, date '2026-11-05', jsonb_build_array(
+      jsonb_build_object('id', v_lain, 'template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 8, 'pembeli', 'Pak Dion',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 2)));
+    msg := msg || 'baris yang di-return bisa dihapus; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_hapus_baris := p like '%sudah punya catatan return%';
+    msg := msg || case when ok_hapus_baris then '' else 'hapus baris: ' || p || '; ' end;
+  end;
+
+  begin
+    perform public.hapus_pengiriman(v_kop);
+    msg := msg || 'hari yang di-return bisa dihapus; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_hapus_hari := p like '%sudah punya catatan return%';
+    msg := msg || case when ok_hapus_hari then '' else 'hapus hari: ' || p || '; ' end;
+  end;
+
+  -- Setelah catatannya dihapus, hari itu jadi catatan biasa lagi: boleh dikoreksi.
+  perform public.hapus_return(v.id);
+  begin
+    perform public.ubah_pengiriman(v_kop, date '2026-11-05', jsonb_build_array(
+      jsonb_build_object('id', v_baris, 'template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 19, 'pembeli', 'Bu Rina',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 3),
+      jsonb_build_object('id', v_lain, 'template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 8, 'pembeli', 'Pak Dion',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 2)));
+    select count(*) into n_baris from public.pengiriman_barang
+     where pengiriman_id = v_kop and jumlah = 19;
+    ok_boleh := n_baris = 1;
+    perform public.ubah_pengiriman(v_kop, date '2026-11-05', jsonb_build_array(
+      jsonb_build_object('id', v_baris, 'template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 20, 'pembeli', 'Bu Rina',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 3),
+      jsonb_build_object('id', v_lain, 'template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 8, 'pembeli', 'Pak Dion',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 2)));
+  exception when others then
+    msg := msg || 'koreksi setelah return hilang: ' || sqlerrm || '; ';
+  end;
+
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('54. rejeck turunan return dan baris kirim yang sudah di-return tidak bisa diubah dari layar lain',
+          ok_ubah and ok_hapus and ok_jumlah and ok_hapus_baris and ok_hapus_hari and ok_boleh,
+          'baris 19=' || n_baris || ' ' || msg);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('54. rejeck turunan return dan baris kirim yang sudah di-return tidak bisa diubah dari layar lain',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 55. satu hari kirim hanya lahir lewat fungsi, return tidak bisa ditulis langsung ===
+
+do $$
+declare ok_kop boolean := false; ok_baris boolean := false; ok_tulis boolean := false;
+        ok_anon boolean := false; ok_anon_baris boolean := false; ok_tanpa_akun boolean := false;
+        ok_baca boolean := false; v_baris uuid; v_kop uuid; msg text := ''; n int := 0;
+begin
+  select b.id, b.pengiriman_id into v_baris, v_kop
+    from public.pengiriman_barang b
+    join public.pengiriman k on k.id = b.pengiriman_id
+   where k.tanggal = date '2026-11-05' and b.pembeli = 'Bu Rina';
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    insert into public.pengiriman (tanggal) values (date '2026-11-20');
+    msg := msg || 'kop hari bisa ditulis langsung; ';
+  exception when insufficient_privilege then
+    ok_kop := true;
+  when others then
+    msg := msg || 'tulis kop: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    insert into public.pengiriman_barang (pengiriman_id, template_id, template_nama, jumlah)
+    values (v_kop, '00000000-0000-4000-8000-000000000071', 'Palsu', 1);
+    msg := msg || 'baris kirim bisa ditulis langsung; ';
+  exception when insufficient_privilege then
+    ok_baris := true;
+  when others then
+    msg := msg || 'tulis baris: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    insert into public.return_barang (pengiriman_barang_id, jumlah) values (v_baris, 1);
+    msg := msg || 'return bisa ditulis langsung; ';
+  exception when insufficient_privilege then
+    ok_tulis := true;
+  when others then
+    msg := msg || 'tulis return: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    set local role anon;
+    select count(*) into n from public.pengiriman;
+    msg := msg || 'anon bisa membaca pengiriman; ';
+  exception when insufficient_privilege then
+    ok_anon := true;
+  when others then
+    msg := msg || 'anon kirim: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    set local role anon;
+    select count(*) into n from public.pengiriman_barang;
+    msg := msg || 'anon bisa membaca baris kirim; ';
+  exception when insufficient_privilege then
+    ok_anon_baris := true;
+  when others then
+    msg := msg || 'anon baris: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{}';
+    perform public.catat_pengiriman(date '2026-11-21',
+      '[{"template_id":"00000000-0000-4000-8000-000000000071","jumlah":1,"pembeli":""}]'::jsonb);
+    msg := msg || 'catat kirim tanpa akun; ';
+  exception when raise_exception then
+    ok_tanpa_akun := sqlerrm like '%butuh akun yang login%';
+    msg := msg || case when ok_tanpa_akun then '' else 'tanpa akun: ' || sqlerrm || '; ' end;
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+    select count(*) into n from public.return_barang;
+    reset role;
+    ok_baca := n >= 0;
+  exception when others then
+    reset role;
+    msg := msg || 'baca return: ' || sqlerrm || '; ';
+  end;
+
+  insert into uji (nama, lulus, catatan)
+  values ('55. hari kirim dan return hanya lahir lewat fungsi, daftar kirim tertutup untuk anon',
+          ok_kop and ok_baris and ok_tulis and ok_anon and ok_anon_baris and ok_tanpa_akun and ok_baca,
+          msg || 'baris return=' || n);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('55. hari kirim dan return hanya lahir lewat fungsi, daftar kirim tertutup untuk anon',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 56. bahan packing punya tabel sendiri dan Kategori Kemasan tidak dobel ===
+
+do $$
+declare ok_kode boolean := false; ok_negatif boolean := false; ok_pisah boolean := false;
+        n_packing int := 0; msg text := '';
+begin
+  insert into public.kategori_packing (nama) values ('Dus'), ('Lakban');
+  insert into public.packing (kategori, nama, kode, satuan, harga, kuantitas)
+  values ('Dus', 'Dus M 30x20x15', 'PKG-UJI-01', 'buah', 2500, 100),
+         ('Lakban', 'Lakban 2 inch', 'PKG-UJI-02', 'roll', 9500, 18);
+
+  begin
+    insert into public.packing (kategori, nama, kode) values ('Dus', 'Kode kembar', 'PKG-UJI-01');
+    msg := msg || 'kode packing kembar diterima; ';
+  exception when unique_violation then ok_kode := true;
+  end;
+
+  begin
+    update public.packing set kuantitas = -1 where kode = 'PKG-UJI-02';
+    msg := msg || 'stok packing minus diterima; ';
+  exception when check_violation then ok_negatif := true;
+  end;
+
+  -- Dua baris baru di atas bekal uji yang sudah ada: jumlahnya dihitung per kode supaya tidak
+  -- terbawa oleh data contoh lain.
+  select count(*) into n_packing from public.packing where kode in ('PKG-UJI-01', 'PKG-UJI-02');
+  ok_pisah := n_packing = 2
+    and not exists (select 1 from public.bahan where lower(kategori) = 'kemasan')
+    and not exists (select 1 from public.kategori_bahan where lower(nama) = 'kemasan');
+
+  insert into uji (nama, lulus, catatan)
+  values ('56. bahan packing punya tabel sendiri, kode unik, stok tidak boleh minus, dan Kemasan hilang dari bahan',
+          ok_kode and ok_negatif and ok_pisah, msg || 'packing=' || n_packing);
+exception when others then
+  insert into uji (nama, lulus, catatan)
+  values ('56. bahan packing punya tabel sendiri, kode unik, stok tidak boleh minus, dan Kemasan hilang dari bahan',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 57. daftar packing tertutup untuk anon, staff bisa mengisi lewat tab Input Bahan Packing ===
+
+do $$
+declare ok_anon boolean := false; ok_tulis boolean := false; msg text := ''; n numeric := 0;
+begin
+  begin
+    set local role anon;
+    select count(*) into n from public.packing;
+    msg := msg || 'anon bisa membaca packing; ';
+  exception when insufficient_privilege then
+    ok_anon := true;
+  when others then
+    msg := msg || 'anon packing: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+    insert into public.packing (kategori, nama, kode, satuan, harga, kuantitas)
+    values ('Dus', 'Dus L staff', 'PKG-UJI-03', 'buah', 3500, 10);
+    update public.packing set kuantitas = 12.5 where kode = 'PKG-UJI-03';
+    select kuantitas into n from public.packing where kode = 'PKG-UJI-03';
+    delete from public.packing where kode = 'PKG-UJI-03';
+    reset role;
+    ok_tulis := n = 12.5;
+  exception when others then
+    reset role;
+    msg := msg || 'staff packing: ' || sqlerrm || '; ';
+  end;
+
+  insert into uji (nama, lulus, catatan)
+  values ('57. daftar packing tertutup untuk anon dan bisa diisi staff lewat tab Input Bahan Packing',
+          ok_anon and ok_tulis, msg || 'stok staff=' || n);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('57. daftar packing tertutup untuk anon dan bisa diisi staff lewat tab Input Bahan Packing',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 58. stok barang jadi diturunkan dari catatan, daftar kirim tidak boleh melewatinya ===
+
+do $$
+declare v public.v_barang_jadi; v_kop uuid; v_baris uuid;
+        n_diproduksi int := 0; n_dikirim int := 0; sisa int := -1;
+        n_anon int := 0;
+        ok_view boolean := false; ok_anon boolean := false; ok_lebih boolean := false;
+        ok_penuh boolean := false; ok_kosong boolean := false; ok_ubah boolean := false;
+        ok_pemicu boolean := false; ok_balik boolean := false; p text := ''; msg text := '';
+begin
+  -- Angkanya dibaca dari catatan aslinya, bukan dari kolom stok: itulah yang sedang diuji.
+  select coalesce(sum(jumlah), 0)::int into n_diproduksi
+    from public.produksi where template_id = '00000000-0000-4000-8000-000000000071';
+  select coalesce(sum(jumlah), 0)::int into n_dikirim
+    from public.pengiriman_barang where template_id = '00000000-0000-4000-8000-000000000071';
+  sisa := n_diproduksi - n_dikirim;
+
+  select * into v from public.v_barang_jadi
+   where template_id = '00000000-0000-4000-8000-000000000071';
+
+  ok_view := v.diproduksi = n_diproduksi and v.dikirim = n_dikirim and v.stok = sisa
+    and v.template_nama = 'Celengan Ka''bah'
+    and (select count(*) from public.v_barang_jadi) = (select count(*) from public.template);
+
+  begin
+    set local role anon;
+    select count(*) into n_anon from public.v_barang_jadi;
+    msg := msg || 'anon bisa membaca stok barang jadi; ';
+  exception when insufficient_privilege then
+    ok_anon := true;
+  when others then
+    msg := msg || 'anon view: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  begin
+    perform public.catat_pengiriman(date '2026-11-07', jsonb_build_array(
+      jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', sisa + 1, 'pembeli', 'Uji Stok',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1',
+                         'jumlah_paket', ceil((sisa + 1)::numeric / 7)::int)));
+    msg := msg || 'kirim di atas stok diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_lebih := p like '%tinggal ' || fun.angka_id(sisa::numeric)
+      || ', tidak cukup untuk mengirim ' || fun.angka_id((sisa + 1)::numeric) || ' buah%';
+    msg := msg || case when ok_lebih then '' else 'lebih: ' || p || '; ' end;
+  end;
+
+  -- Mengirim tepat seluruh sisa boleh, tapi begitu habis pengiriman berikutnya ikut ditolak:
+  -- dua hari tidak bisa saling menembus stok yang sama.
+  begin
+    select (public.catat_pengiriman(date '2026-11-07', jsonb_build_array(
+      jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', sisa, 'pembeli', 'Uji Stok',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1',
+                         'jumlah_paket', ceil(sisa::numeric / 7)::int)))).id into v_kop;
+    select b.id into v_baris from public.pengiriman_barang b where b.pengiriman_id = v_kop;
+    ok_penuh := v_kop is not null and v_baris is not null;
+
+    begin
+      perform public.catat_pengiriman(date '2026-11-08', jsonb_build_array(
+        jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                           'jumlah', 1, 'pembeli', 'Uji Stok',
+                           'paket_id', '00000000-0000-4000-8000-0000000000a2', 'jumlah_paket', 1)));
+      msg := msg || 'kirim saat stok habis diterima; ';
+    exception when raise_exception then
+      p := sqlerrm;
+      ok_kosong := p like '%tinggal 0, tidak cukup untuk mengirim 1 buah%';
+      msg := msg || case when ok_kosong then '' else 'kosong: ' || p || '; ' end;
+    end;
+
+    begin
+      perform public.ubah_pengiriman(v_kop, date '2026-11-07', jsonb_build_array(
+        jsonb_build_object('id', v_baris, 'template_id', '00000000-0000-4000-8000-000000000071',
+                           'jumlah', sisa + 5, 'pembeli', 'Uji Stok',
+                           'paket_id', '00000000-0000-4000-8000-0000000000a1',
+                           'jumlah_paket', ceil((sisa + 5)::numeric / 7)::int)));
+      msg := msg || 'koreksi di atas stok diterima; ';
+    exception when raise_exception then
+      p := sqlerrm;
+      ok_ubah := p like '%tidak cukup untuk mengirim ' || fun.angka_id((sisa + 5)::numeric) || ' buah%';
+      msg := msg || case when ok_ubah then '' else 'ubah: ' || p || '; ' end;
+    end;
+  exception when others then
+    msg := msg || 'kirim penuh: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  -- Pemicunya berdiri di baris barang, bukan cuma di fungsi: kalau ada jalan lain yang
+  -- menyelipkan baris, angka yang melewati sisa stok tetap tidak bisa masuk.
+  begin
+    insert into public.pengiriman_barang (pengiriman_id, template_id, template_nama, jumlah)
+    values (v_kop, '00000000-0000-4000-8000-000000000071', 'Celengan Ka''bah', 1);
+    msg := msg || 'baris di atas stok bisa diselundupkan; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_pemicu := p like '%tinggal 0, tidak cukup untuk mengirim 1 buah%';
+    msg := msg || case when ok_pemicu then '' else 'pemicu: ' || p || '; ' end;
+  end;
+
+  delete from public.pengiriman where id = v_kop;
+
+  select stok into n_dikirim from public.v_barang_jadi
+   where template_id = '00000000-0000-4000-8000-000000000071';
+  ok_balik := n_dikirim = sisa;
+
+  insert into uji (nama, lulus, catatan)
+  values ('58. stok barang jadi = produksi dikurangi daftar kirim, dan kirim dijaga tidak minus',
+          ok_view and ok_anon and ok_lebih and ok_penuh and ok_kosong and ok_ubah and ok_pemicu and ok_balik,
+          'produksi=' || n_diproduksi || ', kirim=' || n_dikirim || ', sisa=' || sisa
+          || ', view=' || ok_view || ', anon=' || ok_anon || ', lebih=' || ok_lebih
+          || ', penuh=' || ok_penuh || ', kosong=' || ok_kosong || ', ubah=' || ok_ubah
+          || ', pemicu=' || ok_pemicu || ', balik=' || ok_balik || ' | ' || msg);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('58. stok barang jadi = produksi dikurangi daftar kirim, dan kirim dijaga tidak minus',
+          false, 'galat: ' || sqlerrm || ' | ' || msg);
+end $$;
+
+-- === 59. format paket: nama unik, muat wajib, bagiannya tidak boleh dobel ===
+
+do $$
+declare ok_nama boolean := false; ok_muat boolean := false; ok_tanpa_muat boolean := false;
+        ok_bagian boolean := false; ok_nol boolean := false; ok_staff boolean := false;
+        ok_anon boolean := false; ok_pakai boolean := false;
+        v_paket uuid := '00000000-0000-4000-8000-0000000000a7';
+        n int := 0; v_muat text := ''; msg text := '';
+begin
+  begin
+    insert into public.template_packing (nama, muat) values ('paket l uji', 5);
+    msg := msg || 'nama paket kembar diterima; ';
+  exception when unique_violation then ok_nama := true;
+  end;
+
+  begin
+    insert into public.template_packing (nama, muat) values ('Paket Muat Nol', 0);
+    msg := msg || 'muat nol diterima; ';
+  exception when check_violation then ok_muat := true;
+  end;
+
+  begin
+    insert into public.template_packing (nama) values ('Paket Tanpa Muat');
+    msg := msg || 'muat kosong diterima; ';
+  exception when not_null_violation then ok_tanpa_muat := true;
+  end;
+
+  insert into public.template_packing (id, nama, muat) values (v_paket, 'Paket Uji 59', 3);
+  insert into public.template_packing_bagian (paket_id, packing_id, jumlah, urutan)
+    values (v_paket, '00000000-0000-4000-8000-000000000081', 1, 1);
+
+  begin
+    insert into public.template_packing_bagian (paket_id, packing_id, jumlah, urutan)
+      values (v_paket, '00000000-0000-4000-8000-000000000081', 2, 2);
+    msg := msg || 'bahan packing kembar dalam satu paket diterima; ';
+  exception when unique_violation then ok_bagian := true;
+  end;
+
+  begin
+    insert into public.template_packing_bagian (paket_id, packing_id, jumlah, urutan)
+      values (v_paket, '00000000-0000-4000-8000-000000000082', 0, 3);
+    msg := msg || 'pemakaian nol diterima; ';
+  exception when check_violation then ok_nol := true;
+  end;
+
+  -- Master data: staff yang mengisi daftar packing juga boleh merakit format paketnya.
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+    insert into public.template_packing_bagian (paket_id, packing_id, jumlah, urutan)
+      values (v_paket, '00000000-0000-4000-8000-000000000083', 0.5, 2);
+    update public.template_packing set muat = 4 where id = v_paket;
+    select count(*) into n from public.template_packing_bagian where paket_id = v_paket;
+    select muat::text into v_muat from public.template_packing where id = v_paket;
+    delete from public.template_packing_bagian where paket_id = v_paket and packing_id = '00000000-0000-4000-8000-000000000083';
+    reset role;
+    ok_staff := n = 2 and v_muat = '4';
+  exception when others then
+    reset role;
+    msg := msg || 'staff paket: ' || sqlerrm || '; ';
+  end;
+
+  begin
+    set local role anon;
+    select count(*) into n from public.template_packing;
+    msg := msg || 'anon bisa membaca format paket; ';
+  exception when insufficient_privilege then
+    ok_anon := true;
+  when others then
+    msg := msg || 'anon paket: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  -- Format paket yang sudah dipakai baris kirim (hari uji 50) tidak bisa dihapus.
+  begin
+    delete from public.template_packing where id = '00000000-0000-4000-8000-0000000000a1';
+    msg := msg || 'format paket yang dipakai bisa dihapus; ';
+  exception when others then
+    -- RESTRICT punya sqlstate sendiri yang beda antar versi Postgres, jadi pesannya yang dipakai.
+    ok_pakai := sqlerrm like '%RESTRICT%' or sqlerrm like '%foreign key%';
+    msg := msg || case when ok_pakai then '' else 'hapus paket: ' || sqlerrm || '; ' end;
+  end;
+
+  delete from public.template_packing where id = v_paket;
+
+  insert into uji (nama, lulus, catatan)
+  values ('59. format paket punya nama unik, muat wajib diisi, bagiannya tidak dobel dan terlindungi',
+          ok_nama and ok_muat and ok_tanpa_muat and ok_bagian and ok_nol and ok_staff and ok_anon and ok_pakai,
+          'nama=' || ok_nama || ', muat=' || ok_muat || ', tanpa muat=' || ok_tanpa_muat
+          || ', bagian=' || ok_bagian || ', nol=' || ok_nol || ', staff=' || ok_staff
+          || ', anon=' || ok_anon || ', terpakai=' || ok_pakai || ' | ' || msg);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('59. format paket punya nama unik, muat wajib diisi, bagiannya tidak dobel dan terlindungi',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 60. muatan paket: satu Dus L muat 7, jadi 8 barang berarti 2 dus ===
+
+do $$
+declare v public.pengiriman; v_baris uuid; v_lama uuid; v_ke int := 0;
+        ok_muat boolean := false; ok_kurang boolean := false; ok_tanpa boolean := false;
+        ok_palsu boolean := false; ok_simpan boolean := false; ok_warisan boolean := false;
+        l numeric := -1; lb numeric := -1; l2 numeric := -1; lb2 numeric := -1;
+        msg text := ''; p text := '';
+begin
+  update public.packing set kuantitas = 40 where id = '00000000-0000-4000-8000-000000000081';
+  update public.packing set kuantitas = 30 where id = '00000000-0000-4000-8000-000000000082';
+  update public.packing set kuantitas = 10 where id = '00000000-0000-4000-8000-000000000083';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  -- Kejadian di lapangan: satu alamat beli 8 barang, Dus L cuma muat 7. Yang muncul di layar
+  -- adalah berapa dus yang paling sedikit harus dipakai.
+  begin
+    perform public.catat_pengiriman(date '2026-11-10', jsonb_build_array(
+      jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 8, 'pembeli', 'Uji Muat',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 1)));
+    msg := msg || 'melebihi muatan diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_muat := p like '%muat 7 barang%' and p like '%butuh paling sedikit 2 paket%';
+    msg := msg || case when ok_muat then '' else 'muat: ' || p || '; ' end;
+  end;
+
+  -- Jumlah paket tidak ditulis sama dengan menulis 1: tetap ditolak, tetap dengan hitungannya.
+  begin
+    perform public.catat_pengiriman(date '2026-11-10', jsonb_build_array(
+      jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 8, 'pembeli', 'Uji Muat',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1')));
+    msg := msg || 'jumlah paket kosong diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_kurang := p like '%butuh paling sedikit 2 paket%';
+    msg := msg || case when ok_kurang then '' else 'kosong: ' || p || '; ' end;
+  end;
+
+  -- Baris baru wajib punya format paket, kalau tidak stok packing tidak pernah berkurang.
+  begin
+    perform public.catat_pengiriman(date '2026-11-10', jsonb_build_array(
+      jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 8, 'pembeli', 'Uji Muat')));
+    msg := msg || 'baris baru tanpa format paket diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_tanpa := p like '%Format paket untuk barang "Celengan Ka''bah" belum dipilih%';
+    msg := msg || case when ok_tanpa then '' else 'tanpa paket: ' || p || '; ' end;
+  end;
+
+  begin
+    perform public.catat_pengiriman(date '2026-11-10', jsonb_build_array(
+      jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 8, 'pembeli', 'Uji Muat',
+                         'paket_id', '00000000-0000-4000-8000-0000000000fe', 'jumlah_paket', 2)));
+    msg := msg || 'format paket palsu diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_palsu := p like '%Format paket tidak ditemukan di menu Format Paket%';
+    msg := msg || case when ok_palsu then '' else 'palsu: ' || p || '; ' end;
+  end;
+
+  v := public.catat_pengiriman(date '2026-11-10', jsonb_build_array(
+    jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                       'jumlah', 8, 'pembeli', 'Uji Muat',
+                       'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 2)));
+  select b.id, b.jumlah_paket into v_baris, v_ke from public.pengiriman_barang b where b.pembeli = 'Uji Muat';
+  select kuantitas into l from public.packing where id = '00000000-0000-4000-8000-000000000081';
+  select kuantitas into lb from public.packing where id = '00000000-0000-4000-8000-000000000083';
+  ok_simpan := v.id is not null and v_ke = 2 and l = 38 and lb = 9.5;
+
+  reset role;
+
+  -- Baris lama (sebelum ada format paket) tidak pernah memotong stok packing. Memperbaiki hari
+  -- itu tidak boleh memaksanya memilih paket sekarang dan memotong stok untuk kejadian lama.
+  insert into public.pengiriman_barang (pengiriman_id, template_id, template_nama, jumlah, pembeli, urutan)
+    values (v.id, '00000000-0000-4000-8000-000000000071', 'Celengan Ka''bah', 1, 'Warisan', 2);
+  select b.id into v_lama from public.pengiriman_barang b where b.pembeli = 'Warisan';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  perform public.ubah_pengiriman(v.id, date '2026-11-10', jsonb_build_array(
+    jsonb_build_object('id', v_baris, 'template_id', '00000000-0000-4000-8000-000000000071',
+                       'jumlah', 8, 'pembeli', 'Uji Muat',
+                       'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 2),
+    jsonb_build_object('id', v_lama, 'template_id', '00000000-0000-4000-8000-000000000071',
+                       'jumlah', 1, 'pembeli', 'Warisan')));
+  select kuantitas into l2 from public.packing where id = '00000000-0000-4000-8000-000000000081';
+  select kuantitas into lb2 from public.packing where id = '00000000-0000-4000-8000-000000000083';
+  ok_warisan := (select b.paket_id is null from public.pengiriman_barang b where b.id = v_lama)
+    and l2 = 38 and lb2 = 9.5;
+  reset role;
+
+  delete from public.pengiriman where id = v.id;
+
+  insert into uji (nama, lulus, catatan)
+  values ('60. muatan paket dijaga: 8 barang dengan dus muat 7 butuh 2 paket dan baris lama tidak dipaksa',
+          ok_muat and ok_kurang and ok_tanpa and ok_palsu and ok_simpan and ok_warisan,
+          'muat=' || ok_muat || ', kurang=' || ok_kurang || ', tanpa=' || ok_tanpa
+          || ', palsu=' || ok_palsu || ', simpan=' || ok_simpan || ', warisan=' || ok_warisan
+          || ' | dus=' || l || '->' || l2 || ', lakban=' || lb || '->' || lb2 || ' | ' || msg);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('60. muatan paket dijaga: 8 barang dengan dus muat 7 butuh 2 paket dan baris lama tidak dipaksa',
+          false, 'galat: ' || sqlerrm || ' | ' || msg);
+end $$;
+
+-- === 61. stok packing dipotong saat kirim, ikut berubah saat diperbaiki, kembali saat hari dihapus ===
+
+do $$
+declare v public.pengiriman; r public.return_barang;
+        v_a uuid; v_b uuid; v_c uuid;
+        n_b int := -1;
+        awal_l numeric := -1; awal_m numeric := -1; awal_lb numeric := -1;
+        l numeric := -1; m numeric := -1; lb numeric := -1;
+        ok_potong boolean := false; ok_ubah boolean := false; ok_dobel boolean := false;
+        ok_return boolean := false; ok_hapus boolean := false; msg text := '';
+begin
+  update public.packing set kuantitas = 40 where id = '00000000-0000-4000-8000-000000000081';
+  update public.packing set kuantitas = 30 where id = '00000000-0000-4000-8000-000000000082';
+  update public.packing set kuantitas = 10 where id = '00000000-0000-4000-8000-000000000083';
+  select kuantitas into awal_l from public.packing where id = '00000000-0000-4000-8000-000000000081';
+  select kuantitas into awal_m from public.packing where id = '00000000-0000-4000-8000-000000000082';
+  select kuantitas into awal_lb from public.packing where id = '00000000-0000-4000-8000-000000000083';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  -- Seharian: 14 buah naik 2 paket L, 8 buah naik 2 paket M. Pemakaian lakban sengaja pecahan.
+  v := public.catat_pengiriman(date '2026-11-11', jsonb_build_array(
+    jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                       'jumlah', 14, 'pembeli', 'Bu Rina',
+                       'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 2),
+    jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                       'jumlah', 8, 'pembeli', 'Pak Dion',
+                       'paket_id', '00000000-0000-4000-8000-0000000000a2', 'jumlah_paket', 2)));
+  select b.id into v_a from public.pengiriman_barang b where b.pengiriman_id = v.id and b.pembeli = 'Bu Rina';
+  select b.id into v_b from public.pengiriman_barang b where b.pengiriman_id = v.id and b.pembeli = 'Pak Dion';
+
+  select kuantitas into l from public.packing where id = '00000000-0000-4000-8000-000000000081';
+  select kuantitas into m from public.packing where id = '00000000-0000-4000-8000-000000000082';
+  select kuantitas into lb from public.packing where id = '00000000-0000-4000-8000-000000000083';
+  ok_potong := l = 38 and m = 28 and lb = 9.1;
+
+  -- Daftar baru = kondisi akhir yang diinginkan: dus L tinggal 1 paket, dus M hilang, satu
+  -- barang baru masuk. Yang dipotong adalah selisihnya, bukan angka yang ditumpuk.
+  perform public.ubah_pengiriman(v.id, date '2026-11-11', jsonb_build_array(
+    jsonb_build_object('id', v_a, 'template_id', '00000000-0000-4000-8000-000000000071',
+                       'jumlah', 7, 'pembeli', 'Bu Rina',
+                       'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 1),
+    jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                       'jumlah', 4, 'pembeli', 'Toko Ceria',
+                       'paket_id', '00000000-0000-4000-8000-0000000000a2', 'jumlah_paket', 1)));
+  select b.id into v_c from public.pengiriman_barang b where b.pengiriman_id = v.id and b.pembeli = 'Toko Ceria';
+  select count(*) into n_b from public.pengiriman_barang b where b.id = v_b;
+
+  select kuantitas into l from public.packing where id = '00000000-0000-4000-8000-000000000081';
+  select kuantitas into m from public.packing where id = '00000000-0000-4000-8000-000000000082';
+  select kuantitas into lb from public.packing where id = '00000000-0000-4000-8000-000000000083';
+  ok_ubah := v_a is not null and n_b = 0 and v_c is not null
+    and l = 39 and m = 29 and lb = 9.55;
+  msg := msg || 'ubah ' || l || '/' || m || '/' || lb || ' (baris lama ' || n_b || '); ';
+
+  -- Menyimpan daftar yang persis sama tidak boleh memotong stok dua kali.
+  perform public.ubah_pengiriman(v.id, date '2026-11-11', jsonb_build_array(
+    jsonb_build_object('id', v_a, 'template_id', '00000000-0000-4000-8000-000000000071',
+                       'jumlah', 7, 'pembeli', 'Bu Rina',
+                       'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 1),
+    jsonb_build_object('id', v_c, 'template_id', '00000000-0000-4000-8000-000000000071',
+                       'jumlah', 4, 'pembeli', 'Toko Ceria',
+                       'paket_id', '00000000-0000-4000-8000-0000000000a2', 'jumlah_paket', 1)));
+
+  select kuantitas into l from public.packing where id = '00000000-0000-4000-8000-000000000081';
+  select kuantitas into m from public.packing where id = '00000000-0000-4000-8000-000000000082';
+  select kuantitas into lb from public.packing where id = '00000000-0000-4000-8000-000000000083';
+  ok_dobel := l = 39 and m = 29 and lb = 9.55;
+  msg := msg || 'dobel ' || l || '/' || m || '/' || lb || '; ';
+
+  -- Barang yang balik membawa bagian yang bisa dipakai lagi, tetapi dus dan lakban yang dibuka
+  -- tidak kembali lagi ke rak — jadi stok packing dibiarkan apa adanya.
+  r := public.catat_return(v_a, 1,
+    '[{"bahan_id":"00000000-0000-4000-8000-000000000061","jumlah":1,"tindakan":"stok"}]'::jsonb,
+    date '2026-11-11', 'uji packing');
+  select kuantitas into l from public.packing where id = '00000000-0000-4000-8000-000000000081';
+  select kuantitas into m from public.packing where id = '00000000-0000-4000-8000-000000000082';
+  select kuantitas into lb from public.packing where id = '00000000-0000-4000-8000-000000000083';
+  ok_return := l = 39 and m = 29 and lb = 9.55;
+  perform public.hapus_return(r.id);
+
+  -- Menghapus seharian, termasuk baris yang baru masuk, mengembalikan semuanya persis.
+  perform public.hapus_pengiriman(v.id);
+  select kuantitas into l from public.packing where id = '00000000-0000-4000-8000-000000000081';
+  select kuantitas into m from public.packing where id = '00000000-0000-4000-8000-000000000082';
+  select kuantitas into lb from public.packing where id = '00000000-0000-4000-8000-000000000083';
+  reset role;
+
+  ok_hapus := l = awal_l and m = awal_m and lb = awal_lb;
+
+  insert into uji (nama, lulus, catatan)
+  values ('61. stok packing dipotong saat kirim, disesuaikan saat diperbaiki, dan kembali saat hari dihapus',
+          ok_potong and ok_ubah and ok_dobel and ok_return and ok_hapus,
+          'potong=' || ok_potong || ', ubah=' || ok_ubah || ', dobel=' || ok_dobel
+          || ', return=' || ok_return || ', hapus=' || ok_hapus
+          || ' | dus ' || awal_l || '/' || l || ', dus M ' || awal_m || '/' || m
+          || ', lakban ' || awal_lb || '/' || lb || ' | ' || msg);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('61. stok packing dipotong saat kirim, disesuaikan saat diperbaiki, dan kembali saat hari dihapus',
+          false, 'galat: ' || sqlerrm || ' | ' || msg);
+end $$;
+
+-- === 62. bekal kirim kurang: seluruh daftar batal, tidak ada yang tinggal setengah ===
+
+do $$
+declare ok_tolak boolean := false; ok_bersih boolean := false;
+        n_hari int := -1; l numeric := -1; m numeric := -1; lb numeric := -1;
+        p text := ''; msg text := '';
+begin
+  update public.packing set kuantitas = 1 where id = '00000000-0000-4000-8000-000000000081';
+  update public.packing set kuantitas = 30 where id = '00000000-0000-4000-8000-000000000082';
+  update public.packing set kuantitas = 10 where id = '00000000-0000-4000-8000-000000000083';
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  -- Dua dus L dibutuhkan, stoknya cuma satu. Yang ditolak adalah seluruh daftar: Dus M dan
+  -- lakban tidak boleh ikut kepotong untuk hari yang gagal.
+  begin
+    perform public.catat_pengiriman(date '2026-11-12', jsonb_build_array(
+      jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 14, 'pembeli', 'Bu Rina',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a1', 'jumlah_paket', 2),
+      jsonb_build_object('template_id', '00000000-0000-4000-8000-000000000071',
+                         'jumlah', 4, 'pembeli', 'Toko Ceria',
+                         'paket_id', '00000000-0000-4000-8000-0000000000a2', 'jumlah_paket', 1)));
+    msg := msg || 'daftar tanpa bekal cukup diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    ok_tolak := p like '%Stok bahan packing "Dus L Uji" tinggal 1, tidak cukup untuk memakai 2 buah%';
+    msg := msg || case when ok_tolak then '' else 'tolak: ' || p || '; ' end;
+  end;
+  reset role;
+
+  select count(*) into n_hari from public.pengiriman where tanggal = date '2026-11-12';
+  select kuantitas into l from public.packing where id = '00000000-0000-4000-8000-000000000081';
+  select kuantitas into m from public.packing where id = '00000000-0000-4000-8000-000000000082';
+  select kuantitas into lb from public.packing where id = '00000000-0000-4000-8000-000000000083';
+  ok_bersih := n_hari = 0 and l = 1 and m = 30 and lb = 10;
+
+  insert into uji (nama, lulus, catatan)
+  values ('62. bekal kirim kurang ditolak seluruhnya tanpa menyisakan hari atau stok yang setengah',
+          ok_tolak and ok_bersih,
+          'tolak=' || ok_tolak || ', bersih=' || ok_bersih || ' | hari=' || n_hari
+          || ', dus=' || l || ', dus M=' || m || ', lakban=' || lb || ' | ' || p || ' ' || msg);
+exception when others then
+  reset role;
+  insert into uji (nama, lulus, catatan)
+  values ('62. bekal kirim kurang ditolak seluruhnya tanpa menyisakan hari atau stok yang setengah',
+          false, 'galat: ' || sqlerrm || ' | ' || msg);
+end $$;
+
+-- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
+-- Urutannya penting: baris kirim lebih dulu, supaya pemicu pengembalian stok packing masih
+-- menemukan bahan packing-nya, dan format paket lebih dulu dari daftar packingnya sendiri.
+
+delete from public.return_bagian;
+delete from public.return_barang;
+delete from public.pengiriman_barang;
+delete from public.pengiriman;
+delete from public.template_packing_bagian;
+delete from public.template_packing;
+delete from public.packing;
+delete from public.kategori_packing;
+delete from public.rejeck_bahan;
 delete from public.produksi;
 delete from public.template;
 delete from public.bahan where kode like 'BHN-UJI-%';
-delete from public.kategori_bahan where nama in ('Kaleng', 'Kemasan', 'Cetak', 'Bahan Baku');
+delete from public.kategori_bahan where nama in ('Kaleng', 'Kayu', 'Cetak', 'Bahan Baku');
 
 delete from public.barang_harga where barang_id in ('00000000-0000-4000-8000-000000000052', '00000000-0000-4000-8000-000000000053', '00000000-0000-4000-8000-000000000054', '00000000-0000-4000-8000-000000000055');
 delete from public.barang where id in ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000052', '00000000-0000-4000-8000-000000000053', '00000000-0000-4000-8000-000000000054', '00000000-0000-4000-8000-000000000055', '00000000-0000-4000-8000-000000000056');
@@ -1350,8 +2863,10 @@ select 999,
        (select count(*) from public.mutasi) || ', barang=' || (select count(*) from public.barang) ||
        ', gudang=' || (select count(*) from public.gudang) ||
        ', bahan=' || (select count(*) from public.bahan) ||
+       ', packing=' || (select count(*) from public.packing) ||
        ', kategori_bahan=' || (select count(*) from public.kategori_bahan) ||
        ', template=' || (select count(*) from public.template) ||
-       ', produksi=' || (select count(*) from public.produksi)
+       ', produksi=' || (select count(*) from public.produksi) ||
+       ', rejeck=' || (select count(*) from public.rejeck_bahan)
   from pg_temp.uji
  order by 1;

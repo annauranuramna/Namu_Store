@@ -1,9 +1,6 @@
 @import "tailwindcss";
 
-/*
- * Arah visual: kaca beku di atas meja kerja mint–biru.
- * Kaca hanya untuk lapisan dan navigasi; angka, tabel, dan isian tetap solid.
- */
+/* Arah visual: permukaan kerja terang, solid, dan mudah dibaca. */
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   --color-tinta: #101a15;
@@ -14,8 +11,12 @@
 
 :root {
   --surat: #edf2ee;
+  --radius-control: 8px;
+  --radius-component: 10px;
+  --radius-panel: 14px;
+  --radius-shell: 18px;
   --tinta-lembut: color-mix(in oklab, var(--color-tinta) 66%, white);
-  --tinta-samar: color-mix(in oklab, var(--color-tinta) 46%, white);
+  --tinta-samar: color-mix(in oklab, var(--color-tinta) 60%, white);
   --garis: color-mix(in oklab, var(--color-tinta) 10%, transparent);
   --tepi-kaca: rgba(255, 255, 255, 0.72);
   color-scheme: light;
@@ -35,39 +36,6 @@ body {
   font-size: 15px;
   line-height: 1.5;
   background-color: var(--surat);
-  background-image:
-    radial-gradient(55rem 40rem at 4% -14%, rgba(176, 216, 193, 0.9) 0%, rgba(176, 216, 193, 0) 62%),
-    radial-gradient(48rem 38rem at 104% -8%, rgba(192, 205, 236, 0.85) 0%, rgba(192, 205, 236, 0) 60%),
-    radial-gradient(42rem 34rem at 82% 108%, rgba(240, 219, 189, 0.62) 0%, rgba(240, 219, 189, 0) 62%),
-    linear-gradient(155deg, #f1f5f2 0%, #e7eee9 46%, #eaf0ec 100%);
-  background-attachment: fixed;
-}
-
-/* Kisi halus: meja kerja, bukan hiasan. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(color-mix(in oklab, var(--color-tinta) 4.5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in oklab, var(--color-tinta) 4.5%, transparent) 1px, transparent 1px);
-  background-size: 32px 32px;
-  mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 15%, transparent 100%);
-  opacity: 0.6;
-}
-
-/* Butir halus supaya kaca tidak terasa seperti plastik. */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.025;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 #root {
@@ -95,7 +63,7 @@ body::after {
   background:
     linear-gradient(148deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.56) 52%, rgba(255, 255, 255, 0.7) 100%);
   border: 1px solid var(--tepi-kaca);
-  border-radius: 22px;
+  border-radius: var(--radius-panel);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
     inset 0 -1px 0 rgba(255, 255, 255, 0.3),
@@ -115,8 +83,29 @@ body::after {
 .kaca-dalam {
   background: rgba(255, 255, 255, 0.48);
   border: 1px solid rgba(255, 255, 255, 0.78);
-  border-radius: 15px;
+  border-radius: var(--radius-component);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* Panel kerja dibuat solid supaya batas form dan daftar terbaca jelas.
+   Kaca tetap dipakai pada sidebar dan kartu masuk sebagai dua lapisan utama. */
+.kaca:not(.rail):not(.masuk-kartu) {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: var(--garis);
+  box-shadow: 0 1px 2px rgba(16, 26, 21, 0.06);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Daftar saran yang melayang di atas halaman lain: harus tertutup total,
+   kalau tembus, teks di belakangnya ikut kebaca seperti tulisan dobel. */
+.saran {
+  background: #fff;
+  border: 1px solid var(--garis);
+  border-radius: var(--radius-component);
+  box-shadow:
+    0 1px 2px rgba(16, 26, 21, 0.06),
+    0 22px 44px -22px rgba(16, 26, 21, 0.45);
 }
 
 /* ---------- Tipografi kecil ---------- */
@@ -126,7 +115,7 @@ body::after {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--tinta-samar);
+  color: var(--tinta-lembut);
 }
 
 .angka {
@@ -142,16 +131,16 @@ body::after {
 
 .label {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--tinta-lembut);
   line-height: 1.3;
 }
 
 .bantuan {
-  font-size: 0.68rem;
-  color: var(--tinta-samar);
-  line-height: 1.35;
+  font-size: 0.75rem;
+  color: var(--tinta-lembut);
+  line-height: 1.45;
 }
 
 .ruas {
@@ -190,9 +179,9 @@ body::after {
 
 .bagian-sub {
   margin-top: 0.15rem;
-  font-size: 0.72rem;
-  color: var(--tinta-samar);
-  line-height: 1.4;
+  font-size: 0.78rem;
+  color: var(--tinta-lembut);
+  line-height: 1.45;
 }
 
 /* ---------- Isian ---------- */
@@ -203,7 +192,7 @@ body::after {
   appearance: none;
   background: rgba(255, 255, 255, 0.84);
   border: 1px solid color-mix(in oklab, var(--color-tinta) 12%, transparent);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   padding: 0.62rem 0.8rem;
   font: inherit;
   font-size: 0.875rem;
@@ -219,6 +208,11 @@ body::after {
 
 .isian::placeholder {
   color: color-mix(in oklab, var(--color-tinta) 36%, white);
+}
+
+/* Isian yang dikasih ikon di kiri: teksnya mulai setelah ikon, bukan menimpa ikonnya. */
+.isian-ikon {
+  padding-left: 2.2rem;
 }
 
 .isian:hover:not(:disabled) {
@@ -252,7 +246,7 @@ select.isian {
   width: 2.2rem;
   height: 2.2rem;
   flex: none;
-  border-radius: 11px;
+  border-radius: var(--radius-control);
   color: var(--color-masuk);
   background: color-mix(in oklab, var(--color-masuk) 9%, white);
   border: 1px solid rgba(255, 255, 255, 0.8);
@@ -269,7 +263,7 @@ select.isian {
   min-height: 2.45rem;
   padding: 0.58rem 0.95rem;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   font: inherit;
   font-size: 0.84rem;
   font-weight: 650;
@@ -300,15 +294,12 @@ select.isian {
 
 .tombol-utama {
   color: #f2fbf7;
-  background: linear-gradient(180deg, #157652 0%, #0d5439 100%);
-  border-color: rgba(8, 60, 41, 0.9);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 12px 24px -14px rgba(9, 68, 46, 0.8);
+  background: var(--color-masuk);
+  border-color: var(--color-masuk);
 }
 
 .tombol-utama:hover:not(:disabled) {
-  background: linear-gradient(180deg, #18845c 0%, #0f5d40 100%);
+  background: color-mix(in oklab, var(--color-masuk) 88%, black);
 }
 
 .tombol-halus {
@@ -341,7 +332,7 @@ select.isian {
   align-items: center;
   gap: 0.3rem;
   padding: 0.2rem 0.35rem;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--tinta-lembut);
@@ -372,7 +363,7 @@ select.isian {
   width: 1.9rem;
   height: 1.9rem;
   flex: none;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   color: var(--tinta-samar);
   transition:
     color 0.15s ease,
@@ -401,7 +392,7 @@ select.isian {
   gap: 2px;
   padding: 4px;
   border: 1px solid rgba(255, 255, 255, 0.65);
-  border-radius: 14px;
+  border-radius: var(--radius-component);
   background: color-mix(in oklab, var(--color-tinta) 6%, transparent);
   box-shadow: inset 0 1px 2px rgba(16, 26, 21, 0.05);
 }
@@ -411,7 +402,7 @@ select.isian {
   align-items: center;
   gap: 0.4rem;
   padding: 0.48rem 0.8rem;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 650;
@@ -442,7 +433,7 @@ select.isian {
   gap: 0.32rem;
   padding: 0.18rem 0.52rem;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: 0.01em;
@@ -463,6 +454,86 @@ select.isian {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
+/* ---------- Kalender kirim ---------- */
+
+/* Tujuh hari dalam sebaris. Tanggalnya yang jadi tombol, jumlah buah ditulis kecil di
+   bawahnya supaya satu glance langsung kelihatan hari mana yang sudah kirim. */
+.kalender {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kalender > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 0.45rem 0.2rem 0.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.5);
+  font: inherit;
+  color: var(--tinta-lembut);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.kalender > button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.kalender > button[aria-pressed="true"] {
+  background: #fff;
+  border-color: color-mix(in oklab, var(--color-masuk) 42%, white);
+  box-shadow: 0 1px 4px rgba(16, 26, 21, 0.14);
+}
+
+.kal-nama {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tinta-samar);
+}
+
+.kal-angka {
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-tinta);
+}
+
+.kal-jumlah {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklab, var(--color-masuk) 72%, black);
+}
+
+.kal-kosong {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--color-tinta) 26%, white);
+}
+
+.kalender > button.kini .kal-nama {
+  color: color-mix(in oklab, var(--color-masuk) 78%, black);
+}
+
+@media (max-width: 640px) {
+  .kalender {
+    gap: 4px;
+  }
+
+  .kal-angka {
+    font-size: 0.9rem;
+  }
+}
+
 /* ---------- Pesan ---------- */
 
 .pesan {
@@ -470,7 +541,7 @@ select.isian {
   align-items: flex-start;
   gap: 0.5rem;
   padding: 0.6rem 0.75rem;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   font-size: 0.78rem;
   font-weight: 500;
   line-height: 1.4;
@@ -516,7 +587,7 @@ select.isian {
   width: 15.5rem;
   height: calc(100vh - 2.5rem);
   padding: 0.9rem;
-  border-radius: 26px;
+  border-radius: var(--radius-shell);
 }
 
 .rail-nav {
@@ -532,7 +603,7 @@ select.isian {
   width: 100%;
   padding: 0.58rem 0.62rem;
   border: 1px solid transparent;
-  border-radius: 13px;
+  border-radius: var(--radius-component);
   text-align: left;
   color: color-mix(in oklab, var(--color-tinta) 68%, transparent);
   transition:
@@ -580,9 +651,9 @@ select.isian {
 .nav-sub {
   display: block;
   margin-top: 0.12rem;
-  font-size: 0.67rem;
+  font-size: 0.72rem;
   font-weight: 500;
-  color: var(--tinta-samar);
+  color: var(--tinta-lembut);
 }
 
 .rail-kaki {
@@ -630,7 +701,7 @@ select.isian {
 .akun-peran {
   display: block;
   margin-top: 0.12rem;
-  font-size: 0.62rem;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -651,7 +722,7 @@ select.isian {
   height: 2.5rem;
   flex: none;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--radius-component);
   font-size: 1.05rem;
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -678,7 +749,7 @@ select.isian {
 
 .merek-sub {
   margin-top: 0.1rem;
-  font-size: 0.62rem;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -741,7 +812,7 @@ select.isian {
   gap: 0.9rem;
   flex-wrap: wrap;
   padding: 0.72rem 0.9rem;
-  border-radius: 16px;
+  border-radius: var(--radius-component);
   border: 1px solid color-mix(in oklab, #d97706 24%, white);
   background: linear-gradient(135deg, rgba(255, 251, 235, 0.96), rgba(255, 247, 237, 0.9));
   box-shadow: inset 0 1px 0 #fff;
@@ -756,7 +827,7 @@ select.isian {
 }
 
 .demo-banner-teks p {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   line-height: 1.45;
   color: color-mix(in oklab, #7c2d12 74%, white);
 }
@@ -764,8 +835,8 @@ select.isian {
 .demo-lencana {
   flex: none;
   padding: 0.3rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.62rem;
+  border-radius: var(--radius-component);
+  font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -782,7 +853,7 @@ select.isian {
   gap: 0.4rem;
   padding: 0.45rem 0.65rem;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: #7c2d12;
   background: color-mix(in oklab, #fde68a 55%, white);
@@ -794,7 +865,7 @@ select.isian {
 .tabel-gulir {
   overflow: auto;
   max-height: min(62vh, 42rem);
-  border-radius: 16px;
+  border-radius: var(--radius-component);
   border: 1px solid var(--garis);
   background: rgba(255, 255, 255, 0.86);
 }
@@ -815,7 +886,7 @@ select.isian {
   background: rgba(247, 250, 248, 0.94);
   backdrop-filter: blur(10px);
   text-align: left;
-  font-size: 0.64rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -844,7 +915,7 @@ select.isian {
   flex: none;
   margin: 0;
   border: 1.5px solid color-mix(in oklab, var(--color-tinta) 22%, transparent);
-  border-radius: 6px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.92);
   cursor: pointer;
   transition:
@@ -894,7 +965,7 @@ select.isian {
   width: 1.7rem;
   flex: none;
   border: 1px solid var(--garis);
-  border-radius: 9px;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.88);
   color: var(--tinta-samar);
   cursor: pointer;
@@ -961,7 +1032,7 @@ select.isian {
   width: 2.7rem;
   height: 2.7rem;
   margin-bottom: 0.2rem;
-  border-radius: 14px;
+  border-radius: var(--radius-component);
   color: var(--tinta-lembut);
   background: rgba(255, 255, 255, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.82);
@@ -976,7 +1047,7 @@ select.isian {
 
 .kosong-teks {
   max-width: 22rem;
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   color: var(--tinta-samar);
 }
 
@@ -1054,7 +1125,7 @@ select.isian {
   flex-direction: column;
   gap: 1.15rem;
   padding: clamp(1.25rem, 2.6vw, 2rem);
-  border-radius: 26px;
+  border-radius: var(--radius-shell);
 }
 
 .masuk-kartu h2 {
@@ -1078,7 +1149,7 @@ select.isian {
 }
 
 .masuk-catatan {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   line-height: 1.5;
   color: var(--tinta-samar);
 }
@@ -1162,7 +1233,7 @@ select.isian {
     width: 100%;
     height: auto;
     padding: 0.7rem;
-    border-radius: 20px;
+    border-radius: var(--radius-panel);
   }
 
   .rail-nav {

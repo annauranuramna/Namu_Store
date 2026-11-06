@@ -10,10 +10,11 @@ import {
   Pencil,
   Plus,
   Trash2,
+  Warehouse,
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, numerik } from '../lib/format'
+import { angka, numerik, tanggalTampil } from '../lib/format'
 
 type Bahan = {
   id: string
@@ -46,6 +47,14 @@ type Rinci = {
   harga: number
   terpakai: number
   biaya: number
+}
+/** Baris v_barang_jadi: stok yang tidak pernah disimpan, selalu diturunkan dari catatan. */
+type StokJadi = {
+  template_id: string
+  template_nama: string
+  diproduksi: number
+  dikirim: number
+  stok: number
 }
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
 
@@ -116,11 +125,12 @@ function Penghitung({
 }
 
 export default function Produksi() {
-  const [tab, setTab] = useState<'template' | 'catat'>('template')
+  const [tab, setTab] = useState<'template' | 'catat' | 'stok'>('template')
   const [bahan, setBahan] = useState<Bahan[]>([])
   const [daftar, setDaftar] = useState<Template[]>([])
   const [isi, setIsi] = useState<Isi[]>([])
   const [riwayat, setRiwayat] = useState<Catatan[]>([])
+  const [stokJadi, setStokJadi] = useState<StokJadi[]>([])
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
@@ -136,7 +146,7 @@ export default function Produksi() {
   const [rinci, setRinci] = useState<Rinci[]>([])
 
   const muat = useCallback(async () => {
-    const [hBahan, hTemplate, hIsi, hRiwayat] = await Promise.all([
+    const [hBahan, hTemplate, hIsi, hRiwayat, hStok] = await Promise.all([
       supabase
         .from('bahan')
         .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan')
@@ -148,9 +158,13 @@ export default function Produksi() {
         .select('id,tanggal,template_nama,jumlah,hpp_buah,hpp_total,catatan')
         .order('tanggal', { ascending: false })
         .order('dibuat_pada', { ascending: false }),
+      supabase
+        .from('v_barang_jadi')
+        .select('template_id,template_nama,diproduksi,dikirim,stok')
+        .order('template_nama', { ascending: true }),
     ])
     setMemuat(false)
-    for (const h of [hBahan, hTemplate, hIsi, hRiwayat]) {
+    for (const h of [hBahan, hTemplate, hIsi, hRiwayat, hStok]) {
       if (h.error) {
         setPesan({ nada: 'salah', teks: `Data produksi gagal dimuat: ${h.error.message}` })
         return
@@ -196,6 +210,15 @@ export default function Produksi() {
         catatan: String(p.catatan ?? ''),
       })),
     )
+    setStokJadi(
+      (hStok.data ?? []).map((s: Record<string, unknown>) => ({
+        template_id: String(s.template_id),
+        template_nama: String(s.template_nama ?? ''),
+        diproduksi: Number(s.diproduksi ?? 0),
+        dikirim: Number(s.dikirim ?? 0),
+        stok: Number(s.stok ?? 0),
+      })),
+    )
   }, [])
 
   useEffect(() => {
@@ -203,6 +226,7 @@ export default function Produksi() {
   }, [muat])
 
   const petaBahan = useMemo(() => new Map(bahan.map((b) => [b.id, b])), [bahan])
+  const stokSiap = useMemo(() => stokJadi.reduce((a, s) => a + s.stok, 0), [stokJadi])
   const isiUrut = useCallback(
     (id: string) => isi.filter((m) => m.template_id === id).sort((a, b) => a.urutan - b.urutan),
     [isi],
@@ -513,6 +537,9 @@ export default function Produksi() {
         <button type="button" onClick={() => setTab('catat')} aria-pressed={tab === 'catat'}>
           <ClipboardList size={15} /> Catat produksi
         </button>
+        <button type="button" onClick={() => setTab('stok')} aria-pressed={tab === 'stok'}>
+          <Warehouse size={15} /> Stock barang
+        </button>
       </div>
 
       {pesan && (
@@ -788,7 +815,7 @@ export default function Produksi() {
 
                   <p className="bantuan">
                     <b>Dihitung per produk</b>: tulis berapa lembar atau berapa buah yang habis untuk 1 barang.
-                    <b> Dihitung per kemasan</b>: untuk bahan yang dipakai dikit-dikit, mis. lem, tinta atau lakban —
+                    <b> Dihitung per kemasan</b>: untuk bahan yang dipakai dikit-dikit, mis. lem, tinta atau resin —
                     angkanya sudah ditulis di Daftar Bahan (1 kaleng untuk berapa produk) dan tidak perlu ditebak di
                     sini. Dua-duanya memotong stok gudang sebanding jumlah yang dibuat, dan produksi ditolak kalau
                     stoknya tidak cukup.
@@ -902,7 +929,7 @@ export default function Produksi() {
           </section>
 
         </>
-      ) : (
+      ) : tab === 'catat' ? (
         <>
           <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
             <div className="bagian-kepala">
@@ -1080,7 +1107,7 @@ export default function Produksi() {
                     {riwayat.map((p) => (
                       <Fragment key={p.id}>
                         <tr className={bukaRinci === p.id ? 'baris-ubah' : undefined}>
-                          <td className="mono text-[0.75rem]">{p.tanggal}</td>
+                          <td className="mono text-[0.75rem]">{tanggalTampil(p.tanggal)}</td>
                           <td>
                             <p className="font-semibold leading-snug">{p.template_nama}</p>
                             {p.catatan && <p className="text-[0.72rem] text-[var(--tinta-samar)]">{p.catatan}</p>}
@@ -1128,6 +1155,55 @@ export default function Produksi() {
             )}
           </section>
         </>
+      ) : (
+        <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+          <div className="bagian-kepala">
+            <div>
+              <h2 className="bagian-judul">
+                <Warehouse size={16} /> Stock barang jadi
+              </h2>
+              <p className="bagian-sub">
+                Angka di sini tidak ditulis tangan: stok = total yang diproduksi dikurangi total yang dikirim.
+                Barang return lewat Data Return tidak menambah stok karena isinya dibongkar menjadi bahan.
+              </p>
+            </div>
+            <span className="chip chip-kaca">{stokSiap} buah siap dikirim</span>
+          </div>
+
+          {stokJadi.length === 0 ? (
+            <div className="kosong flex-1 justify-center">
+              <span className="kosong-ikon">
+                <Warehouse size={20} />
+              </span>
+              <p className="kosong-teks">Belum ada template barang, jadi belum ada stok.</p>
+            </div>
+          ) : (
+            <div className="tabel-gulir">
+              <table className="tabel">
+                <thead>
+                  <tr>
+                    <th className="w-10">No.</th>
+                    <th>Produk</th>
+                    <th className="w-32 text-right">Diproduksi</th>
+                    <th className="w-32 text-right">Dikirim</th>
+                    <th className="w-32 text-right">Sisa stok</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stokJadi.map((s, i) => (
+                    <tr key={s.template_id}>
+                      <td className="angka">{i + 1}</td>
+                      <td className="font-semibold">{s.template_nama}</td>
+                      <td className="angka text-right">{angka(s.diproduksi)}</td>
+                      <td className="angka text-right">{angka(s.dikirim)}</td>
+                      <td className="angka text-right font-semibold">{angka(s.stok)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
     </div>
   )

@@ -25,12 +25,21 @@ Semua AI agent (Qoder, GitHub Copilot, dan lain-lain) **wajib membaca** file ini
 | Tata letak seluler / responsif (breakpoint, target sentuh, overflow, grid runtuh) | `skills/antislop-layoutmobile/SKILL.md` |
 | Teks / copy (hapus pola AI dalam tulisan) | `skills/unslop/SKILL.md` |
 
-## Arah desain (fokus tiga hal dulu)
+### Cara memakai `unslop`
 
-Sebelum menyentuh UI, baca `DESIGN.md` bagian **14. Aturan Ketik: Gap, Ikon, Font**. Ketiganya wajib dipatuhi:
+- Panduan `skills/unslop/SKILL.md` adalah versi ringkas dari Cursor Pstack dan sudah menjadi skill project ini. Semua AI agent wajib membacanya saat membuat atau mengubah teks yang terlihat oleh pengguna.
+- Terapkan untuk label, bantuan, pesan status, tombol, judul, dan copy lain. Jaga arti, nada bahasa Indonesia, serta istilah produk seperti `rejeck` dan `return`.
+- `unslop` memandu penulisan teks. Untuk komposisi visual, ukuran, ikon, dan jarak, ikuti `DESIGN.md`, `skills/antislop/SKILL.md`, dan `skills/antislop-ui/SKILL.md`.
+- Jangan mengubah teks yang tidak terkait atau menulis ulang seluruh layar saat tugas hanya menyentuh layout.
+
+## Arah desain (kerapian dan proporsi)
+
+Sebelum menyentuh UI, baca `DESIGN.md` bagian **14. Aturan Ketik: Gap, Ikon, Font**. Aturan ini wajib dipatuhi bersama skala radius di bagian 7:
 - **Gap antar objek** — pakai skala yang ada, tidak ada padding identik di setiap section.
+- **Keterangan kolom** — letakkan teks bantuan di dalam kolom kontrol yang diterangkannya, bukan sebagai item grid lepas yang bisa bergeser.
+- **Radius** — kontrol 8px, komponen 10px, panel 14px, dan cangkang 18px. Pil pakai hanya untuk chip dan avatar.
 - **Ukuran icon** — hanya `lucide-react`, ukuran sesuai tabel, tidak ada ukuran bebas.
-- **Font** — hanya `Plus Jakarta Sans`, sentence case, tidak ada uppercase paksa.
+- **Font** — hanya `Plus Jakarta Sans`, teks bantuan minimal 0.75rem, sentence case, tidak ada uppercase paksa.
 
 `DESIGN.md` adalah sumber arah desain; skill antislop adalah filter di atasnya.
 

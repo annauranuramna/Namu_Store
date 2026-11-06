@@ -39,9 +39,11 @@ Warna inti:
 Netral (tidak dihitung ke dalam batas 2–3 warna inti):
 - `--surat: #edf2ee` — background body
 - `--tinta-lembut` — mix tinta 66% + putih (teks sekunder)
-- `--tinta-samar` — mix tinta 46% + putih (teps-label, teks samar)
+- `--tinta-samar` — mix tinta 60% + putih (metadata dan teks sekunder)
 - `--garis` — mix tinta 10% + transparan (border halus)
 - `--tepi-kaca` — rgba putih 0.72 (border kaca)
+
+Latar halaman memakai satu warna netral. Kisi, grain, dan cahaya radial dihapus agar garis form, tabel, dan panel menjadi petunjuk visual utama (R-07, R-31).
 
 Aksen dipakai pada saat yang tepat saja — tidak menyebar ke setiap tombol, ikon, badge, dan garis sekaligus (R-08, satu aksen sengaja). Hijau primer (`--color-masuk`) untuk tombol utama dan fokus; merah hanya untuk bahaya.
 
@@ -64,13 +66,14 @@ Skala ukuran yang sudah ada di project:
 | H2 section (`bagian-judul`) | `0.92rem` | weight 700, gap ikon 0.45rem |
 | H2 form/kartu (`masuk-kartu h2`) | `1.35rem` | weight 750 |
 | Teks body | `15px` | line-height 1.5 |
-| Label input (`.label`) | `0.72rem` | weight 600, warna `--tinta-lembut` |
-| Bantuan (`.bantuan`) | `0.68rem` | warna `--tinta-samar` |
+| Keterangan section (`.bagian-sub`) | `0.78rem` | warna `--tinta-lembut`, line-height 1.45 |
+| Label input (`.label`) | `0.76rem` | weight 600, warna `--tinta-lembut` |
+| Bantuan (`.bantuan`) | `0.75rem` | warna `--tinta-lembut`, line-height 1.45 |
 | Eyebrow (`.eyebrow`) | `0.68rem` | weight 700, letter-spacing 0.14em, uppercase |
 | Nav label (`.nav-label`) | `0.85rem` | weight 650 |
-| Nav sub (`.nav-sub`) | `0.67rem` | weight 500, warna `--tinta-samar` |
+| Nav sub (`.nav-sub`) | `0.72rem` | weight 500, warna `--tinta-lembut` |
 | Angka (`angka`) | inherit | `tabular-nums`, weight 650 |
-| Chip (`.chip`) | `0.68rem` | weight 700, border-radius 999px |
+| Chip (`.chip`) | `0.72rem` | weight 700, border-radius 999px |
 | Tombol (`.tombol`) | `0.84rem` | weight 650, line-height 1.1 |
 
 Jangan gunakan huruf besar paksa (uppercase) kecuali eyebrow dan akun-peran yang sudah ada. Jangan gunakan font default AI (Inter / Geist) tanpa alasan tertulis — Plus Jakarta Sans sudah menjadi keputusan desain project ini.
@@ -121,7 +124,7 @@ Skala yang sudah ada di project:
 | Jarak dalam section kaca | `4` / `5` (Tailwind `sm`) | `gap-4 sm:gap-5` |
 | Padding input (`.isian`) | `0.62rem 0.8rem` | — |
 | Padding tombol (`.tombol`) | `0.58rem 0.95rem` | — |
-| Padding panel kaca (`.kaca`) | `22px` radius, padding sesuai konten | — |
+| Padding panel kerja (`.kaca`) | `14px` radius, padding `16px` / `20px` sesuai breakpoint | — |
 | Padding section masuk (`masuk-kartu`) | `clamp(1.25rem, 2.6vw, 2rem)` | — |
 | Padding luar aplikasi (`app-shell`) | `1rem` | `padding: 1rem` |
 
@@ -137,16 +140,16 @@ Radius yang sudah diterapkan di project — **tidak semua elemen memakai pill:**
 
 | Elemen | Radius | Contoh |
 |--------|--------|--------|
-| Tombol dasar (`.tombol`) | `12px` | `.tombol { border-radius: 12px }` |
-| Input (`.isian`) | `12px` | — |
-| Checkbox bahan (`.cek-bahan`) | `6px` | — |
-| Tombol penghitung (`.penghitung-tombol`) | `9px` | — |
-| Panel kaca luar (`.kaca`) | `22px` | — |
-| Panel kaca dalam (`.kaca-dalam`) | `15px` | — |
-| Sidebar rail (`.rail`) | `26px` (desktop), `20px` (seluler) | — |
-| Kartun masuk (`.masuk-kartu`) | `26px` | — |
-| Ikon kotak (`.ikon-petak`) | `11px` | — |
-| Ikon kosong (`.kosong-ikon`) | `14px` | — |
+| Tombol dasar (`.tombol`) | `8px` | token `--radius-control` |
+| Input (`.isian`) | `8px` | token `--radius-control` |
+| Checkbox bahan (`.cek-bahan`) | `4px` | kotak kompak |
+| Tombol penghitung (`.penghitung-tombol`) | `6px` | kontrol kompak |
+| Panel kaca luar (`.kaca`) | `14px` | token `--radius-panel` |
+| Panel kaca dalam (`.kaca-dalam`) | `10px` | token `--radius-component` |
+| Sidebar rail (`.rail`) | `18px` desktop, `14px` seluler | token `--radius-shell` / `--radius-panel` |
+| Kartu masuk (`.masuk-kartu`) | `18px` | token `--radius-shell` |
+| Ikon kotak (`.ikon-petak`) | `8px` | token `--radius-control` |
+| Ikon kosong (`.kosong-ikon`) | `20` | `<Boxes size={20} />` |
 | Chip / avatar | `999px` (lingkaran / pil) | hanya chip dan avatar |
 
 Jangan buat semua elemen menjadi pill-shaped. Radius variasi adalah alat hierarki, gunakan dengan sengaja.
@@ -155,8 +158,8 @@ Jangan buat semua elemen menjadi pill-shaped. Radius variasi adalah alat hierark
 
 ## 8. Bayang-bayang / cahaya / kaca (dosis terbatas)
 
-- **Kaca (`.kaca`)**: hanya lapisan dan navigasi, bukan setiap elemen. `backdrop-filter: blur(22px)`, border-radius `22px`, border `1px solid rgba(255,255,255,0.72)`. Maksimal 1–2 elemen (R-10). Jangan kaca pada navbar + kartu + modal + sidebar sekaligus.
-- **Bayang (`.kaca`, tombol)**: penanda elevasi, bukan setiap komponen melekat. Bayang tombol utama `0 12px 24px -14px`. Maksimal 1–2 elemen penting (R-12).
+- **Kaca (`.kaca`)**: efek blur hanya untuk sidebar (`.rail`) dan kartu masuk (`.masuk-kartu`), maksimal dua lapisan dalam satu layar (R-10). Panel kerja lain memakai permukaan putih solid agar form dan tabel mudah dipindai.
+- **Bayang (`.kaca`, tombol)**: dipakai hanya untuk menandai lapisan yang naik. Tombol utama datar; bayangan sidebar dan kartu masuk memberi kedalaman maksimum pada dua lapisan (R-12).
 - **Cahaya (glow)**: tidak ada cahayaan di seluruh halaman. Fokus input pakai `box-shadow: 0 0 0 3px ...` (R-13, maksimal 1–2 elemen penting).
 - Jangan menggabungkan kapsul + border tipis + cahaya + titik kecil + huruf besar sekaligus di satu badge (R-09).
 
@@ -200,12 +203,12 @@ Struktur yang sudah ada di `App.tsx` dan `index.css` — **jangan merusak pola i
 | Bagian | Class | Deskripsi |
 |--------|-------|-----------|
 | Shell aplikasi | `.app-shell` | flex baris, `max-width: 94rem`, `gap: 1.25rem`, `padding: 1rem`, margin otomatis |
-| Sidebar kiri | `.rail` | `width: 15.5rem`, `border-radius: 26px`, sticky top, kaca |
-| Navigasi sidebar | `.rail-nav` > `.nav-tombol` | `border-radius: 13px`, `gap: 0.7rem`, ikon `17px`, aktif ditandai `aria-current="page"` |
+| Sidebar kiri | `.rail` | `width: 15.5rem`, `border-radius: 18px`, sticky top, kaca |
+| Navigasi sidebar | `.rail-nav` > `.nav-tombol` | `border-radius: 10px`, `gap: 0.7rem`, ikon `17px`, aktif ditandai `aria-current="page"` |
 | Footer sidebar | `.rail-kaki` | avatar + nama + peran, tombol keluar atau chip demo |
 | Konten utama | `.isi` | flex kolom, `gap: 1.1rem`, padding bawah |
 | Header halaman | `.kepala-halaman` | eyebrow + judul + keterangan + chip tanggal |
-| Kaca panel | `.kaca` | setiap section utama (form, daftar) |
+| Panel kerja | `.kaca` | permukaan putih solid, radius `14px`, blur dikecualikan |
 | Kaca dalam | `.kaca-dalam` | kontrol dan tabel yang perlu latar solid |
 | Halaman masuk | `.masuk-layar` + `.masuk-bingkai` + `.masuk-kartu` | terpusat, 2 kolom desktop, 1 kolom seluler |
 
@@ -316,13 +319,13 @@ Hanya pakai `Plus Jakarta Sans Variable` (sudah diimpor di `main.tsx`). Fallback
 | H1 layar masuk | `clamp(2.3rem, 4.2vw, 3.65rem)` | 800 | letter-spacing -0.05em |
 | H2 section / form | `0.92rem` – `1.35rem` | 700–750 | — |
 | Teks body | `15px` | 400 | line-height 1.5 |
-| Label input (`.label`) | `0.72rem` | 600 | warna `--tinta-lembut` |
-| Bantuan (`.bantuan`) | `0.68rem` | — | warna `--tinta-samar` |
+| Label input (`.label`) | `0.76rem` | 600 | warna `--tinta-lembut` |
+| Bantuan (`.bantuan`) | `0.75rem` | — | warna `--tinta-lembut`, line-height 1.45 |
 | Eyebrow (`.eyebrow`) | `0.68rem` | 700 | uppercase, letter-spacing 0.14em |
 | Nav label | `0.85rem` | 650 | — |
-| Nav sub | `0.67rem` | 500 | warna `--tinta-samar` |
+| Nav sub | `0.72rem` | 500 | warna `--tinta-lembut` |
 | Tombol (`.tombol`) | `0.84rem` | 650 | line-height 1.1 |
-| Chip (`.chip`) | `0.68rem` | 700 | border-radius 999px |
+| Chip (`.chip`) | `0.72rem` | 700 | border-radius 999px |
 
 **Larangan:** tidak boleh huruf besar paksa (uppercase) di semua heading. Tidak boleh font Inter/Geist/Space Grotesk tanpa alasan tertulis. Tidak boleh font monospace untuk estetika "terminal" — monospace hanya untuk kode data dan nomor.
 

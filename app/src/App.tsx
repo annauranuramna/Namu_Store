@@ -9,10 +9,13 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  PackageX,
   RefreshCw,
   RotateCcw,
   Search,
   ShieldCheck,
+  Truck,
+  Undo2,
   UserPlus,
   type LucideIcon,
 } from 'lucide-react'
@@ -20,10 +23,13 @@ import { supabase } from './lib/supabase'
 import { DEMO, KUNCI_DEMO } from './lib/mode'
 import { jalankanCadangan } from './lib/cadangan'
 import DaftarBahan from './pages/DaftarBahan'
+import DataPengiriman from './pages/DataPengiriman'
+import DataRejeck from './pages/DataRejeck'
+import DataReturn from './pages/DataReturn'
 import Produksi from './pages/Produksi'
 
 type Profil = { nama: string; peran: 'admin' | 'staff'; aktif: boolean }
-type Tab = 'bahan' | 'produksi'
+type Tab = 'bahan' | 'produksi' | 'pengiriman' | 'return' | 'rejeck'
 
 const SESI_DEMO = {
   user: { id: 'demo-admin', email: 'demo@namustore.local' },
@@ -32,6 +38,9 @@ const SESI_DEMO = {
 const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'bahan', label: 'Daftar Bahan', sub: 'Kategori, kode, harga', ikon: Boxes },
   { id: 'produksi', label: 'Produksi', sub: 'Template & catatan harian', ikon: Factory },
+  { id: 'pengiriman', label: 'Data Pengiriman', sub: 'Barang berangkat ke pembeli', ikon: Truck },
+  { id: 'return', label: 'Data Return', sub: 'Return, rugi, berhasil', ikon: Undo2 },
+  { id: 'rejeck', label: 'Data Rejeck Bahan', sub: 'Cacat, rusak, rugi', ikon: PackageX },
 ]
 
 const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
@@ -45,6 +54,24 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
     judul: 'Produksi',
     teks:
       'Buat template barang dari daftar bahan, lalu catat berapa yang jadi hari ini. Biaya pokok per barang dihitung sendiri.',
+  },
+  pengiriman: {
+    eyebrow: 'Barang berangkat',
+    judul: 'Data Pengiriman',
+    teks:
+      'Catat jumlah buah yang dikirim ke pembeli. Di Data Return, jumlah terkirim dikurangi jumlah return menunjukkan jumlah yang berhasil.',
+  },
+  return: {
+    eyebrow: 'Return barang',
+    judul: 'Data Return',
+    teks:
+      'Pilih kiriman dan jumlah barang return, lalu tentukan tindakan tiap bahan: simpan stok, buang, atau perbaiki. Komposisinya muncul sendiri dan yang dibuang tercatat di Data Rejeck Bahan.',
+  },
+  rejeck: {
+    eyebrow: 'Bahan cacat',
+    judul: 'Data Rejeck Bahan',
+    teks:
+      'Catat bahan yang cacat atau dibuang. Stok gudang langsung terpotong dan ruginya dihitung dari harga bahan saat itu.',
   },
 }
 
@@ -98,6 +125,7 @@ export default function App() {
   const [profil, setProfil] = useState<Profil | null>(null)
   const [cek, setCek] = useState<'memuat' | 'ada' | 'belum' | 'menunggu'>('memuat')
   const [tab, setTab] = useState<Tab>('bahan')
+  const [kirimanAwal, setKirimanAwal] = useState<string | null>(null)
   const [pesan, setPesan] = useState('')
   const [namaKlaim, setNamaKlaim] = useState('')
   const [kodePemilik, setKodePemilik] = useState('')
@@ -105,6 +133,13 @@ export default function App() {
   const [sibuk, setSibuk] = useState(false)
   const [mereset, setMereset] = useState(false)
   const versiProfil = useRef(0)
+
+  // Tombol Return di Data Pengiriman melompat ke Data Return dengan pengiriman itu terpilih.
+  const bukaReturn = useCallback((id: string) => {
+    setKirimanAwal(id)
+    setTab('return')
+  }, [])
+  const kirimanSudahDipakai = useCallback(() => setKirimanAwal(null), [])
 
   useEffect(() => {
     if (DEMO) return
@@ -604,7 +639,11 @@ export default function App() {
         </header>
 
         <div key={tab} className="halaman-masuk">
-          {tab === 'bahan' ? <DaftarBahan /> : <Produksi />}
+          {tab === 'bahan' && <DaftarBahan />}
+          {tab === 'produksi' && <Produksi />}
+          {tab === 'pengiriman' && <DataPengiriman bukaReturn={bukaReturn} />}
+          {tab === 'return' && <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} />}
+          {tab === 'rejeck' && <DataRejeck />}
         </div>
       </main>
     </div>

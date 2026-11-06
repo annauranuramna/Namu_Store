@@ -1,0 +1,712 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  CheckCircle2,
+  CircleAlert,
+  Loader2,
+  PackageX,
+  Pencil,
+  Plus,
+  Save,
+  Search,
+  Trash2,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import { angka, numerik, tanggalTampil } from '../lib/format'
+
+type Bahan = {
+  id: string
+  nama: string
+  kode: string
+  harga: number
+  kuantitas: number
+  satuan: string
+  isi_per_kemasan: number
+}
+type Catatan = {
+  id: string
+  tanggal: string
+  bahan_id: string
+  bahan_nama: string
+  bahan_satuan: string
+  harga: number
+  isi_per_kemasan: number
+  biji: number | null
+  jumlah: number
+  rugi: number
+  alasan: string
+}
+type Pesan = { nada: 'ok' | 'salah'; teks: string }
+
+function hariIni() {
+  const d = new Date()
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+}
+
+function bulat(n: number) {
+  return Math.round(n * 1000) / 1000
+}
+
+function uang(n: number) {
+  return Math.round(n * 100) / 100
+}
+
+const KOSONG = {
+  bahan_id: '',
+  tanggal: hariIni(),
+  cara: 'satuan',
+  jumlah: '',
+  biji: '',
+  alasan: '',
+}
+
+export default function DataRejeck() {
+  const [bahan, setBahan] = useState<Bahan[]>([])
+  const [daftar, setDaftar] = useState<Catatan[]>([])
+  const [form, setForm] = useState(KOSONG)
+  const [ubahId, setUbahId] = useState<string | null>(null)
+  const [pesan, setPesan] = useState<Pesan | null>(null)
+  const [memuat, setMemuat] = useState(true)
+  const [sibuk, setSibuk] = useState(false)
+  const [takaranBaru, setTakaranBaru] = useState('')
+  const [sekali, setSekali] = useState<number | null>(null)
+  const [cari, setCari] = useState('')
+  const [cariBahan, setCariBahan] = useState<string | null>(null)
+  const [kandidatBuka, setKandidatBuka] = useState(false)
+  const [sorot, setSorot] = useState(0)
+
+  const muat = useCallback(async () => {
+    const [hBahan, hDaftar] = await Promise.all([
+      supabase
+        .from('bahan')
+        .select('id,nama,kode,harga,kuantitas,satuan,isi_per_kemasan')
+        .order('nama', { ascending: true }),
+      supabase
+        .from('rejeck_bahan')
+        .select('id,tanggal,bahan_id,bahan_nama,bahan_satuan,harga,isi_per_kemasan,biji,jumlah,rugi,alasan')
+        .order('tanggal', { ascending: false })
+        .order('dibuat_pada', { ascending: false }),
+    ])
+    setMemuat(false)
+    if (hBahan.error) {
+      setPesan({ nada: 'salah', teks: `Daftar bahan gagal dimuat: ${hBahan.error.message}` })
+      return
+    }
+    if (hDaftar.error) {
+      setPesan({ nada: 'salah', teks: `Catatan rejeck gagal dimuat: ${hDaftar.error.message}` })
+      return
+    }
+    setBahan(
+      (hBahan.data ?? []).map((b: Record<string, unknown>) => ({
+        id: String(b.id),
+        nama: String(b.nama ?? ''),
+        kode: String(b.kode ?? ''),
+        harga: Number(b.harga ?? 0),
+        kuantitas: Number(b.kuantitas ?? 0),
+        satuan: String(b.satuan ?? ''),
+        isi_per_kemasan: Number(b.isi_per_kemasan ?? 0),
+      })),
+    )
+    setDaftar(
+      (hDaftar.data ?? []).map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        tanggal: String(r.tanggal ?? ''),
+        bahan_id: String(r.bahan_id ?? ''),
+        bahan_nama: String(r.bahan_nama ?? ''),
+        bahan_satuan: String(r.bahan_satuan ?? ''),
+        harga: Number(r.harga ?? 0),
+        isi_per_kemasan: Number(r.isi_per_kemasan ?? 0),
+        biji: r.biji === null || r.biji === undefined ? null : Number(r.biji),
+        jumlah: Number(r.jumlah ?? 0),
+        rugi: Number(r.rugi ?? 0),
+        alasan: String(r.alasan ?? ''),
+      })),
+    )
+  }, [])
+
+  useEffect(() => {
+    void muat()
+  }, [muat])
+
+  const pilih = useMemo(() => bahan.find((b) => b.id === form.bahan_id), [bahan, form.bahan_id])
+  const lama = useMemo(() => daftar.find((r) => r.id === ubahId), [daftar, ubahId])
+  // Takaran biji ikut dibekukan di catatan, jadi mengoreksi catatan lama memakai takaran
+  // waktu catatan itu dibuat — sama seperti di fungsi ubah_rejeck().
+  const isi = lama ? lama.isi_per_kemasan : (pilih?.isi_per_kemasan ?? 0)
+  const satuan = (lama ? lama.bahan_satuan : (pilih?.satuan ?? '')) || 'satuan'
+  const harga = lama ? lama.harga : (pilih?.harga ?? 0)
+  const stok = pilih?.kuantitas ?? 0
+  const namaBahan = pilih?.nama ?? lama?.bahan_nama ?? 'bahan'
+  // Isi 1 bungkus/kilo jarang persis sama, jadi takaran boleh dipakai sekali saja:
+  // angka itu ikut dibekukan di catatan ini, takaran bahan di Daftar Bahan tidak tersentuh.
+  const kotakTakaran = form.cara === 'biji' && Boolean(pilih || lama)
+  const takaranPakai = sekali ?? isi
+  const perluTakaran = kotakTakaran && !(takaranPakai > 0)
+
+  useEffect(() => {
+    setSekali(null)
+    setTakaranBaru(isi > 0 ? angka(isi) : '')
+  }, [form.bahan_id, form.cara, ubahId, isi])
+
+  const biji = form.cara === 'biji' ? Math.floor(numerik(form.biji)) : Number.NaN
+  const potong = useMemo(() => {
+    if (!pilih && !lama) return null
+    if (form.cara === 'biji') {
+      if (!Number.isFinite(biji) || biji <= 0 || !(takaranPakai > 0)) return null
+      return bulat(biji / takaranPakai)
+    }
+    const n = numerik(form.jumlah)
+    if (!Number.isFinite(n) || n <= 0) return null
+    return bulat(n)
+  }, [pilih, lama, form.cara, form.jumlah, biji, takaranPakai])
+
+  const rugi = potong === null ? null : uang(potong * harga)
+  const bulanIni = hariIni().slice(0, 7)
+  const rugiBulan = daftar.filter((r) => r.tanggal.slice(0, 7) === bulanIni).reduce((a, r) => uang(a + r.rugi), 0)
+
+  // Kotak pencarian menyaring daftar saja; chip "Rugi bulan ini" tetap total sebulan.
+  const kata = cari.trim().toLowerCase()
+  const tampil = useMemo(
+    () => (kata ? daftar.filter((r) => r.bahan_nama.toLowerCase().includes(kata)) : daftar),
+    [daftar, kata],
+  )
+
+  // Kolom Bahan di atas bukan dropdown panjang: diketik dulu, minimal 2 huruf baru
+  // keluar isinya dari gudang, tinggal diklik.
+  const kandidat = useMemo(() => {
+    const k = (cariBahan ?? '').trim().toLowerCase()
+    if (k.length < 2) return []
+    return bahan.filter((b) => `${b.nama} ${b.kode}`.toLowerCase().includes(k)).slice(0, 8)
+  }, [bahan, cariBahan])
+  const teksBahan = cariBahan ?? (pilih ? `${pilih.nama} — ${pilih.kode}` : lama ? lama.bahan_nama : '')
+  const kandidatTampil = kandidatBuka && !ubahId && (cariBahan ?? '').trim().length >= 2
+
+  function ambilBahan(b: Bahan) {
+    ganti('bahan_id', b.id)
+    setCariBahan(null)
+    setKandidatBuka(false)
+    setSorot(0)
+    setPesan(null)
+  }
+
+  function tombolBahan(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!kandidatTampil) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setSorot((s) => Math.min(s + 1, kandidat.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setSorot((s) => Math.max(s - 1, 0))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (kandidat[sorot]) ambilBahan(kandidat[sorot])
+    } else if (e.key === 'Escape') {
+      setKandidatBuka(false)
+    }
+  }
+
+  function ganti<K extends keyof typeof KOSONG>(kolom: K, nilai: (typeof KOSONG)[K]) {
+    setForm((lama2) => ({ ...lama2, [kolom]: nilai }))
+  }
+
+  function batal() {
+    setUbahId(null)
+    setForm(KOSONG)
+    setCariBahan(null)
+    setKandidatBuka(false)
+    setPesan(null)
+  }
+
+  function mulaiUbah(r: Catatan) {
+    setUbahId(r.id)
+    setCariBahan(null)
+    setKandidatBuka(false)
+    setPesan(null)
+    setForm({
+      bahan_id: r.bahan_id,
+      tanggal: r.tanggal,
+      cara: r.biji === null ? 'satuan' : 'biji',
+      jumlah: r.biji === null ? angka(r.jumlah) : '',
+      biji: r.biji === null ? '' : String(r.biji),
+      alasan: r.alasan,
+    })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function simpan(e: React.FormEvent) {
+    e.preventDefault()
+    if (sibuk) return
+    if (!ubahId && !form.bahan_id) return setPesan({ nada: 'salah', teks: 'Pilih dulu bahan yang dicatat.' })
+    if (potong === null) {
+      return setPesan({
+        nada: 'salah',
+        teks:
+          perluTakaran
+            ? `Tulis dulu 1 ${satuan} isi berapa biji di kotak takaran, lalu tekan Pakai sekali ini saja.`
+            : `Tulis dulu berapa yang dibuang, dalam ${satuan} atau hitungan biji.`,
+      })
+    }
+
+    setSibuk(true)
+    setPesan(null)
+    const muatan = {
+      p_jumlah: form.cara === 'satuan' ? potong : null,
+      p_biji: form.cara === 'biji' ? biji : null,
+      p_isi: form.cara === 'biji' ? sekali : null,
+      p_tanggal: form.tanggal || hariIni(),
+      p_alasan: form.alasan.trim(),
+    }
+    const { error } = ubahId
+      ? await supabase.rpc('ubah_rejeck', { p_id: ubahId, ...muatan })
+      : await supabase.rpc('catat_rejeck', { p_bahan_id: form.bahan_id, ...muatan })
+    setSibuk(false)
+    if (error) return setPesan({ nada: 'salah', teks: error.message })
+
+    await muat()
+    if (ubahId) {
+      batal()
+      setPesan({
+        nada: 'ok',
+        teks: `Catatan “${namaBahan}” diperbaiki. Rugi Rp ${angka(rugi ?? 0)}, stok sudah disesuaikan.`,
+      })
+    } else {
+      setForm({ ...KOSONG, bahan_id: form.bahan_id, tanggal: form.tanggal })
+      setPesan({
+        nada: 'ok',
+        teks: `Rejeck ${namaBahan} ${angka(potong)} ${satuan} tercatat. Rugi Rp ${angka(rugi ?? 0)}, stok gudang tinggal ${angka(stok - potong)}.`,
+      })
+    }
+  }
+
+  async function simpanTakaran() {
+    const id = pilih?.id ?? lama?.bahan_id
+    if (!id || sibuk) return
+    const n = numerik(takaranBaru)
+    if (!Number.isFinite(n) || n <= 0) {
+      return setPesan({ nada: 'salah', teks: `Tulis dulu angkanya, mis. 1 ${satuan} isi 100 biji.` })
+    }
+    setSibuk(true)
+    setPesan(null)
+    const { error } = await supabase.from('bahan').update({ isi_per_kemasan: bulat(n) }).eq('id', id)
+    if (error) {
+      setSibuk(false)
+      return setPesan({ nada: 'salah', teks: `Takaran gagal disimpan: ${error.message}` })
+    }
+    setSekali(null)
+    await muat()
+    setSibuk(false)
+    setPesan({
+      nada: 'ok',
+      teks: `Takaran tersimpan: 1 ${satuan} = ${angka(n)} biji. Hitungan biji sekarang bisa dipakai.`,
+    })
+  }
+
+  function pakaiSekali() {
+    const n = numerik(takaranBaru)
+    if (!Number.isFinite(n) || n <= 0) {
+      return setPesan({ nada: 'salah', teks: `Tulis dulu angkanya, mis. 1 ${satuan} isi 100 biji.` })
+    }
+    setSekali(bulat(n))
+    setPesan(null)
+  }
+
+  async function hapus(r: Catatan) {
+    if (sibuk) return
+    setSibuk(true)
+    setPesan(null)
+    const { error } = await supabase.rpc('hapus_rejeck', { p_id: r.id })
+    setSibuk(false)
+    if (error) return setPesan({ nada: 'salah', teks: `Catatan gagal dihapus: ${error.message}` })
+    if (ubahId === r.id) batal()
+    await muat()
+    setPesan({ nada: 'ok', teks: `Catatan “${r.bahan_nama}” dihapus. ${angka(r.jumlah)} ${r.bahan_satuan} kembali ke stok.` })
+  }
+
+  const belumAdaBahan = bahan.length === 0
+
+  return (
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
+        <div className="bagian-kepala">
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              {ubahId ? <Pencil size={15} /> : <Plus size={15} />}
+            </span>
+            <div>
+              <h2 className="bagian-judul">{ubahId ? 'Perbaiki catatan' : 'Catat bahan rejeck'}</h2>
+              <p className="bagian-sub">
+                {ubahId
+                  ? 'Perbaiki isinya lalu tekan Simpan perubahan. Stok disesuaikan sendiri dengan selisihnya.'
+                  : 'Pilih bahannya, tulis berapa yang dibuang, lalu tekan Simpan. Stok gudang langsung terpotong.'}
+              </p>
+            </div>
+          </div>
+          {ubahId && (
+            <button type="button" onClick={batal} className="tombol tombol-halus">
+              <X size={15} />
+              Batal
+            </button>
+          )}
+        </div>
+
+        {belumAdaBahan ? (
+          <p className="bantuan">Belum ada bahan di Daftar Bahan. Isi dulu satu bahan supaya bisa dicatat rejecknya.</p>
+        ) : (
+          <form className="grid gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
+            <div className="ruas relative sm:col-span-5">
+              <span className="label">Bahan</span>
+              <input
+                value={teksBahan}
+                onChange={(e) => {
+                  setCariBahan(e.target.value)
+                  setKandidatBuka(true)
+                  setSorot(0)
+                }}
+                onBlur={() => {
+                  setKandidatBuka(false)
+                  setCariBahan(null)
+                }}
+                onKeyDown={tombolBahan}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="Ketik 2 huruf nama atau kode bahan"
+                aria-label="Bahan yang rejeck"
+                disabled={!!ubahId}
+                className="isian"
+              />
+              {kandidatTampil && (
+                <div
+                  className="saran absolute left-0 right-0 top-full z-20 mt-1.5 flex flex-col gap-1 p-1.5"
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  {kandidat.length === 0 ? (
+                    <p className="bantuan px-2 py-1">Tidak ada bahan dengan nama atau kode itu di gudang.</p>
+                  ) : (
+                    kandidat.map((b, i) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => ambilBahan(b)}
+                        aria-label={`Pilih bahan ${b.nama}`}
+                        className={`flex items-center justify-between gap-3 rounded-[8px] px-2.5 py-1.5 text-left ${
+                          i === sorot ? 'bg-[color-mix(in_oklab,var(--color-masuk)_12%,white)]' : ''
+                        }`}
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold leading-snug">{b.nama}</span>
+                          <span className="mono block text-[0.7rem] text-[var(--tinta-lembut)]">{b.kode}</span>
+                        </span>
+                        <span className="angka shrink-0 text-right text-[0.72rem] text-[var(--tinta-samar)]">
+                          stok {angka(b.kuantitas)} {b.satuan}
+                          <span className="block">Rp {angka(b.harga)}</span>
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <label className="ruas sm:col-span-3">
+              <span className="label">Tanggal</span>
+              <input
+                type="date"
+                value={form.tanggal}
+                onChange={(e) => ganti('tanggal', e.target.value)}
+                aria-label="Tanggal rejeck"
+                className="isian"
+              />
+            </label>
+
+            <label className="ruas sm:col-span-4">
+              <span className="label">Dihitung dengan</span>
+              <select
+                value={form.cara}
+                onChange={(e) => ganti('cara', e.target.value)}
+                aria-label="Cara menghitung rejeck"
+                className="isian"
+              >
+                <option value="satuan">Satuan beli ({satuan})</option>
+                <option value="biji">Hitungan biji</option>
+              </select>
+            </label>
+
+            {form.cara === 'biji' ? (
+              <label className="ruas sm:col-span-3">
+                <span className="label">Biji yang cacat</span>
+                <input
+                  value={form.biji}
+                  onChange={(e) => ganti('biji', e.target.value)}
+                  inputMode="numeric"
+                  placeholder="Mis. 30"
+                  aria-label="Biji yang cacat"
+                  className="isian angka text-right"
+                />
+              </label>
+            ) : (
+              <label className="ruas sm:col-span-3">
+                <span className="label">Jumlah Bahan Rejeck</span>
+                <input
+                  value={form.jumlah}
+                  onChange={(e) => ganti('jumlah', e.target.value)}
+                  inputMode="decimal"
+                  placeholder="Mis. 0,3"
+                  aria-label="Jumlah bahan rejeck"
+                  className="isian angka text-right"
+                />
+              </label>
+            )}
+
+            <label className="ruas sm:col-span-6">
+              <span className="label">Alasan</span>
+              <input
+                value={form.alasan}
+                onChange={(e) => ganti('alasan', e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="Mis. kaleng penyok kena benturan"
+                aria-label="Alasan rejeck"
+                className="isian"
+              />
+            </label>
+
+            <div className="flex items-end justify-end gap-2.5 sm:col-span-3">
+              <button type="submit" className="tombol tombol-utama" disabled={sibuk}>
+                {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                {sibuk ? 'Menyimpan…' : ubahId ? 'Simpan perubahan' : 'Simpan catatan'}
+              </button>
+            </div>
+
+            {kotakTakaran && (
+              <div className="kaca-dalam flex flex-wrap items-end gap-2.5 px-3 py-2.5 sm:col-span-12">
+                <label className="ruas w-40 shrink-0">
+                  <span className="label">1 {satuan} isi berapa biji</span>
+                  <input
+                    value={takaranBaru}
+                    onChange={(e) => setTakaranBaru(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="Mis. 100"
+                    aria-label="Isi biji per satuan"
+                    className="isian angka text-right"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void pakaiSekali()}
+                  disabled={sibuk}
+                  className="tombol tombol-halus"
+                >
+                  <CheckCircle2 size={15} />
+                  Pakai sekali ini saja
+                </button>
+                {sekali !== null && (
+                  <button type="button" onClick={() => setSekali(null)} disabled={sibuk} className="tombol tombol-halus">
+                    <X size={15} />
+                    Batal takaran sendiri
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void simpanTakaran()}
+                  disabled={sibuk}
+                  className="tombol tombol-halus"
+                >
+                  <Save size={15} />
+                  {isi > 0 ? 'Ganti takaran bahan' : 'Simpan takaran'}
+                </button>
+                <p className="bantuan min-w-40 flex-1 leading-relaxed">
+                  {sekali !== null ? (
+                    <>
+                      Catatan ini dihitung dengan takaran sendiri: 1 {satuan} = {angka(sekali)} biji.{' '}
+                      {isi > 0
+                        ? `Takaran ${namaBahan} di Daftar Bahan tetap ${angka(isi)} biji.`
+                        : `Takaran ${namaBahan} di Daftar Bahan masih kosong, jadi angka ini cuma berlaku untuk catatan ini.`}
+                    </>
+                  ) : isi > 0 ? (
+                    <>
+                      Takaran {namaBahan}: 1 {satuan} = {angka(isi)} biji. Kalau isi bungkus kali ini beda, tulis
+                      angkanya lalu tekan Pakai sekali ini saja — catatan bahan ini tidak berubah.
+                    </>
+                  ) : (
+                    <>
+                      {namaBahan} belum punya takaran biji. Tulis misalnya 100 — berarti 30 biji cacat dihitung 0,3{' '}
+                      {satuan}. Tekan Pakai sekali ini saja kalau isinya memang cuma beda hari ini, atau Simpan takaran
+                      supaya takarannya nempel terus di bahan ini.
+                    </>
+                  )}
+                </p>
+              </div>
+            )}
+
+            <div className="kaca-dalam flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 sm:col-span-12">
+              {potong === null ? (
+                <span className="bantuan">
+                  {perluTakaran
+                    ? numerik(takaranBaru) > 0
+                      ? 'Belum bisa hitung per biji — tekan Pakai sekali ini saja atau Simpan takaran dulu.'
+                      : 'Belum bisa hitung per biji — takarannya belum diisi.'
+                    : 'Tulis angkanya, potong stok dan ruginya muncul di sini.'}
+                </span>
+              ) : (
+                <>
+                  {sekali !== null && (
+                    <span className="chip chip-kaca">
+                      Takaran catatan ini 1 {satuan} = {angka(sekali)} biji
+                    </span>
+                  )}
+                  <span className="chip chip-kaca">
+                    Potongan stok {angka(potong)} {satuan}
+                  </span>
+                  <span className="chip chip-kaca">Sisa {angka(stok)} {satuan}</span>
+                  <span className="chip chip-kaca">Harga Rp {angka(harga)} per {satuan}</span>
+                  <span className="chip chip-selisih">Rugi Rp {angka(rugi ?? 0)}</span>
+                  {potong > stok && (
+                    <span className="bantuan">
+                      Kurang {angka(potong - stok)} {satuan} — stok bahan ini belum cukup untuk catatan sebesar itu.
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+          </form>
+        )}
+
+        {pesan && (
+          <p role="alert" className={`pesan ${pesan.nada === 'ok' ? 'pesan-ok' : 'pesan-salah'}`}>
+            {pesan.nada === 'ok' ? (
+              <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
+            ) : (
+              <CircleAlert size={15} className="mt-0.5 shrink-0" />
+            )}
+            {pesan.teks}
+          </p>
+        )}
+      </section>
+
+      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+        <div className="bagian-kepala">
+          <div>
+            <h2 className="bagian-judul">
+              <PackageX size={16} /> Daftar rejeck
+            </h2>
+            <p className="bagian-sub">
+              Yang terbaru ada paling atas. Harga bahan saat catatan dibuat ikut disimpan, jadi nilai rugi lama tidak
+              berubah kalau harga naik.
+            </p>
+          </div>
+          <div className="flex w-full flex-wrap items-end justify-between gap-2.5">
+            <label className="ruas w-64 max-w-full">
+              <span className="label">Cari nama bahan</span>
+              <div className="relative">
+                <Search
+                  size={15}
+                  aria-hidden
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--tinta-samar)]"
+                />
+                <input
+                  value={cari}
+                  onChange={(e) => setCari(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Mis. baud"
+                  aria-label="Cari nama bahan"
+                  className="isian isian-ikon"
+                />
+              </div>
+            </label>
+            {kata && (
+              <p className="bantuan min-w-0 flex-1 pb-1.5">
+                {tampil.length} dari {daftar.length} catatan cocok dengan “{cari.trim()}”.
+              </p>
+            )}
+            <span className="chip chip-selisih">
+              <TriangleAlert size={13} /> Rugi bulan ini Rp {angka(rugiBulan)}
+            </span>
+          </div>
+        </div>
+
+
+        {memuat ? (
+          <div className="kosong flex-1 justify-center">
+            <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
+            <p className="kosong-judul">Memuat catatan rejeck…</p>
+          </div>
+        ) : tampil.length === 0 ? (
+          <div className="kosong flex-1 justify-center">
+            <span className="kosong-ikon">
+              <PackageX size={20} />
+            </span>
+            <p className="kosong-judul">
+              {kata ? `Tidak ada catatan rejeck untuk “${cari.trim()}”` : 'Belum ada bahan rejeck'}
+            </p>
+            <p className="kosong-teks">
+              {kata
+                ? 'Coba tulis nama bahan lain, atau kosongkan kotak pencariannya untuk melihat semua catatan.'
+                : 'Catat tiap bahan yang cacat atau dibuang. Ruginya terkumpul di sini per bulan.'}
+            </p>
+          </div>
+        ) : (
+          <div className="tabel-gulir">
+            <table className="tabel">
+              <thead>
+                <tr>
+                  <th className="w-28">Tanggal</th>
+                  <th>Bahan</th>
+                  <th className="w-32 text-right">Dibuang</th>
+                  <th className="w-28 text-right">Harga</th>
+                  <th className="w-32 text-right">Rugi</th>
+                  <th className="w-12 text-right">Ubah</th>
+                  <th className="w-12 text-right">Hapus</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tampil.map((r) => (
+                  <tr key={r.id} className={r.id === ubahId ? 'baris-ubah' : undefined}>
+                    <td className="mono text-[0.75rem]">{tanggalTampil(r.tanggal)}</td>
+                    <td>
+                      <p className="font-semibold leading-snug">{r.bahan_nama}</p>
+                      {r.alasan && <p className="text-[0.72rem] text-[var(--tinta-samar)]">{r.alasan}</p>}
+                    </td>
+                    <td className="angka text-right font-semibold">
+                      {angka(r.jumlah)} {r.bahan_satuan}
+                      {r.biji !== null && (
+                        <p className="text-[0.7rem] font-normal text-[var(--tinta-samar)]">{angka(r.biji)} biji</p>
+                      )}
+                    </td>
+                    <td className="angka text-right text-[0.78rem]">Rp {angka(r.harga)}</td>
+                    <td className="angka text-right font-semibold">Rp {angka(r.rugi)}</td>
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        onClick={() => mulaiUbah(r)}
+                        disabled={sibuk}
+                        title="Ubah catatan ini"
+                        aria-label={`Ubah catatan ${r.bahan_nama}`}
+                        className="tautan-ikon"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    </td>
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        onClick={() => void hapus(r)}
+                        disabled={sibuk}
+                        title="Hapus catatan, stok kembali"
+                        aria-label={`Hapus catatan ${r.bahan_nama}`}
+                        className="tautan-ikon tautan-bahaya"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
