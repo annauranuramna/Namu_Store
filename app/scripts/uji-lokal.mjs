@@ -27,6 +27,16 @@ for (const nama of fs.readdirSync(path.join(root, 'supabase', 'migrations')).sor
   console.log(`migrasi ${nama} jalan`)
 }
 
+// Mulai 0020 setiap baris data wajib punya pemilik. Skrip uji menyiapkan data sebagai
+// superuser tanpa klaim JWT, jadi beri klaim admin tetap agar kolom pemilik terisi dan
+// baris itu terbaca lagi oleh uji yang memakai akun admin yang sama.
+await db.exec(
+  `select set_config(
+     'request.jwt.claims',
+     '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}',
+     false)`,
+)
+
 await db.exec(baca('supabase', 'tests', 'fondo.sql')).catch((e) => gagal(`fondo.sql: ${e.message}`))
 
 const { rows } = await db.query(`

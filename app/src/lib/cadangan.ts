@@ -69,13 +69,25 @@ const TABEL = [
 const HALAMAN = 1000
 
 async function ambilSemua(tabel: string) {
+  // Halaman berikutnya adalah permintaan tersendiri, jadi tanpa urutan yang tetap database boleh
+  // saja mengembalikan baris yang sama dua kali atau melewatkan yang lain. Cadangan separuh itu
+  // tercatat berhasil dan yang utuh sudah dibuang retensi. Kolom urutannya diambil dari satu
+  // baris contoh supaya view tanpa kolom id (mis. v_stok_barang) ikut terurut.
+  const contoh = await supabase.from(tabel).select('*').limit(1)
+  if (contoh.error) throw new Error(contoh.error.message)
+  let urut = supabase.from(tabel).select('*', { count: 'exact' })
+  for (const kolom of contoh.data?.length ? Object.keys(contoh.data[0]) : []) urut = urut.order(kolom)
+
   const semua: Record<string, unknown>[] = []
+  let jumlah: number | null = null
   for (let dari = 0; ; dari += HALAMAN) {
-    const { data, error } = await supabase.from(tabel).select('*').range(dari, dari + HALAMAN - 1)
+    const { data, error, count } = await urut.range(dari, dari + HALAMAN - 1)
     if (error) throw new Error(error.message)
+    if (jumlah === null) jumlah = count ?? 0
     semua.push(...(data ?? []))
     if (!data || data.length < HALAMAN) break
   }
+  if (semua.length !== jumlah) throw new Error(`baris yang terbaca ${semua.length}, seharusnya ${jumlah}`)
   return semua
 }
 
@@ -102,9 +114,6 @@ async function prosesCadangan(paksa: boolean): Promise<HasilCadangan | null> {
   }
 
   const status = await jembatan.status()
-  if (!status.tersambung) {
-    return hasilGagal(status.pesan || 'Google Drive belum tersambung.')
-  }
   if (status.hariIni && !paksa) {
     return {
       ok: true,
@@ -139,8 +148,10 @@ let berjalan: Promise<HasilCadangan | null> | null = null
 
 export function jalankanCadangan(paksa = false) {
   if (berjalan) return berjalan
-  berjalan = prosesCadangan(paksa).finally(() => {
-    berjalan = null
-  })
+  berjalan = prosesCadangan(paksa)
+    .catch((e) => hasilGagal(`Cadangan gagal: ${e instanceof Error ? e.message : String(e)}`))
+    .finally(() => {
+      berjalan = null
+    })
   return berjalan
 }

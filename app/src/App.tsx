@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import {
   Boxes,
   CalendarDays,
+  Calculator,
   Factory,
   Info,
   Layers,
@@ -20,16 +21,18 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { gagalTersambung, pesanGalat } from './lib/format'
 import { DEMO, KUNCI_DEMO } from './lib/mode'
 import { jalankanCadangan } from './lib/cadangan'
 import DaftarBahan from './pages/DaftarBahan'
 import DataPengiriman from './pages/DataPengiriman'
 import DataRejeck from './pages/DataRejeck'
 import DataReturn from './pages/DataReturn'
+import LaporanOmset from './pages/LaporanOmset'
 import Produksi from './pages/Produksi'
 
 type Profil = { nama: string; peran: 'admin' | 'staff'; aktif: boolean }
-type Tab = 'bahan' | 'produksi' | 'pengiriman' | 'return' | 'rejeck'
+type Tab = 'bahan' | 'produksi' | 'pengiriman' | 'return' | 'laporan' | 'rejeck'
 
 const SESI_DEMO = {
   user: { id: 'demo-admin', email: 'demo@namustore.local' },
@@ -40,6 +43,7 @@ const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'produksi', label: 'Produksi', sub: 'Template & catatan harian', ikon: Factory },
   { id: 'pengiriman', label: 'Data Pengiriman', sub: 'Barang berangkat ke pembeli', ikon: Truck },
   { id: 'return', label: 'Data Return', sub: 'Return, rugi, berhasil', ikon: Undo2 },
+  { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, untung', ikon: Calculator },
   { id: 'rejeck', label: 'Data Rejeck Bahan', sub: 'Cacat, rusak, rugi', ikon: PackageX },
 ]
 
@@ -59,13 +63,19 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
     eyebrow: 'Barang berangkat',
     judul: 'Data Pengiriman',
     teks:
-      'Catat jumlah buah yang dikirim ke pembeli. Di Data Return, jumlah terkirim dikurangi jumlah return menunjukkan jumlah yang berhasil.',
+      'Catat jumlah barang yang dikirim ke pembeli. Dus, lakban dan bubble yang terpakai langsung berkurang dari stok bahan packing.',
   },
   return: {
     eyebrow: 'Return barang',
     judul: 'Data Return',
     teks:
       'Pilih kiriman dan jumlah barang return, lalu tentukan tindakan tiap bahan: simpan stok, buang, atau perbaiki. Komposisinya muncul sendiri dan yang dibuang tercatat di Data Rejeck Bahan.',
+  },
+  laporan: {
+    eyebrow: 'Uang masuk',
+    judul: 'Laporan Omset',
+    teks:
+      'Hitung omset, HPP, dan untung dari barang yang dikirim pada periode tertentu: 7 hari terakhir, bulan ini, atau rentang sendiri.',
   },
   rejeck: {
     eyebrow: 'Bahan cacat',
@@ -75,11 +85,25 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
   },
 }
 
-const tanggalHariIni = new Intl.DateTimeFormat('id-ID', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-}).format(new Date())
+function formatHariIni() {
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date())
+}
+
+// Aplikasi gudang sering ditinggal menyala melewati tengah malam. Tanggal di kepala halaman
+// harus ikut berganti sendiri, kalau tidak isian memakai hari baru sementara kepalanya
+// masih menunjuk kemarin.
+function pakaiHariIni() {
+  const [hari, setHari] = useState(formatHariIni)
+  useEffect(() => {
+    const jeda = window.setInterval(() => setHari(formatHariIni()), 60 * 1000)
+    return () => window.clearInterval(jeda)
+  }, [])
+  return hari
+}
 
 function Lambang() {
   return (
@@ -101,10 +125,15 @@ function Merek({ sub = 'Gudang online shop' }: { sub?: string }) {
   )
 }
 
+// Galat login yang tidak dikenal hampir selalu berarti servernya belum terjangkau. Operator
+// cukup tahu harus mencoba lagi, tidak perlu membaca istilah teknis dari layanan akun.
+const galatMasuk = (pesan: string) =>
+  gagalTersambung(pesan) ? 'Server belum bisa dihubungi — periksa koneksi lalu coba lagi.' : pesan
+
 function pesanMasuk(pesan: string) {
   if (pesan.includes('Invalid login credentials')) return 'Email atau kata sandi salah.'
   if (pesan.includes('Email not confirmed')) return 'Email ini belum dikonfirmasi.'
-  return pesan
+  return galatMasuk(pesan)
 }
 
 function pesanDaftar(pesan: string) {
@@ -117,7 +146,7 @@ function pesanDaftar(pesan: string) {
     return 'Format email tidak valid.'
   }
   if (teks.includes('rate limit')) return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.'
-  return pesan
+  return galatMasuk(pesan)
 }
 
 export default function App() {
@@ -132,6 +161,7 @@ export default function App() {
   const [mode, setMode] = useState<'masuk' | 'daftar'>('masuk')
   const [sibuk, setSibuk] = useState(false)
   const [mereset, setMereset] = useState(false)
+  const tanggalHariIni = pakaiHariIni()
   const versiProfil = useRef(0)
 
   // Tombol Return di Data Pengiriman melompat ke Data Return dengan pengiriman itu terpilih.
@@ -162,7 +192,7 @@ export default function App() {
     const { data, error } = await supabase.from('profil').select('nama,peran,aktif').eq('id', uid).maybeSingle()
     if (versi !== versiProfil.current) return
     if (error) {
-      setPesan(error.message)
+      setPesan(pesanGalat(error, 'baca'))
       setCek('belum')
       return
     }
@@ -249,7 +279,7 @@ export default function App() {
       if (teks.includes('kode pemilik salah')) return setPesan('Kode pemilik salah. Periksa lagi.')
       if (teks.includes('butuh kode pemilik')) return setPesan('Akun pertama butuh kode pemilik.')
       if (teks.includes('belum diatur')) return setPesan('Kode pemilik belum diatur di server.')
-      return setPesan(error.message)
+      return setPesan(pesanGalat(error))
     }
     setKodePemilik('')
     if (session) void muatProfil(session.user.id)
@@ -280,16 +310,16 @@ export default function App() {
                 pesanan <em>lancar.</em>
               </h1>
               <p className="pembuka">
-                Namu Store mencatat setiap barang masuk, keluar, dan pindah rak. Angka stok dihitung dari riwayat,
-                bukan diketik ulang.
+                Namu Store mencatat bahan, produksi, pengiriman, return, dan rejeck. Angka stok dihitung dari catatan
+                itu, bukan diketik ulang.
               </p>
             </div>
             <ul className="masuk-poin">
               <li>
-                <ShieldCheck size={16} /> Riwayat terkunci, tidak bisa dihapus
+                <ShieldCheck size={16} /> Catatan produksi permanen, tidak bisa dihapus
               </li>
               <li>
-                <Layers size={16} /> Stok per rak dan per gudang
+                <Layers size={16} /> Stok bahan, stok packing, dan stok barang jadi terpisah rapi
               </li>
               <li>
                 <Search size={16} /> Pilih barang cukup dengan mengetik nama atau kode
@@ -510,8 +540,8 @@ export default function App() {
             <p className="eyebrow">Akun belum aktif</p>
             <h1 className="mt-1">Tunggu persetujuan admin</h1>
             <p className="masuk-sub">
-              Akun {session.user.email} sudah terdaftar, tetapi belum bisa membuka gudang. Minta admin toko
-              menyetujui akunmu di menu <strong>Gudang &amp; rak → Pengguna</strong>.
+              Akun {session.user.email} sudah terdaftar, tetapi belum diaktifkan. Minta pemilik toko mengaktifkan
+              akunnya, lalu tekan <strong>Periksa lagi</strong> di bawah.
             </p>
           </div>
           <p className="kaca-dalam px-3 py-2.5 text-xs leading-relaxed text-[var(--tinta-lembut)]">
@@ -643,6 +673,7 @@ export default function App() {
           {tab === 'produksi' && <Produksi />}
           {tab === 'pengiriman' && <DataPengiriman bukaReturn={bukaReturn} />}
           {tab === 'return' && <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} />}
+          {tab === 'laporan' && <LaporanOmset />}
           {tab === 'rejeck' && <DataRejeck />}
         </div>
       </main>

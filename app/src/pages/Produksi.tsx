@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Boxes,
   CheckCircle2,
@@ -14,7 +14,8 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, numerik, tanggalTampil } from '../lib/format'
+import { DEMO } from '../lib/mode'
+import { angka, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 
 type Bahan = {
   id: string
@@ -27,7 +28,7 @@ type Bahan = {
   cara_hitung: string
   produk_per_kemasan: number
 }
-type Template = { id: string; nama: string; catatan: string }
+type Template = { id: string; nama: string; catatan: string; harga_jual: number }
 type Isi = { id: string; template_id: string; bahan_id: string; jumlah: number; urutan: number }
 /** Bahan yang sedang dikumpulkan untuk satu template, belum disimpan. */
 type Susun = { bahan_id: string; jumlah: number; teks: string }
@@ -37,6 +38,7 @@ type Catatan = {
   tanggal: string
   template_nama: string
   jumlah: number
+  harga_jual: number
   hpp_buah: number
   hpp_total: number
   catatan: string
@@ -141,9 +143,12 @@ export default function Produksi() {
   const [centang, setCentang] = useState<Record<string, string>>({})
   const [susun, setSusun] = useState<Susun[]>([])
 
-  const [formC, setFormC] = useState({ template_id: '', tanggal: hariIni(), jumlah: '', catatan: '' })
+  const [formC, setFormC] = useState({ template_id: '', tanggal: hariIni(), jumlah: '', harga_jual: '', catatan: '' })
   const [bukaRinci, setBukaRinci] = useState<string | null>(null)
   const [rinci, setRinci] = useState<Rinci[]>([])
+  // Nomor permintaan rincian: yang dipakai hanya jawaban paling terakhir, supaya klik cepat
+  // di dua baris tidak menyisakan rincian barang yang salah di bawah baris lainnya.
+  const rinciVersi = useRef(0)
 
   const muat = useCallback(async () => {
     const [hBahan, hTemplate, hIsi, hRiwayat, hStok] = await Promise.all([
@@ -151,13 +156,25 @@ export default function Produksi() {
         .from('bahan')
         .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan')
         .order('nama', { ascending: true }),
-      supabase.from('template').select('id,nama,catatan').order('nama', { ascending: true }),
+      // harga_jual hanya ada di emulator demo; database asli belum punya kolomnya, jadi
+      // mode asli tetap memakai daftar kolom yang sudah dikenal tipenya.
+      (DEMO
+        ? supabase.from('template').select('*')
+        : supabase.from('template').select('id,nama,catatan')
+      ).order('nama', { ascending: true }),
       supabase.from('template_bahan').select('id,template_id,bahan_id,jumlah,urutan'),
-      supabase
-        .from('produksi')
-        .select('id,tanggal,template_nama,jumlah,hpp_buah,hpp_total,catatan')
-        .order('tanggal', { ascending: false })
-        .order('dibuat_pada', { ascending: false }),
+      (DEMO
+        ? supabase
+            .from('produksi')
+            .select('*')
+            .order('tanggal', { ascending: false })
+            .order('dibuat_pada', { ascending: false })
+        : supabase
+            .from('produksi')
+            .select('id,tanggal,template_nama,jumlah,hpp_buah,hpp_total,catatan')
+            .order('tanggal', { ascending: false })
+            .order('dibuat_pada', { ascending: false })
+      ),
       supabase
         .from('v_barang_jadi')
         .select('template_id,template_nama,diproduksi,dikirim,stok')
@@ -166,8 +183,8 @@ export default function Produksi() {
     setMemuat(false)
     for (const h of [hBahan, hTemplate, hIsi, hRiwayat, hStok]) {
       if (h.error) {
-        setPesan({ nada: 'salah', teks: `Data produksi gagal dimuat: ${h.error.message}` })
-        return
+        setPesan({ nada: 'salah', teks: `Data produksi gagal dimuat: ${pesanGalat(h.error, 'baca')}` })
+        return false
       }
     }
     setBahan(
@@ -188,6 +205,7 @@ export default function Produksi() {
         id: String(t.id),
         nama: String(t.nama ?? ''),
         catatan: String(t.catatan ?? ''),
+        harga_jual: Number(t.harga_jual ?? 0),
       })),
     )
     setIsi(
@@ -205,6 +223,7 @@ export default function Produksi() {
         tanggal: String(p.tanggal ?? ''),
         template_nama: String(p.template_nama ?? ''),
         jumlah: Number(p.jumlah ?? 0),
+        harga_jual: Number(p.harga_jual ?? 0),
         hpp_buah: Number(p.hpp_buah ?? 0),
         hpp_total: Number(p.hpp_total ?? 0),
         catatan: String(p.catatan ?? ''),
@@ -219,6 +238,7 @@ export default function Produksi() {
         stok: Number(s.stok ?? 0),
       })),
     )
+    return true
   }, [])
 
   useEffect(() => {
@@ -351,11 +371,16 @@ export default function Produksi() {
     }
 
     const ubah = ubahT
-    const baris = susun.map((s, i) => ({
+    // Bahan berkemasan tidak menyimpan angka kebutuhan: takarannya hidup di Daftar Bahan, jadi
+    // kolom jumlahnya null. Aturan ini dipakai dua kali — daftar yang baru dan snapshot yang
+    // dikembalikan kalau sisipan gagal. Angka 0 hasil koersi dari daftar di layar dulu masuk ke
+    // snapshot, CHECK database menolaknya, dan komposisi lama hilang seluruhnya.
+    const barisIsi = (s: { bahan_id: string; jumlah: number }, i: number) => ({
       bahan_id: s.bahan_id,
       jumlah: petaBahan.get(s.bahan_id)?.cara_hitung === 'kemasan' ? null : s.jumlah,
       urutan: i + 1,
-    }))
+    })
+    const baris = susun.map(barisIsi)
     const nilai = { nama, catatan: formT.catatan.trim() }
     let id = ubah ?? ''
     let galat: string | null = null
@@ -366,11 +391,14 @@ export default function Produksi() {
 
     if (ubah) {
       const { error } = await supabase.from('template').update(nilai).eq('id', ubah)
-      if (error) galat = error.message
+      if (error) {
+        galat = pesanGalat(error)
+        ganda = error.code === '23505'
+      }
     } else {
       const { data, error } = await supabase.from('template').insert(nilai).select('id').single()
       if (error) {
-        galat = error.message
+        galat = pesanGalat(error)
         ganda = error.code === '23505'
       } else if (data?.id) {
         id = String(data.id)
@@ -378,15 +406,29 @@ export default function Produksi() {
     }
 
     if (!galat && id) {
+      const baru = baris.map((b) => ({ ...b, template_id: id }))
       if (ubah) {
+        // Komposisi ditulis ulang, bukan disisipkan di samping yang lama. Karena itu bekal lama
+        // disimpan dulu: kalau sisipan gagal setelah hapusan jalan, template tidak boleh
+        // tinggal tanpa bahan sama sekali.
+        const lama = isiUrut(ubah).map(barisIsi)
         const { error } = await supabase.from('template_bahan').delete().eq('template_id', ubah)
-        if (error) galat = error.message
-      }
-      if (!galat) {
-        const { error } = await supabase
-          .from('template_bahan')
-          .insert(baris.map((b) => ({ ...b, template_id: id })))
-        if (error) galat = error.message
+        if (error) galat = pesanGalat(error)
+        if (!galat) {
+          const { error: masuk } = await supabase.from('template_bahan').insert(baru)
+          if (masuk) {
+            galat = pesanGalat(masuk)
+            const { error: pulih } = await supabase
+              .from('template_bahan')
+              .insert(lama.map((b) => ({ ...b, template_id: id })))
+            galat += pulih
+              ? ' Komposisi bahan lama juga gagal dikembalikan — buka template ini dan tulis bahan-bahannya lagi.'
+              : ' Komposisi bahan lama sudah dikembalikan.'
+          }
+        }
+      } else {
+        const { error } = await supabase.from('template_bahan').insert(baru)
+        if (error) galat = pesanGalat(error)
       }
     }
 
@@ -398,7 +440,10 @@ export default function Produksi() {
       })
     }
 
-    await muat()
+    // muat() sudah menampilkan galatnya sendiri; pesan "tersimpan" tidak boleh menimpanya,
+    // kalau tidak layar bisa terlihat sukses padahal daftarnya tidak terisi ulang.
+    const terisi = await muat()
+    if (!terisi) return
     resetWizard()
     setPesan({
       nada: 'ok',
@@ -413,11 +458,24 @@ export default function Produksi() {
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.from('template').delete().eq('id', t.id)
-    setSibuk(false)
-    if (error) return setPesan({ nada: 'salah', teks: `“${t.nama}” gagal dihapus: ${error.message}` })
+    if (error) {
+      setSibuk(false)
+      return setPesan({
+        nada: 'salah',
+        teks: galatHapus(
+          error,
+          `Template “${t.nama}” sudah punya catatan produksi atau tercatat di Data Pengiriman, jadi tidak bisa dihapus.`,
+          t.nama,
+        ),
+      })
+    }
     if (ubahT === t.id) resetWizard()
-    setDaftar((lama) => lama.filter((x) => x.id !== t.id))
-    setIsi((lama) => lama.filter((m) => m.template_id !== t.id))
+    // Form Catat produksi bisa sedang menunjuk template ini. Kalau tidak dilepas, angka yang
+    // tersisa di layar membuat tombolnya tetap bisa ditekan untuk barang yang sudah dihapus.
+    if (formC.template_id === t.id) setFormC((lama) => ({ ...lama, template_id: '' }))
+    const berhasil = await muat()
+    setSibuk(false)
+    if (!berhasil) return
     setPesan({ nada: 'ok', teks: `Template “${t.nama}” dihapus.` })
   }
 
@@ -435,7 +493,31 @@ export default function Produksi() {
     setPesan(null)
   }
 
+  // Baris tabel boleh dipakai untuk membuka template, tapi tidak boleh menimpa komposisi yang
+  // masih ditulis: seluruh angka yang belum disimpan hilang kalau itu dibiarkan.
+  function bukaTemplateAman(t: Template) {
+    if (t.id === ubahT) return
+    if (susun.length > 0) {
+      setPesan({
+        nada: 'salah',
+        teks: `Komposisi template “${formT.nama.trim() || 'tanpa nama'}” belum disimpan. Tekan Simpan dulu, atau Batal kalau mau pindah ke template “${t.nama}”.`,
+      })
+      return
+    }
+    mulaiUbahTemplate(t)
+  }
+
   // ---------- catat produksi ----------
+  // Harga jual sudah diketahui pemilik per produk, jadi isiannya langsung terisi saat
+  // template dipilih — bukan diketik ulang tiap kali produksi.
+  function pilihTemplateC(id: string) {
+    const t = daftar.find((x) => x.id === id)
+    setFormC((lama) => ({
+      ...lama,
+      template_id: id,
+      harga_jual: t && t.harga_jual > 0 ? angka(t.harga_jual) : '',
+    }))
+  }
 
   const templateCatat = useMemo(() => daftar.find((t) => t.id === formC.template_id) ?? null, [daftar, formC.template_id])
   const isiCatat = useMemo(
@@ -445,7 +527,9 @@ export default function Produksi() {
 
   const pratinjau = useMemo(() => {
     const ketik = numerik(formC.jumlah)
-    const pakai = Number.isFinite(ketik) && ketik > 0 ? Math.floor(ketik) : 0
+    // Jumlah produk harus utuh; angka pecahan sengaja tidak dibulatkan diam-diam supaya
+    // layar tidak menampilkan hitungan yang berbeda dari yang akan disimpan.
+    const pakai = Number.isInteger(ketik) && ketik > 0 ? ketik : 0
     const baris = isiCatat.map((m) => {
       const b = petaBahan.get(m.bahan_id)
       const perlu = perluDari(b, m.jumlah, pakai)
@@ -460,53 +544,88 @@ export default function Produksi() {
     })
     const totalRaw = baris.reduce((a, x) => a + x.biaya, 0)
     const total = pakai ? uang(totalRaw) : 0
+    const tulisJual = formC.harga_jual.trim()
+    const jualMentah = numerik(formC.harga_jual)
+    const jualSalah = tulisJual !== '' && (!Number.isFinite(jualMentah) || jualMentah < 0)
+    // Harga jual yang belum diketahui boleh dikosongkan; untung baru dihitung setelah ada angkanya.
+    const jual = jualSalah || tulisJual === '' ? 0 : uang(jualMentah)
+    const perBuah = pakai ? uang(totalRaw / pakai) : 0
     return {
       baris,
       total,
-      perBuah: pakai ? uang(totalRaw / pakai) : 0,
+      pakai,
+      perBuah,
+      jual,
+      jualSalah,
+      untung: jual > 0 && pakai ? uang(jual - perBuah) : 0,
+      totalJual: jual > 0 ? uang(jual * pakai) : 0,
       kurang: baris.filter((x) => x.kurang > 0),
     }
-  }, [formC.jumlah, isiCatat, petaBahan])
+  }, [formC.jumlah, formC.harga_jual, isiCatat, petaBahan])
 
   async function simpanCatatan(e: React.FormEvent) {
     e.preventDefault()
     if (sibuk) return
     if (!formC.template_id) return setPesan({ nada: 'salah', teks: 'Pilih dulu template barangnya.' })
     if (!isiCatat.length) return setPesan({ nada: 'salah', teks: 'Template ini belum punya bahan. Isi dulu di tab Template barang.' })
-    const jumlah = Math.floor(numerik(formC.jumlah))
-    if (!Number.isFinite(jumlah) || jumlah <= 0) {
+    const ketik = numerik(formC.jumlah)
+    if (!Number.isFinite(ketik) || ketik <= 0) {
       return setPesan({ nada: 'salah', teks: 'Jumlah produk harus angka dan lebih dari nol.' })
+    }
+    if (!Number.isInteger(ketik)) {
+      return setPesan({
+        nada: 'salah',
+        teks: 'Jumlah produk harus utuh. Tulis 25, bukan 25,5 — tidak ada setengah barang jadi yang dikirim.',
+      })
+    }
+    const jumlah = ketik
+    const tulisJual = formC.harga_jual.trim()
+    const jualKetik = numerik(formC.harga_jual)
+    if (tulisJual !== '' && (!Number.isFinite(jualKetik) || jualKetik < 0)) {
+      return setPesan({ nada: 'salah', teks: 'Harga jual harus angka dan tidak boleh minus.' })
     }
 
     setSibuk(true)
     setPesan(null)
-    const { data, error } = await supabase.rpc('catat_produksi', {
+    const kirim: Record<string, unknown> = {
       p_template_id: formC.template_id,
       p_jumlah: jumlah,
       p_tanggal: formC.tanggal || hariIni(),
       p_catatan: formC.catatan.trim(),
-    })
+    }
+    // Kolom harga jual baru ada di mode demo; mode asli tetap memanggil fungsi yang sama.
+    if (DEMO) kirim.p_harga_jual = tulisJual === '' ? null : jualKetik
+    const { data, error } = await supabase.rpc('catat_produksi', kirim)
     setSibuk(false)
-    if (error) return setPesan({ nada: 'salah', teks: error.message })
+    if (error) return setPesan({ nada: 'salah', teks: pesanGalat(error) })
 
-    await muat()
+    // Catatannya sudah pasti masuk, jadi form dibersihkan duluan: kalau daftarnya gagal dimuat
+    // ulang, operator tidak bisa menekan Simpan dua kali untuk produksi yang sama.
+    setFormC({ template_id: '', tanggal: hariIni(), jumlah: '', harga_jual: '', catatan: '' })
+    const terisi = await muat()
+    if (!terisi) return
     const hasil = Array.isArray(data) ? data[0] : data
     const nama = templateCatat?.nama ?? 'produk'
     const hpp = Number(hasil?.hpp_buah ?? 0)
     const total = Number(hasil?.hpp_total ?? 0)
-    setFormC((lama) => ({ ...lama, jumlah: '', catatan: '' }))
+    const jual = Number(hasil?.harga_jual ?? 0)
     setPesan({
       nada: 'ok',
-      teks: `${nama} ${angka(jumlah)} buah tercatat. HPP 1 buah Rp ${angka(hpp)}, total Rp ${angka(total)}. Stok bahan sudah dipotong.`,
+      teks:
+        jual > 0
+          ? `${nama} ${angka(jumlah)} barang tercatat. HPP 1 produk Rp ${angka(hpp)}, harga jual Rp ${angka(jual)}, untung Rp ${angka(uang(jual - hpp))}. Stok bahan sudah dipotong.`
+          : `${nama} ${angka(jumlah)} barang tercatat. HPP 1 produk Rp ${angka(hpp)}, total Rp ${angka(total)}. Stok bahan sudah dipotong.`,
     })
   }
 
   async function bukaDetail(p: Catatan) {
     if (bukaRinci === p.id) {
+      rinciVersi.current += 1
       setBukaRinci(null)
       setRinci([])
       return
     }
+    const versi = ++rinciVersi.current
     setBukaRinci(p.id)
     setRinci([])
     const { data, error } = await supabase
@@ -514,7 +633,8 @@ export default function Produksi() {
       .select('bahan_nama,bahan_satuan,harga,terpakai,biaya')
       .eq('produksi_id', p.id)
       .order('urutan', { ascending: true })
-    if (error) return setPesan({ nada: 'salah', teks: `Rincian gagal dimuat: ${error.message}` })
+    if (versi !== rinciVersi.current) return
+    if (error) return setPesan({ nada: 'salah', teks: `Rincian gagal dimuat: ${pesanGalat(error, 'baca')}` })
     setRinci(
       (data ?? []).map((r: Record<string, unknown>) => ({
         bahan_nama: String(r.bahan_nama ?? ''),
@@ -527,6 +647,17 @@ export default function Produksi() {
   }
 
   const belumAdaBahan = bahan.length === 0
+
+  const tombolSimpanCatat = (
+    <button
+      type="submit"
+      className="tombol tombol-utama"
+      disabled={sibuk || !formC.template_id || pratinjau.kurang.length > 0 || pratinjau.jualSalah}
+    >
+      {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+      Simpan catatan
+    </button>
+  )
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -574,12 +705,6 @@ export default function Produksi() {
                 </div>
               </div>
               {susun.length > 0 && <span className="chip chip-kaca">HPP 1 produk Rp {angka(hppSiap)}</span>}
-              {ubahT && (
-                <button type="button" className="tombol tombol-halus" onClick={resetWizard}>
-                  <X size={15} />
-                  Batal
-                </button>
-              )}
             </div>
 
             {belumAdaBahan ? (
@@ -638,7 +763,7 @@ export default function Produksi() {
                     </label>
                     <p className="bantuan sm:col-span-8">
                       {!kategori
-                        ? 'Pilih satu kategori dulu. Bahan di kategori itu muncul di bawah, lengkap dengan stok dan harga per piece.'
+                        ? 'Pilih satu kategori dulu. Bahan di kategori itu muncul di bawah, lengkap dengan stok dan harganya.'
                         : calonList.length === 0
                           ? `Semua bahan kategori ${kategori} sudah masuk komposisi.`
                           : `${calonList.length} bahan kategori ${kategori} belum masuk komposisi. Centang yang dipakai, lalu tulis kebutuhannya.`}
@@ -653,7 +778,7 @@ export default function Produksi() {
                             <tr>
                               <th className="w-14">Pilih</th>
                               <th>Bahan di gudang</th>
-                              <th className="w-36 text-right">Harga per piece</th>
+                              <th className="w-36 text-right">Harga (Rp)</th>
                               <th className="w-28 text-right">Stok</th>
                               <th className="w-44 text-right">Butuh untuk 1 produk</th>
                             </tr>
@@ -727,9 +852,12 @@ export default function Produksi() {
 
                 <div className="flex flex-col gap-3">
                   <div className="bagian-kepala">
-                    <h2 className="bagian-judul">
-                      <Boxes size={16} /> Komposisi 1 produk
-                    </h2>
+                    <div className="flex items-start gap-2.5">
+                      <span className="ikon-petak" aria-hidden>
+                        <Boxes size={15} />
+                      </span>
+                      <h3 className="bagian-judul">Komposisi 1 produk</h3>
+                    </div>
                     <span className="chip chip-kaca">{susun.length} bahan</span>
                   </div>
 
@@ -754,7 +882,7 @@ export default function Produksi() {
                         <tbody>
                           {susun.map((s, i) => {
                             const b = petaBahan.get(s.bahan_id)
-                            const kode = b?.kode ?? s.bahan_id
+                            const kode = b?.kode ?? 'bahan terhapus'
                             const kemasan = b?.cara_hitung === 'kemasan'
                             const perProduk = biayaDari(b, s.jumlah, 1)
                             return (
@@ -783,7 +911,7 @@ export default function Produksi() {
                                     <Penghitung
                                       label={`Pakai ${kode}`}
                                       nilai={s.teks}
-                                      onNilai={(v) => ubahSusun(s.bahan_id, { teks: v, jumlah: numerik(v) || 0 })}
+                                      onNilai={(v) => ubahSusun(s.bahan_id, { teks: v, jumlah: bulat(numerik(v)) || 0 })}
                                     />
                                   )}
                                 </td>
@@ -832,14 +960,22 @@ export default function Produksi() {
                           ? 'Jumlah pemakaian tiap bahan harus lebih dari nol.'
                           : `Siap dibuat: ${susun.length} bahan, HPP 1 produk Rp ${angka(hppSiap)}.`}
                   </span>
-                  <button
-                    type="submit"
-                    className="tombol tombol-utama"
-                    disabled={sibuk || !formT.nama.trim() || !susunSah}
-                  >
-                    {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                    {ubahT ? 'Simpan perubahan' : 'Buat Template'}
-                  </button>
+                  <div className="flex flex-wrap items-center justify-end gap-2.5">
+                    {ubahT && (
+                      <button type="button" className="tombol tombol-batal" onClick={resetWizard}>
+                        <X size={15} />
+                        Batal
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="tombol tombol-utama"
+                      disabled={sibuk || !formT.nama.trim() || !susunSah}
+                    >
+                      {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                      {ubahT ? 'Simpan perubahan' : 'Buat Template'}
+                    </button>
+                  </div>
                 </div>
               </form>
             )}
@@ -847,11 +983,14 @@ export default function Produksi() {
 
           <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
             <div className="bagian-kepala">
-              <div>
-                <h2 className="bagian-judul">
-                  <Package size={16} /> Daftar template
-                </h2>
-                <p className="bagian-sub">Tekan sebuah baris untuk mengubah komposisinya di form atas.</p>
+              <div className="flex items-start gap-2.5">
+                <span className="ikon-petak" aria-hidden>
+                  <Package size={15} />
+                </span>
+                <div>
+                  <h2 className="bagian-judul">Daftar template</h2>
+                  <p className="bagian-sub">Tekan sebuah baris untuk mengubah komposisinya di form atas.</p>
+                </div>
               </div>
               <span className="chip chip-kaca">{daftar.length} template</span>
             </div>
@@ -881,7 +1020,7 @@ export default function Produksi() {
                       <tr
                         key={t.id}
                         className={t.id === ubahT ? 'baris-ubah' : undefined}
-                        onClick={() => mulaiUbahTemplate(t)}
+                        onClick={() => bukaTemplateAman(t)}
                       >
                         <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
                         <td>
@@ -895,7 +1034,7 @@ export default function Produksi() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation()
-                              mulaiUbahTemplate(t)
+                              bukaTemplateAman(t)
                             }}
                             disabled={sibuk}
                             title="Ubah nama template"
@@ -959,7 +1098,7 @@ export default function Produksi() {
                   <span className="label">Barang yang dibuat</span>
                   <select
                     value={formC.template_id}
-                    onChange={(e) => setFormC((lama) => ({ ...lama, template_id: e.target.value }))}
+                    onChange={(e) => pilihTemplateC(e.target.value)}
                     aria-label="Template produksi"
                     className="isian"
                   >
@@ -995,18 +1134,23 @@ export default function Produksi() {
                   />
                 </label>
 
-                <div className="flex items-end justify-end sm:col-span-3">
-                  <button
-                    type="submit"
-                    className="tombol tombol-utama"
-                    disabled={sibuk || !formC.template_id || pratinjau.kurang.length > 0}
-                  >
-                    {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                    Simpan catatan
-                  </button>
-                </div>
+                {DEMO && (
+                  <label className="ruas sm:col-span-3">
+                    <span className="label">Harga jual 1 pcs</span>
+                    <input
+                      value={formC.harga_jual}
+                      onChange={(e) => setFormC((lama) => ({ ...lama, harga_jual: e.target.value }))}
+                      inputMode="decimal"
+                      placeholder="0"
+                      aria-label="Harga jual 1 pcs"
+                      className="isian angka text-right"
+                    />
+                  </label>
+                )}
 
-                <label className="ruas sm:col-span-12">
+                {!DEMO && <div className="flex items-end justify-end sm:col-span-3">{tombolSimpanCatat}</div>}
+
+                <label className={DEMO ? 'ruas sm:col-span-9' : 'ruas sm:col-span-12'}>
                   <span className="label">Catatan (boleh kosong)</span>
                   <input
                     value={formC.catatan}
@@ -1019,11 +1163,39 @@ export default function Produksi() {
                   />
                 </label>
 
+                {DEMO && <div className="flex items-end justify-end sm:col-span-3">{tombolSimpanCatat}</div>}
+
                 {formC.template_id && pratinjau.baris.length > 0 && (
                   <div className="kaca-dalam flex flex-col gap-3 p-3 sm:col-span-12">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="chip chip-kaca">HPP 1 produk Rp {angka(pratinjau.perBuah)}</span>
-                      <span className="chip chip-kaca">Total HPP Rp {angka(pratinjau.total)}</span>
+                      {pratinjau.pakai > 0 && (
+                        <span className="chip chip-kaca">HPP 1 produk Rp {angka(pratinjau.perBuah)}</span>
+                      )}
+                      {pratinjau.jual > 0 && (
+                        <span className="chip chip-kaca">Harga jual 1 pcs Rp {angka(pratinjau.jual)}</span>
+                      )}
+                      {pratinjau.pakai > 0 &&
+                        pratinjau.jual > 0 &&
+                        (pratinjau.untung >= 0 ? (
+                          <span className="chip chip-kaca">Untung 1 pcs Rp {angka(pratinjau.untung)}</span>
+                        ) : (
+                          <span className="chip chip-selisih">Rugi 1 pcs Rp {angka(-pratinjau.untung)}</span>
+                        ))}
+                      {pratinjau.pakai > 0 && (
+                        <span className="chip chip-kaca">Total HPP Rp {angka(pratinjau.total)}</span>
+                      )}
+                      {pratinjau.pakai > 0 && pratinjau.jual > 0 && (
+                        <span className="chip chip-kaca">Total jual Rp {angka(pratinjau.totalJual)}</span>
+                      )}
+                      {pratinjau.pakai === 0 && pratinjau.jual === 0 && (
+                        <span className="bantuan">
+                          Tulis dulu berapa yang diproduksi — HPP dan kebutuhan bahan baru terhitung setelah
+                          jumlahnya ada.
+                        </span>
+                      )}
+                      {pratinjau.jualSalah && (
+                        <span className="chip chip-selisih">Harga jual harus angka dan tidak boleh minus.</span>
+                      )}
                       {pratinjau.kurang.length > 0 && (
                         <span className="chip chip-selisih">
                           {pratinjau.kurang.length} bahan kurang — lengkapi dulu
@@ -1072,13 +1244,16 @@ export default function Produksi() {
 
           <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
             <div className="bagian-kepala">
-              <div>
-                <h2 className="bagian-judul">
-                  <ClipboardList size={16} /> Riwayat produksi
-                </h2>
-                <p className="bagian-sub">
-                  Harga bahan saat produksi dicatat ikut disimpan, jadi laporan lama tidak berubah kalau harga naik.
-                </p>
+              <div className="flex items-start gap-2.5">
+                <span className="ikon-petak" aria-hidden>
+                  <ClipboardList size={15} />
+                </span>
+                <div>
+                  <h2 className="bagian-judul">Riwayat produksi</h2>
+                  <p className="bagian-sub">
+                    Harga bahan saat produksi dicatat ikut disimpan, jadi laporan lama tidak berubah kalau harga naik.
+                  </p>
+                </div>
               </div>
               <span className="chip chip-kaca">{riwayat.length} catatan</span>
             </div>
@@ -1099,7 +1274,9 @@ export default function Produksi() {
                       <th>Produk</th>
                       <th className="w-24 text-right">Jumlah</th>
                       <th className="w-32 text-right">HPP 1 Produk</th>
+                      {DEMO && <th className="w-32 text-right">Harga Jual 1 Pcs</th>}
                       <th className="w-36 text-right">Total HPP</th>
+                      {DEMO && <th className="w-36 text-right">Total Jual</th>}
                       <th className="w-20 text-right">Rincian</th>
                     </tr>
                   </thead>
@@ -1114,7 +1291,15 @@ export default function Produksi() {
                           </td>
                           <td className="angka text-right font-semibold">{angka(p.jumlah)}</td>
                           <td className="angka text-right">Rp {angka(p.hpp_buah)}</td>
+                          {DEMO && (
+                            <td className="angka text-right">{p.harga_jual > 0 ? `Rp ${angka(p.harga_jual)}` : '—'}</td>
+                          )}
                           <td className="angka text-right font-semibold">Rp {angka(p.hpp_total)}</td>
+                          {DEMO && (
+                            <td className="angka text-right">
+                              {p.harga_jual > 0 ? `Rp ${angka(uang(p.harga_jual * p.jumlah))}` : '—'}
+                            </td>
+                          )}
                           <td className="text-right">
                             <button
                               type="button"
@@ -1128,7 +1313,7 @@ export default function Produksi() {
                         </tr>
                         {bukaRinci === p.id && (
                           <tr>
-                            <td colSpan={6}>
+                            <td colSpan={DEMO ? 8 : 6}>
                               {rinci.length === 0 ? (
                                 <p className="bantuan">Memuat rincian…</p>
                               ) : (
@@ -1158,16 +1343,19 @@ export default function Produksi() {
       ) : (
         <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
           <div className="bagian-kepala">
-            <div>
-              <h2 className="bagian-judul">
-                <Warehouse size={16} /> Stock barang jadi
-              </h2>
-              <p className="bagian-sub">
-                Angka di sini tidak ditulis tangan: stok = total yang diproduksi dikurangi total yang dikirim.
-                Barang return lewat Data Return tidak menambah stok karena isinya dibongkar menjadi bahan.
-              </p>
+            <div className="flex items-start gap-2.5">
+              <span className="ikon-petak" aria-hidden>
+                <Warehouse size={15} />
+              </span>
+              <div>
+                <h2 className="bagian-judul">Stock barang jadi</h2>
+                <p className="bagian-sub">
+                  Angka di sini tidak ditulis tangan: stok = total yang diproduksi dikurangi total yang dikirim.
+                  Barang return lewat Data Return tidak menambah stok karena isinya dibongkar menjadi bahan.
+                </p>
+              </div>
             </div>
-            <span className="chip chip-kaca">{stokSiap} buah siap dikirim</span>
+            <span className="chip chip-kaca">{angka(stokSiap)} barang siap dikirim</span>
           </div>
 
           {stokJadi.length === 0 ? (

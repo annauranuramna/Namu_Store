@@ -17,6 +17,7 @@
     "db:test": "node --env-file=../.env scripts/sql.mjs ../supabase/tests/fondo.sql",
     "api:sql": "node --env-file=../.env scripts/api-sql.mjs",
     "uji:lokal": "node scripts/uji-lokal.mjs",
+    "uji:galat": "node scripts/uji-galat.mjs",
     "uji:alur": "node --env-file=../.env scripts/uji-alur.mjs",
     "app:coba": "electron .",
     "app:uji": "node scripts/uji-desktop.mjs",

@@ -20,3 +20,65 @@ export function numerik(teks: string) {
   const n = Number(bersih)
   return Number.isFinite(n) ? n : Number.NaN
 }
+
+// Database menolak menghapus data yang masih dipakai (kode 23503), tapi kalimatnya bahasa
+// Inggris dan menyebut nama tabel. Operator cukup tahu datanya masih terpakai di mana.
+export function galatHapus(
+  galat: { message: string; code?: string } | null,
+  masihDipakai: string,
+  nama: string,
+): string {
+  if (galat?.code === '23503') return masihDipakai
+  return `“${nama}” gagal dihapus: ${pesanGalat(galat)}`
+}
+
+// Aturan tabel (nama dobel, angka minus, kolom wajib kosong) selalu menolak dengan bahasa
+// Inggris yang menyebut nama kolom — tidak ada gunanya dibaca di lapangan. Kalimat jaringan
+// ("connection to server failed") dan hak akses juga begitu. Fungsi database sendiri sudah
+// menulis kalimat Indonesia, jadi yang diterjemahkan hanya yang masih berbahasa teknis;
+// selain itu dipakai apa adanya supaya mode demo dan toko asli tetap menampilkan kalimat
+// yang sama.
+const POLA_TEKNIS =
+  /violates|unique constraint|foreign key|null value|invalid input syntax|permission denied|does not exist|insufficient privilege|check constraint|\brelation\b|\bconstraint\b|\bcolumn\b|\btable\b|\brow\b|\bfetch\b|\bnetwork\b|\btimeout\b|\bconnection\b|could not|unable to|not found|not valid|\bexpired\b|unauthorized|\brequest\b|\bresponse\b|econnrefused|etimedout|enotfound|hang up|postgrest|supabase|schema cache/i
+
+const ALASAN_POSTGRES: Record<string, string> = {
+  '23502': 'Ada isian wajib yang belum diisi.',
+  '23503': 'Data ini masih terkait catatan lain, jadi belum bisa disimpan.',
+  '23505': 'Nama atau kode ini sudah dipakai data lain — jangan dobel.',
+  '23514': 'Angka yang ditulis ditolak aturan penyimpanan (harus lebih dari nol).',
+  '22P02': 'Ada isian yang bukan angka atau bukan tanggal.',
+  '42501': 'Akun ini tidak punya hak menyimpan perubahan itu.',
+  '42846': 'Isian yang ditulis tidak cocok dengan bentuk data yang tersimpan.',
+}
+
+// Galat jaringan bukan salah operator dan bukan penolakan aturan: datanya sama sekali belum
+// sampai ke penyimpanan, jadi kalimatnya harus menyebut koneksi, bukan "data ditolak".
+const POLA_JARINGAN = /\bfetch\b|\bnetwork\b|\btimeout\b|\bconnection\b|econnrefused|etimedout|enotfound|hang up|\bsocket\b/i
+
+// Layar masuk dan daftar bicara ke server autentikasi, bukan ke tabel: galat jaringan di sana
+// tidak boleh terbaca sebagai "Penyimpanan menolak datamu".
+export const gagalTersambung = (teks: string) => POLA_JARINGAN.test(String(teks ?? ''))
+
+// Galat baca hampir selalu soal hak akses atau tabel yang belum ada, bukan salah ketik.
+const ALASAN_BACA: Record<string, string> = {
+  '42501': 'Akun ini tidak punya hak membaca datanya.',
+  '42P01': 'Daftar datanya belum ada di penyimpanan — aplikasi perlu diperbarui.',
+}
+
+export function pesanGalat(
+  galat: { message?: string | null; code?: string | null } | null | undefined,
+  cara: 'tulis' | 'baca' = 'tulis',
+): string {
+  const teks = String(galat?.message ?? '').trim()
+  if (!teks) {
+    return cara === 'baca'
+      ? 'Datanya tidak bisa dibaca dari penyimpanan.'
+      : 'Penyimpanan tidak memberi keterangan apa pun.'
+  }
+  if (!POLA_TEKNIS.test(teks)) return teks
+  // Keterangan asli tetap tertulis di log supaya yang memeriksa masih bisa menelusuri kolomnya.
+  console.warn('[galat penyimpanan]', galat?.code ?? '-', teks)
+  if (POLA_JARINGAN.test(teks)) return 'Tidak bisa menghubungi penyimpanan — periksa koneksi lalu coba lagi.'
+  const alasan = (cara === 'baca' ? ALASAN_BACA : ALASAN_POSTGRES)[String(galat?.code ?? '')]
+  return alasan ?? (cara === 'baca' ? 'Datanya tidak bisa dibaca dari penyimpanan.' : 'Data ditolak aturan penyimpanan.')
+}

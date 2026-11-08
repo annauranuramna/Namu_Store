@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Boxes, CheckCircle2, CircleAlert, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, numerik } from '../lib/format'
+import { angka, galatHapus, numerik, pesanGalat } from '../lib/format'
 
 type Packing = {
   id: string
@@ -41,6 +41,9 @@ export default function InputBahanPacking() {
   const inputNama = useRef<HTMLInputElement>(null)
   const inputKategori = useRef<HTMLInputElement>(null)
   const atasForm = useRef<HTMLDivElement>(null)
+  // Stok yang ikut terbawa ketika form ubah dibuka; hanya dikirim kalau kotaknya memang
+  // disentuh, supaya mencatat packing keluar tidak hilang karena orang mengoreksi harga.
+  const stokMuat = useRef('')
 
   const muat = useCallback(async () => {
     const [hasilPacking, hasilKategori] = await Promise.all([
@@ -49,12 +52,12 @@ export default function InputBahanPacking() {
     ])
     setMemuat(false)
     if (hasilPacking.error) {
-      setPesan({ nada: 'salah', teks: `Daftar bahan packing gagal dimuat: ${hasilPacking.error.message}` })
-      return
+      setPesan({ nada: 'salah', teks: `Daftar bahan packing gagal dimuat: ${pesanGalat(hasilPacking.error, 'baca')}` })
+      return false
     }
     if (hasilKategori.error) {
-      setPesan({ nada: 'salah', teks: `Daftar kategori gagal dimuat: ${hasilKategori.error.message}` })
-      return
+      setPesan({ nada: 'salah', teks: `Daftar kategori gagal dimuat: ${pesanGalat(hasilKategori.error, 'baca')}` })
+      return false
     }
     setDaftar(
       (hasilPacking.data ?? []).map((p: Record<string, unknown>) => ({
@@ -73,6 +76,7 @@ export default function InputBahanPacking() {
         nama: String(k.nama ?? ''),
       })),
     )
+    return true
   }, [])
 
   useEffect(() => {
@@ -105,12 +109,15 @@ export default function InputBahanPacking() {
     setSibuk(false)
     if (error) {
       if (error.code === '23505') setPesan({ nada: 'salah', teks: `Kategori “${namaBaru}” sudah ada.` })
-      else setPesan({ nada: 'salah', teks: `Kategori gagal disimpan: ${error.message}` })
+      else setPesan({ nada: 'salah', teks: `Kategori gagal disimpan: ${pesanGalat(error)}` })
       return
     }
-    await muat()
+    const terisi = await muat()
     setKategoriBaru('')
     setBukaTambah(false)
+    // Kategori baru ditunda masuk ke form selama daftarnya belum terisi: kotak pilihan hanya
+    // punya opsi dari daftar, jadi memilih nama yang belum ada di sana cuma menampilkan kosong.
+    if (!terisi) return
     ganti('kategori', namaBaru)
     inputNama.current?.focus()
     setPesan({ nada: 'ok', teks: `Kategori “${namaBaru}” dibuat dan langsung terpilih.` })
@@ -120,6 +127,7 @@ export default function InputBahanPacking() {
     setUbahId(p.id)
     setBukaTambah(false)
     setPesan(null)
+    stokMuat.current = angka(p.kuantitas)
     setForm({
       kategori: p.kategori,
       nama: p.nama,
@@ -160,7 +168,8 @@ export default function InputBahanPacking() {
 
     setSibuk(true)
     setPesan(null)
-    const nilai = { kategori: kategoriPilih, nama, kode, harga, kuantitas, satuan }
+    const nilai: Record<string, unknown> = { kategori: kategoriPilih, nama, kode, harga, satuan }
+    if (!ubahId || form.kuantitas !== stokMuat.current) nilai.kuantitas = kuantitas
     const { error } = ubahId
       ? await supabase.from('packing').update(nilai).eq('id', ubahId)
       : await supabase.from('packing').insert(nilai)
@@ -171,19 +180,22 @@ export default function InputBahanPacking() {
           nada: 'salah',
           teks: `Kode “${kode}” sudah dipakai bahan packing lain. Pakai kode lain atau ubah yang lama.`,
         })
-      } else setPesan({ nada: 'salah', teks: `Bahan packing gagal disimpan: ${error.message}` })
+      } else setPesan({ nada: 'salah', teks: `Bahan packing gagal disimpan: ${pesanGalat(error)}` })
       return
     }
-    if (ubahId) {
-      setUbahId(null)
-      setForm(KOSONG)
-      setPesan({ nada: 'ok', teks: `“${nama}” sudah diperbarui.` })
-    } else {
-      setForm({ ...KOSONG, kategori: kategoriPilih })
-      inputNama.current?.focus()
-      setPesan({ nada: 'ok', teks: `“${nama}” masuk daftar bahan packing.` })
+    const kabar = ubahId ? `“${nama}” sudah diperbarui.` : `“${nama}” masuk daftar bahan packing.`
+    setUbahId(null)
+    setForm(KOSONG)
+    inputNama.current?.focus()
+    // Baca ulang dulu: kalau gagal, baris yang baru masuk tidak kelihatan di daftar dan klaim
+    // "masuk daftar" harus jujur soal itu.
+    if (!(await muat())) {
+      return setPesan({
+        nada: 'salah',
+        teks: `${kabar} Daftarnya belum berhasil dimuat ulang — buka menu lain lalu kembali lagi ke daftar bahan packing.`,
+      })
     }
-    await muat()
+    setPesan({ nada: 'ok', teks: kabar })
   }
 
   async function hapus(p: Packing) {
@@ -192,7 +204,15 @@ export default function InputBahanPacking() {
     setPesan(null)
     const { error } = await supabase.from('packing').delete().eq('id', p.id)
     setSibuk(false)
-    if (error) return setPesan({ nada: 'salah', teks: `“${p.nama}” gagal dihapus: ${error.message}` })
+    if (error)
+      return setPesan({
+        nada: 'salah',
+        teks: galatHapus(
+          error,
+          `Bahan packing “${p.nama}” masih dipakai di format paket, jadi tidak bisa dihapus.`,
+          p.nama,
+        ),
+      })
     if (ubahId === p.id) batal()
     setDaftar((lama) => lama.filter((x) => x.id !== p.id))
     setPesan({ nada: 'ok', teks: `“${p.nama}” dihapus dari daftar.` })
@@ -217,12 +237,6 @@ export default function InputBahanPacking() {
               </p>
             </div>
           </div>
-          {ubahId && (
-            <button type="button" onClick={batal} className="tombol tombol-halus">
-              <X size={15} />
-              Batal
-            </button>
-          )}
         </div>
 
         <form className="grid gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
@@ -344,7 +358,13 @@ export default function InputBahanPacking() {
             />
           </label>
 
-          <div className="flex items-end justify-end gap-2.5 sm:col-span-4">
+          <div className="flex flex-wrap items-end justify-end gap-2.5 sm:col-span-4">
+            {ubahId && (
+              <button type="button" onClick={batal} className="tombol tombol-batal">
+                <X size={15} />
+                Batal
+              </button>
+            )}
             <button type="submit" className="tombol tombol-utama" disabled={sibuk || belumKategori}>
               {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
               {sibuk ? 'Menyimpan…' : ubahId ? 'Simpan perubahan' : 'Simpan'}
@@ -372,11 +392,14 @@ export default function InputBahanPacking() {
 
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div className="bagian-kepala">
-          <div>
-            <h2 className="bagian-judul">
-              <Boxes size={16} /> Daftar bahan packing
-            </h2>
-            <p className="bagian-sub">Yang terakhir disimpan ada paling atas. Tekan pensil untuk memperbaiki barisnya.</p>
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              <Boxes size={15} />
+            </span>
+            <div>
+              <h2 className="bagian-judul">Daftar bahan packing</h2>
+              <p className="bagian-sub">Yang terakhir disimpan ada paling atas. Tekan pensil untuk memperbaiki barisnya.</p>
+            </div>
           </div>
           <span className="chip chip-kaca">{daftar.length} bahan packing</span>
         </div>

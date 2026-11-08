@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
   CheckCircle2,
   CircleAlert,
   ClipboardList,
+  Copy,
   Loader2,
   Package,
   Plus,
@@ -13,19 +14,30 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, numerik, tanggalTampil } from '../lib/format'
+import { DEMO } from '../lib/mode'
+import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import { biayaSatuPaket, bulatUang, hppSatuBarang, type BahanHitung, type IsiHitung } from '../lib/hpp'
 import FormatPaket from './FormatPaket'
 
-type Produk = { id: string; nama: string }
+type Produk = { id: string; nama: string; hpp: number; jual: number }
 type Bekal = { packing_id: string; nama: string; jumlah: number }
-type Format = { id: string; nama: string; muat: number; bekal: Bekal[] }
+type Format = { id: string; nama: string; muat: number; bekal: Bekal[]; biaya: number }
+/** Paket kedua untuk kelebihan barang yang tidak muat di format pertama. */
+type SisaPaket = { paket_id: string; jumlah_paket: number; jumlah: number }
 type BarisForm = {
+  /** Kunci stabil untuk react: baris tersimpan memakai id-nya, baris baru memakai nomor lahir. */
+  kunci: string
+  /** Semua varian yang menumpang satu paket memakai grup yang sama. */
+  grup: string
   id: string | null
   template_id: string
   jumlah: string
   pembeli: string
   paket_id: string
   paket: string
+  sisa_paket_id: string
+  sisa_paket: string
+  sisa_jumlah: string
 }
 type Barang = {
   id: string
@@ -36,6 +48,8 @@ type Barang = {
   balik: number
   paket_id: string
   jumlah_paket: number
+  paket_sisa: SisaPaket | null
+  paket_grup: string
 }
 /** Isi p_barang yang dikirim ke function database — urutan sama seperti yang dilihat di layar. */
 type Muatan = {
@@ -45,6 +59,8 @@ type Muatan = {
   pembeli: string
   paket_id: string | null
   jumlah_paket: number
+  paket_sisa?: SisaPaket | null
+  paket_grup?: string
 }
 type Hari = { id: string; tanggal: string; barang: Barang[]; total: number; balik: number }
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
@@ -72,12 +88,32 @@ function namaHari(t: string) {
   return NAMA_HARI[new Date(`${t}T00:00:00`).getDay()] ?? ''
 }
 
-const BARIS_KOSONG: BarisForm = { id: null, template_id: '', jumlah: '', pembeli: '', paket_id: '', paket: '' }
+// Baris baru dapat kunci lahir sendiri; baris yang tersimpan memakai id-nya sebagai kunci.
+// Setiap baris baru juga lahir sebagai paket sendiri; varian tambahan menumpang grup baris pertama.
+let nomorBaris = 0
+function barisKosong(): BarisForm {
+  nomorBaris += 1
+  return {
+    kunci: `baru-${nomorBaris}`,
+    grup: `grup-${nomorBaris}`,
+    id: null,
+    template_id: '',
+    jumlah: '',
+    pembeli: '',
+    paket_id: '',
+    paket: '',
+    sisa_paket_id: '',
+    sisa_paket: '',
+    sisa_jumlah: '',
+  }
+}
 
-// Paket minimal: berapa paket paling sedikit yang dibutuhkan supaya muatnya cukup.
+// Paket pertama diisi penuh lebih dulu. Di mode demo, kelebihannya sengaja dibiarkan
+// menggantung supaya blok "sisa" terbuka dan operator memilih format kedua. Di database asli
+// belum ada tempat menyimpan paket kedua, jadi angkanya tetap dibulatkan ke atas.
 function paketPas(jumlah: number, muat: number) {
   if (!(jumlah > 0) || !(muat > 0)) return ''
-  return String(Math.ceil(jumlah / muat))
+  return String(DEMO ? Math.max(1, Math.floor(jumlah / muat)) : Math.ceil(jumlah / muat))
 }
 
 // Isi satu paket, dipakai di petunjuk baris supaya operator lihat apa yang keluar sebelum simpan.
@@ -85,18 +121,34 @@ function bekalTeks(f: Format) {
   return f.bekal.map((b) => `${angka(b.jumlah)} ${b.nama}`).join(' · ')
 }
 
-// Daftar barang sebuah hari diubah jadi baris isian. Dipakai saat membuka tanggal dan saat
-// membatalkan perubahan, jadi keduanya selalu menunjukkan isi yang sebenarnya tersimpan.
+// Daftar barang sebuah hari diubah jadi baris isian. Ini yang dilihat operator begitu sebuah
+// tanggal dibuka, selama belum ada draft untuk tanggal itu. Baris satu paket ikut grup yang
+// sama, jadi tampil kembali sebagai satu kartu paket.
 function jadiBaris(h?: Hari): BarisForm[] {
-  if (!h) return [{ ...BARIS_KOSONG }]
-  return h.barang.map((b) => ({
-    id: b.id,
-    template_id: b.template_id,
-    jumlah: angka(b.jumlah),
-    pembeli: b.pembeli,
-    paket_id: b.paket_id,
-    paket: b.paket_id ? angka(b.jumlah_paket) : '',
-  }))
+  if (!h) return [barisKosong()]
+  // Varian kedua dan seterusnya tidak menyimpan format paketnya sendiri di database, jadi
+  // format dibacakan dari baris yang memegang paket. Dengan begitu menghapus varian pertama
+  // tidak membuat format paketnya ikut hilang dari kartu.
+  const ketuaGrup = new Map<string, Barang>()
+  for (const b of h.barang) {
+    if (b.paket_id) ketuaGrup.set(b.paket_grup || b.id, b)
+  }
+  return h.barang.map((b) => {
+    const ketua = b.paket_id ? b : ketuaGrup.get(b.paket_grup || b.id) ?? b
+    return {
+      kunci: b.id,
+      grup: b.paket_grup || b.id,
+      id: b.id,
+      template_id: b.template_id,
+      jumlah: angka(b.jumlah),
+      pembeli: b.pembeli,
+      paket_id: ketua.paket_id,
+      paket: ketua.paket_id ? angka(ketua.jumlah_paket) : '',
+      sisa_paket_id: ketua.paket_sisa?.paket_id ?? '',
+      sisa_paket: ketua.paket_sisa ? angka(ketua.paket_sisa.jumlah_paket) : '',
+      sisa_jumlah: ketua.paket_sisa ? angka(ketua.paket_sisa.jumlah) : '',
+    }
+  })
 }
 
 function CariProduk({
@@ -121,7 +173,9 @@ function CariProduk({
     if (k.length < 2) return []
     return produk.filter((t) => t.nama.toLowerCase().includes(k)).slice(0, 8)
   }, [produk, ketik])
-  const tampil = buka && !nilai && (ketik ?? '').trim().length >= 2
+  // Saran tetap muncul walaupun barisnya sudah berisi produk. Dulu tidak, jadi salah pilih
+  // produk hanya bisa dibetulkan dengan membuang baris beserta isian yang sudah diketik.
+  const tampil = buka && (ketik ?? '').trim().length >= 2
 
   // Setelah dipilih, kotakku kembali menunjukkan nama produk yang sebenarnya, bukan ketikan
   // operator yang tadi cuma dipakai untuk mencari.
@@ -202,38 +256,36 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
   const [format, setFormat] = useState<Format[]>([])
   const [daftarHari, setDaftarHari] = useState<Hari[]>([])
   const [pilihTanggal, setPilihTanggal] = useState(hariIni)
-  const [hariId, setHariId] = useState<string | null>(null)
-  const [baris, setBaris] = useState<BarisForm[]>([{ ...BARIS_KOSONG }])
+  // Isian tiap tanggal disimpan sendiri-sendiri. Operator sering melongok hari lain di tengah
+  // menulis hari ini, dan daftar yang belum ditekan Simpan tidak boleh ikut tertimpa.
+  const [isi, setIsi] = useState<Record<string, BarisForm[]>>({})
+  // Tanggal yang formnya dikosongkan setelah simpan. Selama operator mengisi daftar baru di
+  // tanggal itu, simpan berikutnya menambah ke daftar hari tersebut, bukan menggantinya.
+  const [tambahSetelah, setTambahSetelah] = useState<Record<string, boolean>>({})
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
+  // Menghapus satu hari berarti membuang seluruh daftar barang hari itu sekaligus, jadi tombolnya
+  // harus ditekan dua kali. Angka ini menyimpan catatan mana yang sudah siap dihapus.
+  const [hapusSiap, setHapusSiap] = useState<string | null>(null)
 
-  const muat = useCallback(async () => {
-    const [hProduk, hHari, hBarang, hBalik, hFormat, hBagian, hPacking] = await Promise.all([
-      supabase.from('template').select('id,nama').order('nama', { ascending: true }),
-      supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
-      supabase
-        .from('pengiriman_barang')
-        .select('id,pengiriman_id,template_id,template_nama,jumlah,pembeli,urutan,paket_id,jumlah_paket')
-        .order('urutan', { ascending: true }),
-      supabase.from('return_barang').select('pengiriman_barang_id,jumlah'),
+  // Daftar format paket harus bisa disegarkan sendiri supaya tab Format Paket bisa langsung
+  // lapor begitu sebuah format dibuat atau dihapus. Memuat ulang seluruh halaman akan menimpa
+  // baris kirim yang belum disimpan operator, jadi hanya bagian format yang diambil ulang.
+  const muatFormat = useCallback(async () => {
+    const [hFormat, hBagian, hPacking] = await Promise.all([
       supabase.from('template_packing').select('id,nama,muat').order('nama', { ascending: true }),
       supabase.from('template_packing_bagian').select('paket_id,packing_id,jumlah,urutan'),
-      supabase.from('packing').select('id,nama,satuan'),
+      supabase.from('packing').select('id,nama,satuan,harga'),
     ])
-    setMemuat(false)
-    const gagal = hProduk.error ?? hHari.error ?? hBarang.error ?? hBalik.error ?? hFormat.error ?? hBagian.error
-    if (gagal) {
-      setPesan({ nada: 'salah', teks: `Data kirim gagal dimuat: ${gagal.message}` })
-      return []
-    }
-
-    setProduk(
-      (hProduk.data ?? []).map((t: Record<string, unknown>) => ({ id: String(t.id), nama: String(t.nama ?? '') })),
-    )
+    const gagal = hFormat.error ?? hBagian.error ?? hPacking.error
+    if (gagal) return pesanGalat(gagal, 'baca')
 
     const namaBekal = new Map<string, string>(
       (hPacking.data ?? []).map((p: Record<string, unknown>) => [String(p.id), String(p.nama ?? '')]),
+    )
+    const hargaPacking = new Map<string, number>(
+      (hPacking.data ?? []).map((p: Record<string, unknown>) => [String(p.id), Number(p.harga ?? 0)]),
     )
     const bekalPerPaket = new Map<string, Bekal[]>()
     for (const b of hBagian.data ?? []) {
@@ -244,11 +296,72 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
       bekalPerPaket.set(kunci, list)
     }
     setFormat(
-      (hFormat.data ?? []).map((p: Record<string, unknown>) => ({
-        id: String(p.id),
-        nama: String(p.nama ?? ''),
-        muat: Number(p.muat ?? 0),
-        bekal: (bekalPerPaket.get(String(p.id)) ?? []).sort((a, b) => a.nama.localeCompare(b.nama, 'id')),
+      (hFormat.data ?? []).map((p: Record<string, unknown>) => {
+        const bekal = (bekalPerPaket.get(String(p.id)) ?? []).sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
+        return {
+          id: String(p.id),
+          nama: String(p.nama ?? ''),
+          muat: Number(p.muat ?? 0),
+          bekal,
+          biaya: biayaSatuPaket(bekal, hargaPacking),
+        }
+      }),
+    )
+    return null
+  }, [])
+
+  const muat = useCallback(async () => {
+    const [hProduk, hHari, hBarang, hBalik, hBahan, hIsi, galatFormat] = await Promise.all([
+      // harga_jual hanya ada di emulator demo; database asli belum punya kolomnya, jadi mode
+      // asli tetap memakai daftar kolom yang sudah dikenal tipenya.
+      (DEMO
+        ? supabase.from('template').select('*')
+        : supabase.from('template').select('id,nama')
+      ).order('nama', { ascending: true }),
+      supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
+      // paket_sisa hanya ada di emulator demo; database asli belum punya kolomnya, jadi
+      // mode asli tetap memakai daftar kolom yang sudah dikenal tipenya.
+      (DEMO
+        ? supabase.from('pengiriman_barang').select('*')
+        : supabase
+            .from('pengiriman_barang')
+            .select('id,pengiriman_id,template_id,template_nama,jumlah,pembeli,urutan,paket_id,jumlah_paket')
+      ).order('urutan', { ascending: true }),
+      supabase.from('return_barang').select('pengiriman_barang_id,jumlah'),
+      supabase.from('bahan').select('id,harga,cara_hitung,produk_per_kemasan'),
+      supabase.from('template_bahan').select('template_id,bahan_id,jumlah'),
+      muatFormat(),
+    ])
+    setMemuat(false)
+    const gagal = hProduk.error ?? hHari.error ?? hBarang.error ?? hBalik.error ?? hBahan.error ?? hIsi.error
+    if (gagal || galatFormat) {
+      setPesan({ nada: 'salah', teks: `Data kirim gagal dimuat: ${galatFormat ?? pesanGalat(gagal, 'baca')}` })
+      return null
+    }
+
+    const petaBahan = new Map<string, BahanHitung>(
+      (hBahan.data ?? []).map((b: Record<string, unknown>) => [
+        String(b.id),
+        {
+          harga: Number(b.harga ?? 0),
+          cara_hitung: String(b.cara_hitung ?? 'piece'),
+          produk_per_kemasan: Number(b.produk_per_kemasan ?? 0),
+        },
+      ]),
+    )
+    const isiPerTemplate = new Map<string, IsiHitung[]>()
+    for (const m of hIsi.data ?? []) {
+      const kunci = String(m.template_id)
+      const list = isiPerTemplate.get(kunci) ?? []
+      list.push({ bahan_id: String(m.bahan_id), jumlah: Number(m.jumlah ?? 0) })
+      isiPerTemplate.set(kunci, list)
+    }
+    setProduk(
+      (hProduk.data ?? []).map((t: Record<string, unknown>) => ({
+        id: String(t.id),
+        nama: String(t.nama ?? ''),
+        hpp: hppSatuBarang(isiPerTemplate.get(String(t.id)) ?? [], petaBahan),
+        jual: Number(t.harga_jual ?? 0),
       })),
     )
 
@@ -259,7 +372,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
     }
 
     const barangPerHari = new Map<string, Barang[]>()
-    for (const b of hBarang.data ?? []) {
+    for (const b of (hBarang.data ?? []) as unknown as Record<string, unknown>[]) {
       const barang: Barang = {
         id: String(b.id),
         template_id: String(b.template_id ?? ''),
@@ -269,6 +382,15 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
         balik: balikPerBarang.get(String(b.id)) ?? 0,
         paket_id: b.paket_id ? String(b.paket_id) : '',
         jumlah_paket: Number(b.jumlah_paket ?? 1),
+        paket_sisa:
+          b.paket_sisa && typeof b.paket_sisa === 'object'
+            ? {
+                paket_id: String((b.paket_sisa as Record<string, unknown>).paket_id ?? ''),
+                jumlah_paket: Number((b.paket_sisa as Record<string, unknown>).jumlah_paket ?? 1),
+                jumlah: Number((b.paket_sisa as Record<string, unknown>).jumlah ?? 0),
+              }
+            : null,
+        paket_grup: b.paket_grup ? String(b.paket_grup) : '',
       }
       const kunci = String(b.pengiriman_id)
       barangPerHari.set(kunci, [...(barangPerHari.get(kunci) ?? []), barang])
@@ -286,24 +408,19 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
     })
     setDaftarHari(daftar)
     return daftar
-  }, [])
+  }, [muatFormat])
 
   useEffect(() => {
     void muat()
   }, [muat])
 
-  // Panel hari selalu menunjukkan isi tanggal yang terpilih. Setelah menyimpan, data baru
-  // masuk lewat jalur ini juga, jadi tidak ada angka lama yang tertinggal di form.
-  useEffect(() => {
-    const h = daftarHari.find((x) => x.tanggal === pilihTanggal)
-    setHariId(h ? h.id : null)
-    setBaris(jadiBaris(h))
-  }, [daftarHari, pilihTanggal])
-
   const namaProduk = useCallback((id: string) => produk.find((t) => t.id === id)?.nama ?? '', [produk])
   const petaFormat = useMemo(() => new Map(format.map((f) => [f.id, f])), [format])
+  const petaProduk = useMemo(() => new Map(produk.map((p) => [p.id, p])), [produk])
 
-  const minggu = useMemo(() => [6, 5, 4, 3, 2, 1, 0].map((h) => tanggalKe(h)), [])
+  // Jendela tujuh hari dihitung ulang setiap render, bukan ditahan dari saat halaman dibuka,
+  // supaya aplikasi yang ditinggal lembur sampai besok pagi tetap menampilkan minggu yang benar.
+  const minggu = [6, 5, 4, 3, 2, 1, 0].map((h) => tanggalKe(h))
   const perTanggal = useMemo(() => new Map(daftarHari.map((h) => [h.tanggal, h])), [daftarHari])
   const totalMinggu = minggu.reduce((a, t) => a + (perTanggal.get(t)?.total ?? 0), 0)
   const balikMinggu = minggu.reduce((a, t) => a + (perTanggal.get(t)?.balik ?? 0), 0)
@@ -311,51 +428,286 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
 
   const belumAdaProduk = produk.length === 0
   const terpilih = perTanggal.get(pilihTanggal)
+  const hariId = terpilih?.id ?? null
+  // Yang dilihat operator = draft hari itu kalau ada, kalau belum isi yang sudah tersimpan.
+  // Daftar tersimpan dibuat sekali per data, bukan per render, supaya kunci barisnya tidak berubah
+  // dan kotak isian tidak kehilangan fokus saat diketik.
+  const tersimpan = useMemo(() => jadiBaris(terpilih), [terpilih])
+  const baris = isi[pilihTanggal] ?? tersimpan
+  const adaDraft = pilihTanggal in isi
+  const draftKosong = baris.every(
+    (b) =>
+      !b.template_id &&
+      !b.jumlah.trim() &&
+      !b.pembeli.trim() &&
+      !b.paket_id &&
+      !b.paket.trim() &&
+      !b.sisa_paket_id &&
+      !b.sisa_paket.trim() &&
+      !b.sisa_jumlah.trim(),
+  )
+  // Hari ini sudah tersimpan dan formnya baru dikosongkan oleh penyimpanan sebelumnya: isian
+  // berikutnya adalah kiriman tambahan, bukan pengganti seluruh daftar hari itu.
+  const menambah = Boolean(hariId) && Boolean(tambahSetelah[pilihTanggal])
   const ini = hariIni()
+  // Tanggal yang dipilih ikut berganti sendiri saat lewat tengah malam — tapi hanya selama
+  // operator masih memegang hari yang dulu "hari ini". Yang sedang mengoreksi kirim kemarin
+  // tidak boleh dilompatkan. Draft tiap tanggal tersimpan terpisah, jadi yang belum ditekan
+  // Simpan tidak ikut berpindah hari.
+  const tanggalAwal = useRef(ini)
+  useEffect(() => {
+    if (ini === tanggalAwal.current) return
+    if (pilihTanggal === tanggalAwal.current) setPilihTanggal(ini)
+    tanggalAwal.current = ini
+  }, [ini, pilihTanggal])
   const balikPerBaris = new Map((terpilih?.barang ?? []).map((b) => [b.id, b]))
-  const totalPaketHari = (terpilih?.barang ?? []).reduce((a, b) => a + b.jumlah_paket, 0)
+  // Baris tanpa format paket disimpan dengan jumlah_paket 1 supaya angkanya tidak berubah, tapi
+  // paket itu tidak pernah memakai bekal apa pun — jadi tidak ikut dihitung di rekap, sama
+  // seperti di pesan simpan.
+  const totalPaketHari = (terpilih?.barang ?? []).reduce(
+    (a, b) => a + (b.paket_id ? b.jumlah_paket : 0) + (b.paket_sisa ? b.paket_sisa.jumlah_paket : 0),
+    0,
+  )
+  // Rekap dihitung per paket: varian-varian yang menumpang paket yang sama ditulis di dalam
+  // satu baris, bukan dipecah jadi beberapa baris produk.
+  const rekapPaket = useMemo(() => {
+    const peta = new Map<string, { ketua: Barang | null; baris: Barang[] }>()
+    for (const b of terpilih?.barang ?? []) {
+      const kunci = b.paket_grup || b.id
+      const isi = peta.get(kunci) ?? { ketua: null, baris: [] }
+      isi.baris.push(b)
+      if (b.paket_id && !isi.ketua) isi.ketua = b
+      peta.set(kunci, isi)
+    }
+    return [...peta.values()].map((p) => {
+      const ketua = p.ketua ?? p.baris[0]
+      const f = ketua.paket_id ? petaFormat.get(ketua.paket_id) : undefined
+      const sisaF = ketua.paket_sisa ? petaFormat.get(ketua.paket_sisa.paket_id) : undefined
+      let hpp = 0
+      let omset = 0
+      let lengkap = true
+      for (const b of p.baris) {
+        const pr = petaProduk.get(b.template_id)
+        hpp += (pr?.hpp ?? 0) * b.jumlah
+        if (!pr || !(pr.jual > 0)) lengkap = false
+        else omset += pr.jual * b.jumlah
+      }
+      hpp += (f?.biaya ?? 0) * ketua.jumlah_paket
+      if (sisaF && ketua.paket_sisa) hpp += sisaF.biaya * ketua.paket_sisa.jumlah_paket
+      return {
+        ketua,
+        baris: p.baris,
+        f,
+        sisaF,
+        jumlah: p.baris.reduce((a, b) => a + b.jumlah, 0),
+        balik: p.baris.reduce((a, b) => a + b.balik, 0),
+        hpp: bulatUang(hpp),
+        omset: bulatUang(omset),
+        lengkap,
+      }
+    })
+  }, [terpilih, petaFormat, petaProduk])
+
+  const totalHppHari = bulatUang(rekapPaket.reduce((a, p) => a + p.hpp, 0))
+  const totalOmsetHari = bulatUang(rekapPaket.reduce((a, p) => a + p.omset, 0))
+  const omsetLengkap = rekapPaket.every((p) => p.lengkap)
+
+  // Semua perubahan isian lewat sini, supaya draft milik tanggal yang lagi dibuka yang tertulis,
+  // bukan draft tanggal lain yang kebetulan masih tersimpan.
+  function tulisBaris(ganti: (lama: BarisForm[]) => BarisForm[]) {
+    setIsi((d) => ({ ...d, [pilihTanggal]: ganti(d[pilihTanggal] ?? tersimpan) }))
+  }
+
+  function buangDraft() {
+    setHapusSiap(null)
+    setIsi((d) => {
+      if (!(pilihTanggal in d)) return d
+      const baru = { ...d }
+      delete baru[pilihTanggal]
+      return baru
+    })
+    // Daftar tersimpan dibuka lagi, jadi tombol Simpan berikutnya memperbaiki isi yang terlihat.
+    setTambahSetelah((d) => {
+      if (!d[pilihTanggal]) return d
+      const baru = { ...d }
+      delete baru[pilihTanggal]
+      return baru
+    })
+  }
 
   function gantiBaris(i: number, ganti: Partial<BarisForm>) {
-    setBaris((lama) => lama.map((b, j) => (j === i ? { ...b, ...ganti } : b)))
+    tulisBaris((lama) => lama.map((b, j) => (j === i ? { ...b, ...ganti } : b)))
   }
 
-  // Jumlah paket ikut naik begitu formatnya atau jumlah buahnya berubah, jadi operator tidak
-  // perlu menghitung sendiri. Angka yang sudah ditulis lebih besar dari minimal tidak diturunkan.
-  function pasPaket(b: BarisForm): string {
-    const f = petaFormat.get(b.paket_id)
-    if (!f) return b.paket
-    const minimal = paketPas(Math.round(numerik(b.jumlah)), f.muat)
-    if (!minimal) return b.paket
-    const ditulis = Math.round(numerik(b.paket))
-    return Number.isFinite(ditulis) && ditulis >= Number(minimal) ? b.paket : minimal
+  // Satu kartu = satu paket. Varian di dalamnya berbagi pembeli, format paket, dan angka paket,
+  // jadi semua isian paket ditulis ke seluruh baris grup sekaligus.
+  const paketTampil = useMemo(() => {
+    const hasil: { grup: string; nomor: number; baris: { b: BarisForm; i: number }[] }[] = []
+    const posisi = new Map<string, number>()
+    baris.forEach((b, i) => {
+      const pos = posisi.get(b.grup)
+      if (pos === undefined) {
+        posisi.set(b.grup, hasil.length)
+        hasil.push({ grup: b.grup, nomor: hasil.length + 1, baris: [{ b, i }] })
+      } else {
+        hasil[pos].baris.push({ b, i })
+      }
+    })
+    return hasil
+  }, [baris])
+
+  function jumlahGrup(rows: BarisForm[]) {
+    return rows.reduce((a, b) => {
+      const n = Math.round(numerik(b.jumlah))
+      return a + (Number.isFinite(n) && n > 0 ? n : 0)
+    }, 0)
   }
 
-  function pilihFormat(i: number, paketId: string) {
-    setBaris((lama) =>
-      lama.map((b, j) => {
-        if (j !== i) return b
-        const baru = { ...b, paket_id: paketId }
-        return { ...baru, paket: pasPaket(baru) }
-      }),
-    )
+  // Jumlah paket dan sisa dihitung dari SELURUH varian satu paket, bukan per baris. Angka yang
+  // sudah ditulis lebih besar dari minimal tidak diturunkan; autoPaket=false dipakai saat
+  // operator sendiri yang mengetik jumlah paketnya.
+  function ukurGrup(rows: BarisForm[], autoPaket: boolean) {
+    const contoh = rows[0]
+    const total = jumlahGrup(rows)
+    const f = contoh.paket_id ? petaFormat.get(contoh.paket_id) : undefined
+    let paket = contoh.paket
+    if (autoPaket && f) {
+      const minimal = paketPas(total, f.muat)
+      if (minimal) {
+        const ditulis = Math.round(numerik(contoh.paket))
+        if (!(Number.isFinite(ditulis) && ditulis >= Number(minimal))) paket = minimal
+      }
+    }
+    let sisa_jumlah = contoh.sisa_jumlah
+    let sisa_paket = contoh.sisa_paket
+    let sisa_paket_id = contoh.sisa_paket_id
+    if (DEMO) {
+      const ke = Math.round(numerik(paket))
+      const sisa = f && total > 0 && Number.isFinite(ke) && ke > 0 ? total - ke * f.muat : 0
+      if (!f || !(total > 0) || !(ke > 0) || sisa <= 0) {
+        sisa_jumlah = ''
+        sisa_paket = ''
+        sisa_paket_id = ''
+      } else {
+        sisa_jumlah = String(sisa)
+        const sf = petaFormat.get(sisa_paket_id)
+        sisa_paket = sf ? String(Math.max(1, Math.ceil(sisa / sf.muat))) : ''
+      }
+    }
+    return { paket, sisa_jumlah, sisa_paket, sisa_paket_id }
+  }
+
+  function ubahGrup(grup: string, ubah: (b: BarisForm) => Partial<BarisForm>, autoPaket = true) {
+    tulisBaris((lama) => {
+      const anggota = lama.filter((b) => b.grup === grup)
+      if (!anggota.length) return lama
+      const diubah = anggota.map((b) => ({ ...b, ...ubah(b) }))
+      const ukur = ukurGrup(diubah, autoPaket)
+      const hasil = new Map(diubah.map((b) => [b.kunci, { ...b, ...ukur }]))
+      return lama.map((b) => hasil.get(b.kunci) ?? b)
+    })
+  }
+
+  function pilihFormat(grup: string, paketId: string) {
+    ubahGrup(grup, () => ({ paket_id: paketId }), true)
   }
 
   function tulisJumlah(i: number, teks: string) {
-    setBaris((lama) =>
-      lama.map((b, j) => {
-        if (j !== i) return b
-        const baru = { ...b, jumlah: teks }
-        return { ...baru, paket: pasPaket(baru) }
-      }),
-    )
+    const b = baris[i]
+    if (!b) return
+    ubahGrup(b.grup, (x) => (x.kunci === b.kunci ? { jumlah: teks } : {}), true)
+  }
+
+  function tulisPaket(grup: string, teks: string) {
+    ubahGrup(grup, () => ({ paket: teks }), false)
+  }
+
+  function pilihSisaFormat(grup: string, paketId: string) {
+    tulisBaris((lama) => {
+      const anggota = lama.filter((b) => b.grup === grup)
+      if (!anggota.length) return lama
+      const sf = petaFormat.get(paketId)
+      const sisa = Math.round(numerik(anggota[0].sisa_jumlah))
+      const sisa_paket = sf && sisa > 0 ? String(Math.max(1, Math.ceil(sisa / sf.muat))) : ''
+      const hasil = new Map(anggota.map((b) => [b.kunci, { ...b, sisa_paket_id: paketId, sisa_paket }]))
+      return lama.map((b) => hasil.get(b.kunci) ?? b)
+    })
+  }
+
+  function tulisSisaJumlah(grup: string, teks: string) {
+    tulisBaris((lama) => {
+      const anggota = lama.filter((b) => b.grup === grup)
+      if (!anggota.length) return lama
+      const sf = petaFormat.get(anggota[0].sisa_paket_id)
+      const sisa = Math.round(numerik(teks))
+      const sisa_paket =
+        sf && sisa > 0 ? String(Math.max(1, Math.ceil(sisa / sf.muat))) : anggota[0].sisa_paket
+      const hasil = new Map(anggota.map((b) => [b.kunci, { ...b, sisa_jumlah: teks, sisa_paket }]))
+      return lama.map((b) => hasil.get(b.kunci) ?? b)
+    })
   }
 
   function tambahBaris() {
-    setBaris((lama) => [...lama, { ...BARIS_KOSONG }])
+    tulisBaris((lama) => [...lama, barisKosong()])
+  }
+
+  // Varian baru menumpang paket yang sama: pembeli dan formatnya ikut, produk dan jumlahnya kosong.
+  function tambahVarian(grup: string) {
+    tulisBaris((lama) => {
+      const anggota = lama.filter((b) => b.grup === grup)
+      if (!anggota.length) return lama
+      const contoh = anggota[0]
+      const kosong = barisKosong()
+      const baru: BarisForm = {
+        ...kosong,
+        grup,
+        pembeli: contoh.pembeli,
+        paket_id: contoh.paket_id,
+        paket: contoh.paket,
+        sisa_paket_id: contoh.sisa_paket_id,
+        sisa_paket: contoh.sisa_paket,
+        sisa_jumlah: contoh.sisa_jumlah,
+      }
+      const akhir = lama.indexOf(anggota[anggota.length - 1])
+      return [...lama.slice(0, akhir + 1), baru, ...lama.slice(akhir + 1)]
+    })
+  }
+
+  // Order kembar: seluruh isi paket ikut tersalin kecuali nama pembeli, dan salinannya menempel
+  // tepat di bawah paket sumber. Tiap pembeli tetap punya paket sendiri agar return-nya ketahuan.
+  function salinBaris(i: number) {
+    tulisBaris((lama) => {
+      const asal = lama[i]
+      if (!asal) return lama
+      const anggota = lama.filter((b) => b.grup === asal.grup)
+      const kunciBaru = barisKosong().grup
+      const salinan: BarisForm[] = anggota.map((b) => ({
+        ...b,
+        kunci: barisKosong().kunci,
+        grup: kunciBaru,
+        id: null,
+        pembeli: '',
+      }))
+      const akhir = lama.indexOf(anggota[anggota.length - 1])
+      return [...lama.slice(0, akhir + 1), ...salinan, ...lama.slice(akhir + 1)]
+    })
   }
 
   function buangBaris(i: number) {
-    setBaris((lama) => (lama.length === 1 ? [{ ...BARIS_KOSONG }] : lama.filter((_, j) => j !== i)))
+    tulisBaris((lama) => {
+      const b = lama[i]
+      if (!b) return lama
+      const anggota = lama.filter((x) => x.grup === b.grup)
+      if (anggota.length > 1) {
+        const sisaGrup = anggota.filter((x) => x.kunci !== b.kunci)
+        const ukur = ukurGrup(sisaGrup, true)
+        return lama
+          .filter((_, j) => j !== i)
+          .map((x) => (x.grup === b.grup ? { ...x, ...ukur } : x))
+      }
+      const tersisa = lama.filter((_, j) => j !== i)
+      return tersisa.length ? tersisa : [barisKosong()]
+    })
   }
 
   function bukaTanggal(t: string) {
@@ -365,60 +717,151 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
   }
 
   function batal() {
-    setBaris(jadiBaris(perTanggal.get(pilihTanggal)))
+    buangDraft()
     setPesan(null)
   }
 
-  // Daftar dikirim apa adanya; yang kosong dibiarkan, yang setengah terisi ditolak dengan
-  // menyebutkan barisnya supaya tidak perlu dicari satu-satu.
+  // Daftar dikirim apa adanya; paket dan varian yang kosong dibiarkan, yang setengah terisi
+  // ditolak dengan menyebutkan nomor baris/paketnya supaya tidak perlu dicari satu-satu.
   function periksa(): { muatan: Muatan[] } | { galat: string } {
-    const terisi = baris.filter((b) => b.template_id || b.jumlah.trim() || b.pembeli.trim() || b.paket_id || b.paket.trim())
-    if (terisi.length === 0) return { galat: 'Tulis dulu daftar barang yang dikirim.' }
+    const terpakai = paketTampil.filter((p) =>
+      p.baris.some(({ b }) => b.template_id || b.jumlah.trim() || b.pembeli.trim() || b.paket_id || b.paket.trim()),
+    )
+    if (terpakai.length === 0) return { galat: 'Tulis dulu daftar barang yang dikirim.' }
     const muatan: Muatan[] = []
     const kunci = new Set<string>()
-    for (let i = 0; i < terisi.length; i++) {
-      const b = terisi[i]
-      if (!b.template_id) {
-        return { galat: `Barang di baris ${i + 1} belum dipilih. Kalau barisnya belum dipakai, tekan buang saja.` }
+    for (const p of terpakai) {
+      // Varian yang benar-benar kosong dilewati, sama seperti baris kosong di daftar lama.
+      const isi = p.baris.filter(({ b }) => b.template_id || b.jumlah.trim())
+      if (isi.length === 0) {
+        return { galat: `Paket ${p.nomor} belum berisi produk. Pilih dulu barang yang dikirim, atau kosongkan paketnya.` }
       }
-      const n = Math.round(numerik(b.jumlah))
-      if (!Number.isFinite(n) || n <= 0) {
-        return { galat: `Tulis dulu berapa buah "${namaProduk(b.template_id)}" di baris ${i + 1} yang dikirim, misalnya 10.` }
+      const pembeli = isi[0].b.pembeli.trim()
+      let total = 0
+      const rincian: { b: BarisForm; n: number; nomor: number }[] = []
+      for (const { b, i } of isi) {
+        const nomor = i + 1
+        if (!b.template_id) {
+          return { galat: `Barang di baris ${nomor} belum dipilih. Kalau barisnya belum dipakai, tekan buang saja.` }
+        }
+        const ditulis = numerik(b.jumlah)
+        if (!Number.isFinite(ditulis) || ditulis <= 0) {
+          return { galat: `Tulis dulu jumlah barang "${namaProduk(b.template_id)}" yang dikirim di baris ${nomor}, misalnya 10.` }
+        }
+        // Setengah barang tidak ada yang dikirim. Dulu 2,5 dibulatkan diam-diam jadi 3, dan yang
+        // tersimpan berbeda dari yang operator lihat di kotaknya.
+        if (!Number.isInteger(ditulis)) {
+          return {
+            galat: `Jumlah barang "${namaProduk(b.template_id)}" di baris ${nomor} harus utuh. Tulis 3, bukan 2,5.`,
+          }
+        }
+        const tanda = `${b.template_id}|${pembeli.toLowerCase()}`
+        if (kunci.has(tanda)) {
+          return { galat: `Barang "${namaProduk(b.template_id)}" ditulis dua kali dalam satu hari — satukan jumlahnya jadi satu baris.` }
+        }
+        kunci.add(tanda)
+        total += ditulis
+        rincian.push({ b, n: ditulis, nomor })
       }
-      const pembeli = b.pembeli.trim()
-      const tanda = `${b.template_id}|${pembeli.toLowerCase()}`
-      if (kunci.has(tanda)) {
-        return { galat: `Barang "${namaProduk(b.template_id)}" ditulis dua kali dalam satu hari — satukan jumlahnya jadi satu baris.` }
-      }
-      kunci.add(tanda)
 
-      const f = b.paket_id ? petaFormat.get(b.paket_id) : undefined
-      if (b.paket_id && !f) {
-        return { galat: `Baris ${i + 1}: format paketnya sudah tidak ada di daftar. Buka tab Format Paket, lalu pilih lagi.` }
+      const contoh = rincian[0].b
+      const f = contoh.paket_id ? petaFormat.get(contoh.paket_id) : undefined
+      if (contoh.paket_id && !f) {
+        return { galat: `Paket ${p.nomor}: format paketnya sudah tidak ada di daftar. Buka tab Format Paket, lalu pilih lagi.` }
       }
+      const grupDemo = DEMO ? { paket_grup: p.grup } : {}
       // Baris lama yang belum pernah memakai format paket boleh tetap kosong: stok packing untuk
       // kejadian itu memang tidak pernah dipotong.
       if (!f) {
-        if (!b.id) {
+        if (rincian.some(({ b }) => !b.id)) {
           return {
-            galat: `Pilih dulu format paket untuk "${namaProduk(b.template_id)}" di baris ${i + 1}. Kalau daftar formatnya masih kosong, buat di tab Format Paket.`,
+            galat: `Pilih dulu format paket untuk paket ${p.nomor}. Kalau daftar formatnya masih kosong, buat di tab Format Paket.`,
           }
         }
-        muatan.push({ id: b.id, template_id: b.template_id, jumlah: n, pembeli, paket_id: null, jumlah_paket: 1 })
+        for (const { b, n } of rincian) {
+          muatan.push({ id: b.id, template_id: b.template_id, jumlah: n, pembeli, paket_id: null, jumlah_paket: 1, ...grupDemo })
+        }
         continue
       }
-      const ke = Math.round(numerik(b.paket))
-      if (!Number.isFinite(ke) || ke <= 0) {
-        return { galat: `Tulis dulu berapa paket "${f.nama}" untuk "${namaProduk(b.template_id)}" di baris ${i + 1}, misalnya 2.` }
+      const keDitulis = numerik(contoh.paket)
+      if (!Number.isFinite(keDitulis) || keDitulis <= 0) {
+        return { galat: `Tulis dulu berapa paket "${f.nama}" untuk paket ${p.nomor}, misalnya 2.` }
       }
-      if (ke * f.muat < n) {
+      if (!Number.isInteger(keDitulis)) {
+        return { galat: `Jumlah paket "${f.nama}" di paket ${p.nomor} harus utuh. Tulis 2, bukan 1,5.` }
+      }
+      const ke = keDitulis
+      // Mode demo: kelebihan barang boleh ditampung format kedua, jadi paket pertama tidak
+      // wajib memuat semuanya. Tanpa sisa, aturan lama tetap berlaku.
+      const sisaJumlah = DEMO ? Math.round(numerik(contoh.sisa_jumlah)) : 0
+      const adaSisa = DEMO && Number.isFinite(sisaJumlah) && sisaJumlah > 0
+      let paketSisa: SisaPaket | null = null
+      if (adaSisa) {
+        if (sisaJumlah >= total) {
+          return {
+            galat: `Jumlah sisa di paket ${p.nomor} harus lebih kecil dari ${angka(total)} barang yang dikirim.`,
+          }
+        }
+        const utama = total - sisaJumlah
+        if (utama > ke * f.muat) {
+          return {
+            galat: `Paket pertama "${f.nama}" di paket ${p.nomor} hanya memuat ${angka(
+              ke * f.muat,
+            )} barang, sedangkan ${angka(utama)} barang harus masuk ke sana. Kurangi sisa atau tambah jumlah paket pertama.`,
+          }
+        }
+        if (!contoh.sisa_paket_id) {
+          return {
+            galat: `Pilih dulu format paket untuk ${angka(sisaJumlah)} barang sisa di paket ${p.nomor}.`,
+          }
+        }
+        const sf = petaFormat.get(contoh.sisa_paket_id)
+        if (!sf) {
+          return {
+            galat: `Paket ${p.nomor}: format paket sisa sudah tidak ada di daftar. Buka tab Format Paket, lalu pilih lagi.`,
+          }
+        }
+        const sisaKeDitulis = numerik(contoh.sisa_paket)
+        if (!Number.isFinite(sisaKeDitulis) || sisaKeDitulis <= 0) {
+          return {
+            galat: `Tulis dulu berapa paket "${sf.nama}" untuk ${angka(
+              sisaJumlah,
+            )} barang sisa di paket ${p.nomor}, misalnya 1.`,
+          }
+        }
+        if (!Number.isInteger(sisaKeDitulis)) {
+          return {
+            galat: `Jumlah paket sisa "${sf.nama}" di paket ${p.nomor} harus utuh. Tulis 1, bukan 0,5.`,
+          }
+        }
+        const sisaKe = sisaKeDitulis
+        if (sisaKe * sf.muat < sisaJumlah) {
+          return {
+            galat: `Format paket sisa "${sf.nama}" muat ${angka(sf.muat)} barang. ${angka(
+              sisaJumlah,
+            )} barang butuh paling sedikit ${angka(Math.ceil(sisaJumlah / sf.muat))} paket.`,
+          }
+        }
+        paketSisa = { paket_id: sf.id, jumlah_paket: sisaKe, jumlah: sisaJumlah }
+      } else if (ke * f.muat < total) {
         return {
-          galat: `Format paket "${f.nama}" muat ${angka(f.muat)} barang. ${angka(n)} barang butuh paling sedikit ${angka(
-            Math.ceil(n / f.muat),
+          galat: `Format paket "${f.nama}" muat ${angka(f.muat)} barang. ${angka(total)} barang butuh paling sedikit ${angka(
+            Math.ceil(total / f.muat),
           )} paket.`,
         }
       }
-      muatan.push({ id: b.id, template_id: b.template_id, jumlah: n, pembeli, paket_id: f.id, jumlah_paket: ke })
+      rincian.forEach(({ b, n }, urut) => {
+        muatan.push({
+          id: b.id,
+          template_id: b.template_id,
+          jumlah: n,
+          pembeli,
+          paket_id: urut === 0 ? f.id : null,
+          jumlah_paket: urut === 0 ? ke : 1,
+          ...(urut === 0 && paketSisa ? { paket_sisa: paketSisa } : {}),
+          ...grupDemo,
+        })
+      })
     }
     return { muatan }
   }
@@ -428,43 +871,100 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
     if (sibuk) return
     const hasil = periksa()
     if ('galat' in hasil) return setPesan({ nada: 'salah', teks: hasil.galat })
-    const jumlahBuah = hasil.muatan.reduce((a, b) => a + b.jumlah, 0)
-    const totalPaket = hasil.muatan.reduce((a, b) => a + b.jumlah_paket, 0)
+    const jumlahBarang = hasil.muatan.reduce((a, b) => a + b.jumlah, 0)
+    // Baris lama tanpa format paket dikirim dengan jumlah_paket 1 supaya nilainya tidak berubah,
+    // tapi paket itu tidak pernah dihitung dari bekal apa pun — ikut menambahnya jadi 1 paket
+    // palsu di pesan.
+    const totalPaket = hasil.muatan.reduce(
+      (a, b) => a + (b.paket_id ? b.jumlah_paket : 0) + (b.paket_sisa ? b.paket_sisa.jumlah_paket : 0),
+      0,
+    )
+    const paketTeks = hasil.muatan.some((b) => b.paket_id) ? ` (${angka(totalPaket)} paket)` : ''
+
+    // Form yang baru dikosongkan setelah simpan berarti operator sedang menyiapkan kiriman
+    // berikutnya. Baris lama ikut dikirim apa adanya supaya penyapu di database tidak
+    // menganggapnya dihapus.
+    const tambah = menambah
+    const lama: Muatan[] = tambah
+      ? (terpilih?.barang ?? []).map((b) => ({
+          id: b.id,
+          template_id: b.template_id,
+          jumlah: b.jumlah,
+          pembeli: b.pembeli,
+          paket_id: b.paket_id || null,
+          jumlah_paket: b.jumlah_paket,
+          ...(b.paket_sisa ? { paket_sisa: b.paket_sisa } : {}),
+          ...(DEMO && b.paket_grup ? { paket_grup: b.paket_grup } : {}),
+        }))
+      : []
+    const muatan = tambah ? [...lama, ...hasil.muatan] : hasil.muatan
 
     setSibuk(true)
     setPesan(null)
     const { error } = hariId
-      ? await supabase.rpc('ubah_pengiriman', { p_id: hariId, p_tanggal: pilihTanggal, p_barang: hasil.muatan })
-      : await supabase.rpc('catat_pengiriman', { p_tanggal: pilihTanggal, p_barang: hasil.muatan })
+      ? await supabase.rpc('ubah_pengiriman', { p_id: hariId, p_tanggal: pilihTanggal, p_barang: muatan })
+      : await supabase.rpc('catat_pengiriman', { p_tanggal: pilihTanggal, p_barang: muatan })
     if (error) {
       setSibuk(false)
-      return setPesan({ nada: 'salah', teks: error.message })
+      return setPesan({ nada: 'salah', teks: pesanGalat(error) })
     }
     const daftar = await muat()
     setSibuk(false)
+    // Form dikosongkan walaupun baca ulang gagal: catatannya sudah pasti masuk. Isian lama
+    // dibiarkan akan membuat tombol Simpan bisa ditekan lagi dan hari itu ditolak terus oleh
+    // aturan "sudah punya catatan kirim". Daftar yang tersimpan tetap ada di Rekap dan bisa
+    // dibuka lagi lewat tombol "Muat daftar tersimpan".
+    setHapusSiap(null)
+    setIsi((d) => ({ ...d, [pilihTanggal]: [barisKosong()] }))
+    setTambahSetelah((d) => ({ ...d, [pilihTanggal]: true }))
+    if (!daftar)
+      return setPesan({
+        nada: 'salah',
+        teks:
+          `Kirim ${tanggalPendek(pilihTanggal)} sudah tersimpan, tapi daftarnya belum berhasil dimuat ulang. ` +
+          'Buka menu lain lalu kembali lagi ke Data Pengiriman.',
+      })
     setPesan({
       nada: 'ok',
-      teks: hariId
-        ? `Kirim ${tanggalPendek(pilihTanggal)} diperbaiki: ${angka(jumlahBuah)} buah dari ${
-            hasil.muatan.length
-          } barang (${angka(totalPaket)} paket).`
-        : `${angka(jumlahBuah)} buah dari ${hasil.muatan.length} barang (${angka(totalPaket)} paket) tercatat kirim ${tanggalPendek(
+      teks: tambah
+        ? `${angka(jumlahBarang)} barang dari ${hasil.muatan.length} produk${paketTeks} ditambahkan ke kirim ${tanggalPendek(
             pilihTanggal,
-          )}.${daftar.some((x) => x.tanggal === pilihTanggal) ? '' : ' Hari itu belum muncul di kalender tujuh hari.'}`,
+          )}.`
+        : hariId
+          ? `Kirim ${tanggalPendek(pilihTanggal)} diperbaiki: ${angka(jumlahBarang)} barang dari ${
+              hasil.muatan.length
+            } produk${paketTeks}.`
+          : `${angka(jumlahBarang)} barang dari ${hasil.muatan.length} produk${paketTeks} tercatat kirim ${tanggalPendek(
+              pilihTanggal,
+            )}.${daftar.some((x) => x.tanggal === pilihTanggal) ? '' : ' Hari itu belum muncul di kalender tujuh hari.'}`,
     })
   }
 
   async function hapusHari() {
     if (sibuk || !hariId) return
+    if (hapusSiap !== hariId) {
+      setHapusSiap(hariId)
+      return setPesan({
+        nada: 'salah',
+        teks: `Tekan Hapus sekali lagi untuk membuang seluruh daftar kirim ${tanggalPendek(pilihTanggal)}.`,
+      })
+    }
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.rpc('hapus_pengiriman', { p_id: hariId })
     if (error) {
       setSibuk(false)
-      return setPesan({ nada: 'salah', teks: error.message })
+      setHapusSiap(null)
+      return setPesan({ nada: 'salah', teks: pesanGalat(error) })
     }
-    await muat()
+    const daftar = await muat()
     setSibuk(false)
+    if (!daftar)
+      return setPesan({
+        nada: 'salah',
+        teks: `Catatan kirim ${tanggalPendek(pilihTanggal)} terhapus, tapi daftarnya belum berhasil dimuat ulang. Buka menu lain lalu kembali lagi ke Data Pengiriman.`,
+      })
+    buangDraft()
     setPesan({ nada: 'ok', teks: `Catatan kirim ${tanggalPendek(pilihTanggal)} dihapus.` })
   }
 
@@ -484,7 +984,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
     return (
       <div className="flex flex-col gap-4 sm:gap-5">
         {beralih}
-        <FormatPaket />
+        <FormatPaket setelahUbah={() => void muatFormat()} />
       </div>
     )
   }
@@ -502,7 +1002,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
               <h2 className="bagian-judul">Tujuh hari terakhir</h2>
               <p className="bagian-sub">
                 Tekan salah satu tanggal untuk membuka daftar barang yang kirim hari itu. Angka kecil di bawah
-                tanggal = total buah yang berangkat.
+                tanggal = total barang yang berangkat.
               </p>
             </div>
           </div>
@@ -527,12 +1027,12 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                 type="button"
                 onClick={() => bukaTanggal(t)}
                 aria-pressed={t === pilihTanggal}
-                aria-label={`${namaHari(t)} ${tanggalPendek(t)}${h ? `, ${angka(h.total)} buah dikirim` : ', belum ada kirim'}`}
+                aria-label={`${namaHari(t)} ${tanggalPendek(t)}${h ? `, ${angka(h.total)} barang dikirim` : ', belum ada kirim'}`}
                 className={t === ini ? 'kini' : undefined}
               >
                 <span className="kal-nama">{namaHari(t)}</span>
                 <span className="kal-angka">{Number(t.slice(8, 10))}</span>
-                {h ? <span className="kal-jumlah">{angka(h.total)} bh</span> : <span className="kal-kosong">—</span>}
+                {h ? <span className="kal-jumlah">{angka(h.total)}</span> : <span className="kal-kosong">—</span>}
               </button>
             )
           })}
@@ -546,10 +1046,10 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
           ) : (
             <>
               <span className="chip chip-kaca">
-                <Truck size={13} /> {angka(totalMinggu)} buah minggu ini
+                <Truck size={13} /> {angka(totalMinggu)} barang minggu ini
               </span>
               <span className="chip chip-kaca">{hariAdaKirim} hari ada kirim</span>
-              {balikMinggu > 0 && <span className="chip chip-selisih">Return {angka(balikMinggu)} buah</span>}
+              {balikMinggu > 0 && <span className="chip chip-selisih">Return {angka(balikMinggu)} barang</span>}
             </>
           )}
         </div>
@@ -563,31 +1063,42 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
             </span>
             <div>
               <h2 className="bagian-judul">
-                {hariId ? 'Perbaiki daftar kirim' : 'Catat kirim'} {tanggalPendek(pilihTanggal)} (
-                {namaHari(pilihTanggal)})
+                {hariId ? (menambah ? 'Tambah kiriman' : 'Perbaiki daftar kirim') : 'Catat kirim'}{' '}
+                {tanggalPendek(pilihTanggal)} ({namaHari(pilihTanggal)})
               </h2>
               <p className="bagian-sub">
-                Satu hari satu daftar: tulis semua barang yang berangkat, lalu tekan Simpan sekali. Angka inilah yang
-                dipakai menghitung sisa stok barang jadi di menu Produksi. Stok bahan tidak tersentuh, sedangkan stok
-                bahan packing terpotong sesuai format paket tiap baris.
+                Satu hari satu daftar berisi paket. Satu paket boleh memuat beberapa varian: tulis produk dan jumlah
+                tiap varian, lalu pilih satu format paket untuk seluruh isinya. Pembeli boleh dikosongkan kalau
+                paketnya untuk satu orang. Angka inilah yang dipakai menghitung sisa stok barang jadi di menu
+                Produksi; stok bahan packing terpotong sekali per paket.
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {(hariId || baris.length > 1 || baris.some((b) => b.template_id || b.jumlah || b.pembeli || b.paket_id || b.paket)) && (
+            {hariId && draftKosong && (
               <button type="button" onClick={batal} className="tombol tombol-halus">
-                <X size={15} />
-                Batal
+                <Undo2 size={15} />
+                Muat daftar tersimpan
               </button>
             )}
             {hariId && (
               <button type="button" onClick={() => void hapusHari()} disabled={sibuk} className="tombol tombol-halus">
                 <Trash2 size={15} />
-                Hapus catatan hari ini
+                {hapusSiap === hariId
+                  ? `Yakin? Hapus kirim ${tanggalPendek(pilihTanggal)}`
+                  : `Hapus kirim ${tanggalPendek(pilihTanggal)}`}
               </button>
             )}
           </div>
         </div>
+
+        {hariId && draftKosong && (
+          <p className="bantuan">
+            Daftar yang tersimpan sudah kosong dari form dan tetap ada di Rekap di bawah. Isian baru yang disimpan
+            akan menambah daftar hari itu, bukan menggantinya. Tekan “Muat daftar tersimpan” kalau mau mengoreksi
+            isi yang sudah ada.
+          </p>
+        )}
 
         {belumAdaProduk ? (
           <p className="bantuan">
@@ -596,127 +1107,247 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
           </p>
         ) : (
           <form className="flex flex-col gap-3" onSubmit={simpan}>
-            {baris.map((b, i) => {
-              const tersimpan = b.id ? balikPerBaris.get(b.id) : undefined
-              const f = b.paket_id ? petaFormat.get(b.paket_id) : undefined
-              const n = Math.round(numerik(b.jumlah))
-              const ke = Math.round(numerik(b.paket))
-              const minimal = f && n > 0 ? Math.ceil(n / f.muat) : 0
+            {paketTampil.map((p) => {
+              const utama = p.baris[0].b
+              const nomorKetua = p.baris[0].i + 1
+              const f = utama.paket_id ? petaFormat.get(utama.paket_id) : undefined
+              const total = jumlahGrup(p.baris.map((x) => x.b))
+              const ke = Math.round(numerik(utama.paket))
+              const minimal = f && total > 0 ? Math.ceil(total / f.muat) : 0
+              const sisaF = utama.sisa_paket_id ? petaFormat.get(utama.sisa_paket_id) : undefined
+              const sisaQty = Math.round(numerik(utama.sisa_jumlah))
+              const sisaKe = Math.round(numerik(utama.sisa_paket))
+              // Blok sisa muncul selama ada barang yang tidak tertampung paket pertama.
+              const sisaTampil = DEMO && !!f && total > 0 && (sisaQty > 0 || total > ke * f.muat)
+              const utamaQty = sisaQty > 0 ? total - sisaQty : Math.min(total, ke * (f?.muat ?? 0))
+              // Peringatan "kurang paket" hanya untuk barang yang tidak punya format kedua.
+              const kurang = minimal > ke && !(sisaQty > 0 && sisaF)
               return (
-                <div key={b.id ?? `baru-${i}`} className="kaca-dalam grid items-end gap-3 px-3 py-3 sm:grid-cols-12">
-                  <div className="col-span-12 sm:col-span-5">
-                    <CariProduk
-                      produk={produk}
-                      nilai={b.template_id ? namaProduk(b.template_id) : ''}
-                      label={`Produk baris ${i + 1}`}
-                      caption="Produk"
-                      onPilih={(t) => gantiBaris(i, { template_id: t.id })}
-                    />
+                <div key={p.grup} className="kaca-dalam flex flex-col gap-3 px-3 py-3">
+                  <div className="flex flex-wrap items-end justify-between gap-2.5">
+                    <label className="ruas min-w-0 flex-1 sm:max-w-md">
+                      <span className="label">Pembeli</span>
+                      <input
+                        value={utama.pembeli}
+                        onChange={(e) => ubahGrup(p.grup, () => ({ pembeli: e.target.value }))}
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="Kosongkan kalau untuk 1 orang saja"
+                        aria-label={`Pembeli paket ${p.nomor}`}
+                        className="isian"
+                      />
+                    </label>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <span className="chip chip-kaca">
+                        Paket {p.nomor}
+                        {p.baris.length > 1 ? ` · ${p.baris.length} varian` : ''}
+                      </span>
+                      {utama.template_id && (
+                        <button
+                          type="button"
+                          onClick={() => salinBaris(p.baris[0].i)}
+                          disabled={sibuk}
+                          title="Salin seluruh isi paket ini untuk pembeli lain"
+                          aria-label={`Salin baris ${nomorKetua}`}
+                          className="tautan-ikon"
+                        >
+                          <Copy size={14} />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <label className="ruas col-span-5 sm:col-span-2">
-                    <span className="label">Jumlah buah</span>
-                    <input
-                      value={b.jumlah}
-                      onChange={(e) => tulisJumlah(i, e.target.value)}
-                      inputMode="numeric"
-                      placeholder="0"
-                      aria-label={`Jumlah buah baris ${i + 1}`}
-                      className="isian angka text-right"
-                    />
-                  </label>
-                  <label className="ruas col-span-5 sm:col-span-4">
-                    <span className="label">Pembeli</span>
-                    <input
-                      value={b.pembeli}
-                      onChange={(e) => gantiBaris(i, { pembeli: e.target.value })}
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="Mis. Bu Rina — Toko Mainan Ceria"
-                      aria-label={`Nama pembeli baris ${i + 1}`}
-                      className="isian"
-                    />
-                  </label>
-                  <div className="col-span-2 flex items-center justify-end gap-1.5 sm:col-span-1">
-                    {b.id && (
-                      <button
-                        type="button"
-                        onClick={() => bukaReturn(b.id as string)}
-                        disabled={sibuk}
-                        title="Catat return dari kiriman ini"
-                        aria-label={`Return barang baris ${i + 1}`}
-                        className="tautan-ikon"
-                      >
-                        <Undo2 size={14} />
-                      </button>
-                    )}
+
+                  <div className="flex flex-col gap-2">
+                    {p.baris.map(({ b, i }) => {
+                      const tersimpan = b.id ? balikPerBaris.get(b.id) : undefined
+                      return (
+                        <div
+                          key={b.kunci}
+                          className="grid items-end gap-3 rounded-[10px] border border-[var(--garis)] px-2.5 py-2.5 sm:grid-cols-12"
+                        >
+                          <div className="col-span-12 sm:col-span-5">
+                            <CariProduk
+                              produk={produk}
+                              nilai={b.template_id ? namaProduk(b.template_id) : ''}
+                              label={`Produk baris ${i + 1}`}
+                              caption="Produk"
+                              onPilih={(t) => gantiBaris(i, { template_id: t.id })}
+                            />
+                          </div>
+                          <label className="ruas col-span-6 sm:col-span-3">
+                            <span className="label">Jumlah barang yang dikirim</span>
+                            <input
+                              value={b.jumlah}
+                              onChange={(e) => tulisJumlah(i, e.target.value)}
+                              inputMode="numeric"
+                              placeholder="0"
+                              aria-label={`Jumlah barang yang dikirim baris ${i + 1}`}
+                              className="isian angka text-right"
+                            />
+                          </label>
+                          <div className="col-span-6 flex items-center justify-end gap-1.5 sm:col-span-4">
+                            {b.id && (
+                              <button
+                                type="button"
+                                onClick={() => bukaReturn(b.id as string)}
+                                disabled={sibuk}
+                                title="Catat return dari kiriman ini"
+                                aria-label={`Return barang baris ${i + 1}`}
+                                className="tautan-ikon"
+                              >
+                                <Undo2 size={14} />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => buangBaris(i)}
+                              disabled={sibuk}
+                              title={p.baris.length > 1 ? 'Buang varian ini dari paket' : 'Buang paket ini'}
+                              aria-label={
+                                p.baris.length > 1 ? `Buang varian baris ${i + 1}` : `Buang baris ${i + 1}`
+                              }
+                              className="tautan-ikon tautan-bahaya"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                          {tersimpan?.balik ? (
+                            <p className="bantuan col-span-12">
+                              <span className="chip chip-selisih">Return {angka(tersimpan.balik)} barang</span> dari{' '}
+                              {angka(tersimpan.jumlah)} barang {tersimpan.template_nama}
+                              {tersimpan.pembeli ? ` — ${tersimpan.pembeli}` : ''}. Jumlahnya baru boleh diubah lagi
+                              setelah catatan returnnya dihapus.
+                            </p>
+                          ) : null}
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  {DEMO && (
                     <button
                       type="button"
-                      onClick={() => buangBaris(i)}
+                      onClick={() => tambahVarian(p.grup)}
                       disabled={sibuk}
-                      title="Buang baris ini"
-                      aria-label={`Buang baris ${i + 1}`}
-                      className="tautan-ikon tautan-bahaya"
+                      className="tombol tombol-halus self-start"
                     >
-                      <Trash2 size={14} />
+                      <Plus size={15} />
+                      Tambah Varian Barang
                     </button>
+                  )}
+
+                  <div className="grid items-end gap-3 sm:grid-cols-12">
+                    <label className="ruas col-span-12 sm:col-span-5">
+                      <span className="label">Format paket</span>
+                      <select
+                        value={utama.paket_id}
+                        onChange={(e) => pilihFormat(p.grup, e.target.value)}
+                        disabled={sibuk || format.length === 0}
+                        aria-label={`Format paket ${p.nomor}`}
+                        className="isian"
+                      >
+                        <option value="">
+                          {format.length === 0 ? 'Belum ada format paket' : '— Pilih format paket —'}
+                        </option>
+                        {format.map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.nama} (muat {angka(x.muat)} barang)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="ruas col-span-6 sm:col-span-2">
+                      <span className="label">Jumlah paket</span>
+                      <input
+                        value={utama.paket}
+                        onChange={(e) => tulisPaket(p.grup, e.target.value)}
+                        inputMode="numeric"
+                        placeholder="0"
+                        aria-label={`Jumlah paket ${p.nomor}`}
+                        className="isian angka text-right"
+                      />
+                    </label>
+                    <p className="bantuan col-span-12 self-end sm:col-span-5">
+                      {!f ? (
+                        format.length === 0 ? (
+                          'Buat format paketnya dulu di tab Format Paket supaya stok bahan packing ikut terpotong.'
+                        ) : utama.id ? (
+                          'Baris lama tanpa format paket — stok packing kejadian ini memang tidak pernah terpotong.'
+                        ) : (
+                          'Pilih format paketnya; dus dan lakban yang terpakai ikut terpotong dari stok.'
+                        )
+                      ) : (
+                        <>
+                          {f.bekal.length === 0 ? 'Format ini belum diisi bekal' : bekalTeks(f)} per paket
+                          {ke > 1 ? ` · ${angka(ke)} paket` : ''}
+                          {kurang ? ` — kurang, perlu ${angka(minimal)} paket` : ''}
+                        </>
+                      )}
+                    </p>
                   </div>
 
-                  <label className="ruas col-span-12 sm:col-span-5">
-                    <span className="label">Format paket</span>
-                    <select
-                      value={b.paket_id}
-                      onChange={(e) => pilihFormat(i, e.target.value)}
-                      disabled={sibuk || format.length === 0}
-                      aria-label={`Format paket baris ${i + 1}`}
-                      className="isian"
-                    >
-                      <option value="">
-                        {format.length === 0 ? 'Belum ada format paket' : '— Pilih format paket —'}
-                      </option>
-                      {format.map((x) => (
-                        <option key={x.id} value={x.id}>
-                          {x.nama} (muat {angka(x.muat)} bh)
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="ruas col-span-5 sm:col-span-2">
-                    <span className="label">Jumlah paket</span>
-                    <input
-                      value={b.paket}
-                      onChange={(e) => gantiBaris(i, { paket: e.target.value })}
-                      inputMode="numeric"
-                      placeholder="0"
-                      aria-label={`Jumlah paket baris ${i + 1}`}
-                      className="isian angka text-right"
-                    />
-                  </label>
-                  <p className="bantuan col-span-12 self-end sm:col-span-5">
-                    {!f ? (
-                      format.length === 0 ? (
-                        'Buat format paketnya dulu di tab Format Paket supaya stok bahan packing ikut terpotong.'
-                      ) : b.id ? (
-                        'Baris lama tanpa format paket — stok packing kejadian ini memang tidak pernah terpotong.'
-                      ) : (
-                        'Pilih format paketnya; dus dan lakban yang terpakai ikut terpotong dari stok.'
-                      )
-                    ) : (
-                      <>
-                        {f.bekal.length === 0 ? 'Format ini belum diisi bekal' : bekalTeks(f)} per paket
-                        {ke > 1 ? ` · ${angka(ke)} paket` : ''}
-                        {minimal > ke ? ` — kurang, perlu ${angka(minimal)} paket` : ''}
-                      </>
-                    )}
-                  </p>
-
-                  {tersimpan?.balik ? (
-                    <p className="bantuan col-span-12">
-                      <span className="chip chip-selisih">Return {angka(tersimpan.balik)} buah</span> dari{' '}
-                      {angka(tersimpan.jumlah)} buah {tersimpan.template_nama}
-                      {tersimpan.pembeli ? ` — ${tersimpan.pembeli}` : ''}. Jumlahnya baru boleh diubah lagi setelah
-                      catatan returnnya dihapus.
-                    </p>
-                  ) : null}
+                  {sisaTampil && (
+                    <div className="grid items-end gap-3 rounded-[10px] border border-dashed border-[var(--garis)] px-3 py-3 sm:grid-cols-12">
+                      <p className="bantuan col-span-12">
+                        Paket pertama {f.nama} × {angka(ke)} untuk {angka(utamaQty)} barang.
+                        {sisaQty > 0
+                          ? ` Sisa ${angka(sisaQty)} barang terlalu banyak untuk masuk ke sana, jadi dipaketkan dengan format di bawah.`
+                          : ` Sisa ${angka(Math.max(0, total - utamaQty))} barang belum tertampung — tulis jumlah sisanya, atau tambah jumlah paket pertama.`}
+                      </p>
+                      <label className="ruas col-span-12 sm:col-span-4">
+                        <span className="label">Jumlah barang sisa</span>
+                        <input
+                          value={utama.sisa_jumlah}
+                          onChange={(e) => tulisSisaJumlah(p.grup, e.target.value)}
+                          inputMode="numeric"
+                          placeholder="0"
+                          aria-label={`Jumlah barang sisa ${p.nomor}`}
+                          className="isian angka text-right"
+                        />
+                      </label>
+                      <label className="ruas col-span-6 sm:col-span-5">
+                        <span className="label">Format paket sisa</span>
+                        <select
+                          value={utama.sisa_paket_id}
+                          onChange={(e) => pilihSisaFormat(p.grup, e.target.value)}
+                          disabled={sibuk || format.length === 0}
+                          aria-label={`Format paket sisa ${p.nomor}`}
+                          className="isian"
+                        >
+                          <option value="">— Pilih format paket —</option>
+                          {format.map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.nama} (muat {angka(x.muat)} barang)
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="ruas col-span-6 sm:col-span-3">
+                        <span className="label">Jumlah paket sisa</span>
+                        <input
+                          value={utama.sisa_paket}
+                          onChange={(e) => ubahGrup(p.grup, () => ({ sisa_paket: e.target.value }), false)}
+                          inputMode="numeric"
+                          placeholder="0"
+                          aria-label={`Jumlah paket sisa ${p.nomor}`}
+                          className="isian angka text-right"
+                        />
+                      </label>
+                      <p className="bantuan col-span-12">
+                        {!sisaF
+                          ? 'Pilih format paket untuk sisanya; bahan packingnya ikut terpotong dari stok.'
+                          : (
+                            <>
+                              {bekalTeks(sisaF)} per paket
+                              {sisaKe > 1 ? ` · ${angka(sisaKe)} paket` : ''}
+                              {sisaKe * sisaF.muat < sisaQty
+                                ? ` — kurang, perlu ${angka(Math.ceil(sisaQty / sisaF.muat))} paket`
+                                : ''}
+                            </>
+                          )}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -726,10 +1357,24 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                 <Plus size={15} />
                 Tambah Barang Kirim
               </button>
-              <button type="submit" className="tombol tombol-utama" disabled={sibuk || memuat}>
-                {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                {sibuk ? 'Menyimpan…' : hariId ? 'Simpan perubahan' : 'Simpan data kirim'}
-              </button>
+              <div className="flex flex-wrap items-center justify-end gap-2.5">
+                {adaDraft && !draftKosong && (
+                  <button type="button" onClick={batal} className="tombol tombol-batal">
+                    <X size={15} />
+                    Batal
+                  </button>
+                )}
+                <button type="submit" className="tombol tombol-utama" disabled={sibuk || memuat}>
+                  {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                  {sibuk
+                    ? 'Menyimpan…'
+                    : hariId
+                      ? menambah
+                        ? 'Tambah kiriman'
+                        : 'Simpan perubahan'
+                      : 'Simpan data kirim'}
+                </button>
+              </div>
             </div>
           </form>
         )}
@@ -757,8 +1402,9 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                 Rekap kirim {tanggalPendek(pilihTanggal)} ({namaHari(pilihTanggal)})
               </h2>
               <p className="bagian-sub">
-                Isi tanggal {tanggalTampil(pilihTanggal)} apa adanya, termasuk yang sudah di-return. Baris terakhir
-                totalnya.
+                Isi tanggal {tanggalTampil(pilihTanggal)} apa adanya, termasuk yang sudah di-return. Dihitung per
+                paket — varian tiap paket ditulis di dalam barisnya. HPP paket sudah termasuk bekal packing; omset
+                memakai harga jual per pcs. Baris terakhir totalnya.
               </p>
             </div>
           </div>
@@ -767,49 +1413,81 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
         {!terpilih ? (
           <p className="bantuan">Belum ada catatan kirim di {tanggalTampil(pilihTanggal)}.</p>
         ) : (
-          <div className="tabel-gulir">
-            <table className="tabel">
-              <thead>
-                <tr>
-                  <th className="w-10">No.</th>
-                  <th>Produk</th>
-                  <th className="w-24 text-right">Jumlah terkirim</th>
-                  <th className="w-44">Paket dipakai</th>
-                  <th className="w-40">Pembeli</th>
-                  <th className="w-20 text-right">Return</th>
-                </tr>
-              </thead>
-              <tbody>
-                {terpilih.barang.map((b, i) => {
-                  const f = petaFormat.get(b.paket_id)
-                  return (
-                    <tr key={b.id}>
-                      <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
-                      <td>
-                        <p className="font-semibold leading-snug">{b.template_nama}</p>
-                      </td>
-                      <td className="angka text-right font-semibold">{angka(b.jumlah)}</td>
-                      <td className="text-[0.8rem]">
-                        {f ? `${f.nama} × ${angka(b.jumlah_paket)}` : 'tanpa format paket'}
-                      </td>
-                      <td className="text-[0.8rem]">{b.pembeli || '—'}</td>
-                      <td className={`angka text-right ${b.balik ? 'text-[var(--color-keluar)]' : ''}`}>
-                        {b.balik ? angka(b.balik) : '—'}
-                      </td>
-                    </tr>
-                  )
-                })}
-                <tr>
-                  <td />
-                  <td className="font-semibold">Total {terpilih.barang.length} barang</td>
-                  <td className="angka text-right font-semibold">{angka(terpilih.total)}</td>
-                  <td className="angka text-[0.8rem]">{angka(totalPaketHari)} paket</td>
-                  <td />
-                  <td className="angka text-right font-semibold">{angka(terpilih.balik)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="tabel-gulir">
+              <table className="tabel">
+                <thead>
+                  <tr>
+                    <th className="w-10">No.</th>
+                    <th className="w-44">Paket dipakai</th>
+                    <th>Isi paket</th>
+                    <th className="w-20 text-right">Jumlah</th>
+                    <th className="w-28 text-right">HPP paket</th>
+                    <th className="w-28 text-right">Omset</th>
+                    <th className="w-36">Pembeli</th>
+                    <th className="w-20 text-right">Return</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rekapPaket.map((p, i) => {
+                    const ketua = p.ketua
+                    const { f, sisaF } = p
+                    return (
+                      <tr key={ketua.paket_grup || ketua.id}>
+                        <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
+                        <td className="text-[0.8rem]">
+                          {f ? `${f.nama} × ${angka(ketua.jumlah_paket)}` : 'tanpa format paket'}
+                          {ketua.paket_sisa && sisaF
+                            ? ` + ${sisaF.nama} × ${angka(ketua.paket_sisa.jumlah_paket)}`
+                            : ''}
+                        </td>
+                        <td className="text-[0.8rem]">
+                          {p.baris.map((b) => (
+                            <p key={b.id} className="leading-snug">
+                              <span className="font-semibold">{b.template_nama}</span> — {angka(b.jumlah)} barang
+                              {b.balik ? (
+                                <span className="chip chip-selisih ml-1.5">return {angka(b.balik)}</span>
+                              ) : null}
+                            </p>
+                          ))}
+                        </td>
+                        <td className="angka text-right font-semibold">{angka(p.jumlah)}</td>
+                        <td className="angka text-right">Rp {angka(p.hpp)}</td>
+                        <td className="angka text-right">
+                          {p.omset === 0 && !p.lengkap ? '—' : `Rp ${angka(p.omset)}${p.lengkap ? '' : '*'}`}
+                        </td>
+                        <td className="text-[0.8rem]">{ketua.pembeli || '—'}</td>
+                        <td className={`angka text-right ${p.balik ? 'text-[var(--color-keluar)]' : ''}`}>
+                          {p.balik ? angka(p.balik) : '—'}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                  <tr>
+                    <td />
+                    <td className="angka text-[0.8rem]">{angka(totalPaketHari)} paket</td>
+                    <td className="font-semibold">
+                      Total {rekapPaket.length} paket · {terpilih.barang.length} varian
+                    </td>
+                    <td className="angka text-right font-semibold">{angka(terpilih.total)}</td>
+                    <td className="angka text-right font-semibold">Rp {angka(totalHppHari)}</td>
+                    <td className="angka text-right font-semibold">
+                      {totalOmsetHari === 0 && !omsetLengkap
+                        ? '—'
+                        : `Rp ${angka(totalOmsetHari)}${omsetLengkap ? '' : '*'}`}
+                    </td>
+                    <td />
+                    <td className="angka text-right font-semibold">{angka(terpilih.balik)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            {!omsetLengkap && (
+              <p className="bantuan">
+                Tanda * = ada barang yang harga jualnya belum diisi di Catat Produksi, jadi belum ikut dijumlahkan.
+              </p>
+            )}
+          </>
         )}
       </section>
     </div>

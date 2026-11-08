@@ -28,7 +28,12 @@ function bungkusGalat(e: unknown): Galat {
 }
 
 function salin(baris: Baris) {
-  return { ...baris }
+  const hasil = { ...baris }
+  // paket_sisa objek bersarang; salinan dangkal akan ikut berubah kalau aslinya disunting.
+  if (hasil.paket_sisa && typeof hasil.paket_sisa === 'object') {
+    hasil.paket_sisa = { ...hasil.paket_sisa }
+  }
+  return hasil
 }
 
 function bulat(n: number) {
@@ -289,7 +294,7 @@ export function buatKlienDemo() {
       kode: 'PKG-BLB-01',
       harga: 1500,
       kuantitas: 120,
-      satuan: 'lembar',
+      satuan: 'roll',
       dibuat_pada: hariLalu(5),
     },
     {
@@ -327,20 +332,21 @@ export function buatKlienDemo() {
     { id: 'pkb-2', paket_id: 'pkt-1', packing_id: 'pkg-la-01', jumlah: 0.15, urutan: 2 },
     { id: 'pkb-3', paket_id: 'pkt-1', packing_id: 'pkg-lb-01', jumlah: 0.2, urutan: 3 },
     { id: 'pkb-4', paket_id: 'pkt-2', packing_id: 'pkg-du-02', jumlah: 1, urutan: 1 },
-    { id: 'pkb-5', paket_id: 'pkt-2', packing_id: 'pkg-bl-01', jumlah: 2, urutan: 2 },
+    { id: 'pkb-5', paket_id: 'pkt-2', packing_id: 'pkg-bl-01', jumlah: 0.15, urutan: 2 },
     { id: 'pkb-6', paket_id: 'pkt-2', packing_id: 'pkg-la-01', jumlah: 0.25, urutan: 3 },
     { id: 'pkb-7', paket_id: 'pkt-3', packing_id: 'pkg-du-02', jumlah: 1, urutan: 1 },
     { id: 'pkb-8', paket_id: 'pkt-3', packing_id: 'pkg-du-01', jumlah: 1, urutan: 2 },
-    { id: 'pkb-9', paket_id: 'pkt-3', packing_id: 'pkg-bl-01', jumlah: 3, urutan: 3 },
+    { id: 'pkb-9', paket_id: 'pkt-3', packing_id: 'pkg-bl-01', jumlah: 0.2, urutan: 3 },
     { id: 'pkb-10', paket_id: 'pkt-3', packing_id: 'pkg-la-01', jumlah: 0.4, urutan: 4 },
   ]
 
   // Template contoh: kebutuhannya per produk hanya untuk bahan 'piece'. Bahan 'kemasan'
   // (resin, lem Fox) tidak menulis angka di template karena takarannya sudah ada di bahan.
+  // harga_jual = harga jual 1 pcs yang sudah diketahui pemilik, dipakai lagi di Catat produksi.
   const template: Baris[] = [
-    { id: 'tpl-1', nama: 'Celengan Kaleng Motif', catatan: 'contoh template', dibuat_pada: hariLalu(1) },
-    { id: 'tpl-2', nama: "Celengan Ka'bah 20 cm", catatan: 'triplek + stiker + lem + baud', dibuat_pada: hariLalu(4) },
-    { id: 'tpl-3', nama: "Celengan Ka'bah Mini 12 cm", catatan: 'varian kecil', dibuat_pada: hariLalu(4) },
+    { id: 'tpl-1', nama: 'Celengan Kaleng Motif', catatan: 'contoh template', harga_jual: 18000, dibuat_pada: hariLalu(1) },
+    { id: 'tpl-2', nama: "Celengan Ka'bah 20 cm", catatan: 'triplek + stiker + lem + baud', harga_jual: 20000, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-3', nama: "Celengan Ka'bah Mini 12 cm", catatan: 'varian kecil', harga_jual: 12000, dibuat_pada: hariLalu(4) },
   ]
 
   const templateBahan: Baris[] = [
@@ -651,12 +657,16 @@ export function buatKlienDemo() {
         ? null
         : Number(String(mentah).replace(',', '.'))
     const b = bahan.find((x) => String(x.id) === bahanId)
+    // Dibulatkan lebih dulu, baru dinilai. Kolom database numeric(14,3) juga membulatkan
+    // sebelum CHECK-nya bekerja, jadi angka 0,0001 tidak pernah benar-benar masuk. Tanpa
+    // urutan ini, demo menyimpan 0 diam-diam dan produksi berikutnya tidak memotong stok.
+    const utuh = jumlah === null ? null : bulat(jumlah)
     if (!template.some((t) => String(t.id) === templateId)) throw buatGalat('Template tidak ditemukan.')
     if (!b) throw buatGalat('Bahan tidak ditemukan.', '23503')
-    if (jumlah !== null && (!Number.isFinite(jumlah) || jumlah <= 0)) {
+    if (utuh !== null && (!Number.isFinite(utuh) || utuh <= 0)) {
       throw buatGalat('Jumlah pemakaian harus lebih dari nol.', '23514')
     }
-    if (jumlah === null && String(b.cara_hitung) !== 'kemasan') {
+    if (utuh === null && String(b.cara_hitung) !== 'kemasan') {
       throw buatGalat('Tulis dulu kebutuhan bahan ini untuk 1 produk.', '23514')
     }
     if (
@@ -669,7 +679,7 @@ export function buatKlienDemo() {
     return {
       template_id: templateId,
       bahan_id: bahanId,
-      jumlah: jumlah === null ? null : bulat(jumlah),
+      jumlah: utuh,
       urutan: Number(calon.urutan ?? 1),
     }
   }
@@ -722,14 +732,38 @@ export function buatKlienDemo() {
     return Math.max(1, Math.round(Number(baris.jumlah_paket ?? 1)))
   }
 
+  // Satu baris kirim bisa memakai dua format sekaligus (paket utama + paket sisa), jadi
+  // bekal keduanya dijumlahkan per bahan sebelum menyentuh stok.
+  function bekalBaris(baris: Baris) {
+    const hasil = new Map<string, number>()
+    const tambah = (paketId: unknown, paketKe: number) => {
+      if (!paketId) return
+      for (const x of bekalPaket(paketId, paketKe)) {
+        hasil.set(x.id, bulat((hasil.get(x.id) ?? 0) + x.pakai))
+      }
+    }
+    if (baris.paket_id) tambah(baris.paket_id, jumlahPaketDari(baris))
+    const sisa = baris.paket_sisa
+    if (sisa && typeof sisa === 'object' && sisa.paket_id) {
+      tambah(sisa.paket_id, Math.max(1, Math.round(Number(sisa.jumlah_paket ?? 1))))
+    }
+    return [...hasil].map(([id, pakai]) => ({ id, pakai }))
+  }
+
   // Pemicu pengiriman_barang_stok_packing di database: bekal terpakai saat baris masuk,
   // kembali saat barisnya diubah atau dihapus.
   function geserStokPacking(baris: Baris, arah: 1 | -1) {
-    if (!baris.paket_id) return
-    for (const x of bekalPaket(baris.paket_id, jumlahPaketDari(baris))) {
+    for (const x of bekalBaris(baris)) {
       const p = packing.find((row) => String(row.id) === x.id)
       if (p) p.kuantitas = bulat(Number(p.kuantitas) - arah * x.pakai)
     }
+  }
+
+  function kunciSisa(sisa: unknown) {
+    if (!sisa || typeof sisa !== 'object') return ''
+    const s = sisa as Baris
+    if (!s.paket_id) return ''
+    return `${String(s.paket_id)}|${Math.max(1, Math.round(Number(s.jumlah_paket ?? 1)))}|${Math.round(Number(s.jumlah ?? 0))}`
   }
 
   // Sama seperti uji `row(...) is distinct from ...` di ubah_pengiriman: baris yang isinya
@@ -741,26 +775,62 @@ export function buatKlienDemo() {
       String(lama.pembeli ?? '') !== String(baru.pembeli ?? '') ||
       Number(lama.urutan) !== Number(baru.urutan) ||
       String(lama.paket_id ?? '') !== String(baru.paket_id ?? '') ||
-      jumlahPaketDari(lama) !== jumlahPaketDari(baru)
+      jumlahPaketDari(lama) !== jumlahPaketDari(baru) ||
+      kunciSisa(lama.paket_sisa) !== kunciSisa(baru.paket_sisa)
+    )
+  }
+
+  // Pemicu fun.jaga_barang_kirim() hanya menahan baris ber-return kalau ANGKA-nya yang berubah.
+  // Menyusun ulang urutan atau mengganti dusnya tetap boleh, jadi mode demo tidak boleh
+  // menolak hal yang di database asli diterima.
+  function ubahAngkaKirim(lama: Baris, baru: Baris) {
+    return (
+      String(lama.template_id) !== String(baru.template_id) ||
+      Number(lama.jumlah) !== Number(baru.jumlah) ||
+      String(lama.pembeli ?? '') !== String(baru.pembeli ?? '')
     )
   }
 
   // Satukan dengan fun.periksa_barang_kirim(): seluruh daftar diperiksa sampai tuntas sebelum
   // ada satu baris pun yang masuk. Mengembalikan daftar yang sudah dibersihkan.
+  //
+  // Sejak satu paket boleh berisi beberapa varian, baris satu paket datang dengan paket_grup
+  // yang sama. Pembeli dan format paketnya diputuskan sekali untuk grup itu, dan hanya baris
+  // pertama yang membawa angka paket — supaya stok packing terpotong sekali per paket, bukan
+  // sekali per varian.
   function susunBarangKirim(mentah: unknown, hari?: Baris) {
     if (!Array.isArray(mentah) || mentah.length === 0) {
       throw buatGalat('Tulis dulu daftar barang yang dikirim.')
     }
-    const daftar: Baris[] = []
+    type Rincian = {
+      templateId: string
+      templateNama: string
+      jumlah: number
+      pembeli: string
+      idBaris: string | null
+      kunciGrup: string
+    }
+    type GrupKirim = {
+      pembeli: string
+      jumlah: number
+      nama: string
+      paketMentah: Baris | null
+      sisaMentah: Baris | null
+      semuaLama: boolean
+    }
     const kunci = new Set<string>()
     const total = new Map<string, number>()
     const butuh = new Map<string, number>()
+    const rincian: Rincian[] = []
+    const grup = new Map<string, GrupKirim>()
+    const urutanGrup: string[] = []
+
     ;(mentah as Baris[]).forEach((calon, i) => {
       const templateId = String(calon.template_id ?? '')
       const tpl = template.find((t) => String(t.id) === templateId)
       if (!tpl) throw buatGalat('Produk tidak ditemukan di template Produksi.')
       const jumlah = Math.round(Number(calon.jumlah ?? 0))
-      if (!(jumlah > 0)) throw buatGalat(`Tulis dulu berapa buah "${tpl.nama}" yang dikirim, misalnya 10.`)
+      if (!(jumlah > 0)) throw buatGalat(`Tulis dulu jumlah barang "${tpl.nama}" yang dikirim di baris ${i + 1}, misalnya 10.`)
       const idBaris =
         calon.id === null || calon.id === undefined || String(calon.id) === '' ? null : String(calon.id)
       if (
@@ -777,37 +847,124 @@ export function buatKlienDemo() {
       kunci.add(tanda)
       total.set(templateId, (total.get(templateId) ?? 0) + jumlah)
 
-      // Baris lama yang belum pernah punya format paket boleh tetap kosong: stok packing untuk
-      // kejadian itu tidak pernah dipotong, jadi tidak boleh dipotong sekarang.
-      const paketId = calon.paket_id ? String(calon.paket_id) : ''
-      let paketKe = 1
-      if (!paketId) {
-        if (!idBaris) throw buatGalat(`Format paket untuk barang "${tpl.nama}" belum dipilih.`)
+      // Baris tanpa paket_grup (data lama atau mode asli) diperlakukan sebagai paket sendiri.
+      const kunciGrup = calon.paket_grup ? String(calon.paket_grup) : `baris-${i + 1}`
+      const sudah = grup.get(kunciGrup)
+      if (!sudah) {
+        grup.set(kunciGrup, {
+          pembeli,
+          jumlah,
+          nama: String(tpl.nama),
+          paketMentah: calon.paket_id ? calon : null,
+          sisaMentah: null,
+          semuaLama: Boolean(idBaris),
+        })
+        urutanGrup.push(kunciGrup)
       } else {
-        const paket = templatePacking.find((p) => String(p.id) === paketId)
-        if (!paket) throw buatGalat('Format paket tidak ditemukan di menu Format Paket.')
-        const muat = Math.round(Number(paket.muat ?? 0))
-        paketKe = Math.max(1, Math.round(Number(calon.jumlah_paket ?? 1)))
-        if (paketKe * muat < jumlah) {
+        if (sudah.pembeli !== pembeli) {
+          throw buatGalat('Semua varian dalam satu paket harus untuk pembeli yang sama.')
+        }
+        sudah.jumlah += jumlah
+        sudah.semuaLama = sudah.semuaLama && Boolean(idBaris)
+        if (calon.paket_id) {
+          if (sudah.paketMentah) throw buatGalat('Satu paket hanya boleh memakai satu format paket.')
+          sudah.paketMentah = calon
+        }
+      }
+      const g = grup.get(kunciGrup) as GrupKirim
+      if (calon.paket_sisa && typeof calon.paket_sisa === 'object') g.sisaMentah = calon.paket_sisa
+
+      rincian.push({
+        templateId,
+        templateNama: String(tpl.nama),
+        jumlah,
+        pembeli,
+        idBaris,
+        kunciGrup,
+      })
+    })
+
+    // Muat dan bekal dinilai dari jumlah seluruh varian satu paket, bukan per baris.
+    const paketGrup = new Map<string, { paketId: string; paketKe: number; sisa: Baris | null }>()
+    for (const kunciGrup of urutanGrup) {
+      const g = grup.get(kunciGrup) as GrupKirim
+      const paketId = g.paketMentah ? String(g.paketMentah.paket_id) : ''
+      if (!paketId) {
+        // Baris lama yang belum pernah punya format paket boleh tetap kosong: stok packing untuk
+        // kejadian itu tidak pernah dipotong, jadi tidak boleh dipotong sekarang.
+        if (!g.semuaLama) throw buatGalat(`Format paket untuk barang "${g.nama}" belum dipilih.`)
+        paketGrup.set(kunciGrup, { paketId: '', paketKe: 1, sisa: null })
+        continue
+      }
+      const paket = templatePacking.find((p) => String(p.id) === paketId)
+      if (!paket) throw buatGalat('Format paket tidak ditemukan di menu Format Paket.')
+      const muat = Math.round(Number(paket.muat ?? 0))
+      const paketKe = Math.max(1, Math.round(Number(g.paketMentah?.jumlah_paket ?? 1)))
+      // Paket kedua menampung kelebihan barang yang tidak masuk format pertama.
+      const sisaMentah = g.sisaMentah && typeof g.sisaMentah === 'object' ? g.sisaMentah : null
+      const sisaJumlah = sisaMentah ? Math.round(Number(sisaMentah.jumlah ?? 0)) : 0
+      let paketSisa: Baris | null = null
+      if (sisaMentah && sisaJumlah > 0) {
+        const utama = g.jumlah - sisaJumlah
+        if (utama <= 0) {
+          throw buatGalat(`Jumlah sisa "${g.nama}" harus lebih kecil dari jumlah yang dikirim.`)
+        }
+        const sisaPaket = templatePacking.find((p) => String(p.id) === String(sisaMentah.paket_id ?? ''))
+        if (!sisaPaket) throw buatGalat('Format paket sisa tidak ditemukan di menu Format Paket.')
+        const muatSisa = Math.round(Number(sisaPaket.muat ?? 0))
+        const sisaKe = Math.max(1, Math.round(Number(sisaMentah.jumlah_paket ?? 1)))
+        if (utama > paketKe * muat) {
           throw buatGalat(
-            `Format paket "${paket.nama}" muat ${angkaId(muat)} barang. Barang ${angkaId(jumlah)} buah ` +
-              `butuh paling sedikit ${angkaId(Math.ceil(jumlah / muat))} paket.`,
+            `Format paket "${paket.nama}" hanya memuat ${angkaId(paketKe * muat)} barang, ` +
+              `sedangkan ${angkaId(utama)} barang harus masuk ke sana.`,
+          )
+        }
+        if (sisaKe * muatSisa < sisaJumlah) {
+          throw buatGalat(
+            `Format paket sisa "${sisaPaket.nama}" muat ${angkaId(muatSisa)} barang. Barang ${angkaId(sisaJumlah)} buah ` +
+              `butuh paling sedikit ${angkaId(Math.ceil(sisaJumlah / muatSisa))} paket.`,
+          )
+        }
+        for (const x of bekalBaris({
+          paket_id: paketId,
+          jumlah_paket: paketKe,
+          paket_sisa: { paket_id: String(sisaPaket.id), jumlah_paket: sisaKe, jumlah: sisaJumlah },
+        })) {
+          butuh.set(x.id, bulat((butuh.get(x.id) ?? 0) + x.pakai))
+        }
+        paketSisa = { paket_id: String(sisaPaket.id), jumlah_paket: sisaKe, jumlah: sisaJumlah }
+      } else {
+        if (paketKe * muat < g.jumlah) {
+          throw buatGalat(
+            `Format paket "${paket.nama}" muat ${angkaId(muat)} barang. Barang ${angkaId(g.jumlah)} buah ` +
+              `butuh paling sedikit ${angkaId(Math.ceil(g.jumlah / muat))} paket.`,
           )
         }
         for (const x of bekalPaket(paketId, paketKe)) {
           butuh.set(x.id, bulat((butuh.get(x.id) ?? 0) + x.pakai))
         }
       }
+      paketGrup.set(kunciGrup, { paketId, paketKe, sisa: paketSisa })
+    }
 
+    // Hanya baris pertama tiap paket yang membawa format dan angka paketnya.
+    const daftar: Baris[] = []
+    const ketuaTerpakai = new Set<string>()
+    rincian.forEach((r, i) => {
+      const p = paketGrup.get(r.kunciGrup) as { paketId: string; paketKe: number; sisa: Baris | null }
+      const ketua = !ketuaTerpakai.has(r.kunciGrup)
+      ketuaTerpakai.add(r.kunciGrup)
       daftar.push({
-        id: idBaris,
+        id: r.idBaris,
         urutan: i + 1,
-        template_id: templateId,
-        template_nama: String(tpl.nama),
-        jumlah,
-        pembeli,
-        paket_id: paketId || null,
-        jumlah_paket: paketKe,
+        template_id: r.templateId,
+        template_nama: r.templateNama,
+        jumlah: r.jumlah,
+        pembeli: r.pembeli,
+        paket_id: ketua && p.paketId ? p.paketId : null,
+        jumlah_paket: ketua ? p.paketKe : 1,
+        ...(ketua && p.sisa ? { paket_sisa: p.sisa } : {}),
+        paket_grup: r.kunciGrup,
       })
     })
 
@@ -829,8 +986,7 @@ export function buatKlienDemo() {
     const kembali = new Map<string, number>()
     if (hari) {
       for (const b of barisKirimHarian(hari.id)) {
-        if (!b.paket_id) continue
-        for (const x of bekalPaket(b.paket_id, jumlahPaketDari(b))) {
+        for (const x of bekalBaris(b)) {
           kembali.set(x.id, bulat((kembali.get(x.id) ?? 0) + x.pakai))
         }
       }
@@ -904,7 +1060,7 @@ export function buatKlienDemo() {
       if (!b.id) continue
       const lama = pengirimanBarang.find((x) => String(x.id) === String(b.id))
       if (!lama) continue
-      if (bedaBarisKirim(lama, b) && punyaReturn(lama.id)) throw buatGalat(PESAN_KIRIM_PUNYA_RETURN)
+      if (ubahAngkaKirim(lama, b) && punyaReturn(lama.id)) throw buatGalat(PESAN_KIRIM_PUNYA_RETURN)
     }
 
     hari.tanggal = tanggal
@@ -984,11 +1140,14 @@ export function buatKlienDemo() {
   }
 
   // Bahan berkemasan dinilai dari pecahan aslinya, bukan dari terpakai yang sudah dibulatkan,
-  // sama seperti di catat_produksi.
+  // sama seperti di catat_produksi. Bahan per butir sengaja TIDAK dibulatkan dua desimal di sini:
+  // database baru membulatkan saat angkanya masuk kolom, jadi total sebuah catatan dibulatkan
+  // sekali di akhir — bukan tiap baris. Kalau tiap baris dibulatkan, tiga bahan receh bisa
+  // menghasilkan HPP yang beda sepersen dari toko asli.
   function biayaBahan(b: Baris, jumlah: number, perlu: number) {
     const harga = Number(b.harga ?? 0)
     if (String(b.cara_hitung) === 'kemasan') return uang((jumlah / Number(b.produk_per_kemasan)) * harga)
-    return uang(perlu * harga)
+    return perlu * harga
   }
 
   function catatProduksi(args: Record<string, any>) {
@@ -1015,18 +1174,31 @@ export function buatKlienDemo() {
     }
     if (kurang.length) throw buatGalat(`Bahan belum cukup — ${kurang.join('; ')}`)
 
+    // Harga jual 1 pcs boleh kosong (belum diketahui). Di mode asli kolom ini tidak ada, jadi
+    // hanya dikirim dari layar demo; template menyimpannya supaya tidak perlu diketik ulang.
+    const jualMentah = args.p_harga_jual
+    const jual =
+      jualMentah === null || jualMentah === undefined || String(jualMentah) === ''
+        ? null
+        : Number(String(jualMentah).replace(',', '.'))
+    if (jual !== null && (!Number.isFinite(jual) || jual < 0)) {
+      throw buatGalat('Harga jual tidak boleh negatif.', '23514')
+    }
+
     const row: Baris = {
       id: idBaru('prd'),
       tanggal: args.p_tanggal ? String(args.p_tanggal) : new Date().toISOString().slice(0, 10),
       template_id: templateId,
       template_nama: String(tpl.nama),
       jumlah,
+      harga_jual: jual === null ? null : uang(jual),
       hpp_buah: 0,
       hpp_total: 0,
       catatan: String(args.p_catatan ?? ''),
       pembuat_id: 'demo-admin',
       dibuat_pada: new Date().toISOString(),
     }
+    if (jual !== null) tpl.harga_jual = row.harga_jual
     produksi.push(row)
 
     let total = 0
@@ -1037,7 +1209,7 @@ export function buatKlienDemo() {
       const terpakai = perluBahan(b, m, jumlah)
       const biaya = biayaBahan(b, jumlah, terpakai)
       b.kuantitas = bulat(Number(b.kuantitas) - terpakai)
-      total = uang(total + biaya)
+      total += biaya
       produksiBahan.push({
         id: idBaru('prb'),
         produksi_id: row.id,
@@ -1046,12 +1218,14 @@ export function buatKlienDemo() {
         bahan_satuan: String(b.satuan ?? ''),
         harga,
         terpakai,
-        biaya,
+        biaya: uang(biaya),
         urutan: urut,
       })
     }
 
-    row.hpp_total = total
+    // hpp_total menampung total mentah yang baru dibulatkan sekali (sama seperti kolom
+    // numeric(16,2)), dan hpp_buah membagi total mentah itu — bukan total yang sudah dibulatkan.
+    row.hpp_total = uang(total)
     row.hpp_buah = uang(total / jumlah)
     return salin(row)
   }
@@ -1548,8 +1722,20 @@ export function buatKlienDemo() {
     tulis(): Hasil {
       if (this.operasi === 'tambah') {
         const daftar = Array.isArray(this.muatan) ? this.muatan : this.muatan ? [this.muatan] : []
-        const hasil = daftar.map((m) => this.tambahSatu(m))
-        return this.balikkan(hasil)
+        if (daftar.length < 2) return this.balikkan(daftar.map((m) => this.tambahSatu(m)))
+        // Satu insert banyak baris itu semua-atau-gagal di database. Mode demo menyisipkan
+        // barisnya satu per satu, jadi baris yang sudah masuk harus ditarik lagi kalau baris
+        // berikutnya ditolak — kalau tidak, layar yang menghapus lalu menulis ulang bekal
+        // akan meninggalkan separuh daftar baru di samping bekal lama yang dikembalikan.
+        const tabel = tabelData(this.tabel)
+        if (!tabel) throw buatGalat(`Tabel ${this.tabel} tidak tersedia di mode demo.`)
+        const sebelum = tabel.slice()
+        try {
+          return this.balikkan(daftar.map((m) => this.tambahSatu(m)))
+        } catch (galat) {
+          tabel.splice(0, tabel.length, ...sebelum)
+          throw galat
+        }
       }
 
       if (this.operasi === 'ubah') {
@@ -1612,6 +1798,11 @@ export function buatKlienDemo() {
         }
         if (this.tabel === 'bahan' && returnBagian.some((x) => String(x.bahan_id) === String(row.id))) {
           throw buatGalat(`Bahan "${row.nama}" masih punya catatan return.`, '23503')
+        }
+        // Di database asli produksi_bahan dibatasi on delete restrict, jadi mode demo harus
+        // menolak hal yang sama: kalau tidak, bahan bisa hilang sementara catatan produksinya tetap ada.
+        if (this.tabel === 'bahan' && produksiBahan.some((x) => String(x.bahan_id) === String(row.id))) {
+          throw buatGalat(`Bahan "${row.nama}" masih terpakai di catatan produksi.`, '23503')
         }
         if (this.tabel === 'pengiriman_barang' && punyaReturn(row.id)) {
           throw buatGalat(PESAN_KIRIM_PUNYA_RETURN, '23503')

@@ -56,12 +56,11 @@ function waktuLokal(d = new Date()) {
 
 function selCsv(nilai) {
   if (nilai === null || nilai === undefined) return ''
-  let teks
-  if (typeof nilai === 'object') teks = JSON.stringify(nilai)
-  else teks = String(nilai)
-  // Cegah teks dari data pengguna dijalankan sebagai rumus saat CSV dibuka di Excel.
-  if (/^[=+\-@\t\r]/.test(teks)) teks = `'${teks}`
-  return /[";\r\n]/.test(teks) ? `"${teks.replace(/"/g, '""')}"` : teks
+  const teks = typeof nilai === 'object' ? JSON.stringify(nilai) : String(nilai)
+  // Cegah teks dari data pengguna dijalankan sebagai rumus saat CSV dibuka di Excel. Hanya teks
+  // yang diberi awalan petik: "-4" yang ikut dipetik jadi tidak bisa dijumlahkan lagi.
+  const aman = typeof nilai === 'string' && /^[=+\-@\t\r]/.test(teks) ? `'${teks}` : teks
+  return /[";\r\n]/.test(aman) ? `"${aman.replace(/"/g, '""')}"` : aman
 }
 
 function csv(baris) {
@@ -237,7 +236,7 @@ async function tulisCadangan(userData, muatan) {
       ...Object.entries(baris).map(([nama, jumlah]) => `${NAMA_BERKAS[nama]} — ${jumlah} baris`),
       '',
       'Berkas CSV bisa dibuka dengan Excel atau Google Sheets.',
-      'lengkap.json berisi seluruh data untuk pemulihan.',
+      'lengkap.json berisi seluruh data sebagai arsip, untuk ditelusuri manual bila perlu.',
       `Cadangan disimpan maksimal ${SIMPAN_HARI} hari.`,
       '',
     ].join('\r\n')
@@ -250,23 +249,20 @@ async function tulisCadangan(userData, muatan) {
 
     let tautan = ''
     let tujuan = 'perangkat'
+    let catatan = ''
     if (!modeLokal()) {
       const auth = statusAuth(userData)
       if (!auth.tersambung) {
-        return {
-          ok: false,
-          pesan: auth.pesan || 'Google Drive belum tersambung. Cadangan hanya tersimpan di perangkat.',
-          folder,
-          tanggal,
-          baris,
-          dibersihkan: [],
-          tujuan: 'drive',
-          tautan: '',
+        catatan = 'Cadangan tersimpan di perangkat. Salinan Google Drive dilewati karena belum tersambung.'
+      } else {
+        try {
+          const unggah = await unggahCadangan(userData, tanggal, berkas)
+          tautan = `https://drive.google.com/drive/folders/${unggah.folderId}`
+          tujuan = 'drive'
+        } catch (e) {
+          catatan = `Cadangan tersimpan di perangkat. Salinan Google Drive gagal: ${String(e?.message ?? e)}`
         }
       }
-      const unggah = await unggahCadangan(userData, tanggal, berkas)
-      tautan = `https://drive.google.com/drive/folders/${unggah.folderId}`
-      tujuan = 'drive'
     }
 
     const dibersihkan = await bersihkanLama(lokal)
@@ -279,7 +275,7 @@ async function tulisCadangan(userData, muatan) {
 
     return {
       ok: true,
-      pesan: 'Cadangan tersimpan.',
+      pesan: catatan || 'Cadangan tersimpan.',
       folder,
       tanggal,
       baris,
@@ -302,13 +298,13 @@ async function tulisCadangan(userData, muatan) {
 }
 
 async function bukaCadangan(userData) {
+  const lokal = await akarAtauGagal(userData)
   if (modeLokal()) {
-    const lokal = await akarAtauGagal(userData)
     return { ok: true, jalur: path.join(lokal, 'cadangan'), tautan: '' }
   }
   const auth = statusAuth(userData)
   if (!auth.tersambung) {
-    return { ok: false, pesan: auth.pesan || 'Google Drive belum tersambung.', jalur: '', tautan: '' }
+    return { ok: true, jalur: path.join(lokal, 'cadangan'), tautan: '' }
   }
   const tautan = await bukaFolderDrive(userData, 'cadangan')
   return { ok: true, jalur: '', tautan }

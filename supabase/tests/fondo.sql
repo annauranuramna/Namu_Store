@@ -261,6 +261,7 @@ begin
   end;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('9. pembatalan mengembalikan saldo & hanya sekali', v = 50 and ok2, 'total setelah batal = ' || v || ' ' || msg);
 end $$;
@@ -284,6 +285,7 @@ begin
     n := -1; msg := sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('10. staff tidak bisa menghapus mutasi', n = 0 and masih = 1, 'terhapus=' || n || ', masih ada=' || masih || ' ' || msg);
 end $$;
@@ -300,6 +302,7 @@ begin
     n := -1; msg := sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan) values ('11. staff tidak bisa mengubah barang', n = 0, 'baris berubah=' || n || ' ' || msg);
 end $$;
 
@@ -314,6 +317,7 @@ begin
     msg := sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   begin
     set local role authenticated;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
@@ -322,6 +326,7 @@ begin
     msg := msg || ' | admin: ' || sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('12. harga modal hanya terlihat oleh admin', staff = 0 and admin = 1, 'staff lihat ' || staff || ', admin lihat ' || admin || ' ' || msg);
 end $$;
@@ -342,6 +347,7 @@ begin
     ok := true; msg := sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan) values ('13. staff tidak bisa mencatat atas nama orang lain', ok, msg);
 end $$;
 
@@ -358,6 +364,7 @@ begin
     n := -1; msg := sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('14. staff tidak bisa menaikkan perannya sendiri', n = 0 and peran = 'staff', 'baris berubah=' || n || ', peran tetap ' || peran || ' ' || msg);
 end $$;
@@ -367,23 +374,34 @@ end $$;
 do $$
 declare v_new uuid; v numeric; ok boolean := false; msg text := '';
 begin
+  -- Sejak 0020 staf tidak melihat gudang/barang akun lain, jadi staf butuh rak dan
+  -- barangnya sendiri. Dibuat sebagai superuser dengan klaim staf agar pemiliknya sah.
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  insert into public.gudang (id, kode, nama, pemilik) values
+    ('00000000-0000-4000-8000-000000000004', 'STAFF', 'Gudang Staf', '00000000-0000-4000-8000-000000000032');
+  insert into public.lokasi (id, gudang_id, kode, label, pemilik) values
+    ('00000000-0000-4000-8000-000000000014', '00000000-0000-4000-8000-000000000004', 'S-01', 'Rak staf', '00000000-0000-4000-8000-000000000032');
+  insert into public.barang (id, kode_sku, nama, satuan, pemilik) values
+    ('00000000-0000-4000-8000-000000000024', 'S-001', 'Barang Staf', 'pcs', '00000000-0000-4000-8000-000000000032');
+
   begin
     set local role authenticated;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
     insert into public.mutasi (gudang_id, barang_id, jenis, jumlah, ke_lokasi_id, pembuat_id, alasan)
-    values ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000021', 'masuk', 10,
-            '00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000032', 'staff bekerja normal')
+    values ('00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000024', 'masuk', 10,
+            '00000000-0000-4000-8000-000000000014', '00000000-0000-4000-8000-000000000032', 'staff bekerja normal')
     returning id into v_new;
     ok := true;
   exception when others then
     msg := sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   if ok then
     select coalesce(sum(e.delta), 0) into v from fun.mutasi_efek e
-     where e.barang_id = '00000000-0000-4000-8000-000000000021';
+     where e.barang_id = '00000000-0000-4000-8000-000000000024';
     msg := 'saldo jadi ' || v;
-    ok := v = 60;
+    ok := v = 10;
   end if;
   insert into uji (nama, lulus, catatan) values ('15. staff tetap bisa mencatat mutasinya sendiri', ok, msg);
 end $$;
@@ -432,6 +450,7 @@ begin
     ditolak := true; msg := sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   begin
     set local role authenticated;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
@@ -441,6 +460,7 @@ begin
     n_admin := -1; msg := msg || ' | admin: ' || sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('18. kategori hanya bisa ditambah admin', ditolak and n_admin = 1,
           'admin=' || n_admin || ' ' || msg);
@@ -496,6 +516,7 @@ begin
     ditolak := true;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select count(*) into sisa from public.gudang where id = '00000000-0000-4000-8000-000000000003';
 
@@ -503,6 +524,7 @@ begin
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   hasil := public.hapus_gudang('00000000-0000-4000-8000-000000000003');
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select count(*) into rak_tersisa from public.lokasi where gudang_id = '00000000-0000-4000-8000-000000000003';
 
@@ -525,6 +547,7 @@ begin
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   hasil := public.hapus_gudang('00000000-0000-4000-8000-000000000001');
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select g.aktif into aktif from public.gudang g where g.id = '00000000-0000-4000-8000-000000000001';
 
@@ -583,6 +606,7 @@ begin
   end;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('23. akun baru menunggu persetujuan & belum bisa membaca stok',
@@ -627,6 +651,7 @@ begin
   -- Huruf kecil dan tanda hubung harus dinormalkan sendiri oleh fungsi.
   v_peran := public.klaim_akun('Admin Baru Uji', 'kode-uji-2026')::text;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select p.aktif into v_aktif from public.profil p where p.id = '00000000-0000-4000-8000-000000000034';
   select count(*) into v_sisa from public.pengaturan where kunci = 'kode_pemilik_hash';
@@ -655,18 +680,29 @@ begin
   update public.profil set aktif = true where id = '00000000-0000-4000-8000-000000000033';
   get diagnostics v_setuju = row_count;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  -- Akun baru punya data sendiri; akun lain tidak boleh ikut terlihat olehnya.
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000033","role":"authenticated","email":"uji-baru@namu.test"}';
+  insert into public.gudang (id, kode, nama, pemilik) values
+    ('00000000-0000-4000-8000-000000000005', 'BARU', 'Gudang Baru', '00000000-0000-4000-8000-000000000033');
+  insert into public.lokasi (id, gudang_id, kode, label, pemilik) values
+    ('00000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000005', 'B-01', 'Rak baru', '00000000-0000-4000-8000-000000000033');
+  insert into public.barang (id, kode_sku, nama, satuan, pemilik) values
+    ('00000000-0000-4000-8000-000000000025', 'B-001', 'Barang Baru', 'pcs', '00000000-0000-4000-8000-000000000033');
 
   set local role authenticated;
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000033","role":"authenticated","email":"uji-baru@namu.test"}';
   select count(*) into v_baca from public.barang;
   insert into public.mutasi (gudang_id, barang_id, jenis, jumlah, ke_lokasi_id, pembuat_id, alasan)
-  values ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000022', 'masuk', 2,
-          '00000000-0000-4000-8000-000000000013', '00000000-0000-4000-8000-000000000033', 'setelah disetujui');
+  values ('00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000025', 'masuk', 2,
+          '00000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000033', 'setelah disetujui');
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select coalesce(jumlah, 0) into v_stok from public.v_stok_lokasi
-   where lokasi_id = '00000000-0000-4000-8000-000000000013'
-     and barang_id = '00000000-0000-4000-8000-000000000022';
+   where lokasi_id = '00000000-0000-4000-8000-000000000015'
+     and barang_id = '00000000-0000-4000-8000-000000000025';
 
   insert into uji (nama, lulus, catatan)
   values ('25. akun yang disetujui bisa membaca & mencatat',
@@ -708,6 +744,7 @@ begin
   end;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('26. staff tidak bisa memalsukan waktu / tautan pembatalan', ok_waktu and ok_batal, msg);
@@ -743,6 +780,7 @@ begin
   end;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   -- Kontrol positif: kalau masih ada admin lain, penurunan harus tetap boleh.
   update public.profil set peran = 'admin', aktif = true where id = '00000000-0000-4000-8000-000000000034';
@@ -751,6 +789,7 @@ begin
   update public.profil set peran = 'staff' where id = '00000000-0000-4000-8000-000000000034';
   get diagnostics v_turun = row_count;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select p.peran::text, p.aktif into v_peran, v_aktif
     from public.profil p where p.id = '00000000-0000-4000-8000-000000000031';
@@ -783,6 +822,7 @@ begin
   end;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   set local role anon;
   begin
     perform public.klaim_akun('Coba Anon');
@@ -791,6 +831,7 @@ begin
     v_anon := true;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('28. pengaturan internal tertutup & anon tidak bisa mengklaim',
@@ -901,6 +942,7 @@ begin
     n := 0; msg := sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -910,6 +952,7 @@ begin
     msg := msg || ' | admin: ' || sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('31. resep dan biaya hanya terlihat oleh admin',
@@ -980,10 +1023,11 @@ begin
           'bahan=' || n_bahan || ', harga=' || harga_cek || ', kuantitas=' || qty_cek || ' ' || msg);
 end $$;
 
--- === 34. semua akun yang login boleh mengisi daftar, anonim tidak ===
+-- === 34. staff hanya melihat barangnya sendiri, anonim tidak ===
 
 do $$
-declare staff_lihat int := -1; staff_tulis int := -1; anon_lihat int := -1; msg text := '';
+declare staff_lihat int := -1; staff_sendiri int := -1; staff_tulis int := -1;
+        anon_lihat int := -1; msg text := '';
 begin
   begin
     set local role anon;
@@ -992,6 +1036,7 @@ begin
     anon_lihat := 0; msg := 'anon ditolak: ' || sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -1000,15 +1045,18 @@ begin
     insert into public.bahan (kategori, nama, kode, harga, kuantitas)
     values ('Kaleng', 'Tutup Celengan Plastik', 'BHN-UJI-05', 1200, 84);
     get diagnostics staff_tulis = row_count;
+    select count(*) into staff_sendiri from public.bahan where kode like 'BHN-UJI-%';
   exception when others then
     msg := msg || ' staff: ' || sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
-  values ('34. staff bisa membaca dan menambah bahan, anonim tidak',
-          staff_lihat = 2 and staff_tulis = 1 and anon_lihat = 0,
-          'staff lihat=' || staff_lihat || ', staff tambah=' || staff_tulis || ', anonim=' || anon_lihat || ' ' || msg);
+  values ('34. staff hanya melihat barangnya sendiri, anonim tidak',
+          staff_lihat = 0 and staff_tulis = 1 and staff_sendiri = 1 and anon_lihat = 0,
+          'staff lihat awal=' || staff_lihat || ', staff tambah=' || staff_tulis
+          || ', staf lihat sendiri=' || staff_sendiri || ', anonim=' || anon_lihat || ' ' || msg);
 end $$;
 
 -- === 35. kuantitas boleh desimal dan kategori dipakai bersama beberapa bahan ===
@@ -1063,6 +1111,7 @@ begin
     anon_lihat := 0; msg := 'anon ditolak: ' || sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -1077,6 +1126,7 @@ begin
     msg := msg || ' staff: ' || sqlerrm;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('37. staff bisa menambah dan memakai kategori, anonim tidak',
@@ -1160,6 +1210,7 @@ begin
    where produksi_id = v.id;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('39. catat produksi memotong stok dan menghitung HPP',
@@ -1171,6 +1222,7 @@ begin
           || ', rincian=' || n_rinci || ' ' || msg);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan) values ('39. catat produksi memotong stok dan menghitung HPP', false, 'galat: ' || sqlerrm);
 end $$;
 
@@ -1190,9 +1242,11 @@ begin
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     perform public.catat_produksi('00000000-0000-4000-8000-000000000071', 50);
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     pesan := 'kekurangan bahan diterima begitu saja; ';
   exception when raise_exception then
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     ok_tolak := true;
     pesan := sqlerrm;
   end;
@@ -1229,9 +1283,11 @@ begin
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     v := public.catat_produksi('00000000-0000-4000-8000-000000000071', 10);
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     msg := 'lem habis tapi produksi diterima; ';
   exception when raise_exception then
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     ok_tolak := true;
     pesan := sqlerrm;
   end;
@@ -1249,6 +1305,7 @@ begin
    where pb.produksi_id = v.id and pb.bahan_id = '00000000-0000-4000-8000-000000000064';
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('41. bahan berkemasan memotong stok pecahan dan ikut menolak kalau habis',
@@ -1261,6 +1318,7 @@ begin
           || ' ' || msg || 'pesan=' || pesan);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan) values ('41. bahan berkemasan memotong stok pecahan dan ikut menolak kalau habis', false, 'galat: ' || sqlerrm);
 end $$;
 
@@ -1282,6 +1340,7 @@ begin
     msg := msg || 'galat lain: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role anon;
@@ -1293,6 +1352,7 @@ begin
     msg := msg || 'anon galat: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     delete from public.bahan where kode = 'BHN-UJI-10';
@@ -1335,6 +1395,7 @@ begin
   select kuantitas into stok from public.bahan where id = '00000000-0000-4000-8000-000000000065';
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   -- harga dan nama bahan dikoreksi setelah catatan dibuat: kerugian lama tidak boleh ikut berubah
   update public.bahan set harga = 12500, nama = 'Baud M8 Kaleng (revisi)'
@@ -1350,6 +1411,7 @@ begin
           'jumlah=' || v.jumlah || ', rugi=' || v.rugi || ', nama beku=' || v.bahan_nama || ', stok=' || stok);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan) values ('43. rejeck per biji memakai takaran bahan dan membekukan harga', false, 'galat: ' || sqlerrm);
 end $$;
 
@@ -1371,6 +1433,7 @@ begin
   select kuantitas into lem from public.bahan where kode = 'BHN-UJI-13';
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('44. rejeck satuan beli memotong pecahan stok dan ruginya cocok dengan angkanya',
@@ -1381,6 +1444,7 @@ begin
           || ', lem=' || l.jumlah || ' kaleng rugi=' || l.rugi || ' stok=' || lem);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan) values ('44. rejeck satuan beli memotong pecahan stok dan ruginya cocok dengan angkanya', false, 'galat: ' || sqlerrm);
 end $$;
 
@@ -1410,6 +1474,7 @@ begin
     ok_takaran := p_takaran like '%tulis dulu 1 bungkus isi berapa biji%';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -1421,6 +1486,7 @@ begin
     ok_kurang := p_kurang like '%rejeck 99 kaleng, sisa di gudang cuma 10 kaleng, stok akan jadi minus%';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -1432,6 +1498,7 @@ begin
     ok_dua := p_dua like '%Isi salah satu saja%';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -1443,6 +1510,7 @@ begin
     ok_nol := p_nol like '%Jumlah rejeck harus lebih dari nol%';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -1454,6 +1522,7 @@ begin
     ok_kosong := p_kosong like '%Tulis dulu berapa bahan yang dibuang%';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -1465,6 +1534,7 @@ begin
     ok_kecil := p_kecil like '%terlalu kecil untuk stok bahan ini, minimal 0,001 kg%';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select kuantitas into baud from public.bahan where id = '00000000-0000-4000-8000-000000000065';
   select kuantitas into paku from public.bahan where id = '00000000-0000-4000-8000-000000000066';
@@ -1523,6 +1593,7 @@ begin
   select kuantitas into s5 from public.bahan where id = '00000000-0000-4000-8000-000000000065';
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('46. ubah rejeck menyesuaikan selisih stok tanpa menyentuh harga beku',
@@ -1537,6 +1608,7 @@ begin
           || ' | ' || pesan);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan) values ('46. ubah rejeck menyesuaikan selisih stok tanpa menyentuh harga beku', false, 'galat: ' || sqlerrm);
 end $$;
 
@@ -1554,6 +1626,7 @@ begin
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   perform public.hapus_rejeck(v_id);
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select count(*) into n from public.rejeck_bahan where id = v_id;
   select kuantitas into sesudah from public.bahan where id = '00000000-0000-4000-8000-000000000064';
@@ -1568,6 +1641,7 @@ begin
     ok_tolak := pesan like '%Catatan rejeck tidak ditemukan%';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('47. hapus rejeck menghapus catatan dan mengembalikan stok',
@@ -1594,6 +1668,7 @@ begin
     msg := msg || 'tulis langsung galat lain: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -1606,6 +1681,7 @@ begin
     msg := msg || 'hapus langsung galat lain: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role anon;
@@ -1617,6 +1693,7 @@ begin
     msg := msg || 'anon galat: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -1628,15 +1705,18 @@ begin
     msg := msg || case when ok_tanpa_akun then '' else 'tanpa akun: ' || sqlerrm || '; ' end;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     select count(*) into n from public.rejeck_bahan;
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     ok_baca := n > 0;
   exception when others then
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     msg := msg || 'baca rejeck: ' || sqlerrm || '; ';
   end;
 
@@ -1682,6 +1762,7 @@ begin
   u2 := public.ubah_rejeck(u.id, p_biji => 5);
   select kuantitas into baud_akhir from public.bahan where id = '00000000-0000-4000-8000-000000000065';
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -1693,6 +1774,7 @@ begin
     ok_isi := pesan like '%Takaran sekali pakai cuma dipakai kalau mencatat per biji%';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('49. takaran sekali dipakai hanya untuk catatannya, takaran bahan tidak berubah',
@@ -1706,6 +1788,7 @@ begin
           || ' stok=' || baud_awal || '->' || baud_akhir || ' | ' || pesan);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('49. takaran sekali dipakai hanya untuk catatannya, takaran bahan tidak berubah', false, 'galat: ' || sqlerrm);
 end $$;
@@ -1804,6 +1887,7 @@ begin
   end;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select kuantitas into sesudah from public.bahan where id = '00000000-0000-4000-8000-000000000061';
 
@@ -1818,6 +1902,7 @@ begin
           || ', kembar=' || ok_kembar || ', tanggal=' || ok_hari || ' ' || msg);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('50. satu catatan kirim menyimpan beberapa barang sekaligus tanpa memotong stok bahan', false, 'galat: ' || sqlerrm);
 end $$;
@@ -1852,6 +1937,7 @@ begin
       {"bahan_id":"00000000-0000-4000-8000-000000000063","jumlah":8,"tindakan":"perbaiki"}]'::jsonb,
     date '2026-11-06', 'pembeli komplain');
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select kuantitas into a1 from public.bahan where id = '00000000-0000-4000-8000-000000000061';
   select kuantitas into a2 from public.bahan where id = '00000000-0000-4000-8000-000000000062';
@@ -1887,6 +1973,7 @@ begin
           || ', diperbaiki=' || p_jumlah || ' Rp' || p_rugi);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('51. bagian return: yang bagus masuk stok, yang dibuang jadi rugi rejeck, yang menunggu perbaikan tidak menggeser stok',
           false, 'galat: ' || sqlerrm);
@@ -1977,12 +2064,14 @@ begin
   end;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('52. return ditolak sebelum stok bergerak: sisa kirim, bahan, tindakan, jumlah, pengiriman',
           ok_sisa and ok_nol and ok_kosong and ok_bahan and ok_tindakan and ok_bagian and ok_kirim, msg);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('52. return ditolak sebelum stok bergerak: sisa kirim, bahan, tindakan, jumlah, pengiriman', false, 'galat: ' || sqlerrm);
 end $$;
@@ -2007,6 +2096,7 @@ begin
     msg := msg || case when sqlerrm like '%Catatan return tidak ditemukan.%' then '' else 'hapus lagi: ' || sqlerrm || '; ' end;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select kuantitas into a1 from public.bahan where id = '00000000-0000-4000-8000-000000000061';
   select kuantitas into a2 from public.bahan where id = '00000000-0000-4000-8000-000000000062';
@@ -2021,6 +2111,7 @@ begin
           || ', bagian=' || n_bagian || ' ' || msg);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('53. hapus return: stok kembali persis, rugi rejecknya ikut hilang', false, 'galat: ' || sqlerrm);
 end $$;
@@ -2131,6 +2222,7 @@ begin
   end;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
   values ('54. rejeck turunan return dan baris kirim yang sudah di-return tidak bisa diubah dari layar lain',
@@ -2138,6 +2230,7 @@ begin
           'baris 19=' || n_baris || ' ' || msg);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('54. rejeck turunan return dan baris kirim yang sudah di-return tidak bisa diubah dari layar lain',
           false, 'galat: ' || sqlerrm);
@@ -2166,6 +2259,7 @@ begin
     msg := msg || 'tulis kop: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -2179,6 +2273,7 @@ begin
     msg := msg || 'tulis baris: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -2191,6 +2286,7 @@ begin
     msg := msg || 'tulis return: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role anon;
@@ -2202,6 +2298,7 @@ begin
     msg := msg || 'anon kirim: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role anon;
@@ -2213,6 +2310,7 @@ begin
     msg := msg || 'anon baris: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -2225,15 +2323,18 @@ begin
     msg := msg || case when ok_tanpa_akun then '' else 'tanpa akun: ' || sqlerrm || '; ' end;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
     select count(*) into n from public.return_barang;
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     ok_baca := n >= 0;
   exception when others then
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     msg := msg || 'baca return: ' || sqlerrm || '; ';
   end;
 
@@ -2243,6 +2344,7 @@ begin
           msg || 'baris return=' || n);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('55. hari kirim dan return hanya lahir lewat fungsi, daftar kirim tertutup untuk anon',
           false, 'galat: ' || sqlerrm);
@@ -2302,6 +2404,7 @@ begin
     msg := msg || 'anon packing: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   begin
     set local role authenticated;
@@ -2312,9 +2415,11 @@ begin
     select kuantitas into n from public.packing where kode = 'PKG-UJI-03';
     delete from public.packing where kode = 'PKG-UJI-03';
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     ok_tulis := n = 12.5;
   exception when others then
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     msg := msg || 'staff packing: ' || sqlerrm || '; ';
   end;
 
@@ -2323,6 +2428,7 @@ begin
           ok_anon and ok_tulis, msg || 'stok staff=' || n);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('57. daftar packing tertutup untuk anon dan bisa diisi staff lewat tab Input Bahan Packing',
           false, 'galat: ' || sqlerrm);
@@ -2362,6 +2468,7 @@ begin
     msg := msg || 'anon view: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   set local role authenticated;
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
@@ -2419,6 +2526,7 @@ begin
     msg := msg || 'kirim penuh: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   -- Pemicunya berdiri di baris barang, bukan cuma di fungsi: kalau ada jalan lain yang
   -- menyelipkan baris, angka yang melewati sisa stok tetap tidak bisa masuk.
@@ -2447,6 +2555,7 @@ begin
           || ', pemicu=' || ok_pemicu || ', balik=' || ok_balik || ' | ' || msg);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('58. stok barang jadi = produksi dikurangi daftar kirim, dan kirim dijaga tidak minus',
           false, 'galat: ' || sqlerrm || ' | ' || msg);
@@ -2459,6 +2568,7 @@ declare ok_nama boolean := false; ok_muat boolean := false; ok_tanpa_muat boolea
         ok_bagian boolean := false; ok_nol boolean := false; ok_staff boolean := false;
         ok_anon boolean := false; ok_pakai boolean := false;
         v_paket uuid := '00000000-0000-4000-8000-0000000000a7';
+        v_paket_staff uuid := '00000000-0000-4000-8000-0000000000a8';
         n int := 0; v_muat text := ''; msg text := '';
 begin
   begin
@@ -2497,20 +2607,24 @@ begin
   exception when check_violation then ok_nol := true;
   end;
 
-  -- Master data: staff yang mengisi daftar packing juga boleh merakit format paketnya.
+  -- Tiap akun merakit format paketnya sendiri; format milik admin tidak ikut tersentuh.
   begin
     set local role authenticated;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+    insert into public.template_packing (id, nama, muat) values (v_paket_staff, 'Paket Staf 59', 3);
     insert into public.template_packing_bagian (paket_id, packing_id, jumlah, urutan)
-      values (v_paket, '00000000-0000-4000-8000-000000000083', 0.5, 2);
-    update public.template_packing set muat = 4 where id = v_paket;
-    select count(*) into n from public.template_packing_bagian where paket_id = v_paket;
-    select muat::text into v_muat from public.template_packing where id = v_paket;
-    delete from public.template_packing_bagian where paket_id = v_paket and packing_id = '00000000-0000-4000-8000-000000000083';
+      values (v_paket_staff, '00000000-0000-4000-8000-000000000083', 0.5, 1);
+    update public.template_packing set muat = 4 where id = v_paket_staff;
+    select count(*) into n from public.template_packing_bagian where paket_id = v_paket_staff;
+    select muat::text into v_muat from public.template_packing where id = v_paket_staff;
+    delete from public.template_packing_bagian where paket_id = v_paket_staff;
+    delete from public.template_packing where id = v_paket_staff;
     reset role;
-    ok_staff := n = 2 and v_muat = '4';
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    ok_staff := n = 1 and v_muat = '4';
   exception when others then
     reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
     msg := msg || 'staff paket: ' || sqlerrm || '; ';
   end;
 
@@ -2524,6 +2638,7 @@ begin
     msg := msg || 'anon paket: ' || sqlerrm || '; ';
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   -- Format paket yang sudah dipakai baris kirim (hari uji 50) tidak bisa dihapus.
   begin
@@ -2545,6 +2660,7 @@ begin
           || ', anon=' || ok_anon || ', terpakai=' || ok_pakai || ' | ' || msg);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('59. format paket punya nama unik, muat wajib diisi, bagiannya tidak dobel dan terlindungi',
           false, 'galat: ' || sqlerrm);
@@ -2627,6 +2743,7 @@ begin
   ok_simpan := v.id is not null and v_ke = 2 and l = 38 and lb = 9.5;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   -- Baris lama (sebelum ada format paket) tidak pernah memotong stok packing. Memperbaiki hari
   -- itu tidak boleh memaksanya memilih paket sekarang dan memotong stok untuk kejadian lama.
@@ -2647,6 +2764,7 @@ begin
   ok_warisan := (select b.paket_id is null from public.pengiriman_barang b where b.id = v_lama)
     and l2 = 38 and lb2 = 9.5;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   delete from public.pengiriman where id = v.id;
 
@@ -2658,6 +2776,7 @@ begin
           || ' | dus=' || l || '->' || l2 || ', lakban=' || lb || '->' || lb2 || ' | ' || msg);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('60. muatan paket dijaga: 8 barang dengan dus muat 7 butuh 2 paket dan baris lama tidak dipaksa',
           false, 'galat: ' || sqlerrm || ' | ' || msg);
@@ -2751,6 +2870,7 @@ begin
   select kuantitas into m from public.packing where id = '00000000-0000-4000-8000-000000000082';
   select kuantitas into lb from public.packing where id = '00000000-0000-4000-8000-000000000083';
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   ok_hapus := l = awal_l and m = awal_m and lb = awal_lb;
 
@@ -2763,6 +2883,7 @@ begin
           || ', lakban ' || awal_lb || '/' || lb || ' | ' || msg);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('61. stok packing dipotong saat kirim, disesuaikan saat diperbaiki, dan kembali saat hari dihapus',
           false, 'galat: ' || sqlerrm || ' | ' || msg);
@@ -2799,6 +2920,7 @@ begin
     msg := msg || case when ok_tolak then '' else 'tolak: ' || p || '; ' end;
   end;
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   select count(*) into n_hari from public.pengiriman where tanggal = date '2026-11-12';
   select kuantitas into l from public.packing where id = '00000000-0000-4000-8000-000000000081';
@@ -2813,6 +2935,7 @@ begin
           || ', dus=' || l || ', dus M=' || m || ', lakban=' || lb || ' | ' || p || ' ' || msg);
 exception when others then
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('62. bekal kirim kurang ditolak seluruhnya tanpa menyisakan hari atau stok yang setengah',
           false, 'galat: ' || sqlerrm || ' | ' || msg);
@@ -2841,9 +2964,9 @@ delete from public.barang where id in ('00000000-0000-4000-8000-000000000051', '
 
 delete from public.mutasi where pembuat_id in ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000034');
 delete from public.barang_harga where barang_id = '00000000-0000-4000-8000-000000000021';
-delete from public.barang where id in ('00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000022', '00000000-0000-4000-8000-000000000023');
-delete from public.lokasi where gudang_id in ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003');
-delete from public.gudang where id in ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003');
+delete from public.barang where id in ('00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000022', '00000000-0000-4000-8000-000000000023', '00000000-0000-4000-8000-000000000024', '00000000-0000-4000-8000-000000000025');
+delete from public.lokasi where gudang_id in ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000005');
+delete from public.gudang where id in ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000005');
 delete from public.profil where id in ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000034');
 delete from auth.users where id in ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000034');
 delete from public.kategori where id = '00000000-0000-4000-8000-000000000041' or nama like 'Kategori %';

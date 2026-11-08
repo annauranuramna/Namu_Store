@@ -313,6 +313,19 @@ select.isian {
   background: rgba(255, 255, 255, 0.55);
 }
 
+/* Batal berdiri di samping Simpan, jadi harus terbaca sebagai tombol — bukan tulisan biasa. */
+.tombol-batal {
+  color: var(--tinta-lembut);
+  background: #fff;
+  border-color: var(--garis);
+}
+
+.tombol-batal:hover:not(:disabled) {
+  color: var(--color-tinta);
+  border-color: color-mix(in oklab, var(--color-tinta) 28%, var(--garis));
+  background: #fff;
+}
+
 .tombol-keluar {
   justify-content: flex-start;
   width: 100%;
@@ -454,9 +467,29 @@ select.isian {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
+/* Tiga angka ringkasan Data Return: masing-masing dapat latar tipis sendiri supaya
+   tidak terbaca sebagai satu deretan teks putih. */
+.chip-kirim {
+  background: color-mix(in oklab, #2f5f8a 9%, white);
+  border: 1px solid color-mix(in oklab, #2f5f8a 18%, white);
+  color: #26506f;
+}
+
+.chip-balik {
+  background: color-mix(in oklab, var(--color-selisih) 13%, white);
+  border: 1px solid color-mix(in oklab, var(--color-selisih) 22%, white);
+  color: #7b5206;
+}
+
+.chip-berhasil {
+  background: color-mix(in oklab, var(--color-masuk) 10%, white);
+  border: 1px solid color-mix(in oklab, var(--color-masuk) 20%, white);
+  color: #0c5038;
+}
+
 /* ---------- Kalender kirim ---------- */
 
-/* Tujuh hari dalam sebaris. Tanggalnya yang jadi tombol, jumlah buah ditulis kecil di
+/* Tujuh hari dalam sebaris. Tanggalnya yang jadi tombol, jumlah barang ditulis kecil di
    bawahnya supaya satu glance langsung kelihatan hari mana yang sudah kirim. */
 .kalender {
   display: grid;

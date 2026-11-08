@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Boxes, CheckCircle2, CircleAlert, Loader2, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, numerik } from '../lib/format'
+import { angka, galatHapus, numerik, pesanGalat } from '../lib/format'
 
 type Packing = {
   id: string
@@ -33,7 +33,8 @@ function biayaBekal(b: Bagian, peta: Map<string, Packing>) {
   return uang(b.jumlah * Number(p?.harga ?? 0))
 }
 
-export default function FormatPaket() {
+/** `setelahUbah` dipakai halaman Data Pengiriman supaya dropdown format di tab kirim ikut baru. */
+export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void }) {
   const [packing, setPacking] = useState<Packing[]>([])
   const [paket, setPaket] = useState<Paket[]>([])
   const [bagian, setBagian] = useState<Bagian[]>([])
@@ -64,8 +65,8 @@ export default function FormatPaket() {
     setMemuat(false)
     const galat = hPacking.error ?? hPaket.error ?? hBagian.error ?? hKirim.error
     if (galat) {
-      setPesan({ nada: 'salah', teks: `Daftar format paket gagal dimuat: ${galat.message}` })
-      return
+      setPesan({ nada: 'salah', teks: `Daftar format paket gagal dimuat: ${pesanGalat(galat, 'baca')}` })
+      return false
     }
     setPacking(
       (hPacking.data ?? []).map((p: Record<string, unknown>) => ({
@@ -100,6 +101,7 @@ export default function FormatPaket() {
       if (id) hitung[id] = (hitung[id] ?? 0) + 1
     }
     setTerpakai(hitung)
+    return true
   }, [])
 
   useEffect(() => {
@@ -145,7 +147,12 @@ export default function FormatPaket() {
   function kunciBekal() {
     const tercentang = Object.keys(centang)
     if (!tercentang.length) return setPesan({ nada: 'salah', teks: 'Centang dulu bahan packing yang dipakai.' })
-    const belum = tercentang.filter((id) => numerik(centang[id]) <= 0)
+    const belum = tercentang.filter((id) => {
+      // Kotak yang dikosongkan menghasilkan NaN, dan NaN <= 0 itu false — tanpa dicek dulu
+      // bekal tanpa angka ikut tersimpan dan database menolaknya dengan pesan Inggris.
+      const n = numerik(centang[id])
+      return !Number.isFinite(n) || n <= 0
+    })
     if (belum.length) {
       return setPesan({
         nada: 'salah',
@@ -161,8 +168,12 @@ export default function FormatPaket() {
     setPesan({ nada: 'ok', teks: `${baru.length} bekal masuk daftar. Pilih kategori lain kalau masih ada.` })
   }
 
+  // Sama seperti saat mencentang bekal, angka yang diketik ulang ikut dibulatkan: tanpa ini
+  // "0,3333333" tersimpan apa adanya dan biaya per paket jadi penuh desimal.
   function ubahSusun(id: string, nilai: string) {
-    setSusun((lama) => lama.map((s) => (s.packing_id === id ? { ...s, teks: nilai, jumlah: numerik(nilai) || 0 } : s)))
+    setSusun((lama) =>
+      lama.map((s) => (s.packing_id === id ? { ...s, teks: nilai, jumlah: bulat(numerik(nilai)) || 0 } : s)),
+    )
   }
 
   function keluarBekal(id: string) {
@@ -204,7 +215,7 @@ export default function FormatPaket() {
     if (susun.length === 0) {
       return setPesan({ nada: 'salah', teks: 'Belum ada bekal. Centang bahan packing, lalu tekan Pilih Bahan.' })
     }
-    const kurang = susun.filter((s) => s.jumlah <= 0)
+    const kurang = susun.filter((s) => !Number.isFinite(s.jumlah) || s.jumlah <= 0)
     if (kurang.length) {
       return setPesan({
         nada: 'salah',
@@ -221,38 +232,63 @@ export default function FormatPaket() {
 
     if (ubahId) {
       const { error } = await supabase.from('template_packing').update(nilai).eq('id', ubahId)
-      if (error) galat = error.message
+      if (error) galat = pesanGalat(error)
       id = ubahId
     } else {
       const { data, error } = await supabase.from('template_packing').insert(nilai).select('id').single()
       if (error) {
-        galat = error.message
+        galat = pesanGalat(error)
         ganda = error.code === '23505'
       } else if (data?.id) id = String(data.id)
     }
 
     if (!galat && id) {
+      const baru = susun.map((s, i) => ({ paket_id: id, packing_id: s.packing_id, jumlah: s.jumlah, urutan: i + 1 }))
       if (ubahId) {
+        // Bekal lama dihapus dulu supaya tidak menumpuk dengan yang baru. Karena itu salinannya
+        // disimpan: kalau sisipan gagal, format tidak boleh tinggal tanpa bekal sama sekali.
+        const lama = (bagianPaket.get(ubahId) ?? []).map((b, i) => ({
+          paket_id: id,
+          packing_id: b.packing_id,
+          jumlah: b.jumlah,
+          urutan: i + 1,
+        }))
         const { error } = await supabase.from('template_packing_bagian').delete().eq('paket_id', id)
-        if (error) galat = error.message
-      }
-      if (!galat) {
-        const { error } = await supabase
-          .from('template_packing_bagian')
-          .insert(susun.map((s, i) => ({ paket_id: id, packing_id: s.packing_id, jumlah: s.jumlah, urutan: i + 1 })))
-        if (error) galat = error.message
+        if (error) galat = pesanGalat(error)
+        if (!galat) {
+          const { error: masuk } = await supabase.from('template_packing_bagian').insert(baru)
+          if (masuk) {
+            galat = pesanGalat(masuk)
+            const { error: pulih } = await supabase.from('template_packing_bagian').insert(lama)
+            galat += pulih
+              ? ' Bekal packing lama juga gagal dikembalikan — buka format ini dan tulis bekalnya lagi.'
+              : ' Bekal packing lama sudah dikembalikan.'
+          }
+        }
+      } else {
+        const { error } = await supabase.from('template_packing_bagian').insert(baru)
+        if (error) galat = pesanGalat(error)
       }
     }
 
     setSibuk(false)
     if (galat) {
+      // Saat mengubah format, namanya ditulis lebih dulu dan bekalnya menyusul. Kalau bekalnya
+      // ditolak, database sudah terlanjur berubah — daftar harus dibaca ulang sebelum pesan
+      // gagal muncul, kalau tidak layar masih menampilkan format lama sambil mengira tidak ada
+      // yang tersimpan.
+      await muat()
       return setPesan({
         nada: 'salah',
         teks: ganda ? `Format paket “${nama}” sudah ada.` : `Format paket gagal disimpan: ${galat}`,
       })
     }
 
-    await muat()
+    // muat() sudah menampilkan galatnya sendiri; pesan "tersimpan" tidak boleh menimpanya,
+    // kalau tidak layar bisa terlihat sukses padahal daftarnya tidak terisi ulang.
+    const terisi = await muat()
+    if (!terisi) return
+    setelahUbah?.()
     resetForm()
     setPesan({
       nada: 'ok',
@@ -275,9 +311,19 @@ export default function FormatPaket() {
     setPesan(null)
     const { error } = await supabase.from('template_packing').delete().eq('id', p.id)
     setSibuk(false)
-    if (error) return setPesan({ nada: 'salah', teks: `“${p.nama}” gagal dihapus: ${error.message}` })
+    if (error)
+      return setPesan({
+        nada: 'salah',
+        teks: galatHapus(
+          error,
+          `Format paket “${p.nama}” sudah terpakai di Data Pengiriman, jadi tidak bisa dihapus.`,
+          p.nama,
+        ),
+      })
     if (ubahId === p.id) resetForm()
-    await muat()
+    const terisi = await muat()
+    if (!terisi) return
+    setelahUbah?.()
     setPesan({ nada: 'ok', teks: `Format paket “${p.nama}” dihapus.` })
   }
 
@@ -299,12 +345,6 @@ export default function FormatPaket() {
               </p>
             </div>
           </div>
-          {ubahId && (
-            <button type="button" onClick={resetForm} className="tombol tombol-halus">
-              <X size={15} />
-              Batal
-            </button>
-          )}
         </div>
 
         <form className="flex flex-col gap-3.5" onSubmit={simpan}>
@@ -440,9 +480,12 @@ export default function FormatPaket() {
 
               <div className="kaca-dalam flex flex-col gap-3 p-3">
                 <div className="bagian-kepala">
-                  <h2 className="bagian-judul">
-                    <Boxes size={16} /> Bekal 1 paket
-                  </h2>
+                  <div className="flex items-start gap-2.5">
+                    <span className="ikon-petak" aria-hidden>
+                      <Boxes size={15} />
+                    </span>
+                    <h3 className="bagian-judul">Bekal 1 paket</h3>
+                  </div>
                   <span className="chip chip-kaca">{susun.length} bekal</span>
                 </div>
 
@@ -473,7 +516,9 @@ export default function FormatPaket() {
                               <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
                               <td>
                                 <p className="font-semibold leading-snug">{p?.nama ?? 'Bahan packing terhapus'}</p>
-                                <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">{p?.kode ?? s.packing_id}</p>
+                                <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
+                                  {p?.kode ?? 'bahan packing terhapus'}
+                                </p>
                               </td>
                               <td className="text-[0.78rem]">{p?.kategori || '—'}</td>
                               <td className="text-right">
@@ -495,7 +540,7 @@ export default function FormatPaket() {
                                   type="button"
                                   onClick={() => keluarBekal(s.packing_id)}
                                   title="Keluarkan bahan packing dari bekal"
-                                  aria-label={`Keluarkan ${p?.nama ?? s.packing_id}`}
+                                  aria-label={`Keluarkan ${p?.nama ?? 'bahan packing'}`}
                                   className="tautan-ikon tautan-bahaya"
                                 >
                                   <Trash2 size={14} />
@@ -523,14 +568,22 @@ export default function FormatPaket() {
                       ? 'Centang minimal satu bahan packing, lalu tekan Pilih Bahan.'
                       : `${susun.length} bekal · Rp ${angka(biayaPaket)} per paket.`}
                 </span>
-                <button
-                  type="submit"
-                  className="tombol tombol-utama"
-                  disabled={sibuk || !form.nama.trim() || susun.length === 0}
-                >
-                  {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                  {sibuk ? 'Menyimpan…' : ubahId ? 'Simpan perubahan' : 'Simpan format paket'}
-                </button>
+                <div className="flex flex-wrap items-center justify-end gap-2.5">
+                  {ubahId && (
+                    <button type="button" onClick={resetForm} className="tombol tombol-batal">
+                      <X size={15} />
+                      Batal
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    className="tombol tombol-utama"
+                    disabled={sibuk || !form.nama.trim() || susun.length === 0}
+                  >
+                    {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                    {sibuk ? 'Menyimpan…' : ubahId ? 'Simpan perubahan' : 'Simpan format paket'}
+                  </button>
+                </div>
               </div>
             </>
           )}
@@ -550,14 +603,17 @@ export default function FormatPaket() {
 
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div className="bagian-kepala">
-          <div>
-            <h2 className="bagian-judul">
-              <Package size={16} /> Daftar format paket
-            </h2>
-            <p className="bagian-sub">
-              Muncul di pilihan setiap baris kirim. Biayanya ikut harga bahan packing yang sekarang, jadi tidak ada
-              angka yang perlu diperbaiki dua kali.
-            </p>
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              <Package size={15} />
+            </span>
+            <div>
+              <h2 className="bagian-judul">Daftar format paket</h2>
+              <p className="bagian-sub">
+                Muncul di pilihan setiap baris kirim. Biayanya ikut harga bahan packing yang sekarang, jadi tidak ada
+                angka yang perlu diperbaiki dua kali.
+              </p>
+            </div>
           </div>
           <span className="chip chip-kaca">{paket.length} format paket</span>
         </div>
@@ -601,7 +657,7 @@ export default function FormatPaket() {
                       <td>
                         <p className="font-semibold leading-snug">{p.nama}</p>
                       </td>
-                      <td className="angka text-right">{angka(p.muat)} bh</td>
+                      <td className="angka text-right">{angka(p.muat)} barang</td>
                       <td>
                         {isi.length === 0 ? (
                           <span className="text-[0.75rem] text-[var(--color-keluar)]">Belum ada bekal</span>

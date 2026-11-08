@@ -19,3 +19,9 @@ app/electron/oauth.json
 
 # Penanda mode untuk pintasan "Buka Namu Store.bat" dan profil uji headless
 app/uji-*
+
+# Daftar akun toko (jangan ikut ter-commit)
+AKUN-Namu-Store.txt
+
+# Cadangan struktur database untuk pembatalan manual
+supabase/snapshots/

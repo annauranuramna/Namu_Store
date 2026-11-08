@@ -3,6 +3,7 @@ import {
   Boxes,
   CheckCircle2,
   CircleAlert,
+  ClipboardList,
   Loader2,
   Plus,
   Trash2,
@@ -12,7 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, numerik, tanggalTampil } from '../lib/format'
+import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 
 // Satu baris kiriman = satu produk untuk satu pembeli pada satu hari. Return menempel di
 // sini, bukan di hari, jadi "berapa yang balik" selalu nyambung dengan barang yang benar.
@@ -104,12 +105,25 @@ function perluDari(b: Bahan | undefined, jumlah: number, pakai: number) {
   return jumlah > 0 ? bulat(jumlah * pakai) : 0
 }
 
-const KOSONG = {
-  pengiriman_barang_id: '',
-  jumlah: '',
-  tanggal: hariIni(),
-  catatan: '',
+// Rugi satu bahan dibulatkan dua desimal lebih dulu, sama seperti kolom rugi di database, dan
+// angka hasil pembulatan itulah yang dijumlahkan. Menjumlahkan pecahannya lalu membulatkan
+// sekali di akhir bisa selisih satu rupiah dari yang tersimpan.
+function rugiSatuan(r: Rencana) {
+  return uang(r.jumlah * r.harga)
 }
+
+// Tanggal form sengaja dibiarkan kosong artinya "hari ini", dan kotak tanggalnya selalu
+// menampilkan hari yang berjalan. Angka yang ditahan sejak halaman dibuka akan membawa-bawa
+// kemarin kalau aplikasi ditinggal menyala melewati tengah malam.
+function formKosong() {
+  return {
+    pengiriman_barang_id: '',
+    jumlah: '',
+    tanggal: '',
+    catatan: '',
+  }
+}
+type IsiForm = ReturnType<typeof formKosong>
 
 export default function DataReturn({
   kirimanAwal,
@@ -123,7 +137,7 @@ export default function DataReturn({
   const [bahan, setBahan] = useState<Bahan[]>([])
   const [daftar, setDaftar] = useState<Catatan[]>([])
   const [bagianPerCatatan, setBagianPerCatatan] = useState<Record<string, Bagian[]>>({})
-  const [form, setForm] = useState(KOSONG)
+  const [form, setForm] = useState<IsiForm>(formKosong)
   const [balikan, setBalikan] = useState<Record<string, Balikan>>({})
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
@@ -135,14 +149,19 @@ export default function DataReturn({
   const [kandidatKirimanBuka, setKandidatKirimanBuka] = useState(false)
   const [sorotKiriman, setSorotKiriman] = useState(0)
 
-  const batas = useMemo(() => {
-    if (rentang === '7hari') return [tanggalHilang(6), hariIni()]
-    if (rentang === 'bulan') return [hariIni().slice(0, 8) + '01', hariIni()]
-    return [dari || tanggalHilang(6), sampai || hariIni()]
-  }, [rentang, dari, sampai])
+  // Jendela tanggal dihitung ulang tiap render, bukan ditahan dari saat halaman dibuka:
+  // aplikasi gudang ditinggal menyala melewati tengah malam, dan "7 hari terakhir" harus ikut
+  // bergulir sendiri — kalau tidak, catatan hari baru tidak muncul di daftar dan tidak ikut
+  // dihitung di total.
+  const batas: [string, string] =
+    rentang === '7hari'
+      ? [tanggalHilang(6), hariIni()]
+      : rentang === 'bulan'
+        ? [hariIni().slice(0, 8) + '01', hariIni()]
+        : [dari || tanggalHilang(6), sampai || hariIni()]
 
   const muat = useCallback(async () => {
-    const [hHari, hBarang, hBahan, hIsi, hBalik] = await Promise.all([
+    const [hHari, hBarang, hBahan, hIsi, hBalik, hBagian] = await Promise.all([
       supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
       supabase
         .from('pengiriman_barang')
@@ -158,27 +177,35 @@ export default function DataReturn({
         .select('id,tanggal,pengiriman_barang_id,jumlah,rugi,catatan')
         .order('tanggal', { ascending: false })
         .order('dibuat_pada', { ascending: false }),
+      supabase
+        .from('return_bagian')
+        .select('return_id,bahan_id,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan')
+        .order('urutan', { ascending: true }),
     ])
     setMemuat(false)
     if (hHari.error) {
-      setPesan({ nada: 'salah', teks: `Data pengiriman gagal dimuat: ${hHari.error.message}` })
-      return
+      setPesan({ nada: 'salah', teks: `Data pengiriman gagal dimuat: ${pesanGalat(hHari.error, 'baca')}` })
+      return false
     }
     if (hBarang.error) {
-      setPesan({ nada: 'salah', teks: `Daftar barang kirim gagal dimuat: ${hBarang.error.message}` })
-      return
+      setPesan({ nada: 'salah', teks: `Daftar barang kirim gagal dimuat: ${pesanGalat(hBarang.error, 'baca')}` })
+      return false
     }
     if (hBahan.error) {
-      setPesan({ nada: 'salah', teks: `Daftar bahan gagal dimuat: ${hBahan.error.message}` })
-      return
+      setPesan({ nada: 'salah', teks: `Daftar bahan gagal dimuat: ${pesanGalat(hBahan.error, 'baca')}` })
+      return false
     }
     if (hIsi.error) {
-      setPesan({ nada: 'salah', teks: `Komposisi template gagal dimuat: ${hIsi.error.message}` })
-      return
+      setPesan({ nada: 'salah', teks: `Komposisi template gagal dimuat: ${pesanGalat(hIsi.error, 'baca')}` })
+      return false
     }
     if (hBalik.error) {
-      setPesan({ nada: 'salah', teks: `Catatan return gagal dimuat: ${hBalik.error.message}` })
-      return
+      setPesan({ nada: 'salah', teks: `Catatan return gagal dimuat: ${pesanGalat(hBalik.error, 'baca')}` })
+      return false
+    }
+    if (hBagian.error) {
+      setPesan({ nada: 'salah', teks: `Bagian bahan return gagal dimuat: ${pesanGalat(hBagian.error, 'baca')}` })
+      return false
     }
 
     // Tanggal dipanggil dari kop hari, nama produk dari barisnya: return_barang tidak menyimpan
@@ -209,11 +236,6 @@ export default function DataReturn({
       rugi: Number(r.rugi ?? 0),
       catatan: String(r.catatan ?? ''),
     }))
-
-    const hBagian = await supabase
-      .from('return_bagian')
-      .select('return_id,bahan_id,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan')
-      .order('urutan', { ascending: true })
 
     const perCatatan: Record<string, Bagian[]> = {}
     for (const b of hBagian.data ?? []) {
@@ -258,6 +280,7 @@ export default function DataReturn({
       })),
     )
     setDaftar(semuaBalik)
+    return true
   }, [])
 
   useEffect(() => {
@@ -269,17 +292,17 @@ export default function DataReturn({
     if (!kirimanAwal) return
     const k = kiriman.find((x) => x.id === kirimanAwal)
     if (!k) return
-    setForm((lama) => ({
-      ...lama,
-      pengiriman_barang_id: k.id,
-      tanggal: hariIni(),
-      jumlah: String(Math.max(1, k.jumlah - k.balik)),
-    }))
-    setBalikan({})
-    setPesan({
-      nada: 'ok',
-      teks: `Kiriman “${k.template_nama}” ${tanggalTampil(k.tanggal)} terpilih. Komposisi bahannya sudah muncul — tentukan tindakannya.`,
-    })
+    const sisa = k.jumlah - k.balik
+    if (sisa <= 0) {
+      setPesan({ nada: 'salah', teks: kabarHabis(k) })
+    } else {
+      setForm((lama) => ({ ...lama, pengiriman_barang_id: k.id, tanggal: '', jumlah: String(sisa) }))
+      setBalikan({})
+      setPesan({
+        nada: 'ok',
+        teks: `Kiriman “${k.template_nama}” ${tanggalTampil(k.tanggal)} terpilih. Komposisi bahannya sudah muncul — tentukan tindakannya.`,
+      })
+    }
     kirimanSudahDipakai()
   }, [kirimanAwal, kiriman, kirimanSudahDipakai])
 
@@ -304,17 +327,28 @@ export default function DataReturn({
   const kirimanTampil =
     kandidatKirimanBuka && !form.pengiriman_barang_id && (cariKiriman ?? '').trim().length >= 2
 
-  function ganti<K extends keyof typeof KOSONG>(kolom: K, nilai: (typeof KOSONG)[K]) {
+  function ganti<K extends keyof IsiForm>(kolom: K, nilai: IsiForm[K]) {
     setForm((lama) => ({ ...lama, [kolom]: nilai }))
   }
 
+  // Baris yang seluruhnya sudah di-return tidak punya sisa apa pun. Dulu angka "1" ditawarkan
+  // lewat Math.max, lalu database menolaknya setelah operator selesai mengetik tindakannya.
+  function kabarHabis(k: Kiriman) {
+    return (
+      `“${k.template_nama}” ${tanggalTampil(k.tanggal)} sudah di-return semua (${angka(k.balik)} barang).` +
+      ' Tidak ada sisa yang bisa di-return lagi.'
+    )
+  }
+
   function ambilKiriman(k: Kiriman) {
-    ganti('pengiriman_barang_id', k.id)
-    ganti('jumlah', String(Math.max(1, k.jumlah - k.balik)))
-    setBalikan({})
     setCariKiriman(null)
     setKandidatKirimanBuka(false)
     setSorotKiriman(0)
+    const sisa = k.jumlah - k.balik
+    if (sisa <= 0) return setPesan({ nada: 'salah', teks: kabarHabis(k) })
+    ganti('pengiriman_barang_id', k.id)
+    ganti('jumlah', String(sisa))
+    setBalikan({})
     setPesan(null)
   }
 
@@ -346,12 +380,17 @@ export default function DataReturn({
         const b = petaBahan.get(m.bahan_id)
         const simpan = balikan[m.bahan_id]
         const dasar = perluDari(b, m.jumlah, n)
+        // Kotak yang dikosongkan menghasilkan NaN. Kalau dibiarkan, barisnya lolos ke layar
+        // sebagai "Rp NaN", pilihannya tetap bisa ditekan, tapi bahannya diam-diam tidak ikut
+        // tercatat karena NaN > 0 itu false.
+        const ditulis = simpan?.jumlah === undefined ? dasar : bulat(numerik(simpan.jumlah))
+        const jumlah = Number.isFinite(ditulis) ? ditulis : 0
         return {
           bahan_id: m.bahan_id,
           nama: b?.nama ?? 'bahan terhapus',
           satuan: b?.satuan || 'satuan',
           harga: b?.harga ?? 0,
-          jumlah: simpan?.jumlah === undefined ? dasar : bulat(numerik(simpan.jumlah)),
+          jumlah,
           teks: simpan?.jumlah ?? angka(dasar),
           tindakan: simpan?.tindakan ?? 'stok',
         }
@@ -359,9 +398,7 @@ export default function DataReturn({
   }, [pilih, form.jumlah, isi, petaBahan, balikan])
 
   const dihitung = useMemo(() => komposisi.filter((r) => r.jumlah > 0), [komposisi])
-  const rugiPratinjau = uang(
-    dihitung.filter((r) => r.tindakan === 'buang').reduce((a, r) => a + bulat(r.jumlah * r.harga), 0),
-  )
+  const rugiPratinjau = uang(dihitung.filter((r) => r.tindakan === 'buang').reduce((a, r) => a + rugiSatuan(r), 0))
 
   const hasil = useMemo(() => {
     const urutan: Tindakan[] = ['stok', 'buang', 'perbaiki']
@@ -371,7 +408,7 @@ export default function DataReturn({
         return {
           tindakan: t,
           rows,
-          nilai: uang(rows.reduce((a, r) => a + bulat(r.jumlah * r.harga), 0)),
+          nilai: uang(rows.reduce((a, r) => a + rugiSatuan(r), 0)),
         }
       })
       .filter((h) => h.rows.length > 0)
@@ -386,7 +423,7 @@ export default function DataReturn({
   }
 
   function batal() {
-    setForm(KOSONG)
+    setForm(formKosong())
     setBalikan({})
     setCariKiriman(null)
     setPesan(null)
@@ -398,14 +435,20 @@ export default function DataReturn({
     if (!form.pengiriman_barang_id) {
       return setPesan({ nada: 'salah', teks: 'Pilih kiriman untuk dicatat return-nya.' })
     }
-    const n = Math.round(numerik(form.jumlah))
-    if (!Number.isFinite(n) || n <= 0) {
+    const ketik = numerik(form.jumlah)
+    if (!Number.isFinite(ketik) || ketik <= 0) {
       return setPesan({ nada: 'salah', teks: 'Tulis jumlah barang return, misalnya 2.' })
     }
+    // Setengah barang tidak bisa dikembalikan. Angka pecahan pernah dibulatkan diam-diam,
+    // jadi komposisi bahan yang tampil di layar bisa beda dari yang tersimpan.
+    if (!Number.isInteger(ketik)) {
+      return setPesan({ nada: 'salah', teks: 'Jumlah barang return harus utuh. Tulis 2, bukan 2,5.' })
+    }
+    const n = ketik
     if (komposisi.length === 0) {
       return setPesan({
         nada: 'salah',
-        teks: `Komposisi “${pilih?.template_nama ?? 'produk ini'}” belum ada di Template Barang, jadi bahan returnnya tidak bisa dihitung.`,
+        teks: `Komposisi “${pilih?.template_nama ?? 'produk ini'}” belum ada di Template barang, jadi bahan returnnya tidak bisa dihitung.`,
       })
     }
     if (dihitung.length === 0) {
@@ -423,16 +466,26 @@ export default function DataReturn({
     })
     if (error) {
       setSibuk(false)
-      return setPesan({ nada: 'salah', teks: error.message })
+      return setPesan({ nada: 'salah', teks: pesanGalat(error) })
     }
-    await muat()
+    const terisi = await muat()
     setSibuk(false)
-    const berapa = (t: Tindakan) => dihitung.filter((r) => r.tindakan === t).length
+    // Form dibersihkan lebih dulu, sebelum pemeriksaan muat(): kalau baca ulang gagal dan layar
+    // masih menunjuk return yang barusan masuk, tombol Simpan tetap bisa ditekan dan bahan yang
+    // sama masuk stok dua kali.
     batal()
+    if (!terisi)
+      return setPesan({
+        nada: 'salah',
+        teks:
+          `Return ${angka(n)} barang sudah tercatat, tapi daftarnya belum berhasil dimuat ulang. ` +
+          'Buka menu lain lalu kembali lagi ke Data Return.',
+      })
+    const berapa = (t: Tindakan) => dihitung.filter((r) => r.tindakan === t).length
     setPesan({
       nada: 'ok',
       teks:
-        `Return ${angka(n)} buah tercatat: ${berapa('stok')} bahan masuk stok, ${berapa('buang')} bahan dibuang` +
+        `Return ${angka(n)} barang tercatat: ${berapa('stok')} bahan masuk stok, ${berapa('buang')} bahan dibuang` +
         (rugiPratinjau > 0 ? ` (rugi Rp ${angka(rugiPratinjau)})` : '') +
         `, ${berapa('perbaiki')} bahan menunggu perbaikan.`,
     })
@@ -445,16 +498,29 @@ export default function DataReturn({
     const { error } = await supabase.rpc('hapus_return', { p_id: r.id })
     if (error) {
       setSibuk(false)
-      return setPesan({ nada: 'salah', teks: `Catatan return gagal dihapus: ${error.message}` })
+      return setPesan({ nada: 'salah', teks: `Catatan return gagal dihapus: ${pesanGalat(error)}` })
     }
-    await muat()
+    const terisi = await muat()
     setSibuk(false)
+    if (!terisi)
+      return setPesan({
+        nada: 'salah',
+        teks:
+          `Return “${r.template_nama}” terhapus, tapi daftarnya belum berhasil dimuat ulang. ` +
+          'Buka menu lain lalu kembali lagi ke Data Return.',
+      })
     setPesan({ nada: 'ok', teks: `Return “${r.template_nama}” dihapus. Stok dan rugi rejecknya kembali seperti semula.` })
   }
 
-  const dalamRentang = (t: string) => t >= batas[0] && t <= batas[1]
-  const kirimTampil = useMemo(() => kiriman.filter((k) => dalamRentang(k.tanggal)), [kiriman, batas])
-  const balikTampil = useMemo(() => daftar.filter((r) => dalamRentang(r.tanggal)), [daftar, batas])
+  const [batasDari, batasSampai] = batas
+  const kirimTampil = useMemo(
+    () => kiriman.filter((k) => k.tanggal >= batasDari && k.tanggal <= batasSampai),
+    [kiriman, batasDari, batasSampai],
+  )
+  const balikTampil = useMemo(
+    () => daftar.filter((r) => r.tanggal >= batasDari && r.tanggal <= batasSampai),
+    [daftar, batasDari, batasSampai],
+  )
 
   const totalKirim = kirimTampil.reduce((a, k) => a + k.jumlah, 0)
   const totalBalik = balikTampil.reduce((a, r) => a + r.jumlah, 0)
@@ -485,28 +551,18 @@ export default function DataReturn({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setRentang('7hari')}
-            className={`tombol tombol-halus ${rentang === '7hari' ? 'tombol-utama' : ''}`}
-          >
-            7 hari terakhir
-          </button>
-          <button
-            type="button"
-            onClick={() => setRentang('bulan')}
-            className={`tombol tombol-halus ${rentang === 'bulan' ? 'tombol-utama' : ''}`}
-          >
-            Bulan ini
-          </button>
-          <button
-            type="button"
-            onClick={() => setRentang('sendiri')}
-            className={`tombol tombol-halus ${rentang === 'sendiri' ? 'tombol-utama' : ''}`}
-          >
-            Range sendiri
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="segmen" role="group" aria-label="Periode data return">
+            <button type="button" onClick={() => setRentang('7hari')} aria-pressed={rentang === '7hari'}>
+              7 hari terakhir
+            </button>
+            <button type="button" onClick={() => setRentang('bulan')} aria-pressed={rentang === 'bulan'}>
+              Bulan ini
+            </button>
+            <button type="button" onClick={() => setRentang('sendiri')} aria-pressed={rentang === 'sendiri'}>
+              Rentang sendiri
+            </button>
+          </div>
           {rentang === 'sendiri' && (
             <div className="flex flex-wrap items-end gap-2.5">
               <label className="ruas w-40">
@@ -534,11 +590,11 @@ export default function DataReturn({
         </div>
 
         <div className="kaca-dalam flex flex-wrap items-center gap-2 px-3 py-2.5">
-          <span className="chip chip-kaca">
-            <Truck size={13} /> {angka(totalKirim)} buah dikirim
+          <span className="chip chip-kirim">
+            <Truck size={13} /> {angka(totalKirim)} barang dikirim
           </span>
-          <span className="chip chip-kaca">Return {angka(totalBalik)} buah</span>
-          <span className="chip chip-kaca">Berhasil {angka(totalKirim - totalBalik)} buah</span>
+          <span className="chip chip-balik">Return {angka(totalBalik)} barang</span>
+          <span className="chip chip-berhasil">Berhasil {angka(totalKirim - totalBalik)} barang</span>
           {totalRugi > 0 && (
             <span className="chip chip-selisih">
               <TriangleAlert size={13} /> Rugi Rp {angka(totalRugi)}
@@ -563,12 +619,6 @@ export default function DataReturn({
               </p>
             </div>
           </div>
-          {(form.pengiriman_barang_id || Object.keys(balikan).length > 0) && (
-            <button type="button" onClick={batal} className="tombol tombol-halus">
-              <X size={15} />
-              Batal
-            </button>
-          )}
         </div>
 
         {kiriman.length === 0 ? (
@@ -627,7 +677,7 @@ export default function DataReturn({
                           </span>
                         </span>
                         <span className="angka shrink-0 text-right text-[0.72rem] text-[var(--tinta-samar)]">
-                          {angka(k.jumlah)} buah
+                          {angka(k.jumlah)} barang
                           {k.balik > 0 && <span className="block">sudah ada return {angka(k.balik)}</span>}
                         </span>
                       </button>
@@ -641,7 +691,7 @@ export default function DataReturn({
               <span className="label">Tanggal return</span>
               <input
                 type="date"
-                value={form.tanggal}
+                value={form.tanggal || hariIni()}
                 onChange={(e) => ganti('tanggal', e.target.value)}
                 aria-label="Tanggal return"
                 className="isian"
@@ -665,7 +715,7 @@ export default function DataReturn({
               <p className="isian angka text-right" aria-label="Jumlah Barang terkirim">
                 {pilih ? angka(pilih.jumlah) : '—'}
               </p>
-              <p className="bantuan">Barang yang sudah di kirim sebelum di kurangi return</p>
+              <p className="bantuan">Jumlah barang yang dikirim, sebelum dikurangi return</p>
             </div>
 
             <label className="ruas sm:col-span-12">
@@ -704,7 +754,7 @@ export default function DataReturn({
                 <p className="bantuan">
                   {isi.some((m) => m.template_id === pilih.template_id)
                     ? `Jumlah barang return “${pilih.template_nama}” belum ditulis, jadi komposisinya belum bisa dihitung.`
-                    : `Komposisi “${pilih.template_nama}” belum ada di Template Barang. Isi komposisinya dulu di menu Produksi, baru return produk ini bisa dicatat per bahan.`}
+                    : `Komposisi “${pilih.template_nama}” belum ada di Template barang. Isi komposisinya dulu di menu Produksi, baru return produk ini bisa dicatat per bahan.`}
                 </p>
               ) : (
                 <div className="tabel-gulir">
@@ -743,7 +793,7 @@ export default function DataReturn({
                             Rp {angka(r.harga)}
                             <span className="text-[0.7rem] text-[var(--tinta-samar)]"> / {r.satuan}</span>
                           </td>
-                          <td className="angka text-right">Rp {angka(bulat(r.jumlah * r.harga))}</td>
+                          <td className="angka text-right">Rp {angka(rugiSatuan(r))}</td>
                           <td>
                             <select
                               value={r.tindakan}
@@ -770,12 +820,17 @@ export default function DataReturn({
 
             <div className="kaca-dalam flex flex-col gap-2.5 px-3 py-3 sm:col-span-12">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div>
-                  <h3 className="bagian-judul">Jumlah Bahan Hasil Return</h3>
-                  <p className="bantuan">
-                    Isi tiap tindakan dari bahan yang ikut balik. Yang Buang langsung tercatat di Data Rejeck Bahan;
-                    yang Perbaiki cuma ditulis sampai selesai diperbaiki.
-                  </p>
+                <div className="flex items-start gap-2.5">
+                  <span className="ikon-petak" aria-hidden>
+                    <ClipboardList size={15} />
+                  </span>
+                  <div>
+                    <h3 className="bagian-judul">Jumlah Bahan Hasil Return</h3>
+                    <p className="bantuan">
+                      Isi tiap tindakan dari bahan yang ikut balik. Yang Buang langsung tercatat di Data Rejeck Bahan;
+                      yang Perbaiki cuma ditulis sampai selesai diperbaiki.
+                    </p>
+                  </div>
                 </div>
                 {dihitung.length > 0 && (
                   <span className="chip chip-kaca">
@@ -831,14 +886,22 @@ export default function DataReturn({
                   </>
                 )}
               </div>
-              <button
-                type="submit"
-                className="tombol tombol-utama"
-                disabled={sibuk || komposisi.length === 0 || dihitung.length === 0}
-              >
-                {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                {sibuk ? 'Menyimpan…' : 'Simpan return'}
-              </button>
+              <div className="flex flex-wrap items-center justify-end gap-2.5">
+                {(form.pengiriman_barang_id || Object.keys(balikan).length > 0) && (
+                  <button type="button" onClick={batal} className="tombol tombol-batal">
+                    <X size={15} />
+                    Batal
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className="tombol tombol-utama"
+                  disabled={sibuk || komposisi.length === 0 || dihitung.length === 0}
+                >
+                  {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                  {sibuk ? 'Menyimpan…' : 'Simpan return'}
+                </button>
+              </div>
             </div>
           </form>
         )}
@@ -857,14 +920,17 @@ export default function DataReturn({
 
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div className="bagian-kepala">
-          <div>
-            <h2 className="bagian-judul">
-              <Undo2 size={16} /> Daftar return
-            </h2>
-            <p className="bagian-sub">
-              Yang terbaru ada paling atas. Salah catat tidak bisa diperbaiki — hapus catatannya, lalu catat ulang dari
-              atas. Stok dan rugi rejecknya ikut kembali seperti semula.
-            </p>
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              <Undo2 size={15} />
+            </span>
+            <div>
+              <h2 className="bagian-judul">Daftar return</h2>
+              <p className="bagian-sub">
+                Yang terbaru ada paling atas. Salah catat tidak bisa diperbaiki — hapus catatannya, lalu catat ulang
+                dari atas. Stok dan rugi rejecknya ikut kembali seperti semula.
+              </p>
+            </div>
           </div>
           <span className="chip chip-kaca">{balikTampil.length} catatan</span>
         </div>
