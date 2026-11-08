@@ -14,6 +14,24 @@ function buatKlien() {
   return createClient(url, anonKey)
 }
 
-export const supabase: SupabaseClient = DEMO
-  ? (buatKlienDemo() as unknown as SupabaseClient)
-  : buatKlien()
+// Mode bisa berpindah saat aplikasi berjalan (tombol demo di layar masuk), jadi klien
+// dipilih saat dipakai, bukan saat berkas ini dimuat.
+let klienAsli: SupabaseClient | null = null
+let klienDemo: SupabaseClient | null = null
+
+function klienAktif(): SupabaseClient {
+  if (DEMO) {
+    klienDemo ??= buatKlienDemo() as unknown as SupabaseClient
+    return klienDemo
+  }
+  klienAsli ??= buatKlien()
+  return klienAsli
+}
+
+export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
+  get(_sasaran, kunci) {
+    const klien = klienAktif() as unknown as Record<string | symbol, unknown>
+    const nilai = klien[kunci]
+    return typeof nilai === 'function' ? nilai.bind(klien) : nilai
+  },
+})

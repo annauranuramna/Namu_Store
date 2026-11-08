@@ -4,6 +4,7 @@ import {
   Boxes,
   CalendarDays,
   Calculator,
+  Eye,
   Factory,
   Info,
   Layers,
@@ -22,7 +23,7 @@ import {
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { gagalTersambung, pesanGalat } from './lib/format'
-import { DEMO, KUNCI_DEMO } from './lib/mode'
+import { DEMO, DEMO_BAWAAN, KUNCI_DEMO, keluarDemo, mulaiDemo } from './lib/mode'
 import { jalankanCadangan } from './lib/cadangan'
 import DaftarBahan from './pages/DaftarBahan'
 import DataPengiriman from './pages/DataPengiriman'
@@ -175,10 +176,10 @@ export default function App() {
     if (DEMO) return
     let hidup = true
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
-      if (hidup) setSession(s)
+      if (hidup && !DEMO) setSession(s)
     })
     void supabase.auth.getSession().then(({ data: d }) => {
-      if (hidup) setSession((lama) => lama ?? d.session)
+      if (hidup && !DEMO) setSession((lama) => lama ?? d.session)
     })
     return () => {
       hidup = false
@@ -263,6 +264,14 @@ export default function App() {
   function gantiMode(baru: 'masuk' | 'daftar') {
     setPesan('')
     setMode(baru)
+  }
+
+  function cobaDemo() {
+    setPesan('')
+    setSibuk(false)
+    setCek('memuat')
+    mulaiDemo()
+    setSession(SESI_DEMO)
   }
 
   async function klaim(e: React.FormEvent<HTMLFormElement>) {
@@ -452,6 +461,21 @@ export default function App() {
                 </>
               )}
             </p>
+
+            {mode === 'masuk' && (
+              <>
+                <div className="masuk-pisah" aria-hidden>
+                  <span>atau</span>
+                </div>
+                <button type="button" className="tombol tombol-halus w-full" onClick={cobaDemo}>
+                  <Eye size={16} />
+                  Coba demo tanpa akun
+                </button>
+                <p className="masuk-catatan">
+                  Isian demo hanya tersimpan di perangkat ini, tidak tersambung ke data toko.
+                </p>
+              </>
+            )}
           </section>
         </div>
       </main>
@@ -587,6 +611,11 @@ export default function App() {
     window.location.reload()
   }
 
+  function keluarModeDemo() {
+    keluarDemo()
+    window.location.reload()
+  }
+
   return (
     <div className="app-shell">
       <aside className="kaca rail" aria-label="Navigasi utama">
@@ -642,19 +671,26 @@ export default function App() {
             <div className="demo-banner-teks">
               <span className="demo-lencana">Mode demo</span>
               <p>
-                Semua yang kamu ketik di sini hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli.
-                Setiap kali aplikasi dibuka lagi, isinya kembali ke contoh awal. Tekan Reset data untuk membersihkannya
-                sekarang.
+                {DEMO_BAWAAN
+                  ? 'Semua yang kamu ketik di sini hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Setiap kali aplikasi dibuka lagi, isinya kembali ke contoh awal. Tekan Reset data untuk membersihkannya sekarang.'
+                  : 'Mode coba-coba: semua yang kamu ketik hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Tekan Keluar demo untuk kembali ke layar masuk, atau Reset data untuk mulai dari contoh lagi.'}
               </p>
             </div>
-            <button
-              type="button"
-              className="tombol tombol-halus"
-              onClick={() => void resetDemo()}
-              disabled={mereset}
-            >
-              {mereset ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Reset data
-            </button>
+            <div className="demo-banner-aksi">
+              <button
+                type="button"
+                className="tombol tombol-halus"
+                onClick={() => void resetDemo()}
+                disabled={mereset}
+              >
+                {mereset ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Reset data
+              </button>
+              {!DEMO_BAWAAN && (
+                <button type="button" className="tombol tombol-halus" onClick={keluarModeDemo}>
+                  <LogOut size={14} /> Keluar demo
+                </button>
+              )}
+            </div>
           </div>
         )}
         <header className="kepala-halaman">

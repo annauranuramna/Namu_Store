@@ -3368,10 +3368,146 @@ async function ujiDemo(jendela, keluar) {
   }
 }
 
+// Jalur "Coba demo" di build asli: layar masuk → data lokal tanpa akun → keluar demo.
+async function ujiCobaDemo(jendela, keluar) {
+  let kode = 1
+  const cek = (skrip) => jendela.webContents.executeJavaScript(skrip).catch(() => false)
+  try {
+    const adaForm = await sampaiNilai(
+      () => cek('!!document.querySelector(\'input[name="email"]\')'),
+      { batas: 20000 },
+    )
+    if (!adaForm) throw new Error('form masuk tidak muncul di build asli')
+
+    await tunggu(500)
+    await geserBingkai(jendela)
+    const gambarMasuk = await jendela.webContents.capturePage()
+    const pngMasuk = gambarMasuk.toPNG()
+    if (pngMasuk.length > 1000) fs.writeFileSync(keluar.replace(/\.png$/i, '') + '-masuk.png', pngMasuk)
+
+    const klikMasuk = await cek(`(() => {
+      const btn = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Coba demo'));
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`)
+    if (!klikMasuk) throw new Error('tombol Coba demo tidak ada di layar masuk')
+
+    const siap = await sampaiNilai(
+      () => cek(`(() => {
+        const t = document.body.innerText;
+        if (!t.includes('Daftar Bahan') || !/mode demo/i.test(t) || !t.includes('Resin Epoxy Set 1 kg')) return false;
+        return {
+          profil: t.includes('Sari Wulandari'),
+          contoh: t.includes('Resin Epoxy Set 1 kg'),
+          menu: [...document.querySelectorAll('aside nav button')].length,
+          banner: (document.querySelector('.demo-banner') || {}).innerText || '',
+          mode: localStorage.getItem('namu-mode-demo'),
+          sesiAsli: Object.keys(localStorage).filter((k) => k.endsWith('-auth-token')),
+          asing: performance.getEntriesByType('resource').map((r) => r.name)
+            .filter((n) => /supabase|googleapis|accounts\\.google/i.test(n)),
+        };
+      })()`),
+      { batas: 25000 },
+    )
+    if (!siap) throw new Error('halaman demo lokal tidak muncul dari layar masuk')
+    console.log('SMOKE_COBA_DEMO_MASUK ' + JSON.stringify(siap))
+    if (!siap.profil) throw new Error('profil admin demo tidak termuat')
+    if (!siap.contoh) throw new Error('data contoh demo tidak termuat')
+    if (siap.menu !== 6) throw new Error('menu demo tidak lengkap: ' + siap.menu)
+    if (!siap.banner.includes('Mode coba-coba')) throw new Error('banner tidak menjelaskan mode coba-coba: ' + siap.banner)
+    if (siap.mode !== 'demo') throw new Error('pilihan demo tidak diingat di perangkat')
+    if (siap.sesiAsli.length) throw new Error('sesi akun asli ikut tersimpan: ' + siap.sesiAsli.join(', '))
+    if (siap.asing.length) throw new Error('mode demo menghubungi jaringan: ' + siap.asing.join(', '))
+
+    // Pilihan disimpan, jadi muat ulang harus tetap di demo, bukan kembali ke login.
+    const muatUlang = new Promise((r) => jendela.webContents.once('did-finish-load', r))
+    await jendela.webContents.reload()
+    await Promise.race([muatUlang, tunggu(15000)])
+    const setelahMuat = await sampaiNilai(
+      () => cek(`(() => {
+        const t = document.body.innerText;
+        if (!t.includes('Daftar Bahan')) return false;
+        return { adaForm: !!document.querySelector('input[name="email"]'), mode: localStorage.getItem('namu-mode-demo') };
+      })()`),
+      { batas: 25000 },
+    )
+    if (!setelahMuat) throw new Error('muat ulang keluar dari mode demo')
+    console.log('SMOKE_COBA_DEMO_MUAT ' + JSON.stringify(setelahMuat))
+    if (setelahMuat.adaForm) throw new Error('muat ulang memunculkan form login padahal masih mode demo')
+    if (setelahMuat.mode !== 'demo') throw new Error('pilihan demo hilang setelah muat ulang')
+
+    await tunggu(600)
+    await geserBingkai(jendela)
+    const gambar = await jendela.webContents.capturePage()
+    const png = gambar.toPNG()
+    if (png.length > 1000) fs.writeFileSync(keluar, png)
+
+    // Reset data di mode coba-coba harus memuat ulang ke contoh awal, bukan ke layar masuk.
+    const muatReset = new Promise((r) => jendela.webContents.once('did-finish-load', r))
+    const klikReset = await cek(`(() => {
+      const btn = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Reset data'));
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`)
+    if (!klikReset) throw new Error('tombol Reset data tidak ada di banner')
+    await Promise.race([muatReset, tunggu(15000)])
+    const setelahReset = await sampaiNilai(
+      () => cek(`(() => {
+        const t = document.body.innerText;
+        if (!/mode demo/i.test(t) || !t.includes('Resin Epoxy Set 1 kg')) return false;
+        if (document.querySelector('input[name="email"]')) return false;
+        return { adaForm: false };
+      })()`),
+      { batas: 25000 },
+    )
+    if (!setelahReset) throw new Error('Reset data tidak kembali ke contoh awal di mode demo')
+    console.log('SMOKE_COBA_DEMO_RESET ' + JSON.stringify(setelahReset))
+
+    const klikKeluar = await cek(`(() => {
+      const btn = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Keluar demo'));
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`)
+    if (!klikKeluar) throw new Error('tombol Keluar demo tidak ada di banner')
+
+    const balik = await sampaiNilai(
+      () => cek(`(() => {
+        if (!document.querySelector('input[name="email"]')) return false;
+        return { mode: localStorage.getItem('namu-mode-demo') };
+      })()`),
+      { batas: 25000 },
+    )
+    if (!balik) throw new Error('Keluar demo tidak kembali ke layar masuk')
+    if (balik.mode !== null) throw new Error('pilihan demo masih tersimpan setelah keluar')
+    console.log('SMOKE_COBA_DEMO_KELUAR ' + JSON.stringify(balik))
+
+    console.log('SMOKE_COBA_DEMO_OK layar=' + keluar + ' ukuran=' + png.length)
+    kode = 0
+  } catch (e) {
+    console.error('SMOKE_GAGAL ' + String(e?.message ?? e))
+    try {
+      const info = await jendela.webContents.executeJavaScript(`(() => ({
+        teks: document.body ? document.body.innerText.slice(0, 500) : '',
+        kunci: Object.keys(localStorage),
+      }))()`)
+      console.error('SMOKE_INFO ' + JSON.stringify(info))
+      const gambar = await jendela.webContents.capturePage()
+      const png = gambar.toPNG()
+      if (png.length > 1000) fs.writeFileSync(keluar.replace(/\.png$/i, '') + '-gagal.png', png)
+    } catch {}
+  } finally {
+    app.exit(kode)
+  }
+}
+
 async function uji(jendela) {
   const keluar =
     process.env.NAMI_SMOKE_OUT || path.join(app.getPath('temp'), DEMO ? 'namu-demo-smoke.png' : 'namu-smoke.png')
   if (DEMO) return ujiDemo(jendela, keluar)
+  if (process.env.NAMI_SMOKE_COBA_DEMO === '1') return ujiCobaDemo(jendela, keluar)
   const email = process.env.DEMO_EMAIL || ''
   const sandi = process.env.DEMO_PASSWORD || ''
   let kode = 1
@@ -3474,6 +3610,29 @@ async function uji(jendela) {
         return { alert: a ? a.innerText : '', form: !!document.querySelector('form') };
       })()`)
       throw new Error('halaman daftar bahan tidak muncul. alert=' + info.alert + ' form=' + info.form)
+    }
+
+    if (process.env.NAMI_SMOKE_LOGIN_ONLY === '1') {
+      const info = await jendela.webContents.executeJavaScript(`(() => ({
+        judul: (document.querySelector('.judul-halaman') || {}).textContent || '',
+        menu: [...document.querySelectorAll('aside nav button')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim()),
+        nama: (document.querySelector('.akun-nama') || {}).textContent || '',
+        peran: (document.querySelector('.akun-peran') || {}).textContent || '',
+        sesi: Object.keys(localStorage).filter((k) => k.endsWith('-auth-token')),
+      }))()`)
+      console.log('SMOKE_LOGIN_SAJA ' + JSON.stringify(info))
+      if (info.judul !== 'Daftar Bahan') throw new Error('judul bukan Daftar Bahan: ' + info.judul)
+      if (info.menu.length !== 6) throw new Error('menu tidak lengkap: ' + info.menu)
+      if (!info.nama) throw new Error('nama akun tidak tampil di sidebar')
+      if (!info.sesi.length) throw new Error('sesi akun tidak tersimpan')
+      await tunggu(600)
+      await geserBingkai(jendela)
+      const gambarMasuk = await jendela.webContents.capturePage()
+      const pngMasuk = gambarMasuk.toPNG()
+      if (pngMasuk.length > 1000) fs.writeFileSync(keluar, pngMasuk)
+      console.log('SMOKE_LOGIN_SAJA_OK ukuran=' + pngMasuk.length)
+      kode = 0
+      return
     }
 
     const kodeUji = 'BHN-SMOKE-' + Date.now()
@@ -3790,7 +3949,9 @@ app.whenReady().then(async () => {
   })
 
   tangani('demo:reset', async () => {
-    if (!DEMO) throw new Error('Reset demo hanya tersedia di mode demo.')
+    // Build asli yang sedang mencoba demo hanya membersihkan data contoh di layar;
+    // file toko di folder data asli tidak boleh ikut tersentuh.
+    if (!DEMO) return { ok: true }
     const akar = await akarAtauGagal(app.getPath('userData'))
     for (const nama of ['foto', 'cadangan']) {
       await fsp.rm(path.join(akar, nama), { recursive: true, force: true })

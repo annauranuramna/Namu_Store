@@ -865,6 +865,13 @@ select.isian {
   color: color-mix(in oklab, #7c2d12 74%, white);
 }
 
+.demo-banner-aksi {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
 .demo-lencana {
   flex: none;
   padding: 0.3rem 0.55rem;
@@ -1185,6 +1192,25 @@ select.isian {
   font-size: 0.75rem;
   line-height: 1.5;
   color: var(--tinta-samar);
+}
+
+.masuk-pisah {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tinta-samar);
+}
+
+.masuk-pisah::before,
+.masuk-pisah::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--garis);
 }
 
 .masuk-merek-hp {
