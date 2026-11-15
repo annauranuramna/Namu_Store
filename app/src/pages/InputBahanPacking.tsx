@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Boxes, CheckCircle2, CircleAlert, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Boxes, Check, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, CornerDownRight, Layers, Loader2, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, galatHapus, numerik, pesanGalat } from '../lib/format'
+import { angka, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import TambahStok from '../components/TambahStok'
+import PotonganKemasan from '../components/PotonganKemasan'
+import SaranSatuan from '../components/SaranSatuan'
 
 type Packing = {
   id: string
@@ -11,7 +14,23 @@ type Packing = {
   harga: number
   kuantitas: number
   satuan: string
+  cara_hitung: string
+  paket_per_kemasan: number
 }
+
+// Satu kedatangan = satu lapisan. Tabel membaca sisanya saja; lapisan yang sudah habis
+// tidak perlu ditampilkan.
+type Lapisan = {
+  id: string
+  packing_id: string
+  tanggal: string
+  jumlah_awal: number
+  sisa: number
+  harga: number
+  dibuat_pada: string
+}
+
+type Pecahan = { id: string; packing_id: string; jumlah_bagian: number }
 
 type Kategori = { id: string; nama: string }
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
@@ -23,6 +42,8 @@ const KOSONG = {
   harga: '',
   kuantitas: '',
   satuan: '',
+  cara_hitung: 'paket',
+  paket_per_kemasan: '',
 }
 
 // Pilihan paling atas di dropdown kategori: bukan nama kategori sungguhan, cuma pemicu form tambah.
@@ -30,6 +51,7 @@ const TAMBAH = '+tambah'
 
 export default function InputBahanPacking() {
   const [daftar, setDaftar] = useState<Packing[]>([])
+  const [lapisan, setLapisan] = useState<Lapisan[]>([])
   const [kategori, setKategori] = useState<Kategori[]>([])
   const [form, setForm] = useState(KOSONG)
   const [pesan, setPesan] = useState<Pesan | null>(null)
@@ -38,17 +60,34 @@ export default function InputBahanPacking() {
   const [ubahId, setUbahId] = useState<string | null>(null)
   const [bukaTambah, setBukaTambah] = useState(false)
   const [kategoriBaru, setKategoriBaru] = useState('')
+  const [bukaKelola, setBukaKelola] = useState(false)
+  const [konfirmHapus, setKonfirmHapus] = useState<string | null>(null)
+  // Kotak barang datang disembunyikan selama input biasa dipakai; membukanya mengunci form di atas.
+  const [bukaStok, setBukaStok] = useState(false)
+  // Harga satu lapisan disunting langsung di barisnya: hanya harga lapisan itu yang berubah.
+  const [editLapis, setEditLapis] = useState<{ id: string; harga: string } | null>(null)
+  const [semuaPecahan, setSemuaPecahan] = useState<Pecahan[]>([])
+  const [pecahanAda, setPecahanAda] = useState(false)
+  const [potongan, setPotongan] = useState<string[]>([])
+  const [cari, setCari] = useState('')
+  // Baris yang sedang memperlihatkan lapisan harganya; semua tertutup saat halaman dibuka.
+  const [bukaLapis, setBukaLapis] = useState<Set<string>>(new Set())
   const inputNama = useRef<HTMLInputElement>(null)
   const inputKategori = useRef<HTMLInputElement>(null)
+  const inputTakaran = useRef<HTMLInputElement>(null)
   const atasForm = useRef<HTMLDivElement>(null)
-  // Stok yang ikut terbawa ketika form ubah dibuka; hanya dikirim kalau kotaknya memang
-  // disentuh, supaya mencatat packing keluar tidak hilang karena orang mengoreksi harga.
-  const stokMuat = useRef('')
 
   const muat = useCallback(async () => {
-    const [hasilPacking, hasilKategori] = await Promise.all([
-      supabase.from('packing').select('id,kategori,nama,kode,harga,kuantitas,satuan').order('dibuat_pada', { ascending: false }),
+    const [hasilPacking, hasilKategori, hasilLapisan, hasilPecahan] = await Promise.all([
+      supabase.from('packing').select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan').order('nama', { ascending: true }),
       supabase.from('kategori_packing').select('id,nama').order('nama'),
+      supabase
+        .from('lapisan_packing')
+        .select('id,packing_id,tanggal,jumlah_awal,sisa,harga,dibuat_pada')
+        .gt('sisa', 0)
+        .order('tanggal')
+        .order('dibuat_pada'),
+      supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
     ])
     setMemuat(false)
     if (hasilPacking.error) {
@@ -68,6 +107,8 @@ export default function InputBahanPacking() {
         harga: Number(p.harga ?? 0),
         kuantitas: Number(p.kuantitas ?? 0),
         satuan: String(p.satuan ?? ''),
+        cara_hitung: String(p.cara_hitung ?? 'paket'),
+        paket_per_kemasan: Number(p.paket_per_kemasan ?? 0),
       })),
     )
     setKategori(
@@ -76,6 +117,33 @@ export default function InputBahanPacking() {
         nama: String(k.nama ?? ''),
       })),
     )
+    // Tabel lapisan belum tentu ada kalau migrasinya belum dipasang. Daftar tetap terbuka;
+    // yang hilang hanya baris kecil per harga, bukan seluruh layar.
+    setLapisan(
+      hasilLapisan.error
+        ? []
+        : (hasilLapisan.data ?? []).map((l: Record<string, unknown>) => ({
+            id: String(l.id),
+            packing_id: String(l.packing_id),
+            tanggal: String(l.tanggal ?? ''),
+            jumlah_awal: Number(l.jumlah_awal ?? 0),
+            sisa: Number(l.sisa ?? 0),
+            harga: Number(l.harga ?? 0),
+            dibuat_pada: String(l.dibuat_pada ?? ''),
+          })),
+    )
+    // Tabel pecahan belum tentu ada kalau migrasinya belum dipasang. Form tetap terbuka;
+    // yang hilang hanya kotak "potongan lain", sama seperti lapisan di atas.
+    setPecahanAda(!hasilPecahan.error)
+    setSemuaPecahan(
+      hasilPecahan.error
+        ? []
+        : (hasilPecahan.data ?? []).map((p: Record<string, unknown>) => ({
+            id: String(p.id),
+            packing_id: String(p.packing_id),
+            jumlah_bagian: Number(p.jumlah_bagian ?? 0),
+          })),
+    )
     return true
   }, [])
 
@@ -83,17 +151,44 @@ export default function InputBahanPacking() {
     void muat()
   }, [muat])
 
+  // Demo mulai tanpa kategori. Kotak pilihan sudah menampilkan "+ Tambah kategori",
+  // jadi memilih ulang opsi yang sama tidak memicu onChange; buka kotaknya langsung.
+  useEffect(() => {
+    if (!memuat && kategori.length === 0) setBukaTambah(true)
+  }, [memuat, kategori.length])
+
   function ganti(nama: keyof typeof KOSONG, nilai: string) {
     setForm((lama) => ({ ...lama, [nama]: nilai }))
   }
 
+  function bukaKotakKategori() {
+    setBukaKelola(false)
+    setKonfirmHapus(null)
+    setBukaTambah(true)
+    window.setTimeout(() => inputKategori.current?.focus(), 50)
+  }
+
   function pilihKategori(nilai: string) {
     if (nilai === TAMBAH) {
-      setBukaTambah(true)
-      window.setTimeout(() => inputKategori.current?.focus(), 50)
+      bukaKotakKategori()
       return
     }
     ganti('kategori', nilai)
+    setBukaTambah(false)
+    setKategoriBaru('')
+  }
+
+  // Sebelum ada kategori terpilih, kotak pilihan sudah menampilkan "+ Tambah kategori", sehingga
+  // memilih ulang opsi yang sama tidak memicu onChange. Klik pada kotak saat masih kosong berarti
+  // minta tambah. Fokus sengaja tidak dipindah supaya daftar kategori yang sedang terbuka tetap
+  // bisa dipilih; memilih kategori sungguhan akan menutup kotak lewat pilihKategori.
+  function klikKategori() {
+    if (form.kategori === '') setBukaTambah(true)
+  }
+
+  function pilihCara(nilai: string) {
+    ganti('cara_hitung', nilai)
+    if (nilai === 'kemasan') window.setTimeout(() => inputTakaran.current?.focus(), 50)
   }
 
   async function simpanKategori() {
@@ -126,8 +221,9 @@ export default function InputBahanPacking() {
   function mulaiUbah(p: Packing) {
     setUbahId(p.id)
     setBukaTambah(false)
+    setBukaStok(false)
+    setEditLapis(null)
     setPesan(null)
-    stokMuat.current = angka(p.kuantitas)
     setForm({
       kategori: p.kategori,
       nama: p.nama,
@@ -135,7 +231,14 @@ export default function InputBahanPacking() {
       harga: angka(p.harga),
       kuantitas: angka(p.kuantitas),
       satuan: p.satuan,
+      cara_hitung: p.cara_hitung,
+      paket_per_kemasan: p.paket_per_kemasan ? angka(p.paket_per_kemasan) : '',
     })
+    setPotongan(
+      semuaPecahan
+        .filter((x) => x.packing_id === p.id)
+        .map((x) => (x.jumlah_bagian ? angka(x.jumlah_bagian) : '')),
+    )
     atasForm.current?.scrollIntoView({ block: 'nearest' })
     inputNama.current?.focus()
   }
@@ -145,7 +248,124 @@ export default function InputBahanPacking() {
     setBukaTambah(false)
     setKategoriBaru('')
     setForm(KOSONG)
+    setPotongan([])
     setPesan(null)
+  }
+
+  function bukaTambahStok() {
+    setBukaTambah(false)
+    setBukaKelola(false)
+    setKonfirmHapus(null)
+    setBukaStok(true)
+  }
+
+  // Stok bisa berubah di kotak barang datang, jadi angka yang terlihat di form ubah disegarkan
+  // supaya sama dengan yang tersimpan.
+  function tutupStok() {
+    setBukaStok(false)
+    if (!ubahId) return
+    const p = daftar.find((x) => x.id === ubahId)
+    if (!p) return
+    setForm((lama) => ({ ...lama, kuantitas: angka(p.kuantitas), harga: angka(p.harga) }))
+  }
+
+  // Harga di baris induk adalah harga lapisan yang sedang dipakai (yang paling tua). Sesudah
+  // stok berubah, lapisan tertua bisa habis dan harga yang tampil harus pindah ke lapisan
+  // berikutnya. Kalau operator mengetik harga baru, angka itu berlaku untuk lapisan yang
+  // sedang dipakai saja; lapisan lain tidak disentuh.
+  async function selaraskanHarga(id: string, hargaInduk: number, ketik: boolean) {
+    const { data, error } = await supabase
+      .from('lapisan_packing')
+      .select('id,harga')
+      .eq('packing_id', id)
+      .gt('sisa', 0)
+      .order('tanggal')
+      .order('dibuat_pada')
+      .order('id')
+    // Tabel lapisan belum ada: tidak ada yang bisa disamakan, dan baris induk sudah tersimpan.
+    if (error) return null
+    const baris = (data ?? []) as Record<string, unknown>[]
+    if (!baris.length) {
+      // Semua lapisan sudah habis. Harga terakhir dipertahankan sebagai angka awal Tambah Stok,
+      // sama seperti fun.sinkron_packing().
+      const { data: semua } = await supabase
+        .from('lapisan_packing')
+        .select('id,harga')
+        .eq('packing_id', id)
+        .order('tanggal', { ascending: false })
+        .order('dibuat_pada', { ascending: false })
+        .order('id', { ascending: false })
+      const terakhir = ((semua ?? []) as Record<string, unknown>[])[0]
+      if (!terakhir) return null
+      if (ketik) {
+        if (Number(terakhir.harga ?? 0) === hargaInduk) return null
+        const { error: gagal } = await supabase
+          .from('lapisan_packing')
+          .update({ harga: hargaInduk })
+          .eq('id', String(terakhir.id))
+        return gagal ?? null
+      }
+      if (Number(terakhir.harga ?? 0) === hargaInduk) return null
+      const { error: gagal } = await supabase
+        .from('packing')
+        .update({ harga: Number(terakhir.harga ?? 0) })
+        .eq('id', id)
+      return gagal ?? null
+    }
+    let harga = Number(baris[0].harga ?? 0)
+    if (ketik && harga !== hargaInduk) {
+      const { error: gagalLapis } = await supabase
+        .from('lapisan_packing')
+        .update({ harga: hargaInduk })
+        .eq('id', String(baris[0].id))
+      if (gagalLapis) return gagalLapis
+      harga = hargaInduk
+    }
+    if (harga === hargaInduk) return null
+    const { error: gagalInduk } = await supabase.from('packing').update({ harga }).eq('id', id)
+    return gagalInduk ?? null
+  }
+
+  function mulaiHargaLapisan(l: Lapisan) {
+    setEditLapis({ id: l.id, harga: angka(l.harga) })
+    setPesan(null)
+  }
+
+  async function simpanHargaLapisan(l: Lapisan) {
+    if (sibuk || !editLapis) return
+    const harga = editLapis.harga.trim() ? numerik(editLapis.harga) : Number.NaN
+    if (Number.isNaN(harga) || harga < 0) {
+      return setPesan({ nada: 'salah', teks: 'Harga lapisan harus angka dan tidak minus.' })
+    }
+    setSibuk(true)
+    setPesan(null)
+    const { error } = await supabase.from('lapisan_packing').update({ harga }).eq('id', l.id)
+    if (error) {
+      setSibuk(false)
+      return setPesan({ nada: 'salah', teks: `Harga lapisan gagal disimpan: ${pesanGalat(error)}` })
+    }
+    const induk = daftar.find((x) => x.id === l.packing_id)
+    const tertua = lapisanPer.get(l.packing_id)?.[0]
+    const gantiInduk = Boolean(induk && tertua?.id === l.id && induk.harga !== harga)
+    if (gantiInduk) {
+      const { error: gagal } = await supabase.from('packing').update({ harga }).eq('id', l.packing_id)
+      if (gagal) {
+        setSibuk(false)
+        await muat()
+        return setPesan({
+          nada: 'salah',
+          teks: `Harga lapisan tersimpan, tapi harga di baris induk belum ikut berubah: ${pesanGalat(gagal)}`,
+        })
+      }
+      if (ubahId === l.packing_id) setForm((f) => ({ ...f, harga: angka(harga) }))
+    }
+    setSibuk(false)
+    setEditLapis(null)
+    if (!(await muat())) return
+    setPesan({
+      nada: 'ok',
+      teks: `Harga lapisan ${tanggalTampil(l.tanggal)} menjadi Rp ${angka(harga)}${gantiInduk ? ' dan harga di baris induk ikut berganti' : ''}.`,
+    })
   }
 
   async function simpan(e: React.FormEvent) {
@@ -157,6 +377,8 @@ export default function InputBahanPacking() {
     const harga = form.harga.trim() ? numerik(form.harga) : 0
     const kuantitas = form.kuantitas.trim() ? numerik(form.kuantitas) : 0
     const satuan = form.satuan.trim()
+    const cara = form.cara_hitung === 'kemasan' ? 'kemasan' : 'paket'
+    const perKemasan = cara === 'kemasan' ? (form.paket_per_kemasan.trim() ? numerik(form.paket_per_kemasan) : 0) : 0
 
     if (!kategoriPilih) return setPesan({ nada: 'salah', teks: 'Kategori belum dipilih.' })
     if (!nama) return setPesan({ nada: 'salah', teks: 'Nama barang belum diisi.' })
@@ -165,16 +387,46 @@ export default function InputBahanPacking() {
     if (Number.isNaN(kuantitas) || kuantitas < 0) {
       return setPesan({ nada: 'salah', teks: 'Kuantitas harus angka dan tidak minus.' })
     }
+    if (Number.isNaN(perKemasan) || perKemasan < 0) {
+      return setPesan({ nada: 'salah', teks: 'Isian 1 kemasan untuk berapa paket harus angka dan tidak minus.' })
+    }
+    if (cara === 'kemasan' && perKemasan === 0) {
+      return setPesan({
+        nada: 'salah',
+        teks: `Tulis dulu 1 ${satuan || 'kemasan'} cukup untuk berapa paket, misalnya 4.`,
+      })
+    }
+    const angkaPotongan = potongan.map((p) => (p.trim() ? numerik(p) : Number.NaN))
+    for (const [i, n] of angkaPotongan.entries()) {
+      if (Number.isNaN(n) || !Number.isInteger(n) || n <= 0) {
+        return setPesan({ nada: 'salah', teks: 'Ukuran potongan harus angka bulat lebih dari nol.' })
+      }
+      if (cara === 'kemasan' && n === perKemasan) {
+        return setPesan({ nada: 'salah', teks: 'Ukuran potongan tidak boleh sama dengan ukuran utama.' })
+      }
+      if (angkaPotongan.indexOf(n) !== i) {
+        return setPesan({ nada: 'salah', teks: 'Ada ukuran potongan yang ditulis dua kali.' })
+      }
+    }
 
     setSibuk(true)
     setPesan(null)
-    const nilai: Record<string, unknown> = { kategori: kategoriPilih, nama, kode, harga, satuan }
-    if (!ubahId || form.kuantitas !== stokMuat.current) nilai.kuantitas = kuantitas
-    const { error } = ubahId
+    const lama = ubahId ? daftar.find((x) => x.id === ubahId) : null
+    const nilai: Record<string, unknown> = {
+      kategori: kategoriPilih,
+      nama,
+      kode,
+      satuan,
+      cara_hitung: cara,
+      paket_per_kemasan: perKemasan,
+      harga,
+      kuantitas,
+    }
+    const { data, error } = ubahId
       ? await supabase.from('packing').update(nilai).eq('id', ubahId)
-      : await supabase.from('packing').insert(nilai)
-    setSibuk(false)
+      : await supabase.from('packing').insert(nilai).select('id')
     if (error) {
+      setSibuk(false)
       if (error.code === '23505') {
         setPesan({
           nada: 'salah',
@@ -183,9 +435,32 @@ export default function InputBahanPacking() {
       } else setPesan({ nada: 'salah', teks: `Bahan packing gagal disimpan: ${pesanGalat(error)}` })
       return
     }
+    // Daftar potongan ditulis ulang utuh: hapus yang lama, sisipkan yang sekarang. Tabelnya
+    // belum tentu ada kalau migrasinya belum dipasang — form tetap jalan tanpa potongan.
+    let galatPecahan: unknown = null
+    if (pecahanAda) {
+      const idBaris = ubahId ?? String((data as Record<string, unknown>[] | null)?.[0]?.id ?? '')
+      if (idBaris) {
+        const { error: gagalHapus } = await supabase.from('packing_pecahan').delete().eq('packing_id', idBaris)
+        if (gagalHapus) {
+          galatPecahan = gagalHapus
+        } else if (angkaPotongan.length) {
+          const { error: gagalTambah } = await supabase
+            .from('packing_pecahan')
+            .insert(angkaPotongan.map((jumlah_bagian) => ({ packing_id: idBaris, jumlah_bagian })))
+          if (gagalTambah) galatPecahan = gagalTambah
+        }
+      }
+    }
+    // Angka stok yang diketik menggerakkan lapisannya lewat pemicu database. Sesudah itu
+    // harga tampil disamakan lagi dengan lapisan yang sedang dipakai.
+    const galatLapis = ubahId ? await selaraskanHarga(ubahId, harga, !lama || harga !== lama.harga) : null
+    setSibuk(false)
     const kabar = ubahId ? `“${nama}” sudah diperbarui.` : `“${nama}” masuk daftar bahan packing.`
     setUbahId(null)
+    setEditLapis(null)
     setForm(KOSONG)
+    setPotongan([])
     inputNama.current?.focus()
     // Baca ulang dulu: kalau gagal, baris yang baru masuk tidak kelihatan di daftar dan klaim
     // "masuk daftar" harus jujur soal itu.
@@ -193,6 +468,18 @@ export default function InputBahanPacking() {
       return setPesan({
         nada: 'salah',
         teks: `${kabar} Daftarnya belum berhasil dimuat ulang — buka menu lain lalu kembali lagi ke daftar bahan packing.`,
+      })
+    }
+    if (galatPecahan) {
+      return setPesan({
+        nada: 'salah',
+        teks: `${kabar} Ukuran potongannya belum ikut tersimpan: ${pesanGalat(galatPecahan as never)}`,
+      })
+    }
+    if (galatLapis) {
+      return setPesan({
+        nada: 'salah',
+        teks: `${kabar} Harga lapisannya belum ikut tersimpan: ${pesanGalat(galatLapis)}`,
       })
     }
     setPesan({ nada: 'ok', teks: kabar })
@@ -209,16 +496,112 @@ export default function InputBahanPacking() {
         nada: 'salah',
         teks: galatHapus(
           error,
-          `Bahan packing “${p.nama}” masih dipakai di format paket, jadi tidak bisa dihapus.`,
+          `Bahan packing “${p.nama}” masih dipakai di template paket, jadi tidak bisa dihapus.`,
           p.nama,
         ),
       })
     if (ubahId === p.id) batal()
+    setEditLapis(null)
     setDaftar((lama) => lama.filter((x) => x.id !== p.id))
+    setLapisan((lama) => lama.filter((l) => l.packing_id !== p.id))
+    setBukaLapis((lama) => {
+      const baru = new Set(lama)
+      baru.delete(p.id)
+      return baru
+    })
     setPesan({ nada: 'ok', teks: `“${p.nama}” dihapus dari daftar.` })
   }
 
+  // Lapisan dikelompokkan per barang dan diurutkan seperti urutan pemakaian: yang paling tua
+  // dipakai lebih dulu, jadi lapisan pertama di daftar adalah harga yang sedang berlaku.
+  const lapisanPer = useMemo(() => {
+    const peta = new Map<string, Lapisan[]>()
+    for (const l of lapisan) {
+      const isi = peta.get(l.packing_id)
+      if (isi) isi.push(l)
+      else peta.set(l.packing_id, [l])
+    }
+    for (const isi of peta.values()) {
+      isi.sort(
+        (a, b) =>
+          a.tanggal.localeCompare(b.tanggal) ||
+          a.dibuat_pada.localeCompare(b.dibuat_pada) ||
+          a.id.localeCompare(b.id),
+      )
+    }
+    return peta
+  }, [lapisan])
+
+  // Satuan yang pernah dipakai, urut abjad, untuk saran di kotak Satuan.
+  const saranSatuan = useMemo(() => {
+    const set = new Set(daftar.map((p) => p.satuan.trim()).filter(Boolean))
+    return [...set].sort((a, b) => a.localeCompare(b, 'id'))
+  }, [daftar])
+
+  // Kotak cari baru menyaring setelah 2 huruf; sebelum itu daftar tampil utuh.
+  const daftarSaring = useMemo(() => {
+    const k = cari.trim().toLowerCase()
+    if (k.length < 2) return daftar
+    return daftar.filter((p) => p.nama.toLowerCase().includes(k) || p.kode.toLowerCase().includes(k))
+  }, [daftar, cari])
+
+  function klikBaris(id: string, adaLapis: boolean) {
+    if (!adaLapis) return
+    setBukaLapis((lama) => {
+      const baru = new Set(lama)
+      if (baru.has(id)) baru.delete(id)
+      else baru.add(id)
+      return baru
+    })
+  }
+
+  const jumlahPakai = useMemo(() => {
+    const hitung = new Map<string, number>()
+    for (const p of daftar) {
+      const kunci = p.kategori.trim().toLowerCase()
+      if (kunci) hitung.set(kunci, (hitung.get(kunci) ?? 0) + 1)
+    }
+    return hitung
+  }, [daftar])
+
+  // Nama kategori disalin ke tiap bahan packing, jadi kategori yang sudah dipakai tidak boleh
+  // dihapus — bahannya akan kehilangan pilihannya di dropdown.
+  async function hapusKategori(k: Kategori) {
+    if (sibuk) return
+    const dipakai = jumlahPakai.get(k.nama.trim().toLowerCase()) ?? 0
+    if (dipakai > 0) {
+      setKonfirmHapus(null)
+      return setPesan({
+        nada: 'salah',
+        teks: `Kategori “${k.nama}” masih dipakai ${dipakai} bahan packing. Pindahkan atau hapus bahannya dulu, baru kategorinya bisa dihapus.`,
+      })
+    }
+    setSibuk(true)
+    setPesan(null)
+    // Daftar di layar bisa basi; periksa lagi ke database tepat sebelum menghapus.
+    const { data: dipakaiDb, error: gagalCek } = await supabase.from('packing').select('id').eq('kategori', k.nama)
+    if (gagalCek) {
+      setSibuk(false)
+      return setPesan({ nada: 'salah', teks: `Kategori gagal diperiksa: ${pesanGalat(gagalCek)}` })
+    }
+    if ((dipakaiDb ?? []).length) {
+      setSibuk(false)
+      setKonfirmHapus(null)
+      return setPesan({ nada: 'salah', teks: `Kategori “${k.nama}” baru saja dipakai bahan packing, jadi tidak bisa dihapus.` })
+    }
+    const { error } = await supabase.from('kategori_packing').delete().eq('id', k.id)
+    setSibuk(false)
+    setKonfirmHapus(null)
+    if (error) return setPesan({ nada: 'salah', teks: `Kategori gagal dihapus: ${pesanGalat(error)}` })
+    const sisa = kategori.filter((x) => x.id !== k.id)
+    setKategori(sisa)
+    if (!sisa.length) setBukaKelola(false)
+    if (form.kategori.trim().toLowerCase() === k.nama.trim().toLowerCase()) ganti('kategori', '')
+    setPesan({ nada: 'ok', teks: `Kategori “${k.nama}” dihapus. Nama itu sekarang bisa dibuat lagi.` })
+  }
+
   const belumKategori = kategori.length === 0
+  const satuanLabel = form.satuan.trim() || 'kemasan'
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -233,18 +616,30 @@ export default function InputBahanPacking() {
               <p className="bagian-sub">
                 {ubahId
                   ? 'Perbaiki isinya lalu tekan Simpan perubahan. Tekan Batal kalau salah pilih.'
-                  : 'Isi bekal kirim: dus, lakban, bubble, label. Cara pengisiannya sama seperti bahan barang.'}
+                  : 'Isi bekal kirim: dus, lakban, bubble, label. Pilih cara pakainya — per paket untuk dus, per kemasan untuk lakban dan bubble.'}
               </p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => (bukaStok ? tutupStok() : bukaTambahStok())}
+            aria-expanded={bukaStok}
+            aria-controls={bukaStok ? 'kotak-tambah-stok' : undefined}
+            className="tombol tombol-halus"
+          >
+            {bukaStok ? <X size={15} /> : <PackagePlus size={15} />}
+            {bukaStok ? 'Tutup tambah stok' : 'Tambah stok'}
+          </button>
         </div>
 
         <form className="grid gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
-          <label className="ruas sm:col-span-4">
+          <fieldset className="contents" disabled={bukaStok}>
+          <div className="ruas sm:col-span-4">
             <span className="label">Kategori</span>
             <select
               value={form.kategori === '' ? TAMBAH : form.kategori}
               onChange={(e) => pilihKategori(e.target.value)}
+              onClick={klikKategori}
               aria-label="Kategori bahan packing"
               className="isian"
             >
@@ -255,7 +650,25 @@ export default function InputBahanPacking() {
                 </option>
               ))}
             </select>
-          </label>
+            {kategori.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const buka = !bukaKelola
+                  setBukaKelola(buka)
+                  setKonfirmHapus(null)
+                  if (buka) {
+                    setBukaTambah(false)
+                    setKategoriBaru('')
+                  }
+                }}
+                aria-expanded={bukaKelola}
+                className="tautan tautan-netral self-start"
+              >
+                {bukaKelola ? 'Tutup daftar kategori' : 'Kelola kategori'}
+              </button>
+            )}
+          </div>
 
           <label className="ruas sm:col-span-4">
             <span className="label">Nama barang</span>
@@ -321,7 +734,66 @@ export default function InputBahanPacking() {
             </div>
           )}
 
-          <label className="ruas sm:col-span-3">
+          {bukaKelola && (
+            <div className="kaca-dalam flex flex-col gap-2 p-3 sm:col-span-12">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="label">Kategori tersimpan</span>
+                <span className="bantuan">Kategori yang sudah dipakai bahan packing tidak bisa dihapus.</span>
+              </div>
+              <div className="flex flex-col">
+                {kategori.map((k) => {
+                  const dipakai = jumlahPakai.get(k.nama.trim().toLowerCase()) ?? 0
+                  const konfirm = konfirmHapus === k.id
+                  return (
+                    <div
+                      key={k.id}
+                      className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--garis)] py-1.5 last:border-b-0"
+                    >
+                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="truncate text-[0.82rem] font-semibold">{k.nama}</span>
+                        <span className="bantuan">{dipakai > 0 ? `dipakai ${dipakai} bahan packing` : 'belum dipakai'}</span>
+                      </div>
+                      {konfirm ? (
+                        <div className="flex items-center gap-2">
+                          <span className="bantuan">Hapus kategori ini?</span>
+                          <button
+                            type="button"
+                            onClick={() => void hapusKategori(k)}
+                            disabled={sibuk}
+                            className="tombol tombol-bahaya tombol-kecil"
+                          >
+                            <Trash2 size={13} />
+                            Hapus
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setKonfirmHapus(null)}
+                            disabled={sibuk}
+                            className="tombol tombol-batal tombol-kecil"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setKonfirmHapus(k.id)}
+                          disabled={sibuk || dipakai > 0}
+                          title={dipakai > 0 ? `Masih dipakai ${dipakai} bahan packing` : `Hapus kategori ${k.nama}`}
+                          aria-label={`Hapus kategori ${k.nama}`}
+                          className="tautan-ikon tautan-bahaya"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          <label className="ruas sm:col-span-4">
             <span className="label">Harga (Rp)</span>
             <input
               value={form.harga}
@@ -331,9 +803,15 @@ export default function InputBahanPacking() {
               aria-label="Harga bahan packing"
               className="isian angka text-right"
             />
+            {ubahId && (
+              <p className="bantuan">
+                Berlaku untuk stok paling lama, karena itu yang dipakai lebih dulu. Harga stok lain diubah
+                lewat pensil di baris lapisannya.
+              </p>
+            )}
           </label>
 
-          <label className="ruas sm:col-span-3">
+          <label className="ruas sm:col-span-4">
             <span className="label">Kuantitas</span>
             <input
               value={form.kuantitas}
@@ -343,22 +821,76 @@ export default function InputBahanPacking() {
               aria-label="Kuantitas bahan packing"
               className="isian angka text-right"
             />
+            {ubahId && (
+              <p className="bantuan">
+                Ini total semua lapisan. Menambah angka mencatat stok baru di harga atas; mengurangi memotong
+                stok paling lama dulu.
+              </p>
+            )}
           </label>
 
-          <label className="ruas sm:col-span-2">
-            <span className="label">Satuan</span>
-            <input
-              value={form.satuan}
-              onChange={(e) => ganti('satuan', e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="roll"
-              aria-label="Satuan bahan packing"
+          <SaranSatuan
+            nilai={form.satuan}
+            pilihan={saranSatuan}
+            label="Satuan bahan packing"
+            placeholder="roll"
+            disabled={sibuk}
+            onGanti={(v) => ganti('satuan', v)}
+          />
+
+          <div className="ruas sm:col-span-4">
+            <label className="label" htmlFor="cara-pakai-packing">
+              Cara pakai
+            </label>
+            <select
+              id="cara-pakai-packing"
+              value={form.cara_hitung}
+              onChange={(e) => pilihCara(e.target.value)}
+              aria-label="Cara pakai bahan packing"
               className="isian"
-            />
-          </label>
+            >
+              <option value="paket">Dihitung per paket</option>
+              <option value="kemasan">Dihitung per kemasan</option>
+            </select>
+            {form.cara_hitung === 'paket' && (
+              <p className="bantuan">
+                Dipakai satu-satu tiap paket, mis. dus atau kardus. Angka jumlahnya ditulis di menu Template Paket.
+              </p>
+            )}
+          </div>
 
-          <div className="flex flex-wrap items-end justify-end gap-2.5 sm:col-span-4">
+          {form.cara_hitung === 'kemasan' ? (
+            <>
+              <div className="ruas sm:col-span-4">
+                <label className="label" htmlFor="paket-per-kemasan">1 {satuanLabel} untuk berapa paket</label>
+                <input
+                  id="paket-per-kemasan"
+                  ref={inputTakaran}
+                  value={form.paket_per_kemasan}
+                  onChange={(e) => ganti('paket_per_kemasan', e.target.value)}
+                  inputMode="decimal"
+                  placeholder="Mis. 4"
+                  aria-label="Paket per kemasan"
+                  className="isian angka text-right"
+                />
+                <p className="bantuan">
+                  Dipakai sedikit-sedikit, misalnya lakban atau bubble. Template Paket lalu mengisi sendiri 1 ÷{' '}
+                  {form.paket_per_kemasan.trim() || 'N'} {satuanLabel} per paket.
+                </p>
+              </div>
+              {pecahanAda && (
+                <PotonganKemasan
+                  daftar={potongan}
+                  setDaftar={setPotongan}
+                  satuan={satuanLabel}
+                  sebutan="paket"
+                  disabled={sibuk}
+                />
+              )}
+            </>
+          ) : null}
+
+          <div className="flex flex-wrap items-end justify-end gap-2.5 sm:col-span-12">
             {ubahId && (
               <button type="button" onClick={batal} className="tombol tombol-batal">
                 <X size={15} />
@@ -370,6 +902,7 @@ export default function InputBahanPacking() {
               {sibuk ? 'Menyimpan…' : ubahId ? 'Simpan perubahan' : 'Simpan'}
             </button>
           </div>
+          </fieldset>
         </form>
 
         <p className="bantuan">
@@ -390,6 +923,12 @@ export default function InputBahanPacking() {
         )}
       </section>
 
+      {bukaStok && (
+        <div id="kotak-tambah-stok">
+          <TambahStok jenis="packing" daftar={daftar} onTutup={tutupStok} onSelesai={muat} />
+        </div>
+      )}
+
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">
@@ -398,10 +937,41 @@ export default function InputBahanPacking() {
             </span>
             <div>
               <h2 className="bagian-judul">Daftar bahan packing</h2>
-              <p className="bagian-sub">Yang terakhir disimpan ada paling atas. Tekan pensil untuk memperbaiki barisnya.</p>
+              <p className="bagian-sub">
+                Urut A-Z. Barang yang punya beberapa harga ditandai. Klik barisnya untuk melihat stok
+                tiap harga — yang paling lama dipakai lebih dulu.
+              </p>
             </div>
           </div>
-          <span className="chip chip-kaca">{daftar.length} bahan packing</span>
+          <span className="chip chip-kaca">
+            {cari.trim().length >= 2
+              ? `${daftarSaring.length} dari ${daftar.length} bahan packing`
+              : `${daftar.length} bahan packing`}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="ruas w-full sm:w-72">
+            <label className="label" htmlFor="cari-packing">Cari bahan packing</label>
+            <div className="relative">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--tinta-samar)]"
+                aria-hidden
+              />
+              <input
+                id="cari-packing"
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="Ketik 2 huruf untuk mencari"
+                aria-label="Cari bahan packing"
+                className="isian isian-ikon"
+              />
+            </div>
+          </div>
+          {cari.trim().length === 1 && <p className="bantuan">Satu huruf lagi…</p>}
         </div>
 
         {memuat ? (
@@ -417,6 +987,14 @@ export default function InputBahanPacking() {
             <p className="kosong-judul">Belum ada bahan packing</p>
             <p className="kosong-teks">Isi form di atas lalu tekan Simpan. Daftar ini akan terisi satu per satu.</p>
           </div>
+        ) : daftarSaring.length === 0 ? (
+          <div className="kosong flex-1 justify-center">
+            <span className="kosong-ikon">
+              <Search size={20} />
+            </span>
+            <p className="kosong-judul">Tidak ada bahan packing yang cocok dengan “{cari.trim()}”</p>
+            <p className="kosong-teks">Coba kata lain, atau hapus pencariannya.</p>
+          </div>
         ) : (
           <div className="tabel-gulir">
             <table className="tabel">
@@ -429,48 +1007,174 @@ export default function InputBahanPacking() {
                   <th className="w-32 text-right">Harga (Rp)</th>
                   <th className="w-28 text-right">Kuantitas</th>
                   <th className="w-24">Satuan</th>
+                  <th className="w-48">Cara pakai</th>
                   <th className="w-12 text-right">Ubah</th>
                   <th className="w-12 text-right">Hapus</th>
                 </tr>
               </thead>
               <tbody>
-                {daftar.map((p, i) => (
-                  <tr key={p.id} className={p.id === ubahId ? 'baris-ubah' : undefined}>
-                    <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
-                    <td>{p.kategori}</td>
-                    <td className="kode-sel mono">{p.kode}</td>
-                    <td>
-                      <p className="font-semibold leading-snug">{p.nama}</p>
-                    </td>
-                    <td className="angka text-right">{angka(p.harga)}</td>
-                    <td className="angka text-right font-semibold">{angka(p.kuantitas)}</td>
-                    <td className="text-[0.78rem]">{p.satuan || '—'}</td>
-                    <td className="text-right">
-                      <button
-                        type="button"
-                        onClick={() => mulaiUbah(p)}
-                        disabled={sibuk}
-                        title="Ubah bahan packing ini"
-                        aria-label={`Ubah ${p.nama}`}
-                        className="tautan-ikon"
+                {daftarSaring.map((p, i) => {
+                  const lapis = lapisanPer.get(p.id) ?? []
+                  const ada = lapis.length > 1
+                  const buka = ada && bukaLapis.has(p.id)
+                  return (
+                    <Fragment key={p.id}>
+                      <tr
+                        className={`${p.id === ubahId ? 'baris-ubah' : ''} ${ada ? 'cursor-pointer' : ''}`}
+                        aria-expanded={ada ? buka : undefined}
+                        onClick={(e) => {
+                          if ((e.target as HTMLElement).closest('button')) return
+                          klikBaris(p.id, ada)
+                        }}
                       >
-                        <Pencil size={14} />
-                      </button>
-                    </td>
-                    <td className="text-right">
-                      <button
-                        type="button"
-                        onClick={() => void hapus(p)}
-                        disabled={sibuk}
-                        title="Hapus bahan packing"
-                        aria-label={`Hapus ${p.nama}`}
-                        className="tautan-ikon tautan-bahaya"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
+                        <td>{p.kategori}</td>
+                        <td className="kode-sel mono">{p.kode}</td>
+                        <td>
+                          <p className="font-semibold leading-snug">{p.nama}</p>
+                          {ada && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                klikBaris(p.id, true)
+                              }}
+                              disabled={sibuk || bukaStok}
+                              title={buka ? 'Tutup daftar harga' : 'Lihat sisa per harga'}
+                              aria-label={`Lihat ${lapis.length} harga ${p.nama}`}
+                              aria-expanded={buka}
+                              className="chip chip-kaca mt-1"
+                            >
+                              <Layers size={12} />
+                              {lapis.length} harga
+                              {buka ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                            </button>
+                          )}
+                        </td>
+                        <td className="angka text-right">{angka(p.harga)}</td>
+                        <td className="angka text-right font-semibold">{angka(p.kuantitas)}</td>
+                        <td className="text-[0.78rem]">{p.satuan || '—'}</td>
+                        <td className="text-[0.78rem]">
+                          {p.cara_hitung === 'kemasan'
+                            ? `1 ${p.satuan || 'kemasan'} untuk ${angka(p.paket_per_kemasan)} paket${
+                                (() => {
+                                  const lain = semuaPecahan
+                                    .filter((x) => x.packing_id === p.id)
+                                    .map((x) => angka(x.jumlah_bagian))
+                                  return lain.length ? ` (juga ${lain.join(', ')})` : ''
+                                })()
+                              }`
+                            : 'Dihitung per paket'}
+                        </td>
+                        <td className="text-right">
+                          <button
+                            type="button"
+                            onClick={() => mulaiUbah(p)}
+                            disabled={sibuk || bukaStok}
+                            title="Ubah bahan packing ini"
+                            aria-label={`Ubah ${p.nama}`}
+                            className="tautan-ikon"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        </td>
+                        <td className="text-right">
+                          <button
+                            type="button"
+                            onClick={() => void hapus(p)}
+                            disabled={sibuk || bukaStok}
+                            title="Hapus bahan packing"
+                            aria-label={`Hapus ${p.nama}`}
+                            className="tautan-ikon tautan-bahaya"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                      {/* Satu baris kecil per harga yang masih tersisa, supaya stok lama dan baru
+                          tidak terlihat sebagai satu angka campuran. Muncul setelah barisnya diklik. */}
+                      {buka &&
+                        lapis.map((l) => {
+                          const sunting = editLapis?.id === l.id
+                          return (
+                            <tr key={l.id} className="baris-lapisan">
+                              <td />
+                              <td />
+                              <td />
+                              <td className="text-[0.75rem]">
+                                <span className="flex items-center gap-1.5">
+                                  <CornerDownRight size={12} className="shrink-0" aria-hidden />
+                                  Lapisan {tanggalTampil(l.tanggal)} · masuk {angka(l.jumlah_awal)}
+                                </span>
+                              </td>
+                              <td className="angka text-right">
+                                {sunting ? (
+                                  <input
+                                    value={editLapis.harga}
+                                    onChange={(e) => setEditLapis({ ...editLapis, harga: e.target.value })}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault()
+                                        void simpanHargaLapisan(l)
+                                      } else if (e.key === 'Escape') setEditLapis(null)
+                                    }}
+                                    inputMode="decimal"
+                                    aria-label={`Harga lapisan ${tanggalTampil(l.tanggal)}`}
+                                    className="isian isian-ringkas angka text-right"
+                                    autoFocus
+                                  />
+                                ) : (
+                                  angka(l.harga)
+                                )}
+                              </td>
+                              <td className="angka text-right">{angka(l.sisa)}</td>
+                              <td className="text-[0.75rem]">{p.satuan || '—'}</td>
+                              <td />
+                              <td className="text-right">
+                                {sunting ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void simpanHargaLapisan(l)}
+                                    disabled={sibuk}
+                                    title="Simpan harga lapisan"
+                                    aria-label={`Simpan harga lapisan ${tanggalTampil(l.tanggal)}`}
+                                    className="tautan-ikon"
+                                  >
+                                    <Check size={14} />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => mulaiHargaLapisan(l)}
+                                    disabled={sibuk || bukaStok}
+                                    title="Ubah harga lapisan ini"
+                                    aria-label={`Ubah harga lapisan ${tanggalTampil(l.tanggal)}`}
+                                    className="tautan-ikon"
+                                  >
+                                    <Pencil size={13} />
+                                  </button>
+                                )}
+                              </td>
+                              <td className="text-right">
+                                {sunting && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditLapis(null)}
+                                    disabled={sibuk}
+                                    title="Batal ubah harga lapisan"
+                                    aria-label="Batal ubah harga lapisan"
+                                    className="tautan-ikon"
+                                  >
+                                    <X size={14} />
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                    </Fragment>
+                  )
+                })}
               </tbody>
             </table>
           </div>

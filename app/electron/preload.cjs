@@ -27,4 +27,7 @@ contextBridge.exposeInMainWorld('namuDrive', {
 
 contextBridge.exposeInMainWorld('namuDemo', {
   reset: () => ipcRenderer.invoke('demo:reset'),
+  // Uji otomatis memakai fixture lama; pratinjau demo bisa meminta contoh stok gudang.
+  contoh: process.env.NAMI_SMOKE_CONTOH === '1',
+  gudang: process.env.NAMI_DEMO_GUDANG === '1',
 })

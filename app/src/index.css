@@ -194,6 +194,8 @@ body {
   border: 1px solid color-mix(in oklab, var(--color-tinta) 12%, transparent);
   border-radius: var(--radius-control);
   padding: 0.62rem 0.8rem;
+  /* Tinggi dikunci supaya kotak isian, kotak pilihan, dan angka bacaan duduk sebaris. */
+  min-height: 2.5rem;
   font: inherit;
   font-size: 0.875rem;
   color: var(--color-tinta);
@@ -213,6 +215,30 @@ body {
 /* Isian yang dikasih ikon di kiri: teksnya mulai setelah ikon, bukan menimpa ikonnya. */
 .isian-ikon {
   padding-left: 2.2rem;
+}
+
+/* Isian di dalam sel tabel: lebih pendek supaya baris lapisan tidak menggembung. */
+.isian-ringkas {
+  min-height: 1.9rem;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+/* Angka bacaan yang tidak bisa diketik: bentuknya sama dengan kotak isian supaya barisnya lurus,
+   tapi latarnya rapat supaya jelas bukan tempat menulis. */
+.isian-tetap {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.62rem 0.8rem;
+  border: 1px solid color-mix(in oklab, var(--color-tinta) 8%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklab, var(--color-tinta) 4%, white);
+  font-size: 0.875rem;
+  color: var(--tinta-lembut);
 }
 
 .isian:hover:not(:disabled) {
@@ -324,6 +350,23 @@ select.isian {
   color: var(--color-tinta);
   border-color: color-mix(in oklab, var(--color-tinta) 28%, var(--garis));
   background: #fff;
+}
+
+.tombol-bahaya {
+  color: #fff;
+  background: var(--color-keluar);
+  border-color: var(--color-keluar);
+}
+
+.tombol-bahaya:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-keluar) 86%, black);
+}
+
+/* Tombol di dalam baris daftar (konfirmasi hapus) tidak perlu setinggi tombol form. */
+.tombol-kecil {
+  min-height: 1.9rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.76rem;
 }
 
 .tombol-keluar {
@@ -698,6 +741,15 @@ select.isian {
   border-top: 1px solid var(--garis);
 }
 
+.rail-versi {
+  margin: 0;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--tinta-samar);
+}
+
 .akun {
   display: flex;
   align-items: center;
@@ -939,6 +991,17 @@ select.isian {
   text-align: right;
 }
 
+.tabel tfoot td {
+  padding: 0.7rem 1rem;
+  border-top: 1px solid var(--garis);
+  background: rgba(247, 250, 248, 0.94);
+  font-weight: 600;
+}
+
+.tabel tfoot td.text-right {
+  text-align: right;
+}
+
 .tabel tbody td {
   padding: 0.68rem 1rem;
   border-bottom: 1px solid color-mix(in oklab, var(--color-tinta) 5.5%, transparent);
@@ -1046,6 +1109,19 @@ select.isian {
 
 .tabel .baris-ubah:hover td {
   background: color-mix(in oklab, var(--color-masuk) 8%, transparent);
+}
+
+/* Baris kecil per lapisan harga: lebih rapat dan diberi latar tipis supaya jelas milik barang
+   di atasnya, bukan barang lain. */
+.tabel .baris-lapisan td {
+  padding-top: 0.32rem;
+  padding-bottom: 0.32rem;
+  background: color-mix(in oklab, var(--color-tinta) 2.6%, transparent);
+  color: var(--tinta-lembut);
+}
+
+.tabel .baris-lapisan:hover td {
+  background: color-mix(in oklab, var(--color-tinta) 4.2%, transparent);
 }
 
 .kode-sel {
@@ -1192,6 +1268,10 @@ select.isian {
   font-size: 0.75rem;
   line-height: 1.5;
   color: var(--tinta-samar);
+}
+
+.masuk-versi {
+  text-align: center;
 }
 
 .masuk-pisah {

@@ -29,6 +29,7 @@ const {
   bukaFolderDrive,
 } = require('./drive.cjs')
 const { statusCadangan, tulisCadangan, bukaCadangan } = require('./cadangan.cjs')
+const { sambungkan: sambungkanPembaruan } = require('./pembaruan.cjs')
 
 function muatEnvDev() {
   if (app.isPackaged) return
@@ -58,6 +59,9 @@ function modeDemo() {
 const SMOKE = process.argv.includes('--smoke')
 const DEMO = modeDemo()
 const NAMA_APP = DEMO ? 'Namu Store Demo' : 'Namu Store'
+// Jendela utama disimpan supaya pembaruan bisa menempelkan kartu progres padanya dan
+// memakai ikon taskbar-nya, tanpa salah pilih kalau ada jendela lain.
+let jendelaUtama = null
 // Aplikasi terpasang tidak boleh diarahkan ke alamat lain lewat variabel lingkungan.
 const DEV_URL = app.isPackaged ? '' : process.env.NAMI_DEV_URL || ''
 const SKEMA = 'namu'
@@ -184,7 +188,8 @@ function buatJendela() {
 
   jendela.removeMenu()
   jendela.once('ready-to-show', () => {
-    if (!SMOKE) jendela.show()
+    // Uji pembaruan berjalan tanpa jendela: tidak ada orang di depan layar saat itu.
+    if (!SMOKE && process.env.NAMU_UJI_PEMBARUAN !== '1') jendela.show()
   })
 
   jendela.webContents.setZoomFactor(1)
@@ -196,6 +201,7 @@ function buatJendela() {
   jendela.webContents.on('will-redirect', tolakPindah)
 
   if (SMOKE) {
+    console.log('APP_VERSI ' + app.getVersion())
     jendela.webContents.once('did-finish-load', () => {
       void jendela.webContents.insertCSS('*, *::before, *::after { animation: none !important; transition: none !important; }')
       void uji(jendela)
@@ -264,6 +270,7 @@ async function ujiDemo(jendela, keluar) {
     const tungguDemo = () => sampaiNilai(async () => halamanDemo(await teksHalaman(jendela)))
 
     if (!(await tungguDemo())) throw new Error('halaman demo tidak muncul')
+
 
     // Startup sudah membuang simpanan lama, jadi kunci dan folder foto yang sengaja
     // ditinggalkan run sebelumnya (lihat SMOKE_DEMO_WIPE_TINGGAL) harus sudah bersih.
@@ -345,7 +352,7 @@ async function ujiDemo(jendela, keluar) {
       const tombol = (label) => [...document.querySelectorAll('button')].find((b) => b.innerText.trim().includes(label));
       const isian = (nama) => document.querySelector('input[aria-label="' + nama + '"]');
       const pilih = (nama) => document.querySelector('select[aria-label="' + nama + '"]');
-      const barisBahan = () => [...document.querySelectorAll('tbody tr')];
+      const barisBahan = () => [...document.querySelectorAll('tbody tr:not(.baris-lapisan)')];
       const bersih = (el) => el.innerText.replace(/\\s+/g, ' ').trim();
       const kandidatBahan = (kata) =>
         [...document.querySelectorAll('button[aria-label^="Pilih bahan "]')].filter((x) => bersih(x).includes(kata));
@@ -445,7 +452,7 @@ async function ujiDemo(jendela, keluar) {
         kategoriTahan,
         formKosong,
         jumlahBaris: barisBahan().length,
-        palingAtas: barisBahan()[0].innerText.includes('BHN-SMOKE-02'),
+        palingAtas: barisBahan()[0].innerText.includes('BHN-SMOKE-01'),
         pesanSimpan: teks().includes('masuk daftar bahan'),
         gandaKategori: Boolean(gandaKategori),
         barisSebelumGanda,
@@ -472,7 +479,7 @@ async function ujiDemo(jendela, keluar) {
     if (isi.kategoriTahan !== '+tambah' || !isi.formKosong)
       throw new Error('setelah simpan form tidak kembali seperti awal: ' + JSON.stringify(isi))
     if (isi.jumlahBaris !== 13) throw new Error('jumlah baris daftar bahan salah: ' + isi.jumlahBaris)
-    if (!isi.palingAtas) throw new Error('bahan baru tidak muncul paling atas')
+    if (!isi.palingAtas) throw new Error('urutan abjad salah: Bahan Smoke bukan baris pertama')
     if (!isi.pesanSimpan) throw new Error('pesan tersimpan tidak muncul')
     if (!isi.gandaKategori) throw new Error('kategori kembar beda huruf besar diterima')
     if (isi.barisSebelumGanda !== 12) throw new Error('kategori ganda ikut menambah bahan: ' + isi.barisSebelumGanda)
@@ -513,6 +520,13 @@ async function ujiDemo(jendela, keluar) {
         satuan: isian('Satuan bahan').value,
       };
       const sorot = document.querySelectorAll('tbody tr.baris-ubah').length;
+      // Harga dan stok boleh dikoreksi dari form ubah; harga yang diketik berlaku untuk
+      // lapisan yang paling tua karena itulah yang dipakai lebih dulu.
+      const bisaDiubah = {
+        harga: !isian('Harga bahan').matches(':disabled'),
+        kuantitas: !isian('Kuantitas bahan').matches(':disabled'),
+        petunjuk: teks().includes('Berlaku untuk stok paling lama'),
+      };
 
       setNilai(isian('Kode barang'), 'BHN-SMOKE-01');
       tombol('Simpan perubahan').click();
@@ -521,7 +535,6 @@ async function ujiDemo(jendela, keluar) {
 
       setNilai(isian('Kode barang'), 'BHN-SMOKE-02');
       setNilai(isian('Nama barang'), 'Bahan Smoke Dua Baru');
-      setNilai(isian('Kuantitas bahan'), '7,5');
       setNilai(isian('Satuan bahan'), 'karung');
       tombol('Simpan perubahan').click();
       const diperbarui = await sampai(() => (teks().includes('sudah diperbarui') ? true : null), 12000, 'pesan sudah diperbarui');
@@ -531,6 +544,7 @@ async function ujiDemo(jendela, keluar) {
         'hasil ubah muncul di daftar',
       );
       const kolomBaru = bersih(barisBaru);
+      const kolomUbah = [...barisBaru.children].map(bersih);
       const balikTambah = !teks().includes('Simpan perubahan') && teks().includes('Tambah bahan');
       const sisaLama = barisBahan().some((x) => x.innerText.includes('Bahan Smoke Dua') && !x.innerText.includes('Dua Baru'));
 
@@ -564,15 +578,39 @@ async function ujiDemo(jendela, keluar) {
         8000,
         'batal mengembalikan form tambah',
       );
+      // Harga dan stok sekarang bisa dikoreksi lewat form ubah. Harga yang diketik pindah ke
+      // lapisan paling tua; stok yang dikurangi memotong lapisan itu juga, jadi belum ada
+      // lapisan kedua yang perlu ditampilkan.
+      const barisHarga = barisBahan().find((x) => x.innerText.includes('BHN-SMOKE-02'));
+      barisHarga.querySelector('button[aria-label^="Ubah"]').click();
+      await sampai(
+        () => (isian('Nama barang').value === 'Bahan Smoke Dua Baru' ? true : null),
+        8000,
+        'form ubah siap untuk harga',
+      );
+      setNilai(isian('Harga bahan'), '1.500');
+      setNilai(isian('Kuantitas bahan'), '4');
+      tombol('Simpan perubahan').click();
+      const hargaStok = await sampai(() => {
+        const b = barisBahan().find((x) => x.innerText.includes('BHN-SMOKE-02'));
+        if (!b) return null;
+        const k = [...b.children].map(bersih);
+        return k[4] === '1.500' && k[5] === '4' ? { harga: k[4], kuantitas: k[5] } : null;
+      }, 12000, 'harga dan stok hasil ubah tampil');
+      const lapisanGanda = document.querySelectorAll('tr.baris-lapisan').length;
       return {
         ok: true,
         modeUbah: Boolean(modeUbah),
         tersi,
+        bisaDiubah,
+        hargaStok,
+        lapisanGanda,
         sorot,
         ganda: Boolean(ganda),
         barisSaatGanda,
         diperbarui: Boolean(diperbarui),
         kolomBaru,
+        kolomUbah,
         balikTambah: Boolean(balikTambah),
         sisaLama,
         takaranMuncul: Boolean(takaranMuncul),
@@ -599,9 +637,16 @@ async function ujiDemo(jendela, keluar) {
     if (ubah.sorot !== 1) throw new Error('baris yang sedang diubah tidak disorot: ' + ubah.sorot)
     if (!ubah.ganda) throw new Error('kode kembar saat ubah diterima')
     if (ubah.barisSaatGanda !== 13) throw new Error('kode kembar saat ubah mengubah jumlah baris: ' + ubah.barisSaatGanda)
+    if (!ubah.bisaDiubah.harga || !ubah.bisaDiubah.kuantitas || !ubah.bisaDiubah.petunjuk)
+      throw new Error('harga/kuantitas tidak bisa diketik saat mengubah bahan: ' + JSON.stringify(ubah.bisaDiubah))
+    if (!ubah.hargaStok) throw new Error('harga atau stok hasil ubah tidak tampil: ' + JSON.stringify(ubah.hargaStok))
+    if (ubah.lapisanGanda !== 0) throw new Error('baris lapisan muncul padahal baru satu harga: ' + ubah.lapisanGanda)
     if (!ubah.diperbarui) throw new Error('pesan sudah diperbarui tidak muncul')
-    if (!/BHN-SMOKE-02/.test(ubah.kolomBaru) || !/7,5/.test(ubah.kolomBaru) || !/karung/.test(ubah.kolomBaru)) {
+    if (!/BHN-SMOKE-02/.test(ubah.kolomBaru) || !/karung/.test(ubah.kolomBaru)) {
       throw new Error('hasil ubah tidak tersimpan: ' + ubah.kolomBaru)
+    }
+    if (ubah.kolomUbah[4] !== '1.000' || ubah.kolomUbah[5] !== '5') {
+      throw new Error('harga atau stok ikut berubah saat nama diubah: ' + JSON.stringify(ubah.kolomUbah))
     }
     if (!ubah.balikTambah || ubah.sisaLama) throw new Error('selesai ubah tidak kembali ke mode tambah: ' + JSON.stringify(ubah))
     if (!ubah.takaranMuncul) throw new Error('kolom takaran tidak muncul saat cara pakai diubah ke kemasan')
@@ -696,11 +741,11 @@ async function ujiDemo(jendela, keluar) {
     if (!wizardDemo.ok) throw new Error('wizard template gagal: ' + wizardDemo.pesan + ' ' + (wizardDemo.potongan || ''))
     if (!wizardDemo.buatAktif) throw new Error('tombol Buat Template masih mati setelah empat bahan')
     if (wizardDemo.isiTabel.length !== 4) throw new Error('komposisi wizard tidak empat baris: ' + wizardDemo.isiTabel.join(' // '))
-    if (!/ \| 1 \| Rp 3\.000 \| Rp 3\.000 \| /.test(wizardDemo.isiTabel[0]))
+    if (!/ \| 1 \| — \| Rp 3\.000 \| Rp 3\.000 \| /.test(wizardDemo.isiTabel[0]))
       throw new Error('baris bahan per produk salah: ' + wizardDemo.isiTabel[0])
-    if (!/ \| 2 \| Rp 400 \| Rp 800 \| /.test(wizardDemo.isiTabel[2]))
+    if (!/ \| 2 \| — \| Rp 400 \| Rp 800 \| /.test(wizardDemo.isiTabel[2]))
       throw new Error('bahan 2 lembar tidak dihitung dua kali: ' + wizardDemo.isiTabel[2])
-    if (!/ \| 1 set untuk 12 produk \| Rp 85\.000 \| Rp 7\.083,33 \| /.test(wizardDemo.isiTabel[3]))
+    if (!/ \| 1 set untuk 12 produk \| 1 \| Rp 85\.000 \| Rp 7\.083,33 \| /.test(wizardDemo.isiTabel[3]))
       throw new Error('bahan kemasan tidak dihitung dari takarannya: ' + wizardDemo.isiTabel[3])
     if (wizardDemo.chipTemplate !== 'HPP 1 produk Rp 12.083,33')
       throw new Error('HPP 1 produk komposisi salah: ' + wizardDemo.chipTemplate)
@@ -816,20 +861,20 @@ async function ujiDemo(jendela, keluar) {
       throw new Error('pesan pembuatan template salah: ' + produksiDemo.dibuat)
     if (!produksiDemo.opsiSemua.includes('Celengan Kaleng Motif') || !produksiDemo.opsiSemua.includes('Celengan Smoke'))
       throw new Error('template contoh atau baru hilang dari pilihan: ' + produksiDemo.opsiSemua.join(', '))
-    if (!produksiDemo.chipCatat.includes('HPP 1 produk Rp 12.083,33'))
+    if (!produksiDemo.chipCatat.includes('HPP 1 produk Rp 12.080,5'))
       throw new Error('pratinjau HPP per produk salah: ' + produksiDemo.chipCatat.join(' / '))
-    if (!produksiDemo.chipCatat.includes('Total HPP Rp 120.833,33'))
+    if (!produksiDemo.chipCatat.includes('Total HPP Rp 120.805'))
       throw new Error('pratinjau total HPP salah: ' + produksiDemo.chipCatat.join(' / '))
     if (!produksiDemo.chipCatat.includes('Harga jual 1 pcs Rp 15.000') ||
-      !produksiDemo.chipCatat.includes('Untung 1 pcs Rp 2.916,67') ||
+      !produksiDemo.chipCatat.includes('Untung 1 pcs Rp 2.919,5') ||
       !produksiDemo.chipCatat.includes('Total jual Rp 150.000'))
       throw new Error('pratinjau harga jual atau untung salah: ' + produksiDemo.chipCatat.join(' / '))
     if (!produksiDemo.jualTolak.disabled || !produksiDemo.jualTolak.chip.includes('Harga jual harus angka dan tidak boleh minus.'))
       throw new Error('harga jual minus tidak ditolak: ' + JSON.stringify(produksiDemo.jualTolak))
-    if (produksiDemo.tercatat !== 'Celengan Smoke 10 barang tercatat. HPP 1 produk Rp 12.083,33, harga jual Rp 15.000, untung Rp 2.916,67. Stok bahan sudah dipotong.')
+    if (produksiDemo.tercatat !== 'Celengan Smoke 10 barang tercatat. HPP 1 produk Rp 12.080,5, harga jual Rp 15.000, untung Rp 2.919,5. Stok bahan sudah dipotong.')
       throw new Error('pesan produksi tersimpan salah: ' + produksiDemo.tercatat)
     if (!produksiDemo.bersihForm) throw new Error('form produksi tidak dibersihkan setelah tersimpan')
-    if (!produksiDemo.diRiwayat.includes('Rp 12.083,33') || !produksiDemo.diRiwayat.includes('Rp 120.833,33') ||
+    if (!produksiDemo.diRiwayat.includes('Rp 12.080,5') || !produksiDemo.diRiwayat.includes('Rp 120.805') ||
       !produksiDemo.diRiwayat.includes('Rp 15.000') || !produksiDemo.diRiwayat.includes('Rp 150.000'))
       throw new Error('riwayat produksi tidak menampilkan HPP dan harga jual: ' + produksiDemo.diRiwayat)
     if (produksiDemo.jualIngat !== '15.000')
@@ -840,15 +885,15 @@ async function ujiDemo(jendela, keluar) {
       throw new Error('harga jual tidak dibekukan di catatan produksi: ' + produksiDemo.sebelumTolak.jual.join(', '))
     if (!produksiDemo.rinciBuka.includes('10 buah × Rp 3.000 Rp 30.000'))
       throw new Error('rincian bahan per produk salah: ' + produksiDemo.rinciBuka)
-    if (!produksiDemo.rinciBuka.includes('0,833 set × Rp 85.000 Rp 70.833,33'))
+    if (!produksiDemo.rinciBuka.includes('0,833 set × Rp 85.000 Rp 70.805'))
       throw new Error('rincian bahan kemasan salah: ' + produksiDemo.rinciBuka)
     if (produksiDemo.sebelumTolak.stok.join(',') !== 'BHN-KLK-01=86,BHN-KLK-02=230,BHN-CTK-01=980,BHN-BBK-01=5.167')
       throw new Error('stok bahan tidak dipotong benar: ' + produksiDemo.sebelumTolak.stok.join(','))
-    if (produksiDemo.sebelumTolak.produksi.join('|') !== 'Celengan Smoke/10/12083.33/120833.33/lembur dua orang')
+    if (produksiDemo.sebelumTolak.produksi.join('|') !== 'Celengan Smoke/10/12080.5/120805/lembur dua orang')
       throw new Error('baris produksi tersimpan salah: ' + produksiDemo.sebelumTolak.produksi.join('|'))
     if (produksiDemo.sebelumTolak.rinci.length !== 4)
       throw new Error('rincian produksi tidak utuh: ' + produksiDemo.sebelumTolak.rinci.join(' // '))
-    if (produksiDemo.sebelumTolak.rinci[3] !== 'Resin Epoxy Set 1 kg~0.833~70833.33~4')
+    if (produksiDemo.sebelumTolak.rinci[3] !== 'Resin Epoxy Set 1 kg~0.833~70805~4')
       throw new Error('bahan kemasan ikut memotong atau biayanya salah: ' + produksiDemo.sebelumTolak.rinci[3])
     if (produksiDemo.tolak.merah.join(' / ') !== '2 bahan kurang — lengkapi dulu')
       throw new Error('peringatan bahan kurang salah: ' + produksiDemo.tolak.merah.join(' / '))
@@ -864,7 +909,7 @@ async function ujiDemo(jendela, keluar) {
       const komposisi = () => tabelIsi('Biaya 1 produk');
       const calon = () => tabelIsi('Butuh untuk 1 produk');
 
-      tombol('Template barang').click();
+      tombol('Template Barang').click();
       const ubah = await sampai(() => document.querySelector('button[aria-label="Ubah Celengan Smoke"]'), 20000, 'tombol ubah template smoke');
       ubah.click();
       const namaTermuat = await sampai(() => (isian('Nama template').value === 'Celengan Smoke' ? true : null), 15000, 'nama template termuat lagi');
@@ -943,8 +988,8 @@ async function ujiDemo(jendela, keluar) {
 
       const chipCatat = await sampai(() => {
         const c = chip();
-        return c.includes('HPP 1 produk Rp 14.420') && c.includes('Total HPP Rp 721.000') &&
-          c.includes('Harga jual 1 pcs Rp 20.000') && c.includes('Untung 1 pcs Rp 5.580') &&
+        return c.includes('HPP 1 produk Rp 14.419,88') && c.includes('Total HPP Rp 720.994') &&
+          c.includes('Harga jual 1 pcs Rp 20.000') && c.includes('Untung 1 pcs Rp 5.580,12') &&
           c.includes('Total jual Rp 1.000.000') ? c : null;
       }, 15000, "pratinjau HPP dan harga jual template Ka'bah muncul");
       const barisPratinjau = await sampai(() => {
@@ -979,13 +1024,13 @@ async function ujiDemo(jendela, keluar) {
     })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e) }))`)
     console.log('SMOKE_DEMO_SIMULASI_KUBAH ' + JSON.stringify(kubah))
     if (!kubah.ok) throw new Error('simulasi produksi Ka\'bah gagal: ' + kubah.pesan)
-    if (!kubah.chipCatat.includes('HPP 1 produk Rp 14.420'))
+    if (!kubah.chipCatat.includes('HPP 1 produk Rp 14.419,88'))
       throw new Error('HPP per produk simulasi salah: ' + kubah.chipCatat.join(' / '))
     if (!kubah.barisPratinjau[2].includes('Lem Fox Putih 1 kg') || !kubah.barisPratinjau[2].includes('1 kaleng untuk 150 produk'))
       throw new Error('lem takaran tidak tampil dengan takaran dari bahan: ' + kubah.barisPratinjau[2])
-    if (!/Lem Fox Putih 1 kg 1 kaleng untuk 150 produk \| 0,333 kaleng \| 8 kaleng \| Rp 6\.000/.test(kubah.barisPratinjau[2]))
+    if (!/Lem Fox Putih 1 kg 1 kaleng untuk 150 produk \| 0,333 kaleng \| 8 kaleng \| Rp 5\.994/.test(kubah.barisPratinjau[2]))
       throw new Error('potongan lem per 50 produk salah: ' + kubah.barisPratinjau[2])
-    if (!/Triplek Lwp 3 mm 120x240 \| 10 lembar \| 25 lembar \| Rp 420\.000/.test(kubah.barisPratinjau[0]))
+    if (!/Triplek Lwp 3 mm 120x240 1 lembar untuk 5 produk \| 10 lembar \| 25 lembar \| Rp 420\.000/.test(kubah.barisPratinjau[0]))
       throw new Error('baris triplek salah: ' + kubah.barisPratinjau[0])
     if (!/Kertas Duplex Motif A3 \| 50 lembar \| 400 lembar \| Rp 45\.000/.test(kubah.barisPratinjau[4]))
       throw new Error('baris kertas duplex salah: ' + kubah.barisPratinjau[4])
@@ -993,16 +1038,16 @@ async function ujiDemo(jendela, keluar) {
       throw new Error('bahan packing ikut masuk komposisi produksi: ' + kubah.barisPratinjau.join(' // '))
     if (kubah.jualKubah !== '20.000')
       throw new Error("harga jual Ka'bah tidak terisi dari template: " + kubah.jualKubah)
-    if (kubah.tercatat !== "Celengan Ka'bah 20 cm 50 barang tercatat. HPP 1 produk Rp 14.420, harga jual Rp 20.000, untung Rp 5.580. Stok bahan sudah dipotong.")
+    if (kubah.tercatat !== "Celengan Ka'bah 20 cm 50 barang tercatat. HPP 1 produk Rp 14.419,88, harga jual Rp 20.000, untung Rp 5.580,12. Stok bahan sudah dipotong.")
       throw new Error('pesan produksi simulasi salah: ' + kubah.tercatat)
     if (!kubah.sesudah50.jual.join('|').includes("Celengan Ka'bah 20 cm=20000"))
       throw new Error('harga jual simulasi tidak ikut tersimpan: ' + kubah.sesudah50.jual.join('|'))
     if (kubah.sesudah50.stok.join(',') !== 'BHN-KYU-01=15,BHN-CTK-02=500,BHN-BBK-02=7.667,BHN-BBK-03=1000,BHN-CTK-03=350')
       throw new Error('stok simulasi tidak terpotong benar: ' + kubah.sesudah50.stok.join(','))
-    if (kubah.sesudah50.produksi.join('|') !== 'Celengan Smoke/10/12083.33/120833.33|Celengan Ka\'bah 20 cm/50/14420/721000')
+    if (kubah.sesudah50.produksi.join('|') !== 'Celengan Smoke/10/12080.5/120805|Celengan Ka\'bah 20 cm/50/14419.88/720994')
       throw new Error('riwayat produksi simulasi salah: ' + kubah.sesudah50.produksi.join('|'))
     if (kubah.sesudah50.rinci.join(' // ') !==
-      "Triplek Lwp 3 mm 120x240~10~420000 // Stiker Ka'bah Cutting 10 cm~100~180000 // Lem Fox Putih 1 kg~0.333~6000 // Baud 3/8 x 2 cm + Mur~200~70000 // Kertas Duplex Motif A3~50~45000")
+      "Triplek Lwp 3 mm 120x240~10~420000 // Stiker Ka'bah Cutting 10 cm~100~180000 // Lem Fox Putih 1 kg~0.333~5994 // Baud 3/8 x 2 cm + Mur~200~70000 // Kertas Duplex Motif A3~50~45000")
       throw new Error('rincian bahan simulasi salah: ' + kubah.sesudah50.rinci.join(' // '))
     if (kubah.tolak.merah.join(' / ') !== '1 bahan kurang — lengkapi dulu')
       throw new Error('peringatan bahan kurang simulasi salah: ' + kubah.tolak.merah.join(' / '))
@@ -1572,16 +1617,16 @@ async function ujiDemo(jendela, keluar) {
       const chip = (awal) => [...document.querySelectorAll('.chip')].map(bersih).find((t) => t.startsWith(awal));
       async function keKirim() {
         tombol('Data Pengiriman').click();
-        // Tab pertama halaman ini format paket, jadi daftar kirim harus dibuka duluan.
+        // Tab pertama halaman ini template paket, jadi daftar kirim harus dibuka duluan.
         const tabKirim = await sampai(() => tombol('Daftar Kirim'), 20000, 'tab Daftar Kirim ada');
         tabKirim.click();
         await sampai(() => isian('Produk baris 1'), 20000, 'form pengiriman terbuka');
       }
       async function kePaket() {
         tombol('Data Pengiriman').click();
-        const tabPaket = await sampai(() => tombol('Format Paket'), 20000, 'tab Format Paket ada');
+        const tabPaket = await sampai(() => tombol('Template Paket'), 20000, 'tab Template Paket ada');
         tabPaket.click();
-        await sampai(() => isian('Nama format paket'), 20000, 'wizard format paket terbuka');
+        await sampai(() => isian('Nama template paket'), 20000, 'wizard template paket terbuka');
       }
       async function keReturn() {
         tombol('Data Return').click();
@@ -1650,9 +1695,9 @@ async function ujiDemo(jendela, keluar) {
         await pilihFormat(nomor, format);
         return terpilih;
       }
-      // Format paket dipilih lewat isinya, bukan id-nya: id acak tidak boleh ikut dihafal uji.
+      // Template paket dipilih lewat isinya, bukan id-nya: id acak tidak boleh ikut dihafal uji.
       async function pilihFormat(nomor, kata) {
-        const sel = diKartu(nomor, 'Format paket');
+        const sel = diKartu(nomor, 'Template paket');
         const opsi = await sampai(
           () => [...sel.options].find((o) => o.text.toLowerCase().includes(kata.toLowerCase())),
           10000,
@@ -1663,7 +1708,7 @@ async function ujiDemo(jendela, keluar) {
       }
       // Blok sisa baru muncul setelah paket pertama tidak lagi memuat semua barang.
       async function pilihFormatSisa(nomor, kata) {
-        const sel = await sampai(() => diKartu(nomor, 'Format paket sisa', true), 10000, 'blok sisa baris ' + nomor);
+        const sel = await sampai(() => diKartu(nomor, 'Template paket sisa', true), 10000, 'blok sisa baris ' + nomor);
         const opsi = await sampai(
           () => [...sel.options].find((o) => o.text.toLowerCase().includes(kata.toLowerCase())),
           10000,
@@ -1674,7 +1719,7 @@ async function ujiDemo(jendela, keluar) {
       }
       const petunjukKirim = (nomor) => {
         const kartu = barisKirim()[nomor - 1];
-        const p = [...kartu.querySelectorAll('p.bantuan')].map(bersih).find((t) => t.includes('per paket') || t.includes('format paket'));
+        const p = [...kartu.querySelectorAll('p.bantuan')].map(bersih).find((t) => t.includes('per paket') || t.includes('template paket'));
         return p || '';
       };
       // Stok bahan packing dibaca dari tabnya sendiri, apa yang dilihat operator.
@@ -1692,8 +1737,8 @@ async function ujiDemo(jendela, keluar) {
         }, 20000, 'daftar bahan packing termuat');
       }
       const isiKirim = (nomor) => {
-        const sel = diKartu(nomor, 'Format paket');
-        const selSisa = diKartu(nomor, 'Format paket sisa', true);
+        const sel = diKartu(nomor, 'Template paket');
+        const selSisa = diKartu(nomor, 'Template paket sisa', true);
         return {
           produk: (isian('Produk baris ' + nomor) || {}).value || '',
           buah: (isian('Jumlah barang yang dikirim baris ' + nomor) || {}).value || '',
@@ -1869,7 +1914,7 @@ async function ujiDemo(jendela, keluar) {
       salinHapus.click();
       const salinBersih = await sampai(() => (barisKirim().length === 2 ? 2 : null), 10000, 'salinan terbuang lagi');
 
-      // Muat format paket diperiksakan: 7 barang tidak muat di 1 Dus 20x20 yang cuma menampung 6.
+      // Muat template paket diperiksakan: 7 barang tidak muat di 1 Dus 20x20 yang cuma menampung 6.
       // Blok sisa otomatis terbuka, lalu jumlah sisanya dikosongkan supaya aturan "muat" yang
       // lama ikut diuji — bukan jalur sisa yang baru.
       tombol('Tambah Barang Kirim').click();
@@ -1966,7 +2011,7 @@ async function ujiDemo(jendela, keluar) {
       throw new Error('label isian kirim tidak nempel di kotaknya: ' + JSON.stringify(kirimCatat.labelKirim))
     if (
       kirimCatat.labelKirim.judul.join('|') !==
-      'Pembeli|Produk|Jumlah barang yang dikirim|Format paket|Jumlah paket|Jumlah barang sisa|Format paket sisa|Jumlah paket sisa'
+      'Pembeli|Produk|Jumlah barang yang dikirim|Template paket|Jumlah paket|Jumlah barang sisa|Template paket sisa|Jumlah paket sisa'
     )
       throw new Error('judul isian kirim salah: ' + kirimCatat.labelKirim.judul.join(' | '))
     if (kirimCatat.lainPindah !== 'pindah')
@@ -2012,7 +2057,7 @@ async function ujiDemo(jendela, keluar) {
     if (!kirimCatat.sisa1 || kirimCatat.sisa1.jumlah !== '8')
       throw new Error('sisa barang tidak dihitung 8: ' + JSON.stringify(kirimCatat.sisa1))
     if (!kirimCatat.formatSisa1.includes('Dus 20x20'))
-      throw new Error('format paket sisa tidak bisa dipilih: ' + kirimCatat.formatSisa1)
+      throw new Error('template paket sisa tidak bisa dipilih: ' + kirimCatat.formatSisa1)
     if (kirimCatat.sisaTertutup !== true)
       throw new Error('blok sisa tidak menutup saat paket pertama ditambah')
     if (!kirimCatat.formatSisaUlang.includes('Dus 20x20'))
@@ -2048,15 +2093,15 @@ async function ujiDemo(jendela, keluar) {
       kirimCatat.barisTersimpan[1].paket !== '1' ||
       !kirimCatat.barisTersimpan[1].format.includes('Dus 20x20')
     )
-      throw new Error('format paket hari itu tidak sama dengan yang disimpan: ' + JSON.stringify(kirimCatat.barisTersimpan))
+      throw new Error('template paket hari itu tidak sama dengan yang disimpan: ' + JSON.stringify(kirimCatat.barisTersimpan))
     // Bekal satu paket Dus 30x30 + dua paket sisa Dus 20x20 + satu paket Dus 20x20 keluar dari
-    // stok packing: DUS01 3, DUS02 1, BLB 0,15, LAK 0,7, LBL 0,6.
+    // stok packing: DUS01 3, DUS02 1, BLB 0,15, LAK 0,7, LBL 0,015 (0,003 x 3 + 0,006).
     const potongPacking = {
       'PKG-DUS-01': '147',
       'PKG-DUS-02': '89',
       'PKG-BLB-01': '119,85',
       'PKG-LKB-01': '17,3',
-      'PKG-LBL-01': '5,4',
+      'PKG-LBL-01': '0,985',
     }
     for (const [kode, sisa] of Object.entries(potongPacking)) {
       if (kirimCatat.packingSesudah[kode] !== sisa)
@@ -2089,7 +2134,7 @@ async function ujiDemo(jendela, keluar) {
       rekap1[1] !== 'Dus 30x30 × 1 + Dus 20x20 × 2' ||
       rekap1[2] !== "Celengan Ka'bah 20 cm — 20 barang" ||
       rekap1[3] !== '20' ||
-      rekap1[4] !== 'Rp 307.650' ||
+      rekap1[4] !== 'Rp 302.991,6' ||
       rekap1[5] !== 'Rp 400.000' ||
       rekap1[6] !== 'Bu Rina' ||
       rekap1[7] !== '—'
@@ -2099,7 +2144,7 @@ async function ujiDemo(jendela, keluar) {
       rekap2[1] !== 'Dus 20x20 × 1' ||
       rekap2[2] !== 'Celengan Smoke — 5 barang' ||
       rekap2[3] !== '5' ||
-      rekap2[4] !== 'Rp 66.741,65' ||
+      rekap2[4] !== 'Rp 64.363,5' ||
       rekap2[5] !== 'Rp 75.000' ||
       rekap2[6] !== 'Pak Yoyok' ||
       rekap2[7] !== '—'
@@ -2109,7 +2154,7 @@ async function ujiDemo(jendela, keluar) {
       rekapTotal[1] !== '4 paket' ||
       rekapTotal[2] !== 'Total 2 paket · 2 varian' ||
       rekapTotal[3] !== '25' ||
-      rekapTotal[4] !== 'Rp 374.391,65' ||
+      rekapTotal[4] !== 'Rp 367.355,1' ||
       rekapTotal[5] !== 'Rp 475.000' ||
       rekapTotal[7] !== '0'
     )
@@ -2136,20 +2181,20 @@ async function ujiDemo(jendela, keluar) {
     if (pngKirim.length > 1000) fs.writeFileSync(keluarKirim, pngKirim)
     console.log('SMOKE_DEMO_LAYAR_KIRIM ' + keluarKirim + ' ukuran=' + pngKirim.length)
 
-    // --- Tahap D: tab Format Paket — daftar, buat, dan jaga format yang sudah terpakai ---
+    // --- Tahap D: tab Template Paket — daftar, buat, dan jaga format yang sudah terpakai ---
     const paketFormat = await jendela.webContents.executeJavaScript(`(async () => {
       ${alat}
       ${navigasi}
       await kePaket();
       // Wizard dan daftar sama-sama punya tabel; yang dibaca di bawah selalu tabel daftarnya.
       const tabelFormat = () => {
-        const judul = [...document.querySelectorAll('h2')].find((h) => h.innerText.includes('Daftar format paket'));
+        const judul = [...document.querySelectorAll('h2')].find((h) => h.innerText.includes('Daftar template paket'));
         const kotak = judul ? judul.closest('section') : null;
         return kotak ? kotak.querySelector('table.tabel') : null;
       };
       const barisPaket = () => [...tabelFormat().querySelectorAll('tbody tr')];
       const teksPaket = () => barisPaket().map(bersih);
-      const judul = await sampai(() => (tabelFormat() ? tabelFormat().querySelector('thead').textContent : null), 20000, 'daftar format paket termuat');
+      const judul = await sampai(() => (tabelFormat() ? tabelFormat().querySelector('thead').textContent : null), 20000, 'daftar template paket termuat');
       const campuran = await sampai(() => teksPaket().find((t) => t.includes('Dus Besar + Isi Dus Kecil')) || null, 15000, 'format dua dus muncul');
       const terpakai = await sampai(() => teksPaket().find((t) => t.includes('2 Dus 30x30')) || null, 15000, 'format terpakai tercatat');
 
@@ -2177,12 +2222,20 @@ async function ujiDemo(jendela, keluar) {
         const pesan = await sampai(() => (alert().includes('masuk daftar') ? alert() : null), 10000, 'petunjuk bekal masuk');
         return masuk && keluar && pesan;
       };
-      setNilai(isian('Nama format paket'), 'Paket Smoke Uji');
+      setNilai(isian('Nama template paket'), 'Paket Smoke Uji');
       setNilai(isian('Muat berapa barang dalam satu paket'), '3');
       await pakaiKategori('Dus');
       await isiCentang('Kardus Box 20x20x20', '1');
       await kunciBekal('Kardus Box 20x20x20', '1');
       await pakaiKategori('Perekat');
+      // Lakban dicentang saja dulu: jumlah untuk 1 paket harus terisi sendiri dari isian
+      // "1 roll untuk berapa paket" di Input Bahan Packing (seed demo: 4 paket, jadi 0,25).
+      const centangLakban = document.querySelector('input[aria-label="Centang Lakban Cokelat 2 inch"]');
+      if (!centangLakban.checked) centangLakban.click();
+      const isiOtomatis = await sampai(() => {
+        const e = isian('Jumlah Lakban Cokelat 2 inch untuk 1 paket');
+        return e && e.value === '0,25' ? e.value : null;
+      }, 10000, 'lakban terisi sendiri 0,25');
       await isiCentang('Lakban Cokelat 2 inch', '0,5');
       await kunciBekal('Lakban Cokelat 2 inch', '0,5');
       const bekalChip = await sampai(() => chip('2 bekal'), 10000, 'chip bekal');
@@ -2190,8 +2243,8 @@ async function ujiDemo(jendela, keluar) {
         const t = [...document.querySelectorAll('.bantuan')].map(bersih).find((x) => x.endsWith('per paket.'));
         return t || null;
       }, 10000, 'ringkasan biaya bekal');
-      tombol('Simpan format paket').click();
-      const pesanPaket = await sampai(() => (alert().includes('Paket Smoke Uji') ? alert() : null), 15000, 'format paket tersimpan');
+      tombol('Simpan template paket').click();
+      const pesanPaket = await sampai(() => (alert().includes('Paket Smoke Uji') ? alert() : null), 15000, 'template paket tersimpan');
       const masukDaftar = await sampai(() => teksPaket().find((t) => t.includes('Paket Smoke Uji')) || null, 15000, 'format baru muncul di daftar');
 
       // Format yang baru saja dibuat harus langsung bisa dipilih di tab Daftar Kirim. Tab
@@ -2199,7 +2252,7 @@ async function ujiDemo(jendela, keluar) {
       // terpakai — kalau tidak disegarkan, operator melihat formatnya hilang.
       await keKirim();
       const opsiSetelahBuat = await sampai(
-        () => (diKartu(1, 'Format paket') ? [...diKartu(1, 'Format paket').options].map((o) => o.text.trim()) : null),
+        () => (diKartu(1, 'Template paket') ? [...diKartu(1, 'Template paket').options].map((o) => o.text.trim()) : null),
         15000,
         'dropdown kirim terbuka lagi',
       );
@@ -2210,12 +2263,12 @@ async function ujiDemo(jendela, keluar) {
 
       // Nama ganda ditolak, dan pesannya menyebut nama yang sudah ada. Formnya sudah dibersihkan
       // setelah menyimpan, jadi bekalnya ditulis lagi.
-      setNilai(isian('Nama format paket'), 'Dus 20x20');
+      setNilai(isian('Nama template paket'), 'Dus 20x20');
       setNilai(isian('Muat berapa barang dalam satu paket'), '4');
       await pakaiKategori('Dus');
       await isiCentang('Kardus Box 20x20x20', '1');
       await kunciBekal('Kardus Box 20x20x20', '1');
-      tombol('Simpan format paket').click();
+      tombol('Simpan template paket').click();
       const tolakGanda = await sampai(() => (alert().includes('sudah ada') ? alert() : null), 15000, 'nama format ganda ditolak');
 
       // Kotak jumlah yang dikosongkan harus ditolak di tempat. Dulu NaN lolos karena
@@ -2233,10 +2286,10 @@ async function ujiDemo(jendela, keluar) {
       const kotakJumlah = isian('Jumlah ' + namaBekalKosong + ' untuk 1 paket');
       setNilai(kotakJumlah, '');
       await sampai(() => (kotakJumlah.value === '' ? true : null), 10000, 'jumlah bekal dikosongkan');
-      const bekalSebelum = [...document.querySelectorAll('input[aria-label$=" di 1 paket"]')].length;
+      const bekalSebelum = [...document.querySelectorAll('input[aria-label^="Jumlah "][aria-label$=" di 1 paket"]')].length;
       tombol('Pilih Bahan').click();
       const tolakKosong = await sampai(() => (alert().includes('belum ditulis') ? alert() : null), 10000, 'bekal kosong ditolak');
-      const bekalSesudah = [...document.querySelectorAll('input[aria-label$=" di 1 paket"]')].length;
+      const bekalSesudah = [...document.querySelectorAll('input[aria-label^="Jumlah "][aria-label$=" di 1 paket"]')].length;
       const calonTetap = document.querySelector('input[aria-label="Centang ' + namaBekalKosong + '"]') ? 1 : 0;
 
       // Tombol Ubah belum pernah ditekan di uji mana pun, padahal jalur inilah yang menulis nama
@@ -2247,10 +2300,10 @@ async function ujiDemo(jendela, keluar) {
       }, 15000, 'tombol ubah format uji');
       targetUbah.click();
       const bekalUbah = await sampai(() => {
-        const n = [...document.querySelectorAll('input[aria-label$=" di 1 paket"]')].length;
+        const n = [...document.querySelectorAll('input[aria-label^="Jumlah "][aria-label$=" di 1 paket"]')].length;
         return n === 2 ? 2 : null;
       }, 15000, 'bekal lama terbawa ke form ubah');
-      setNilai(isian('Nama format paket'), 'Paket Smoke Ubah');
+      setNilai(isian('Nama template paket'), 'Paket Smoke Ubah');
       tombol('Simpan perubahan').click();
       const pesanUbah = await sampai(
         () => (alert().includes('Paket Smoke Ubah') && alert().includes('diperbarui') ? alert() : null),
@@ -2284,7 +2337,7 @@ async function ujiDemo(jendela, keluar) {
       tombol('Daftar Kirim').click();
       await sampai(() => (isian('Produk baris 1') ? true : null), 20000, 'kembali ke daftar kirim');
       const opsiFormat = await sampai(
-        () => (diKartu(1, 'Format paket') ? [...diKartu(1, 'Format paket').options].map((o) => o.text.trim()) : null),
+        () => (diKartu(1, 'Template paket') ? [...diKartu(1, 'Template paket').options].map((o) => o.text.trim()) : null),
         15000,
         'pilihan format ikut kembali',
       );
@@ -2297,6 +2350,7 @@ async function ujiDemo(jendela, keluar) {
         terpakai,
         bekalChip,
         biayaBekal,
+        isiOtomatis,
         pesanPaket,
         masukDaftar,
         pakaiBaru,
@@ -2317,16 +2371,16 @@ async function ujiDemo(jendela, keluar) {
       };
     })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
     console.log('SMOKE_DEMO_PAKET_FORMAT ' + JSON.stringify(paketFormat))
-    if (!paketFormat.ok) throw new Error('tab format paket gagal: ' + paketFormat.pesan + ' ' + (paketFormat.potongan || ''))
+    if (!paketFormat.ok) throw new Error('tab template paket gagal: ' + paketFormat.pesan + ' ' + (paketFormat.potongan || ''))
     if (!paketFormat.pakaiBaru)
-      throw new Error('format paket baru tidak ikut muncul di dropdown kirim: ' + JSON.stringify(paketFormat.opsiSetelahBuat))
+      throw new Error('template paket baru tidak ikut muncul di dropdown kirim: ' + JSON.stringify(paketFormat.opsiSetelahBuat))
     if (paketFormat.nilaiTetap !== '7')
       throw new Error('baris kirim yang belum disimpan ikut hilang saat daftar format disegarkan: ' + paketFormat.nilaiTetap)
-    if (paketFormat.judul.replace(/\s+/g, '') !== 'No.FormatpaketMuatBekal1paketBiaya1paketDipakaiUbahHapus')
-      throw new Error('kolom daftar format paket salah: ' + paketFormat.judul)
+    if (paketFormat.judul.replace(/\s+/g, '') !== 'No.TemplatepaketMuatBekal1paketBiaya1paketDipakaiUbahHapus')
+      throw new Error('kolom daftar template paket salah: ' + paketFormat.judul)
     if (!paketFormat.campuran.includes('1 Kardus Box 20x20x20') || !paketFormat.campuran.includes('1 Kardus Box 30x30x30'))
       throw new Error('satu format tidak boleh memakai dua dus sekaligus: ' + paketFormat.campuran)
-    if (!paketFormat.campuran.includes('Rp 10.600'))
+    if (!paketFormat.campuran.includes('Rp 10.672'))
       throw new Error('biaya 1 paket campuran salah: ' + paketFormat.campuran)
     if (!paketFormat.terpakai.includes('Dus 30x30') || !paketFormat.terpakai.includes('1 baris'))
       throw new Error('format yang dipakai belum tercatat 1 baris: ' + paketFormat.terpakai)
@@ -2334,8 +2388,10 @@ async function ujiDemo(jendela, keluar) {
       throw new Error('chip bekal format baru salah: ' + paketFormat.bekalChip)
     if (paketFormat.biayaBekal !== '2 bekal · Rp 7.250 per paket.')
       throw new Error('ringkasan biaya bekal salah: ' + paketFormat.biayaBekal)
+    if (paketFormat.isiOtomatis !== '0,25')
+      throw new Error('lakban tidak terisi sendiri dari paket per kemasan: ' + paketFormat.isiOtomatis)
     if (!paketFormat.pesanPaket.includes('muat 3 barang, bekal 2 bahan, biaya Rp 7.250 per paket'))
-      throw new Error('pesan simpan format paket salah: ' + paketFormat.pesanPaket)
+      throw new Error('pesan simpan template paket salah: ' + paketFormat.pesanPaket)
     if (!paketFormat.masukDaftar.includes('3 barang') || !paketFormat.masukDaftar.includes('Paket Smoke Uji'))
       throw new Error('format baru tidak tampil benar di daftar: ' + paketFormat.masukDaftar)
     if (!paketFormat.tolakGanda.includes('Dus 20x20') || !paketFormat.tolakGanda.includes('sudah ada'))
@@ -2351,7 +2407,7 @@ async function ujiDemo(jendela, keluar) {
     if (paketFormat.bekalUbah !== 2)
       throw new Error('form ubah tidak membawa bekal format yang lama: ' + paketFormat.bekalUbah)
     if (!paketFormat.pesanUbah.includes('muat 3 barang, bekal 2 bahan'))
-      throw new Error('pesan ubah format paket salah: ' + paketFormat.pesanUbah)
+      throw new Error('pesan ubah template paket salah: ' + paketFormat.pesanUbah)
     if (!paketFormat.daftarUbah.includes('Paket Smoke Ubah') || !paketFormat.daftarUbah.includes('3 barang'))
       throw new Error('daftar tidak ikut segar setelah format diubah: ' + paketFormat.daftarUbah)
     if (!paketFormat.tolakHapus.includes('sudah dipakai 1 baris kirim'))
@@ -2367,24 +2423,56 @@ async function ujiDemo(jendela, keluar) {
       ${alat}
       ${navigasi}
       tombol('Produksi').click();
-      const tabStok = await sampai(() => tombol('Stock barang'), 20000, 'tab Stock barang muncul');
+      const tabStok = await sampai(() => tombol('Stok barang'), 20000, 'tab Stok barang muncul');
       tabStok.click();
-      const tabelStok = await sampai(() => {
-        const t = [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('Sisa stok'));
+      const tabelStok = () => [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('Diproduksi') && x.textContent.includes('Tanggal'));
+      const ambilBaris = (t) => [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih));
+      const angkaKolom = (t) => {
+        const v = t.replace(/\\./g, '').replace(/,/g, '.');
+        return v === '—' || v === '' ? 0 : Number(v);
+      };
+      await sampai(() => {
+        const t = tabelStok();
         return t && t.querySelectorAll('tbody tr').length ? t : null;
-      }, 20000, 'tabel stok barang jadi muncul');
-      const kolom = [...tabelStok.querySelectorAll('thead th')].map((th) => th.textContent.trim());
-      const baris = [...tabelStok.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih));
-      const hitung = baris.map((b) => {
-        const angkaKolom = (t) => Number(t.replace(/\\./g, '').replace(/,/g, '.'))
-        return angkaKolom(b[2]) - angkaKolom(b[3]) === angkaKolom(b[4])
-      });
-      const barisKubah = baris.find((b) => b[1].includes('bah 20 cm'));
+      }, 20000, 'tabel stok harian muncul');
+      const kolom = [...tabelStok().querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      const baris = ambilBaris(tabelStok());
+      const jumlahKubah = baris
+        .filter((b) => b[2].includes('bah 20 cm'))
+        .reduce((a, b) => ({ produksi: a.produksi + angkaKolom(b[3]), kirim: a.kirim + angkaKolom(b[4]) }), { produksi: 0, kirim: 0 });
+      const kaki = [...tabelStok().querySelectorAll('tfoot td')].map(bersih);
+      const totalBaris = baris.reduce((a, b) => ({ produksi: a.produksi + angkaKolom(b[3]), kirim: a.kirim + angkaKolom(b[4]) }), { produksi: 0, kirim: 0 });
       const chipStok = await sampai(
         () => [...document.querySelectorAll('.chip')].map(bersih).find((t) => t.includes('siap dikirim')),
         10000,
         'chip total siap dikirim muncul',
       );
+
+      // Ringkasan per barang: harga satuan + stok sekarang, dibaca sebelum kotak cari dipakai.
+      const tabelRingkas = () => [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('HPP per barang'));
+      await sampai(() => {
+        const t = tabelRingkas();
+        return t && t.querySelectorAll('tbody tr').length ? t : null;
+      }, 15000, 'tabel ringkasan per barang muncul');
+      const kolomRingkas = [...tabelRingkas().querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      const ringkasan = ambilBaris(tabelRingkas());
+
+      // Cari produk: tabel harus menyisakan baris produk itu saja, totalnya ikut menyesuaikan.
+      setNilai(isian('Cari produk'), "Ka'bah");
+      await sampai(() => {
+        const t = tabelStok();
+        if (!t) return null;
+        const b = ambilBaris(t);
+        return b.length && b.every((x) => x[2].includes("Ka'bah")) ? t : null;
+      }, 10000, 'tabel tersaring nama Ka\\'bah');
+      const barisSaring = ambilBaris(tabelStok());
+      const kakiSaring = [...tabelStok().querySelectorAll('tfoot td')].map(bersih);
+      const chipSaring = await sampai(
+        () => [...document.querySelectorAll('.chip')].map(bersih).find((t) => t.includes('Stok yang dicari')),
+        10000,
+        'chip stok pencarian muncul',
+      );
+      const rentangTampil = bersih(document.body).includes('Periode');
 
       // Stok habis = bukan alasan mencatat pengiriman yang lebih besar dari isinya.
       await keKirim();
@@ -2408,21 +2496,55 @@ async function ujiDemo(jendela, keluar) {
       }, 15000, 'kalender tidak bergerak setelah ditolak');
       const barisSesudah = await sampai(() => (barisKirim().length === 2 ? 2 : null), 15000, 'daftar hari itu tetap dua barang');
 
-      return { ok: true, kolom, baris, hitung, barisKubah, chipStok, kalSebelum, kalSesudah, barisSesudah, pesanTolak };
+      return {
+        ok: true,
+        kolom,
+        baris,
+        jumlahKubah,
+        kaki,
+        totalBaris,
+        chipStok,
+        kolomRingkas,
+        ringkasan,
+        barisSaring,
+        kakiSaring,
+        chipSaring,
+        rentangTampil,
+        kalSebelum,
+        kalSesudah,
+        barisSesudah,
+        pesanTolak,
+      };
     })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
     console.log('SMOKE_DEMO_STOK_JADI ' + JSON.stringify(stokJadi))
     if (!stokJadi.ok) throw new Error('baca stok barang jadi gagal: ' + stokJadi.pesan + ' ' + stokJadi.potongan)
-    if (stokJadi.kolom.join('|') !== 'No.|Produk|Diproduksi|Dikirim|Sisa stok')
-      throw new Error('kolom stok barang jadi salah: ' + stokJadi.kolom.join('|'))
-    if (stokJadi.hitung.some((x) => x !== true))
-      throw new Error('sisa stok tidak sama dengan diproduksi dikurangi dikirim: ' + JSON.stringify(stokJadi.baris))
-    if (!stokJadi.barisKubah || stokJadi.barisKubah.slice(1).join('|') !== "Celengan Ka'bah 20 cm|50|20|30")
-      throw new Error('baris stok Ka\'bah 20 cm salah: ' + JSON.stringify(stokJadi.barisKubah))
+    if (stokJadi.kolom.join('|') !== 'No.|Tanggal|Produk|Diproduksi|Dikirim')
+      throw new Error('kolom stock barang salah: ' + stokJadi.kolom.join('|'))
+    if (stokJadi.kaki[0] !== 'Total periode ini')
+      throw new Error('baris total periode tidak ada: ' + JSON.stringify(stokJadi.kaki))
+    if (Number(stokJadi.kaki[1]) !== stokJadi.totalBaris.produksi || Number(stokJadi.kaki[2]) !== stokJadi.totalBaris.kirim)
+      throw new Error('total periode tidak sama dengan jumlah baris: ' + JSON.stringify({ kaki: stokJadi.kaki, total: stokJadi.totalBaris }))
+    if (stokJadi.jumlahKubah.produksi !== 50 || stokJadi.jumlahKubah.kirim !== 20)
+      throw new Error('baris harian Ka\'bah 20 cm salah: ' + JSON.stringify(stokJadi.baris))
+    if (!stokJadi.rentangTampil) throw new Error('keterangan periode tidak tampil di bawah tabel')
     if (stokJadi.chipStok !== '35 barang siap dikirim') throw new Error('chip total siap dikirim salah: ' + stokJadi.chipStok)
+    if (stokJadi.chipSaring !== 'Stok yang dicari 30 barang')
+      throw new Error('chip stok hasil pencarian salah: ' + stokJadi.chipSaring)
+    if (!stokJadi.barisSaring.length) throw new Error('pencarian produk mengosongkan tabel')
+    if (Number(stokJadi.kakiSaring[1]) !== stokJadi.jumlahKubah.produksi || Number(stokJadi.kakiSaring[2]) !== stokJadi.jumlahKubah.kirim)
+      throw new Error('total periode hasil pencarian salah: ' + JSON.stringify(stokJadi.kakiSaring))
     if (!stokJadi.pesanTolak || !stokJadi.pesanTolak.includes('tinggal 0, tidak cukup untuk mengirim 5 buah'))
       throw new Error('pengiriman di atas stok tidak ditolak dengan angka yang benar: ' + stokJadi.pesanTolak)
     if (!stokJadi.kalSesudah || stokJadi.kalSebelum !== stokJadi.kalSesudah || stokJadi.barisSesudah !== 2)
       throw new Error('pengiriman yang ditolak sempat tercatat: ' + stokJadi.kalSebelum + ' -> ' + stokJadi.kalSesudah)
+    if (stokJadi.kolomRingkas.join('|') !== 'No.|Produk|HPP per barang|Harga jual|Stok saat ini')
+      throw new Error('kolom ringkasan per barang salah: ' + stokJadi.kolomRingkas.join('|'))
+    const kubahRingkas = stokJadi.ringkasan.find((b) => b[1].includes('bah 20 cm'))
+    const smokeRingkas = stokJadi.ringkasan.find((b) => b[1].includes('Celengan Smoke'))
+    if (!kubahRingkas || kubahRingkas[2] !== 'Rp 14.419,88' || kubahRingkas[3] !== 'Rp 20.000' || kubahRingkas[4] !== '30')
+      throw new Error('ringkasan Ka\'bah 20 cm salah (HPP/jual/stok per barang): ' + JSON.stringify(kubahRingkas))
+    if (!smokeRingkas || smokeRingkas[2] !== 'Rp 12.080,5' || smokeRingkas[3] !== 'Rp 15.000' || smokeRingkas[4] !== '5')
+      throw new Error('ringkasan Celengan Smoke salah (HPP/jual/stok per barang): ' + JSON.stringify(smokeRingkas))
 
     const returnCatat = await jendela.webContents.executeJavaScript(`(async () => {
       ${alat}
@@ -2783,13 +2905,13 @@ async function ujiDemo(jendela, keluar) {
       throw new Error('bentuk rekap setelah return salah: ' + JSON.stringify(returnKunci.rekapBalik))
     if (returnKunci.rekapBalik[0][7] !== '2' || returnKunci.rekapBalik[2][7] !== '2')
       throw new Error('rekap tidak mencatat jumlah return: ' + JSON.stringify(returnKunci.rekapBalik))
-    const packingSemula = { 'PKG-DUS-01': '150', 'PKG-DUS-02': '90', 'PKG-BLB-01': '120', 'PKG-LKB-01': '18', 'PKG-LBL-01': '6' }
+    const packingSemula = { 'PKG-DUS-01': '150', 'PKG-DUS-02': '90', 'PKG-BLB-01': '120', 'PKG-LKB-01': '18', 'PKG-LBL-01': '1' }
     for (const [kode, awal] of Object.entries(packingSemula)) {
       if (returnKunci.packingPulang[kode] !== awal)
         throw new Error('stok bahan packing ' + kode + ' tidak kembali setelah hari dihapus: ' + returnKunci.packingPulang[kode] + ' seharusnya ' + awal)
     }
 
-    // --- Satu paket berisi beberapa varian: satu pembeli, satu format paket, satu potongan bekal ---
+    // --- Satu paket berisi beberapa varian: satu pembeli, satu template paket, satu potongan bekal ---
     const kirimVarian = await jendela.webContents.executeJavaScript(`(async () => {
       ${alat}
       ${navigasi}
@@ -2803,7 +2925,7 @@ async function ujiDemo(jendela, keluar) {
       await sampai(() => isian('Produk baris 2'), 10000, 'varian kedua muncul di kartu yang sama');
       const satuKartu = barisKirim().length;
       await isiBaris(2, 'smoke', '4', '', 'Dus 30x30');
-      const pilihanFormat = [...document.querySelectorAll('form select[aria-label^="Format paket "]')].length;
+      const pilihanFormat = [...document.querySelectorAll('form select[aria-label^="Template paket "]')].length;
       const namaVarian = await sampai(() => {
         const a = isian('Produk baris 1');
         const b = isian('Produk baris 2');
@@ -2841,7 +2963,7 @@ async function ujiDemo(jendela, keluar) {
       }, 15000, 'dua paket terbaca lagi');
       const tombolReturn = [1, 2].map((n) => !!kursor(barisKirim()[0], 'Return barang baris ' + n));
       const rekap = await sampai(() => (barisRekap().length === 3 ? barisRekap() : null), 15000, 'rekap dua paket');
-      // Membuang varian pertama tidak boleh menghapus format paket yang menempel di kartu.
+      // Membuang varian pertama tidak boleh menghapus template paket yang menempel di kartu.
       const buangVarian = await sampai(() => kursor(barisKirim()[0], 'Buang varian baris 1'), 10000, 'tombol buang varian 1');
       buangVarian.click();
       const sisaVarian = await sampai(() => {
@@ -2849,11 +2971,11 @@ async function ujiDemo(jendela, keluar) {
         const b = isian('Produk baris 2');
         if (!a || !b || !a.value.includes('Smoke') || !b.value.includes("Ka'bah")) return null;
         if (barisKirim().length !== 2) return null;
-        const sel = diKartu(1, 'Format paket');
+        const sel = diKartu(1, 'Template paket');
         return sel && sel.value
           ? sel.options[sel.selectedIndex].text.trim() + '/' + diKartu(1, 'Jumlah paket').value
           : null;
-      }, 10000, 'format paket tetap ada setelah varian pertama dibuang');
+      }, 10000, 'template paket tetap ada setelah varian pertama dibuang');
       tombol('Batal').click();
       await sampai(
         () => (isian('Produk baris 1') && isian('Produk baris 2') && isian('Produk baris 3') ? true : null),
@@ -2911,7 +3033,7 @@ async function ujiDemo(jendela, keluar) {
       paket1[1] !== 'Dus 30x30 × 1' ||
       paket1[2] !== "Celengan Ka'bah 20 cm — 6 barang Celengan Smoke — 4 barang" ||
       paket1[3] !== '10' ||
-      paket1[4] !== 'Rp 141.453,32' ||
+      paket1[4] !== 'Rp 141.513,28' ||
       paket1[5] !== 'Rp 180.000' ||
       paket1[6] !== '—' ||
       paket1[7] !== '—'
@@ -2921,7 +3043,7 @@ async function ujiDemo(jendela, keluar) {
       paket2[1] !== 'Dus 30x30 × 1' ||
       paket2[2] !== "Celengan Ka'bah 20 cm — 2 barang" ||
       paket2[3] !== '2' ||
-      paket2[4] !== 'Rp 35.440' ||
+      paket2[4] !== 'Rp 35.511,76' ||
       paket2[5] !== 'Rp 40.000' ||
       paket2[6] !== 'Bu Rina' ||
       paket2[7] !== '—'
@@ -2931,24 +3053,24 @@ async function ujiDemo(jendela, keluar) {
       varianTotal[1] !== '2 paket' ||
       varianTotal[2] !== 'Total 2 paket · 3 varian' ||
       varianTotal[3] !== '12' ||
-      varianTotal[4] !== 'Rp 176.893,32' ||
+      varianTotal[4] !== 'Rp 177.025,04' ||
       varianTotal[5] !== 'Rp 220.000' ||
       varianTotal[6] !== '' ||
       varianTotal[7] !== '0'
     )
       throw new Error('baris total rekap dua paket salah: ' + JSON.stringify(varianTotal))
     // Bekal dipotong sekali untuk satu paket, bukan sekali per varian.
-    const potongVarian = { 'PKG-DUS-02': '88', 'PKG-BLB-01': '119,7', 'PKG-LKB-01': '17,5' }
+    const potongVarian = { 'PKG-DUS-02': '88', 'PKG-BLB-01': '119,7', 'PKG-LKB-01': '17,5', 'PKG-LBL-01': '0,988' }
     for (const [kode, sisa] of Object.entries(potongVarian)) {
       if (kirimVarian.packingSesudah[kode] !== sisa)
         throw new Error(
           'bekal paket varian ' + kode + ' salah: ' + kirimVarian.packingSebelum[kode] + ' -> ' + kirimVarian.packingSesudah[kode] + ', seharusnya ' + sisa,
         )
     }
-    if (kirimVarian.packingSesudah['PKG-DUS-01'] !== '150' || kirimVarian.packingSesudah['PKG-LBL-01'] !== '6')
+    if (kirimVarian.packingSesudah['PKG-DUS-01'] !== '150' || kirimVarian.packingSesudah['PKG-LBL-01'] !== '0,988')
       throw new Error('paket varian memotong bekal format lain: ' + JSON.stringify(kirimVarian.packingSesudah))
     if (!kirimVarian.sisaVarian || !kirimVarian.sisaVarian.includes('Dus 30x30') || !kirimVarian.sisaVarian.endsWith('/1'))
-      throw new Error('format paket ikut hilang saat varian pertama dibuang: ' + JSON.stringify(kirimVarian.sisaVarian))
+      throw new Error('template paket ikut hilang saat varian pertama dibuang: ' + JSON.stringify(kirimVarian.sisaVarian))
     if (!kirimVarian.pesanHapus.includes('dihapus')) throw new Error('kalender varian tidak bisa dibersihkan: ' + kirimVarian.pesanHapus)
     for (const [kode, awal] of Object.entries(packingSemula)) {
       if (kirimVarian.packingPulang[kode] !== awal)
@@ -3050,8 +3172,8 @@ async function ujiDemo(jendela, keluar) {
     if (!laporan.pesanSimpan.includes('10 barang dari 2 produk (1 paket) tercatat'))
       throw new Error('pesan simpan kiriman laporan salah: ' + laporan.pesanSimpan)
     if (laporan.ringkas.omset !== 'Rp 180.000') throw new Error('omset laporan salah: ' + laporan.ringkas.omset)
-    if (laporan.ringkas.hpp !== 'Rp 141.453,32') throw new Error('HPP laporan salah: ' + laporan.ringkas.hpp)
-    if (laporan.ringkas.untung !== 'Rp 38.546,68') throw new Error('untung laporan salah: ' + laporan.ringkas.untung)
+    if (laporan.ringkas.hpp !== 'Rp 141.513,28') throw new Error('HPP laporan salah: ' + laporan.ringkas.hpp)
+    if (laporan.ringkas.untung !== 'Rp 38.486,72') throw new Error('untung laporan salah: ' + laporan.ringkas.untung)
     if (laporan.chipPaket !== '1 paket' || laporan.chipBarang !== '10 barang dikirim')
       throw new Error('chip ringkasan laporan salah: ' + laporan.chipPaket + ' / ' + laporan.chipBarang)
     if (!laporan.periode7) throw new Error('label periode tujuh hari tidak tampil')
@@ -3062,9 +3184,9 @@ async function ujiDemo(jendela, keluar) {
       String(sekarang.getDate()).padStart(2, '0') + '/' + String(sekarang.getMonth() + 1).padStart(2, '0') + '/' + sekarang.getFullYear()
     if (hariLaporan[0] !== tglSekarang)
       throw new Error('tanggal baris laporan harus hari ini: ' + hariLaporan[0] + ' seharusnya ' + tglSekarang)
-    if (hariLaporan[1] !== '1' || hariLaporan[2] !== '10' || hariLaporan[3] !== 'Rp 180.000' || hariLaporan[4] !== 'Rp 141.453,32' || hariLaporan[5] !== 'Rp 38.546,68')
+    if (hariLaporan[1] !== '1' || hariLaporan[2] !== '10' || hariLaporan[3] !== 'Rp 180.000' || hariLaporan[4] !== 'Rp 141.513,28' || hariLaporan[5] !== 'Rp 38.486,72')
       throw new Error('baris harian laporan salah: ' + JSON.stringify(hariLaporan))
-    if (totalLaporan[0] !== 'Total 1 hari' || totalLaporan[1] !== '1' || totalLaporan[2] !== '10' || totalLaporan[3] !== 'Rp 180.000' || totalLaporan[4] !== 'Rp 141.453,32' || totalLaporan[5] !== 'Rp 38.546,68')
+    if (totalLaporan[0] !== 'Total 1 hari' || totalLaporan[1] !== '1' || totalLaporan[2] !== '10' || totalLaporan[3] !== 'Rp 180.000' || totalLaporan[4] !== 'Rp 141.513,28' || totalLaporan[5] !== 'Rp 38.486,72')
       throw new Error('baris total laporan salah: ' + JSON.stringify(totalLaporan))
     if (laporan.bulanIni !== 'Rp 180.000' || !laporan.periodeBulan)
       throw new Error('laporan bulan ini tidak sama dengan tujuh hari: ' + laporan.bulanIni)
@@ -3086,6 +3208,10 @@ async function ujiDemo(jendela, keluar) {
 
     const packingTab = await jendela.webContents.executeJavaScript(`(async () => {
       ${alat}
+      const alert = () => {
+        const a = document.querySelector('[role="alert"]');
+        return a ? a.innerText.replace(/\\s+/g, ' ').trim() : '';
+      };
       tombol('Daftar Bahan').click();
       await sampai(() => pilih('Kategori bahan'), 20000, 'tab bahan barang terbuka');
       const tabAwal = bersih(document.querySelector('.segmen button[aria-pressed="true"]'));
@@ -3096,7 +3222,7 @@ async function ujiDemo(jendela, keluar) {
       const awal = await sampai(() => (barisBahan().length ? barisBahan().map((b) => [...b.children].map(bersih)) : null), 15000, 'daftar packing termuat');
       const kolomPacking = [...document.querySelectorAll('table.tabel thead th')].map((th) => th.textContent.trim());
       const opsiKategori = [...pilih('Kategori bahan packing').options].map((o) => o.value);
-      const tanpaCaraPakai = !pilih('Cara pakai bahan') && !isian('Produk per kemasan');
+      const adaCaraPakai = !!pilih('Cara pakai bahan packing') && !isian('Produk per kemasan');
 
       // Mekanisme inputnya sama persis dengan bahan barang: pilih kategori, tulis, simpan.
       setNilai(pilih('Kategori bahan packing'), 'Dus');
@@ -3115,6 +3241,23 @@ async function ujiDemo(jendela, keluar) {
         const b = barisBahan().find((x) => x.innerText.includes('PKG-SMOKE-01'));
         return b ? [...b.children].map(bersih) : null;
       }, 15000, 'baris packing baru muncul');
+
+      // Cara pakai per kemasan: tanpanya, angka "1 roll untuk berapa paket" tidak boleh
+      // tersimpan — Template Paket butuh angka itu untuk mengisi jumlah per paket sendiri.
+      setNilai(pilih('Kategori bahan packing'), 'Perekat');
+      setNilai(isian('Nama barang'), 'Packing Smoke Kemasan');
+      setNilai(isian('Kode barang'), 'PKG-SMOKE-02');
+      setNilai(isian('Satuan bahan packing'), 'roll');
+      setNilai(pilih('Cara pakai bahan packing'), 'kemasan');
+      const kolomTakaran = await sampai(() => (isian('Paket per kemasan') ? true : null), 10000, 'kolom paket per kemasan muncul');
+      tombol('Simpan').click();
+      const pesanTanpaTakaran = await sampai(() => (alert().includes('cukup untuk berapa paket') ? alert() : null), 10000, 'takaran kemasan kosong ditolak');
+      setNilai(isian('Paket per kemasan'), '4');
+      tombol('Simpan').click();
+      const barisKemasan = await sampai(() => {
+        const b = barisBahan().find((x) => x.innerText.includes('PKG-SMOKE-02'));
+        return b ? [...b.children].map(bersih) : null;
+      }, 15000, 'baris packing kemasan muncul');
 
       // Kode ganda ditolak dengan pesan yang menyebut bahan packing, bukan bahan biasa.
       setNilai(pilih('Kategori bahan packing'), 'Dus');
@@ -3137,10 +3280,13 @@ async function ujiDemo(jendela, keluar) {
 
       tombol('Input Bahan Packing').click();
       await sampai(() => pilih('Kategori bahan packing'), 20000, 'tab packing terbuka lagi');
-      const target = await sampai(() => barisBahan().find((x) => x.innerText.includes('PKG-SMOKE-01')), 15000, 'baris packing uji');
-      target.querySelector('button[aria-label^="Hapus"]').click();
+      for (const kode of ['PKG-SMOKE-01', 'PKG-SMOKE-02']) {
+        const target = await sampai(() => barisBahan().find((x) => x.innerText.includes(kode)), 15000, 'baris packing uji ' + kode);
+        target.querySelector('button[aria-label^="Hapus"]').click();
+        await sampai(() => (barisBahan().some((x) => x.innerText.includes(kode)) ? null : true), 15000, kode + ' terhapus');
+      }
       const bersihLagi = await sampai(() => (barisBahan().length === awal.length ? barisBahan().length : null), 15000, 'baris packing uji terhapus');
-      return { ok: true, tabAwal, kolomBarang, kolomPacking, opsiKategori, tanpaCaraPakai, awal, barisBaru, pesanSimpan, pesanGanda, bocor, bersihLagi };
+      return { ok: true, tabAwal, kolomBarang, kolomPacking, opsiKategori, adaCaraPakai, awal, barisBaru, pesanSimpan, pesanGanda, kolomTakaran, pesanTanpaTakaran, barisKemasan, bocor, bersihLagi };
     })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
     console.log('SMOKE_DEMO_PACKING_TAB ' + JSON.stringify(packingTab))
     if (!packingTab.ok) throw new Error('tab bahan packing gagal: ' + packingTab.pesan + ' ' + (packingTab.potongan || ''))
@@ -3150,21 +3296,682 @@ async function ujiDemo(jendela, keluar) {
       throw new Error('contoh bahan packing setelah pemisahan salah: ' + packingTab.awal.map((b) => b[2]).join(','))
     if (!packingTab.awal.every((b) => b[2].startsWith('PKG-')))
       throw new Error('daftar packing berisi kode bahan: ' + packingTab.awal.map((b) => b[2]).join(','))
-    if (packingTab.kolomPacking.join('|') !== 'No.|Kategori|Kode|Nama Barang|Harga (Rp)|Kuantitas|Satuan|Ubah|Hapus')
+    if (packingTab.kolomPacking.join('|') !== 'No.|Kategori|Kode|Nama Barang|Harga (Rp)|Kuantitas|Satuan|Cara pakai|Ubah|Hapus')
       throw new Error('kolom daftar packing salah: ' + packingTab.kolomPacking.join('|'))
     if (packingTab.kolomBarang.join('|') !== 'No.|Kategori|Kode|Nama Barang|Harga (Rp)|Kuantitas|Satuan|Cara pakai|Isi per satuan|Ubah|Hapus')
       throw new Error('kolom daftar bahan berubah: ' + packingTab.kolomBarang.join('|'))
-    if (packingTab.tanpaCaraPakai !== true) throw new Error('form packing masih punya kolom cara pakai/takaran bahan')
+    if (packingTab.adaCaraPakai !== true) throw new Error('form packing belum punya kolom cara pakai sendiri')
     if (packingTab.opsiKategori.join(',') !== '+tambah,Dus,Label,Pelindung,Perekat')
       throw new Error('kategori packing salah: ' + packingTab.opsiKategori.join(','))
     if (!packingTab.pesanSimpan.includes('Packing Smoke')) throw new Error('pesan simpan packing salah: ' + packingTab.pesanSimpan)
     if (packingTab.barisBaru[1] !== 'Dus' || packingTab.barisBaru[4] !== '2.000' || packingTab.barisBaru[5] !== '7')
       throw new Error('baris packing baru salah: ' + packingTab.barisBaru.join(' | '))
+    if (packingTab.barisBaru[7] !== 'Dihitung per paket')
+      throw new Error('cara pakai packing per paket salah: ' + packingTab.barisBaru.join(' | '))
+    if (packingTab.kolomTakaran !== true) throw new Error('kolom paket per kemasan tidak muncul')
+    if (!packingTab.pesanTanpaTakaran) throw new Error('bahan packing kemasan tanpa angka paket bisa disimpan')
+    if (packingTab.barisKemasan[7] !== '1 roll untuk 4 paket')
+      throw new Error('cara pakai packing kemasan salah: ' + packingTab.barisKemasan.join(' | '))
     if (!packingTab.pesanGanda) throw new Error('kode packing ganda bisa disimpan')
     if (packingTab.bocor.kode || packingTab.bocor.dus)
       throw new Error('bahan packing bocor ke daftar bahan barang: ' + JSON.stringify(packingTab.bocor))
     if (packingTab.bersihLagi !== 5) throw new Error('bahan packing uji tidak terhapus: ' + packingTab.bersihLagi)
 
+    // Dua form input (bahan barang & bahan packing) memakai grid 4/4/4 yang sama. Yang diukur
+    // kotak isiannya sendiri: tinggi harus seragam dan kolom yang sebaris harus mulai di garis
+    // yang sama. Label yang melipat akan menggeser isian, jadi ikut diperiksa.
+    const bacaForm = `
+      const ukurForm = () => {
+        const ruas = [...document.querySelectorAll('form.grid fieldset > .ruas')];
+        return ruas
+          .map((r) => {
+            const lab = r.querySelector(':scope > .label') || r.querySelector(':scope > label.label');
+            const ctl = r.querySelector(':scope > .isian') || r.querySelector(':scope > .isian-tetap');
+            if (!lab || !ctl) return null;
+            const k = ctl.getBoundingClientRect();
+            const l = lab.getBoundingClientRect();
+            return {
+              label: bersih(lab),
+              labelAtas: Math.round(l.top),
+              labelUkuran: getComputedStyle(lab).fontSize,
+              atas: Math.round(k.top),
+              tinggi: Math.round(k.height),
+              lebar: Math.round(k.width),
+            };
+          })
+          .filter(Boolean);
+      };
+      const bil = (t) => {
+        let s = '';
+        for (const c of String(t)) if ((c >= '0' && c <= '9') || c === ',' || c === '.' || c === '-') s += c;
+        return Number(s.split('.').join('').replace(',', '.')) || 0;
+      };
+      const idf = (n) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(n);
+    `
+    const ukurBarang = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      ${bacaForm}
+      tombol('Daftar Bahan').click();
+      await sampai(() => tombol('Input Bahan Barang'), 20000, 'halaman Daftar Bahan');
+      tombol('Input Bahan Barang').click();
+      await sampai(() => pilih('Kategori bahan'), 20000, 'tab bahan barang');
+      await sampai(() => document.querySelector('form.grid fieldset > .ruas .isian'), 20000, 'form bahan barang siap');
+      return { ok: true, ukur: ukurForm() };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e) }))`)
+    console.log('SMOKE_DEMO_FORM_BARANG ' + JSON.stringify(ukurBarang))
+    if (!ukurBarang.ok) throw new Error('form bahan barang tidak terbaca: ' + ukurBarang.pesan)
+    await geserBingkai(jendela)
+    const gambarFormBarang = await jendela.webContents.capturePage()
+    fs.writeFileSync(keluar.replace(/\.png$/i, '-daftar-bahan.png'), gambarFormBarang.toPNG())
+    console.log('SMOKE_DEMO_LAYAR_FORM_BARANG ' + keluar.replace(/\.png$/i, '-daftar-bahan.png'))
+
+    const stokBarang = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      ${bacaForm}
+      const kotak = () => document.querySelector('#kotak-tambah-stok');
+      const buka = await sampai(() => [...document.querySelectorAll('button')].find((b) => bersih(b) === 'Tambah stok'), 15000, 'tombol Tambah stok');
+      buka.click();
+      const cariKolom = await sampai(() => kotak() && isian('Cari barang yang datang'), 15000, 'kotak tambah stok');
+      const terkunci = {
+        nama: isian('Nama barang').matches(':disabled'),
+        simpan: document.querySelector('form.grid button[type="submit"]').matches(':disabled'),
+      };
+      const saranAwal = !!kotak().querySelector('.saran');
+      setNilai(cariKolom, 'K');
+      await new Promise((r) => setTimeout(r, 300));
+      const saranSatuHuruf = !!kotak().querySelector('.saran');
+      setNilai(cariKolom, 'Duplex');
+      const opsi = await sampai(
+        () => [...kotak().querySelectorAll('button[aria-label^="Pilih "]')].find((b) => bersih(b).includes('BHN-CTK-03')) || null,
+        15000,
+        'saran bahan duplex',
+      );
+      opsi.click();
+      const stokTeks = await sampai(() => {
+        const s = kotak().querySelector('.isian-tetap');
+        return s && bersih(s) !== '—' ? bersih(s) : null;
+      }, 10000, 'stok sekarang terisi');
+      const lama = bil(stokTeks);
+      const hargaAwal = bil(isian('Harga beli per satuan').value);
+      setNilai(isian('Jumlah barang datang'), '0');
+      kotak().querySelector('button[type="submit"]').click();
+      const tolakNol = await sampai(
+        () => {
+          const p = kotak().querySelector('.pesan-salah');
+          return p ? bersih(p) : null;
+        },
+        10000,
+        'jumlah nol ditolak',
+      );
+      const hargaBaru = hargaAwal > 0 ? hargaAwal * 2 : 1000;
+      setNilai(isian('Jumlah barang datang'), '10');
+      setNilai(isian('Harga beli per satuan'), String(hargaBaru));
+      kotak().querySelector('button[type="submit"]').click();
+      const pesan = await sampai(
+        () => {
+          const p = kotak().querySelector('.pesan-ok');
+          return p ? bersih(p) : null;
+        },
+        15000,
+        'stok barang bertambah',
+      );
+      const baru = Math.round((lama + 10) * 1000) / 1000;
+      // Lapisan baru tidak mencampur harga: harga stok berjalan tetap harga lapisan tertua
+      // yang masih tersisa, dan pesan menyebut harga lapisan baru serta harga stok lama.
+      const baris = await sampai(() => {
+        const b = barisBahan().find((x) => [...x.children].map(bersih)[2] === 'BHN-CTK-03');
+        if (!b) return null;
+        const k = [...b.children].map(bersih);
+        return k[5] === idf(baru) && k[4] === idf(hargaAwal) ? { harga: k[4], kuantitas: k[5] } : null;
+      }, 15000, 'baris duplex ikut berubah');
+      [...kotak().querySelectorAll('button')].find((b) => bersih(b) === 'Tutup').click();
+      const lepas = await sampai(
+        () => (!document.querySelector('#kotak-tambah-stok') && isian('Nama barang') && !isian('Nama barang').matches(':disabled') ? true : null),
+        15000,
+        'form bahan terbuka lagi',
+      );
+      return { ok: true, terkunci, saranAwal, saranSatuHuruf, stokTeks, lama, hargaAwal, hargaBaru, baru, idfBaru: idf(baru), idfHargaAwal: idf(hargaAwal), idfHargaBaru: idf(hargaBaru), tolakNol, pesan, baris, lepas };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
+    console.log('SMOKE_DEMO_STOK_BARANG ' + JSON.stringify(stokBarang))
+    if (!stokBarang.ok) throw new Error('tambah stok bahan gagal: ' + stokBarang.pesan + ' ' + (stokBarang.potongan || ''))
+    if (stokBarang.terkunci.nama !== true || stokBarang.terkunci.simpan !== true)
+      throw new Error('form bahan tidak dikunci saat kotak tambah stok terbuka: ' + JSON.stringify(stokBarang.terkunci))
+    if (stokBarang.saranAwal || stokBarang.saranSatuHuruf)
+      throw new Error('saran barang datang muncul sebelum dua huruf: ' + JSON.stringify([stokBarang.saranAwal, stokBarang.saranSatuHuruf]))
+    if (!stokBarang.tolakNol.includes('harus lebih dari nol'))
+      throw new Error('jumlah nol tidak ditolak kotak tambah stok: ' + stokBarang.tolakNol)
+    if (!stokBarang.pesan.includes('→ ' + stokBarang.idfBaru) || !stokBarang.pesan.includes('Rp ' + stokBarang.idfHargaBaru))
+      throw new Error('pesan tambah stok bahan salah: ' + stokBarang.pesan)
+    if (!stokBarang.pesan.includes('stok lama tetap Rp ' + stokBarang.idfHargaAwal))
+      throw new Error('pesan tambah stok bahan tidak menyebut harga lama: ' + stokBarang.pesan)
+    if (stokBarang.baris.kuantitas !== stokBarang.idfBaru || stokBarang.baris.harga !== stokBarang.idfHargaAwal)
+      throw new Error('baris bahan tidak ikut berubah: ' + JSON.stringify(stokBarang.baris))
+    if (stokBarang.lepas !== true) throw new Error('form bahan tidak terbuka lagi setelah kotak ditutup')
+
+    // Lapisan harga barang tersembunyi sampai barisnya diklik; tanda "2 harga" menandai barang
+    // dengan lebih dari satu harga. Pensil di baris lapisan mengubah harga lapisan itu; kalau
+    // yang disunting lapisan paling tua, harga di baris induk ikut berganti.
+    const lapisBarang = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      ${bacaForm}
+      const kepala = () => barisBahan().find((x) => [...x.children].map(bersih)[2] === 'BHN-CTK-03');
+      const sub = () => {
+        const b = kepala();
+        const hasil = [];
+        let r = b && b.nextElementSibling;
+        while (r && r.classList.contains('baris-lapisan')) {
+          hasil.push([...r.children].map(bersih));
+          r = r.nextElementSibling;
+        }
+        return hasil;
+      };
+      await sampai(() => (kepala() ? true : null), 15000, 'baris duplex tampil');
+      const tertutup = !(kepala().nextElementSibling && kepala().nextElementSibling.classList.contains('baris-lapisan'));
+      const tanda = kepala().querySelector('button[aria-label^="Lihat 2 harga"]');
+      if (!tanda) throw new Error('tanda dua harga duplex tidak tampil');
+      tanda.click();
+      const dua = await sampai(() => (sub().length === 2 ? sub() : null), 15000, 'dua lapisan duplex tampil setelah diklik');
+      const hargaAwal = bil(dua[0][4]);
+      const hargaBaru = bil(dua[1][4]);
+      const sisaLama = bil(dua[0][5]);
+      const sisaBaru = bil(dua[1][5]);
+      const kepalaAwal = [...kepala().children].map(bersih);
+      const hargaUbah = hargaAwal + 500;
+      const barisLama = kepala().nextElementSibling;
+      barisLama.querySelector('button[aria-label^="Ubah harga lapisan"]').click();
+      const kolom = await sampai(
+        () => barisLama.querySelector('input[aria-label^="Harga lapisan"]'),
+        8000,
+        'pensil lapisan membuka isian harga',
+      );
+      setNilai(kolom, String(hargaUbah));
+      barisLama.querySelector('button[aria-label^="Simpan harga lapisan"]').click();
+      const kepalaAkhir = await sampai(() => {
+        const k = [...kepala().children].map(bersih);
+        return k[4] === idf(hargaUbah) ? k : null;
+      }, 15000, 'harga lapisan tertua mengubah harga induk');
+      const akhir = sub();
+      return {
+        ok: true,
+        tertutup,
+        hargaAwal,
+        hargaBaru,
+        sisaLama,
+        sisaBaru,
+        kepalaHarga: kepalaAwal[4],
+        kepalaSisa: kepalaAwal[5],
+        idfHargaAwal: idf(hargaAwal),
+        idfHargaBaru: idf(hargaBaru),
+        idfSisaLama: idf(sisaLama),
+        idfSisaBaru: idf(sisaBaru),
+        hargaUbah,
+        idfHargaUbah: idf(hargaUbah),
+        idfBaru: idf(${stokBarang.baru}),
+        kepalaHargaAkhir: kepalaAkhir[4],
+        akhir: akhir.map((k) => k.join(' | ')),
+        adaHargaLama: akhir.some((k) => bil(k[4]) === hargaUbah && bil(k[5]) === sisaLama),
+        adaHargaBaru: akhir.some((k) => bil(k[4]) === hargaBaru && bil(k[5]) === sisaBaru),
+      };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
+    console.log('SMOKE_DEMO_LAPISAN_BARANG ' + JSON.stringify(lapisBarang))
+    if (!lapisBarang.ok)
+      throw new Error('lapisan duplex tidak tampil: ' + lapisBarang.pesan + ' ' + (lapisBarang.potongan || ''))
+    if (!lapisBarang.tertutup) throw new Error('lapisan duplex tidak tersembunyi sebelum baris diklik')
+    if (lapisBarang.kepalaHarga !== lapisBarang.idfHargaAwal || lapisBarang.kepalaSisa !== lapisBarang.idfBaru)
+      throw new Error('baris induk duplex tidak memakai harga lapisan tertua: ' + JSON.stringify(lapisBarang))
+    if (!lapisBarang.adaHargaLama || !lapisBarang.adaHargaBaru)
+      throw new Error('sisa per lapisan duplex salah: ' + JSON.stringify(lapisBarang.akhir))
+    if (lapisBarang.kepalaHargaAkhir !== lapisBarang.idfHargaUbah)
+      throw new Error('harga induk tidak ikut berubah setelah pensil lapisan: ' + lapisBarang.kepalaHargaAkhir)
+
+    const ukurPacking = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      ${bacaForm}
+      tombol('Input Bahan Packing').click();
+      await sampai(() => pilih('Kategori bahan packing'), 20000, 'tab bahan packing');
+      await sampai(() => document.querySelector('form.grid fieldset > .ruas .isian'), 20000, 'form bahan packing siap');
+      window.scrollTo(0, 0);
+      return { ok: true, ukur: ukurForm() };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e) }))`)
+    console.log('SMOKE_DEMO_FORM_PACKING ' + JSON.stringify(ukurPacking))
+    if (!ukurPacking.ok) throw new Error('form bahan packing tidak terbaca: ' + ukurPacking.pesan)
+    await geserBingkai(jendela)
+    const gambarFormPacking = await jendela.webContents.capturePage()
+    fs.writeFileSync(keluar.replace(/\.png$/i, '-daftar-packing.png'), gambarFormPacking.toPNG())
+    console.log('SMOKE_DEMO_LAYAR_FORM_PACKING ' + keluar.replace(/\.png$/i, '-daftar-packing.png'))
+
+    const stokPacking = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      ${bacaForm}
+      const kotak = () => document.querySelector('#kotak-tambah-stok');
+      const buka = await sampai(() => [...document.querySelectorAll('button')].find((b) => bersih(b) === 'Tambah stok'), 15000, 'tombol Tambah stok packing');
+      buka.click();
+      const cariKolom = await sampai(() => kotak() && isian('Cari barang yang datang'), 15000, 'kotak tambah stok packing');
+      const terkunci = {
+        nama: isian('Nama barang').matches(':disabled'),
+        simpan: document.querySelector('form.grid button[type="submit"]').matches(':disabled'),
+      };
+      setNilai(cariKolom, 'Kardus');
+      const opsi = await sampai(
+        () => [...kotak().querySelectorAll('button[aria-label^="Pilih "]')].find((b) => bersih(b).includes('PKG-DUS-01')) || null,
+        15000,
+        'saran packing dus',
+      );
+      opsi.click();
+      const stokTeks = await sampai(() => {
+        const s = kotak().querySelector('.isian-tetap');
+        return s && bersih(s) !== '—' ? bersih(s) : null;
+      }, 10000, 'stok packing sekarang terisi');
+      const lama = bil(stokTeks);
+      const hargaAwal = bil(isian('Harga beli per satuan').value);
+      const hargaBaru = hargaAwal > 0 ? hargaAwal * 2 : 1000;
+      setNilai(isian('Jumlah barang datang'), '25');
+      setNilai(isian('Harga beli per satuan'), String(hargaBaru));
+      kotak().querySelector('button[type="submit"]').click();
+      const pesan = await sampai(
+        () => {
+          const p = kotak().querySelector('.pesan-ok');
+          return p ? bersih(p) : null;
+        },
+        15000,
+        'stok packing bertambah',
+      );
+      const baru = Math.round((lama + 25) * 1000) / 1000;
+      const baris = await sampai(() => {
+        const b = barisBahan().find((x) => [...x.children].map(bersih)[2] === 'PKG-DUS-01');
+        if (!b) return null;
+        const k = [...b.children].map(bersih);
+        return k[5] === idf(baru) && k[4] === idf(hargaAwal) ? { harga: k[4], kuantitas: k[5] } : null;
+      }, 15000, 'baris packing ikut berubah');
+      [...kotak().querySelectorAll('button')].find((b) => bersih(b) === 'Tutup').click();
+      const lepas = await sampai(
+        () => (!document.querySelector('#kotak-tambah-stok') && isian('Nama barang') && !isian('Nama barang').matches(':disabled') ? true : null),
+        15000,
+        'form packing terbuka lagi',
+      );
+      return { ok: true, terkunci, stokTeks, lama, hargaAwal, hargaBaru, baru, idfBaru: idf(baru), idfHargaAwal: idf(hargaAwal), idfHargaBaru: idf(hargaBaru), pesan, baris, lepas };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
+    console.log('SMOKE_DEMO_STOK_PACKING ' + JSON.stringify(stokPacking))
+    if (!stokPacking.ok) throw new Error('tambah stok packing gagal: ' + stokPacking.pesan + ' ' + (stokPacking.potongan || ''))
+    if (stokPacking.terkunci.nama !== true || stokPacking.terkunci.simpan !== true)
+      throw new Error('form packing tidak dikunci saat kotak tambah stok terbuka: ' + JSON.stringify(stokPacking.terkunci))
+    if (!stokPacking.pesan.includes('→ ' + stokPacking.idfBaru) || !stokPacking.pesan.includes('Rp ' + stokPacking.idfHargaBaru))
+      throw new Error('pesan tambah stok packing salah: ' + stokPacking.pesan)
+    if (!stokPacking.pesan.includes('stok lama tetap Rp ' + stokPacking.idfHargaAwal))
+      throw new Error('pesan tambah stok packing tidak menyebut harga lama: ' + stokPacking.pesan)
+    if (stokPacking.baris.kuantitas !== stokPacking.idfBaru || stokPacking.baris.harga !== stokPacking.idfHargaAwal)
+      throw new Error('baris packing tidak ikut berubah: ' + JSON.stringify(stokPacking.baris))
+    if (stokPacking.lepas !== true) throw new Error('form packing tidak terbuka lagi setelah kotak ditutup')
+
+    const lapisPacking = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      ${bacaForm}
+      const kepala = () => barisBahan().find((x) => [...x.children].map(bersih)[2] === 'PKG-DUS-01');
+      const sub = () => {
+        const b = kepala();
+        const hasil = [];
+        let r = b && b.nextElementSibling;
+        while (r && r.classList.contains('baris-lapisan')) {
+          hasil.push([...r.children].map(bersih));
+          r = r.nextElementSibling;
+        }
+        return hasil;
+      };
+      await sampai(() => (kepala() ? true : null), 15000, 'baris dus tampil');
+      const tertutup = !(kepala().nextElementSibling && kepala().nextElementSibling.classList.contains('baris-lapisan'));
+      const tanda = kepala().querySelector('button[aria-label^="Lihat 2 harga"]');
+      if (!tanda) throw new Error('tanda dua harga dus tidak tampil');
+      tanda.click();
+      const dua = await sampai(() => (sub().length === 2 ? sub() : null), 15000, 'dua lapisan packing tampil setelah diklik');
+      const kepalaIsi = [...kepala().children].map(bersih);
+      const hargaAwal = bil(dua[0][4]);
+      const hargaBaru = bil(dua[1][4]);
+      const sisaLama = bil(dua[0][5]);
+      const sisaBaru = bil(dua[1][5]);
+      return {
+        ok: true,
+        tertutup,
+        kepalaHarga: kepalaIsi[4],
+        kepalaSisa: kepalaIsi[5],
+        hargaAwal,
+        hargaBaru,
+        sisaLama,
+        sisaBaru,
+        idfHargaAwal: idf(hargaAwal),
+        dua: dua.map((k) => k.join(' | ')),
+      };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
+    console.log('SMOKE_DEMO_LAPISAN_PACKING ' + JSON.stringify(lapisPacking))
+    if (!lapisPacking.ok)
+      throw new Error('lapisan packing tidak tampil: ' + lapisPacking.pesan + ' ' + (lapisPacking.potongan || ''))
+    if (!lapisPacking.tertutup) throw new Error('lapisan packing tidak tersembunyi sebelum baris diklik')
+    if (lapisPacking.kepalaHarga !== lapisPacking.idfHargaAwal)
+      throw new Error('baris induk packing tidak memakai harga lapisan tertua: ' + lapisPacking.kepalaHarga)
+    if (
+      lapisPacking.hargaAwal !== stokPacking.hargaAwal ||
+      lapisPacking.hargaBaru !== stokPacking.hargaBaru ||
+      lapisPacking.sisaLama !== stokPacking.lama ||
+      lapisPacking.sisaBaru !== 25
+    ) {
+      throw new Error('harga atau sisa per lapisan packing salah: ' + JSON.stringify(lapisPacking.dua))
+    }
+
+    for (const [nama, ukur] of [
+      ['bahan barang', ukurBarang.ukur],
+      ['bahan packing', ukurPacking.ukur],
+    ]) {
+      if (ukur.length < 7) throw new Error(`form ${nama} kurang kolom: ${JSON.stringify(ukur)}`)
+      const tinggi = [...new Set(ukur.map((x) => x.tinggi))]
+      if (tinggi.length !== 1) throw new Error(`tinggi isian form ${nama} tidak seragam: ${tinggi.join(',')}`)
+      const ukuranLabel = [...new Set(ukur.map((x) => x.labelUkuran))]
+      if (ukuranLabel.length !== 1) throw new Error(`ukuran label form ${nama} tidak seragam: ${ukuranLabel.join(',')}`)
+      const perBaris = new Map()
+      for (const x of ukur) perBaris.set(x.atas, [...(perBaris.get(x.atas) ?? []), x])
+      for (const [atas, isi] of perBaris) {
+        if (isi.length > 1 && new Set(isi.map((x) => x.labelAtas)).size !== 1)
+          throw new Error(`label form ${nama} tidak sebaris di y=${atas}: ${JSON.stringify(isi)}`)
+        if (isi.length > 1 && new Set(isi.map((x) => x.lebar)).size !== 1)
+          throw new Error(`lebar isian form ${nama} tidak sama di y=${atas}: ${JSON.stringify(isi)}`)
+      }
+    }
+
+    // ---- Potongan kemasan: tambah ukuran di Daftar Bahan, pilih di wizard Produksi ----
+    const potongan = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      const alert = () => {
+        const a = document.querySelector('[role="alert"]');
+        return a ? a.innerText.replace(/\\s+/g, ' ').trim() : '';
+      };
+      const chip = () => [...document.querySelectorAll('.chip')].map(bersih);
+      const baca = () => {
+        const s = JSON.parse(localStorage.getItem('namu-demo-v1') || '{}');
+        const kayu = (s.bahan || []).find((x) => x.kode === 'BHN-KYU-01') || {};
+        const barisTpl = (s.template_bahan || []).find((x) => x.template_id === 'tpl-2' && x.bahan_id === 'bhn-tp-01') || {};
+        return { stokKayu: kayu.kuantitas, perTersimpan: barisTpl.per_kemasan ?? 0, pecahan: (s.bahan_pecahan || []).map((p) => p.jumlah_bagian) };
+      };
+
+      // Triplek contoh sudah punya potongan 5 dan 2. Tambah ukuran 4 lewat form Ubah bahan.
+      tombol('Input Bahan Barang').click();
+      await sampai(() => barisBahan().some((x) => [...x.children].map(bersih)[2] === 'BHN-KYU-01'), 20000, 'daftar bahan barang terbuka');
+      const barisTriplek = barisBahan().find((x) => [...x.children].map(bersih)[2] === 'BHN-KYU-01');
+      const caraAwal = bersih([...barisTriplek.children][7]);
+      const ubahB = await sampai(() => barisTriplek.querySelector('button[aria-label^="Ubah"]'), 15000, 'tombol ubah triplek');
+      ubahB.click();
+      await sampai(() => (isian('Produk per kemasan')?.value === '10' ? true : null), 15000, 'takaran utama triplek termuat');
+      const duaAwal = await sampai(() => {
+        const p1 = isian('Ukuran potongan lain ke-1');
+        const p2 = isian('Ukuran potongan lain ke-2');
+        return p1 && p2 && p1.value === '5' && p2.value === '2' ? [p1.value, p2.value] : null;
+      }, 15000, 'dua potongan lama termuat di form');
+      tombol('Tambah potongan lain').click();
+      setNilai(await sampai(() => isian('Ukuran potongan lain ke-3'), 15000, 'kotak potongan ketiga muncul'), '4');
+      const simpanB = await sampai(() => {
+        const b = tombol('Simpan perubahan');
+        return b && !b.disabled ? b : null;
+      }, 15000, 'tombol simpan perubahan bahan aktif');
+      simpanB.click();
+      const tersimpan = await sampai(() => (alert().includes('sudah diperbarui') ? alert() : null), 20000, 'bahan triplek tersimpan');
+      const caraSetelah = await sampai(() => {
+        const b = barisBahan().find((x) => [...x.children].map(bersih)[2] === 'BHN-KYU-01');
+        return b && bersih([...b.children][7]).includes('(juga 5, 2, 4)') ? bersih([...b.children][7]) : null;
+      }, 15000, 'suffix potongan baru tampil di daftar');
+
+      // Template Ka'bah memakai potongan 5. Ganti ke 4 di wizard: HPP per produk naik.
+      tombol('Produksi').click();
+      await sampai(() => tombol('Template Barang'), 20000, 'halaman produksi terbuka');
+      tombol('Template Barang').click();
+      const ubahT = await sampai(() => document.querySelector("button[aria-label=\\"Ubah Celengan Ka'bah 20 cm\\"]"), 20000, "tombol ubah template Ka'bah");
+      ubahT.click();
+      const pilihPotongan = await sampai(() => pilih('Ukuran potongan BHN-KYU-01'), 15000, 'pilihan potongan triplek muncul di komposisi');
+      const awalPilih = pilihPotongan.options[pilihPotongan.selectedIndex].text.trim();
+      const opsiPotongan = [...pilihPotongan.options].map((o) => o.textContent.trim());
+      setNilai(pilihPotongan, '4');
+      const hppBaru = await sampai(() => {
+        const c = chip().find((t) => t.indexOf('HPP 1 produk Rp') === 0);
+        return c === 'HPP 1 produk Rp 17.020' ? c : null;
+      }, 15000, 'HPP wizard ikut potongan 4');
+      const simpanT = await sampai(() => {
+        const b = tombol('Simpan perubahan');
+        return b && !b.disabled ? b : null;
+      }, 15000, 'tombol simpan perubahan template aktif');
+      simpanT.click();
+      const pesanTemplate = await sampai(() => (alert().includes('diperbarui') ? alert() : null), 20000, "template Ka'bah tersimpan");
+
+      // Catat produksi 50 produk: triplek terpakai 12,5 lembar, HPP 17.019,88 per produk.
+      tombol('Catat produksi').click();
+      const kotakTpl = await sampai(() => pilih('Template produksi'), 15000, 'pilihan template produksi muncul');
+      const target = [...kotakTpl.options].find((o) => o.textContent.trim() === "Celengan Ka'bah 20 cm");
+      setNilai(kotakTpl, target.value);
+      setNilai(isian('Jumlah produk'), '50');
+      const jualTerisi = await sampai(() => (isian('Harga jual 1 pcs').value === '20.000' ? '20.000' : null), 15000, "harga jual Ka'bah terisi");
+      const chipPratinjau = await sampai(() => {
+        const c = chip();
+        return c.includes('HPP 1 produk Rp 17.019,88') && c.includes('Total HPP Rp 850.994') ? c : null;
+      }, 15000, 'pratinjau HPP potongan 4 muncul');
+      const barisPratinjau = await sampai(() => {
+        const t = [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('Sisa di gudang'));
+        const b = t ? [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih).join(' | ')) : [];
+        return b.length === 5 ? b : null;
+      }, 15000, 'pratinjau lima bahan muncul');
+      const simpanC = await sampai(() => {
+        const b = tombol('Simpan catatan');
+        return b && !b.disabled ? b : null;
+      }, 15000, 'tombol simpan catatan aktif');
+      simpanC.click();
+      const tercatat = await sampai(() => (alert().includes('50 barang tercatat') ? alert() : null), 25000, 'produksi potongan tersimpan');
+      const sesudah = baca();
+      return { ok: true, caraAwal, duaAwal, tersimpan, caraSetelah, awalPilih, opsiPotongan, hppBaru, pesanTemplate, jualTerisi, chipPratinjau, barisPratinjau, tercatat, sesudah };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.replace(/\\s+/g, ' ').slice(-600) }))`)
+    console.log('SMOKE_DEMO_POTONGAN ' + JSON.stringify(potongan))
+    if (!potongan.ok) throw new Error('alur potongan kemasan gagal: ' + potongan.pesan + ' ' + (potongan.potongan || ''))
+    if (potongan.caraAwal !== '1 lembar untuk 10 produk (juga 5, 2)')
+      throw new Error('kolom cara pakai triplek awal salah: ' + potongan.caraAwal)
+    if (potongan.duaAwal.join(',') !== '5,2')
+      throw new Error('potongan lama tidak termuat di form ubah: ' + potongan.duaAwal.join(','))
+    if (!potongan.tersimpan.includes('Triplek Lwp 3 mm 120x240'))
+      throw new Error('pesan simpan bahan potongan salah: ' + potongan.tersimpan)
+    if (!potongan.caraSetelah.includes('(juga 5, 2, 4)'))
+      throw new Error('suffix potongan baru salah: ' + potongan.caraSetelah)
+    if (potongan.awalPilih !== '1 lembar untuk 5 produk')
+      throw new Error('potongan tersimpan di template tidak terpilih saat ubah: ' + potongan.awalPilih)
+    if (potongan.opsiPotongan.join('|') !== '1 lembar untuk 10 produk|1 lembar untuk 2 produk|1 lembar untuk 4 produk|1 lembar untuk 5 produk')
+      throw new Error('pilihan potongan di wizard salah: ' + potongan.opsiPotongan.join('|'))
+    if (potongan.hppBaru !== 'HPP 1 produk Rp 17.020')
+      throw new Error('HPP wizard tidak ikut potongan: ' + potongan.hppBaru)
+    if (!potongan.pesanTemplate.includes('Rp 17.020'))
+      throw new Error('pesan simpan template potongan salah: ' + potongan.pesanTemplate)
+    if (potongan.jualTerisi !== '20.000')
+      throw new Error("harga jual Ka'bah tidak terisi: " + potongan.jualTerisi)
+    if (!/Triplek Lwp 3 mm 120x240 1 lembar untuk 4 produk \| 12,5 lembar \| 15 lembar \| Rp 525\.000/.test(potongan.barisPratinjau[0]))
+      throw new Error('baris pratinjau triplek potongan 4 salah: ' + potongan.barisPratinjau[0])
+    if (!potongan.tercatat.includes('HPP 1 produk Rp 17.019,88'))
+      throw new Error('pesan produksi potongan salah: ' + potongan.tercatat)
+    if (potongan.sesudah.perTersimpan !== 4)
+      throw new Error('ukuran potongan 4 tidak tersimpan di template: ' + potongan.sesudah.perTersimpan)
+    if (potongan.sesudah.pecahan.join(',') !== '5,2,4')
+      throw new Error('pecahan tidak tersimpan utuh: ' + potongan.sesudah.pecahan.join(','))
+    if (potongan.sesudah.stokKayu !== 2.5)
+      throw new Error('stok triplek tidak terpotong 12,5: ' + potongan.sesudah.stokKayu)
+
+    // ---- Empat penyesuaian Daftar Bahan: saran satuan 1 huruf, cari min 2 huruf, lapisan ----
+    // ---- tersembunyi + tanda, dan urut A-Z di kedua tabel. ----
+    const rapih = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      ${bacaForm}
+      tombol('Daftar Bahan').click();
+      await sampai(() => isian('Nama barang'), 20000, 'halaman daftar bahan terbuka');
+
+      const namaKolom = () => barisBahan().map((x) => bersih([...x.children][3].querySelector('p') || [...x.children][3]));
+      const urut = (daftar) => daftar.every((n, i) => i === 0 || daftar[i - 1].localeCompare(n, 'id') <= 0);
+      const abjadBarang = urut(namaKolom());
+      const barisSemua = barisBahan().length;
+
+      // Saran satuan muncul setelah 1 huruf, bisa diklik, dan hilang saat sudah sama persis.
+      setNilai(isian('Satuan bahan'), 'l');
+      const saran = await sampai(
+        () => document.querySelector('button[aria-label="Pakai satuan lembar"]'),
+        10000,
+        'saran satuan lembar muncul',
+      );
+      saran.click();
+      const terpakai = await sampai(() => (isian('Satuan bahan').value === 'lembar' ? true : null), 8000, 'satuan lembar terpakai');
+      setNilai(isian('Satuan bahan'), 'lembar');
+      await new Promise((r) => setTimeout(r, 300));
+      const panelTutup = !document.querySelector('button[aria-label^="Pakai satuan"]');
+      setNilai(isian('Satuan bahan'), '');
+
+      // Cari bahan: 1 huruf belum menyaring, 2 huruf menyaring, kosong kalau tidak cocok.
+      const cari = isian('Cari bahan');
+      const jarakIkon = parseFloat(getComputedStyle(cari).paddingLeft) >= 30;
+      setNilai(cari, 'k');
+      const satuHuruf = await sampai(() => (teks().includes('Satu huruf lagi') ? true : null), 8000, 'petunjuk satu huruf lagi');
+      const barisSatuHuruf = barisBahan().length;
+      setNilai(cari, 'ka');
+      const tersaring = await sampai(
+        () => (barisBahan().length > 0 && barisBahan().length < barisSemua ? true : null),
+        8000,
+        'daftar tersaring dua huruf',
+      );
+      const barisSaring = barisBahan().length;
+      const cocok = barisBahan().every((x) => {
+        const k = [...x.children].map(bersih);
+        return (k[3] + ' ' + k[2]).toLowerCase().includes('ka');
+      });
+      const chipSaring = [...document.querySelectorAll('.chip')].map(bersih).find((t) => t.includes(' dari '));
+      setNilai(cari, 'zz');
+      const kosong = await sampai(
+        () => (teks().includes('Tidak ada bahan yang cocok') && barisBahan().length === 0 ? true : null),
+        8000,
+        'keadaan kosong cari bahan',
+      );
+      const chipKosong = [...document.querySelectorAll('.chip')].map(bersih).find((t) => t.includes(' dari '));
+      setNilai(cari, '');
+      const balikPenuh = await sampai(() => (barisBahan().length === barisSemua ? true : null), 8000, 'daftar kembali utuh');
+
+      // Lapisan duplex: tersembunyi, ada tanda, klik baris membuka, klik lagi menutup.
+      const kepala = () => barisBahan().find((x) => [...x.children].map(bersih)[2] === 'BHN-CTK-03');
+      const tandaSatu = document.querySelectorAll('button[aria-label^="Lihat 2 harga"]').length;
+      const lapisTerlihat = () => {
+        const b = kepala();
+        let n = 0;
+        let r = b && b.nextElementSibling;
+        while (r && r.classList.contains('baris-lapisan')) { n++; r = r.nextElementSibling; }
+        return n;
+      };
+      const sembunyiAwal = lapisTerlihat() === 0;
+      [...kepala().children][2].click();
+      const bukaKlik = await sampai(() => (lapisTerlihat() === 2 ? true : null), 8000, 'lapisan duplex terbuka dengan klik baris');
+      [...kepala().children][2].click();
+      const tutupKlik = await sampai(() => (lapisTerlihat() === 0 ? true : null), 8000, 'lapisan duplex tertutup dengan klik baris');
+
+      // Tab packing: urut abjad, saran satuan, cari, tanda lapisan.
+      tombol('Input Bahan Packing').click();
+      await sampai(() => pilih('Kategori bahan packing'), 20000, 'tab bahan packing');
+      const abjadPacking = urut(barisBahan().map((x) => bersih([...x.children][3].querySelector('p') || [...x.children][3])));
+      const barisSemuaPk = barisBahan().length;
+      setNilai(isian('Satuan bahan packing'), 'r');
+      const saranPk = await sampai(
+        () => document.querySelector('button[aria-label="Pakai satuan roll"]'),
+        10000,
+        'saran satuan roll muncul',
+      );
+      saranPk.click();
+      const terpakaiPk = await sampai(() => (isian('Satuan bahan packing').value === 'roll' ? true : null), 8000, 'satuan roll terpakai');
+      setNilai(isian('Satuan bahan packing'), '');
+      const cariPk = isian('Cari bahan packing');
+      const jarakIkonPk = parseFloat(getComputedStyle(cariPk).paddingLeft) >= 30;
+      setNilai(cariPk, 'du');
+      const tersaringPk = await sampai(
+        () => (barisBahan().length > 0 && barisBahan().length < barisSemuaPk ? true : null),
+        8000,
+        'daftar packing tersaring',
+      );
+      const barisSaringPk = barisBahan().length;
+      const cocokPk = barisBahan().every((x) => {
+        const k = [...x.children].map(bersih);
+        return (k[3] + ' ' + k[2]).toLowerCase().includes('du');
+      });
+      setNilai(cariPk, '');
+      const balikPenuhPk = await sampai(() => (barisBahan().length === barisSemuaPk ? true : null), 8000, 'daftar packing kembali utuh');
+      const kepalaPk = () => barisBahan().find((x) => [...x.children].map(bersih)[2] === 'PKG-DUS-01');
+      const tandaSatuPk = document.querySelectorAll('button[aria-label^="Lihat 2 harga"]').length;
+      const lapisTerlihatPk = () => {
+        const b = kepalaPk();
+        let n = 0;
+        let r = b && b.nextElementSibling;
+        while (r && r.classList.contains('baris-lapisan')) { n++; r = r.nextElementSibling; }
+        return n;
+      };
+      const sembunyiAwalPk = lapisTerlihatPk() === 0;
+      [...kepalaPk().children][2].click();
+      const bukaKlikPk = await sampai(() => (lapisTerlihatPk() === 2 ? true : null), 8000, 'lapisan dus terbuka dengan klik baris');
+      [...kepalaPk().children][2].click();
+      const tutupKlikPk = await sampai(() => (lapisTerlihatPk() === 0 ? true : null), 8000, 'lapisan dus tertutup dengan klik baris');
+
+      return {
+        ok: true,
+        jarakIkon,
+        jarakIkonPk,
+        abjadBarang,
+        abjadPacking,
+        barisSemua,
+        barisSemuaPk,
+        terpakai,
+        terpakaiPk,
+        panelTutup,
+        satuHuruf,
+        barisSatuHuruf,
+        tersaring,
+        tersaringPk,
+        barisSaring,
+        barisSaringPk,
+        cocok,
+        cocokPk,
+        chipSaring,
+        kosong,
+        chipKosong,
+        balikPenuh,
+        balikPenuhPk,
+        tandaSatu,
+        tandaSatuPk,
+        sembunyiAwal,
+        sembunyiAwalPk,
+        bukaKlik,
+        tutupKlik,
+        bukaKlikPk,
+        tutupKlikPk,
+      };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
+    console.log('SMOKE_DEMO_RAPIH ' + JSON.stringify(rapih))
+    if (!rapih.ok) throw new Error('penyesuaian daftar bahan gagal: ' + rapih.pesan + ' ' + (rapih.potongan || ''))
+    if (!rapih.jarakIkon) throw new Error('ikon kaca pembesar menimpa teks kotak cari bahan')
+    if (!rapih.jarakIkonPk) throw new Error('ikon kaca pembesar menimpa teks kotak cari bahan packing')
+    if (!rapih.abjadBarang) throw new Error('daftar bahan barang tidak urut A-Z')
+    if (!rapih.abjadPacking) throw new Error('daftar bahan packing tidak urut A-Z')
+    if (!rapih.terpakai) throw new Error('saran satuan lembar tidak bisa diklik')
+    if (!rapih.panelTutup) throw new Error('saran satuan masih muncul walau sudah sama persis')
+    if (!rapih.terpakaiPk) throw new Error('saran satuan roll tidak bisa diklik')
+    if (!rapih.satuHuruf) throw new Error('petunjuk satu huruf lagi tidak muncul')
+    if (rapih.barisSatuHuruf !== rapih.barisSemua)
+      throw new Error('satu huruf sudah menyaring daftar: ' + rapih.barisSatuHuruf + ' dari ' + rapih.barisSemua)
+    if (!rapih.tersaring) throw new Error('dua huruf tidak menyaring daftar bahan')
+    if (!rapih.cocok) throw new Error('hasil saring bahan tidak cocok dengan kata cari')
+    if (rapih.chipSaring !== rapih.barisSaring + ' dari ' + rapih.barisSemua + ' bahan')
+      throw new Error('chip jumlah hasil saring bahan salah: ' + rapih.chipSaring)
+    if (!rapih.kosong) throw new Error('keadaan kosong cari bahan tidak muncul')
+    if (rapih.chipKosong !== '0 dari ' + rapih.barisSemua + ' bahan')
+      throw new Error('chip kosong cari bahan salah: ' + rapih.chipKosong)
+    if (!rapih.balikPenuh) throw new Error('daftar bahan tidak kembali utuh setelah cari dihapus')
+    if (!rapih.tersaringPk) throw new Error('dua huruf tidak menyaring daftar packing')
+    if (!rapih.cocokPk) throw new Error('hasil saring packing tidak cocok dengan kata cari')
+    if (!rapih.balikPenuhPk) throw new Error('daftar packing tidak kembali utuh setelah cari dihapus')
+    if (rapih.tandaSatu !== 1) throw new Error('tanda dua harga di tabel bahan harus tepat satu: ' + rapih.tandaSatu)
+    if (rapih.tandaSatuPk !== 1) throw new Error('tanda dua harga di tabel packing harus tepat satu: ' + rapih.tandaSatuPk)
+    if (!rapih.sembunyiAwal) throw new Error('lapisan duplex tidak tersembunyi saat daftar dibuka')
+    if (!rapih.sembunyiAwalPk) throw new Error('lapisan dus tidak tersembunyi saat daftar dibuka')
+    if (!rapih.bukaKlik || !rapih.tutupKlik) throw new Error('klik baris duplex tidak membuka/menutup lapisan')
+    if (!rapih.bukaKlikPk || !rapih.tutupKlikPk) throw new Error('klik baris dus tidak membuka/menutup lapisan')
+    if (rapih.barisSaringPk !== 2) throw new Error('hasil saring dus tidak dua baris: ' + rapih.barisSaringPk)
 
     const muatReset = new Promise((r) => jendela.webContents.once('did-finish-load', r))
     const diklik = await jendela.webContents.executeJavaScript(`(() => {
@@ -3281,22 +4088,22 @@ async function ujiDemo(jendela, keluar) {
 
     // Menghapus template barang harus ikut membersihkan tab Stock barang. Halaman Produksi
     // memakai satu state untuk tiga tab, jadi daftar stok yang tidak dimuat ulang masih
-    // menampilkan produk yang barusan dihapus.
+    // mengenali produk yang barusan dihapus. Tabelnya harian, jadi yang dibaca kotak cari:
+    // sebelum dihapus namanya dikenali ("belum ada kiriman"), sesudahnya tidak ("tidak ada produk").
     const hapusStok = await jendela.webContents.executeJavaScript(`(async () => {
       ${alat}
       ${navigasi}
       tombol('Produksi').click();
-      const tabStok = await sampai(() => tombol('Stock barang'), 20000, 'tab Stock barang muncul');
+      const tabStok = await sampai(() => tombol('Stok barang'), 20000, 'tab Stok barang muncul');
       tabStok.click();
-      const bacaStok = () => {
-        const t = [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('Sisa stok'));
-        return t ? [...t.querySelectorAll('tbody tr')].map((tr) => bersih([...tr.children][1])) : null;
-      };
+      const cari = await sampai(() => isian('Cari produk'), 20000, 'kotak cari stock barang');
+      setNilai(cari, 'Mini 12');
+      const pesanKosong = () => [...document.querySelectorAll('.kosong-teks')].map(bersih);
       const sebelum = await sampai(() => {
-        const n = bacaStok();
-        return n && n.some((x) => x.includes('Mini 12')) ? n : null;
-      }, 20000, 'produk uji ada di tab Stock barang');
-      tombol('Template barang').click();
+        const t = pesanKosong().find((x) => x.startsWith('Tidak ada produksi atau kiriman') && x.includes('Mini 12'));
+        return t || null;
+      }, 20000, 'produk uji dikenali di tab Stock barang');
+      tombol('Template Barang').click();
       const btnHapus = await sampai(
         () => document.querySelector('button[aria-label^="Hapus"][aria-label*="Mini 12"]'),
         20000,
@@ -3310,18 +4117,15 @@ async function ujiDemo(jendela, keluar) {
       );
       tabStok.click();
       const sesudah = await sampai(() => {
-        const n = bacaStok();
-        return n && !n.some((x) => x.includes('Mini 12')) ? n : null;
+        const t = pesanKosong().find((x) => x.startsWith('Tidak ada produk bernama') && x.includes('Mini 12'));
+        return t || null;
       }, 20000, 'produk yang dihapus hilang dari tab Stock barang');
-      const chipStok = await sampai(
-        () => [...document.querySelectorAll('.chip')].map(bersih).find((t) => t.includes('siap dikirim')),
-        10000,
-        'chip total siap dikirim',
-      );
-      return { ok: true, sebelum, pesanHapus, sesudah, chipStok };
+      return { ok: true, sebelum, pesanHapus, sesudah };
     })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
     console.log('SMOKE_DEMO_HAPUS_TEMPLATE ' + JSON.stringify(hapusStok))
     if (!hapusStok.ok) throw new Error('hapus template barang gagal: ' + hapusStok.pesan + ' ' + (hapusStok.potongan || ''))
+    if (!hapusStok.sebelum)
+      throw new Error('produk uji tidak dikenali tab Stock barang sebelum dihapus: ' + JSON.stringify(hapusStok.sebelum))
     if (!hapusStok.sesudah)
       throw new Error('produk yang dihapus masih tampil di tab Stock barang: ' + JSON.stringify(hapusStok.sebelum))
     if (!hapusStok.pesanHapus || !hapusStok.pesanHapus.includes('Mini'))
@@ -3372,6 +4176,17 @@ async function ujiDemo(jendela, keluar) {
 async function ujiCobaDemo(jendela, keluar) {
   let kode = 1
   const cek = (skrip) => jendela.webContents.executeJavaScript(skrip).catch(() => false)
+  // Jendela uji tidak pernah tampil, jadi kompositor kadang belum punya bingkai.
+  // Tangkapan layar cuma bukti tambahan; coba lagi sebentar, jangan gagalkan uji.
+  const potret = async () => {
+    for (let i = 0; i < 8; i++) {
+      try {
+        return await jendela.webContents.capturePage()
+      } catch {}
+      await tunggu(500)
+    }
+    return null
+  }
   try {
     const adaForm = await sampaiNilai(
       () => cek('!!document.querySelector(\'input[name="email"]\')'),
@@ -3379,10 +4194,20 @@ async function ujiCobaDemo(jendela, keluar) {
     )
     if (!adaForm) throw new Error('form masuk tidak muncul di build asli')
 
+    // Nomor versi di layar harus sama dengan versi yang benar-benar terpasang.
+    const harapVersi = 'Versi ' + app.getVersion()
+    const versiMasuk = await cek(
+      `(document.querySelector('.masuk-versi') || {}).textContent || ''`,
+    )
+    console.log('SMOKE_COBA_DEMO_VERSI_MASUK ' + JSON.stringify(versiMasuk))
+    if (versiMasuk !== harapVersi) {
+      throw new Error(`versi di layar masuk tidak cocok: "${versiMasuk}" (harus "${harapVersi}")`)
+    }
+
     await tunggu(500)
     await geserBingkai(jendela)
-    const gambarMasuk = await jendela.webContents.capturePage()
-    const pngMasuk = gambarMasuk.toPNG()
+    const gambarMasuk = await potret()
+    const pngMasuk = gambarMasuk ? gambarMasuk.toPNG() : Buffer.alloc(0)
     if (pngMasuk.length > 1000) fs.writeFileSync(keluar.replace(/\.png$/i, '') + '-masuk.png', pngMasuk)
 
     const klikMasuk = await cek(`(() => {
@@ -3396,11 +4221,14 @@ async function ujiCobaDemo(jendela, keluar) {
     const siap = await sampaiNilai(
       () => cek(`(() => {
         const t = document.body.innerText;
-        if (!t.includes('Daftar Bahan') || !/mode demo/i.test(t) || !t.includes('Resin Epoxy Set 1 kg')) return false;
+        if (!t.includes('Daftar Bahan') || !/mode demo/i.test(t) || !t.includes('Belum ada bahan')) return false;
         return {
           profil: t.includes('Sari Wulandari'),
-          contoh: t.includes('Resin Epoxy Set 1 kg'),
+          kosong: document.querySelectorAll('tbody tr').length === 0,
+          kategori: [...document.querySelectorAll('select[aria-label="Kategori bahan"] option')].map((o) => o.value),
+          kotakKategori: !!document.querySelector('input[aria-label="Nama kategori baru"]'),
           menu: [...document.querySelectorAll('aside nav button')].length,
+          versiRail: (document.querySelector('.rail-versi') || {}).textContent || '',
           banner: (document.querySelector('.demo-banner') || {}).innerText || '',
           mode: localStorage.getItem('namu-mode-demo'),
           sesiAsli: Object.keys(localStorage).filter((k) => k.endsWith('-auth-token')),
@@ -3413,12 +4241,101 @@ async function ujiCobaDemo(jendela, keluar) {
     if (!siap) throw new Error('halaman demo lokal tidak muncul dari layar masuk')
     console.log('SMOKE_COBA_DEMO_MASUK ' + JSON.stringify(siap))
     if (!siap.profil) throw new Error('profil admin demo tidak termuat')
-    if (!siap.contoh) throw new Error('data contoh demo tidak termuat')
+    if (siap.versiRail !== harapVersi) {
+      throw new Error(`versi di sidebar tidak cocok: "${siap.versiRail}" (harus "${harapVersi}")`)
+    }
+    if (!siap.kosong) throw new Error('demo tidak mulai kosong')
+    if (siap.kategori.join(',') !== '+tambah') throw new Error('kategori demo tidak kosong: ' + siap.kategori.join(','))
+    if (!siap.kotakKategori) throw new Error('kotak kategori baru tidak terbuka saat daftar kosong')
     if (siap.menu !== 6) throw new Error('menu demo tidak lengkap: ' + siap.menu)
     if (!siap.banner.includes('Mode coba-coba')) throw new Error('banner tidak menjelaskan mode coba-coba: ' + siap.banner)
     if (siap.mode !== 'demo') throw new Error('pilihan demo tidak diingat di perangkat')
     if (siap.sesiAsli.length) throw new Error('sesi akun asli ikut tersimpan: ' + siap.sesiAsli.join(', '))
     if (siap.asing.length) throw new Error('mode demo menghubungi jaringan: ' + siap.asing.join(', '))
+
+    // Semua halaman harus terbuka walau belum ada data sama sekali.
+    const halamanKosong = await cek(`(async () => {
+      const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+      const menu = (nama) => [...document.querySelectorAll('aside nav button')]
+        .find((b) => b.innerText.replace(/\\s+/g, ' ').includes(nama));
+      const hasil = {};
+      for (const nama of ['Produksi', 'Data Pengiriman', 'Data Return', 'Laporan Omset', 'Data Rejeck Bahan']) {
+        const tombol = menu(nama);
+        if (!tombol) { hasil[nama] = 'menu tidak ada'; continue; }
+        tombol.click();
+        await tunggu(900);
+        hasil[nama] = (document.querySelector('.judul-halaman') || {}).textContent || '';
+      }
+      menu('Daftar Bahan').click();
+      await tunggu(900);
+      return hasil;
+    })()`)
+    console.log('SMOKE_COBA_DEMO_HALAMAN ' + JSON.stringify(halamanKosong))
+    const judulHarap = {
+      Produksi: 'Produksi',
+      'Data Pengiriman': 'Data Pengiriman',
+      'Data Return': 'Data Return',
+      'Laporan Omset': 'Laporan Omset',
+      'Data Rejeck Bahan': 'Data Rejeck Bahan',
+    }
+    for (const [nama, judul] of Object.entries(judulHarap)) {
+      if (halamanKosong[nama] !== judul) {
+        throw new Error(`halaman ${nama} tidak terbuka di demo kosong: ${halamanKosong[nama]}`)
+      }
+    }
+
+    // Tab packing juga mulai tanpa kategori, jadi kotak kategori barunya harus terbuka.
+    const packingKosong = await cek(`(async () => {
+      const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+      const tab = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Input Bahan Packing');
+      if (!tab) return { ok: false, pesan: 'tab packing tidak ada' };
+      tab.click();
+      const batas = Date.now() + 15000;
+      while (Date.now() < batas) {
+        const pilih = document.querySelector('select[aria-label="Kategori bahan packing"]');
+        if (pilih) {
+          const opsi = [...pilih.options].map((o) => o.value)
+          const kotak = !!document.querySelector('input[aria-label="Nama kategori baru"]')
+          // Simpan satu kategori packing supaya nanti bisa diuji saat daftar sudah terisi
+          // tapi form belum memilih kategori apa pun (kasus "+ Tambah kategori" tidak merespons).
+          let dibuat = false
+          const isian = document.querySelector('input[aria-label="Nama kategori baru"]')
+          const tombol = [...document.querySelectorAll('button')].find(
+            (b) => b.innerText.trim() === 'Simpan kategori' && b.offsetParent,
+          )
+          if (isian && tombol) {
+            const setNilai = (el, nilai) => {
+              Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, nilai)
+              el.dispatchEvent(new Event('input', { bubbles: true }))
+            }
+            setNilai(isian, 'Packing Uji')
+            await tunggu(100)
+            tombol.click()
+            while (Date.now() < batas) {
+              if (pilih.value === 'Packing Uji') {
+                dibuat = true
+                break
+              }
+              await tunggu(200)
+            }
+          }
+          return { ok: true, opsi, kotak, dibuat }
+        }
+        await tunggu(200);
+      }
+      return { ok: false, pesan: 'form packing tidak muncul' };
+    })()`)
+    console.log('SMOKE_COBA_DEMO_PACKING ' + JSON.stringify(packingKosong))
+    if (!packingKosong || packingKosong.ok === false) throw new Error('tab packing kosong gagal: ' + (packingKosong && packingKosong.pesan))
+    if (packingKosong.opsi.join(',') !== '+tambah') throw new Error('kategori packing tidak kosong: ' + packingKosong.opsi.join(','))
+    if (!packingKosong.kotak) throw new Error('kotak kategori packing baru tidak terbuka')
+    if (!packingKosong.dibuat) throw new Error('kategori packing pertama gagal dibuat')
+    await cek(`(() => {
+      const tab = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Input Bahan Barang');
+      if (tab) tab.click();
+      return true;
+    })()`)
+    await tunggu(600)
 
     // Pilihan disimpan, jadi muat ulang harus tetap di demo, bukan kembali ke login.
     const muatUlang = new Promise((r) => jendela.webContents.once('did-finish-load', r))
@@ -3437,13 +4354,258 @@ async function ujiCobaDemo(jendela, keluar) {
     if (setelahMuat.adaForm) throw new Error('muat ulang memunculkan form login padahal masih mode demo')
     if (setelahMuat.mode !== 'demo') throw new Error('pilihan demo hilang setelah muat ulang')
 
+    // Isi dari nol: buat kategori pertama, lalu bahan pertama.
+    const isiAwal = await cek(`(async () => {
+      const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+      const batas = Date.now() + 20000;
+      const setNilai = (el, nilai) => {
+        const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, nilai);
+        el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+      };
+      const isian = (nama) => document.querySelector('input[aria-label="' + nama + '"]');
+      const tombol = (teks) => [...document.querySelectorAll('button')]
+        .find((b) => b.innerText.trim() === teks && b.offsetParent);
+      while (Date.now() < batas && !isian('Nama kategori baru')) await tunggu(200);
+      const kotak = isian('Nama kategori baru');
+      if (!kotak) return { ok: false, pesan: 'kotak kategori baru tidak terbuka' };
+      setNilai(kotak, 'Bahan Uji Demo');
+      await tunggu(100);
+      tombol('Simpan kategori').click();
+      while (Date.now() < batas) {
+        const pilih = document.querySelector('select[aria-label="Kategori bahan"]');
+        if (pilih && pilih.value === 'Bahan Uji Demo') break;
+        await tunggu(200);
+      }
+      const kategori = document.querySelector('select[aria-label="Kategori bahan"]');
+      if (!kategori || kategori.value !== 'Bahan Uji Demo') return { ok: false, pesan: 'kategori baru tidak terpilih' };
+      const terpilih = kategori.value;
+      setNilai(isian('Nama barang'), 'Bahan Uji Kosong');
+      setNilai(isian('Kode barang'), 'UJI-KOSONG-01');
+      setNilai(isian('Harga bahan'), '1000');
+      setNilai(isian('Kuantitas bahan'), '5');
+      setNilai(isian('Satuan bahan'), 'buah');
+      await tunggu(100);
+      tombol('Simpan').click();
+      while (Date.now() < batas) {
+        if (document.body.innerText.includes('UJI-KOSONG-01')) {
+          // Setelah simpan, form kosong lagi padahal kategori sudah ada. Kotak menampilkan
+          // "+ Tambah kategori", jadi klik pertama harus langsung membuka isian kategori baru
+          // tanpa perlu berpindah pilihan dulu (bug yang dilaporkan).
+          const pilih = document.querySelector('select[aria-label="Kategori bahan"]');
+          if (!pilih) return { ok: false, pesan: 'kotak kategori hilang setelah simpan' };
+          pilih.click();
+          await tunggu(300);
+          const klikBuka = !!document.querySelector('input[aria-label="Nama kategori baru"]');
+          setNilai(pilih, 'Bahan Uji Demo');
+          await tunggu(300);
+          const pilihTutup = !document.querySelector('input[aria-label="Nama kategori baru"]');
+          return { ok: true, kategori: terpilih, klikBuka, pilihTutup };
+        }
+        await tunggu(200);
+      }
+      return { ok: false, pesan: document.body.innerText.slice(-300) };
+    })()`)
+    console.log('SMOKE_COBA_DEMO_ISI ' + JSON.stringify(isiAwal))
+    if (!isiAwal || isiAwal.ok === false) throw new Error('input pertama di demo kosong gagal: ' + (isiAwal && isiAwal.pesan))
+    if (isiAwal.kategori !== 'Bahan Uji Demo') throw new Error('kategori baru tidak terpilih: ' + isiAwal.kategori)
+    if (!isiAwal.klikBuka) throw new Error('klik "+ Tambah kategori" tidak langsung membuka isian')
+    if (!isiAwal.pilihTutup) throw new Error('pilih kategori sungguhan tidak menutup isian kategori baru')
+
+    // Data yang diketik harus bertahan setelah aplikasi dimuat ulang.
+    const muatIsi = new Promise((r) => jendela.webContents.once('did-finish-load', r))
+    await jendela.webContents.reload()
+    await Promise.race([muatIsi, tunggu(15000)])
+    const tahan = await sampaiNilai(
+      () => cek(`(() => {
+        const t = document.body.innerText;
+        if (!t.includes('Daftar Bahan')) return false;
+        return { adaForm: !!document.querySelector('input[name="email"]'), adaIsi: t.includes('UJI-KOSONG-01') };
+      })()`),
+      { batas: 25000 },
+    )
+    if (!tahan) throw new Error('muat ulang setelah input keluar dari mode demo')
+    console.log('SMOKE_COBA_DEMO_TAHAN ' + JSON.stringify(tahan))
+    if (tahan.adaForm) throw new Error('muat ulang memunculkan form login')
+    if (!tahan.adaIsi) throw new Error('isian demo hilang setelah muat ulang')
+
+    // Kategori yang salah dibuat harus bisa dihapus: hilang dari dropdown lalu nama itu bisa
+    // dibuat lagi. Kategori yang sudah dipakai barang tetap terkunci.
+    const kelolaBahan = await cek(`(async () => {
+      const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+      const batas = Date.now() + 20000;
+      const setNilai = (el, nilai) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, nilai);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      const tombol = (teks) => [...document.querySelectorAll('button')]
+        .find((b) => b.innerText.trim() === teks && b.offsetParent);
+      const pilih = () => document.querySelector('select[aria-label="Kategori bahan"]');
+      const opsi = () => [...document.querySelectorAll('select[aria-label="Kategori bahan"] option')].map((o) => o.value);
+
+      pilih().click();
+      while (Date.now() < batas && !document.querySelector('input[aria-label="Nama kategori baru"]')) await tunggu(100);
+      const isian = document.querySelector('input[aria-label="Nama kategori baru"]');
+      if (!isian) return { ok: false, pesan: 'kotak kategori baru tidak terbuka' };
+      setNilai(isian, 'Kategori Sisa');
+      await tunggu(100);
+      tombol('Simpan kategori').click();
+      while (Date.now() < batas && !opsi().includes('Kategori Sisa')) await tunggu(100);
+      if (!opsi().includes('Kategori Sisa')) return { ok: false, pesan: 'kategori cadangan gagal dibuat' };
+
+      tombol('Kelola kategori').click();
+      await tunggu(300);
+      const hapusUji = document.querySelector('button[aria-label="Hapus kategori Bahan Uji Demo"]');
+      const hapusSisa = document.querySelector('button[aria-label="Hapus kategori Kategori Sisa"]');
+      if (!hapusUji || !hapusSisa) return { ok: false, pesan: 'tombol hapus kategori tidak lengkap' };
+      const terkunci = hapusUji.disabled === true;
+
+      hapusSisa.click();
+      await tunggu(200);
+      const konfirm = tombol('Hapus');
+      if (!konfirm) return { ok: false, pesan: 'konfirmasi hapus tidak muncul', terkunci };
+      konfirm.click();
+      while (Date.now() < batas && opsi().includes('Kategori Sisa')) await tunggu(100);
+      const hilang = !opsi().includes('Kategori Sisa');
+
+      tombol('Tutup daftar kategori').click();
+      await tunggu(200);
+      pilih().click();
+      while (Date.now() < batas && !document.querySelector('input[aria-label="Nama kategori baru"]')) await tunggu(100);
+      const isian2 = document.querySelector('input[aria-label="Nama kategori baru"]');
+      if (!isian2) return { ok: false, pesan: 'kotak kategori baru tidak terbuka saat buat ulang', terkunci, hilang };
+      setNilai(isian2, 'Kategori Sisa');
+      await tunggu(100);
+      tombol('Simpan kategori').click();
+      while (Date.now() < batas && !opsi().includes('Kategori Sisa')) await tunggu(100);
+      return { ok: true, terkunci, hilang, dibuatUlang: opsi().includes('Kategori Sisa'), opsi: opsi() };
+    })()`)
+    console.log('SMOKE_COBA_DEMO_KELOLA_BAHAN ' + JSON.stringify(kelolaBahan))
+    if (!kelolaBahan || kelolaBahan.ok === false) {
+      throw new Error('kelola kategori bahan gagal: ' + (kelolaBahan && kelolaBahan.pesan))
+    }
+    if (!kelolaBahan.terkunci) throw new Error('kategori yang masih dipakai barang masih bisa dihapus')
+    if (!kelolaBahan.hilang) throw new Error('kategori kosong tidak hilang dari dropdown bahan')
+    if (!kelolaBahan.dibuatUlang) throw new Error('kategori yang sudah dihapus tidak bisa dibuat lagi')
+
+    // Kategori packing sudah ada, tapi form packing baru dibuka lagi (belum memilih apa pun).
+    // Klik "+ Tambah kategori" di kotak itu juga harus langsung membuka isian kategori baru.
+    const packingKlik = await cek(`(async () => {
+      const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+      const tab = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Input Bahan Packing');
+      if (!tab) return { ok: false, pesan: 'tab packing tidak ada' };
+      tab.click();
+      const batas = Date.now() + 15000;
+      let pilih = null;
+      while (Date.now() < batas) {
+        pilih = document.querySelector('select[aria-label="Kategori bahan packing"]');
+        if (pilih) break;
+        await tunggu(200);
+      }
+      if (!pilih) return { ok: false, pesan: 'form packing tidak muncul' };
+      const opsi = [...pilih.options].map((o) => o.value);
+      const awal = pilih.value;
+      pilih.click();
+      await tunggu(300);
+      const kotak = !!document.querySelector('input[aria-label="Nama kategori baru"]');
+      return { ok: true, opsi, awal, kotak };
+    })()`)
+    console.log('SMOKE_COBA_DEMO_KLIK_PACKING ' + JSON.stringify(packingKlik))
+    if (!packingKlik || packingKlik.ok === false) {
+      throw new Error('klik kategori packing gagal: ' + (packingKlik && packingKlik.pesan))
+    }
+    if (!packingKlik.opsi.includes('Packing Uji')) {
+      throw new Error('kategori packing uji tidak tersimpan: ' + packingKlik.opsi.join(','))
+    }
+    if (packingKlik.awal !== '+tambah') throw new Error('form packing tidak mulai tanpa pilihan: ' + packingKlik.awal)
+    if (!packingKlik.kotak) throw new Error('klik "+ Tambah kategori" packing tidak membuka isian')
+
+    // Hapus kategori packing yang belum dipakai, lalu buat lagi dengan nama yang sama.
+    const kelolaPacking = await cek(`(async () => {
+      const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+      const batas = Date.now() + 20000;
+      const setNilai = (el, nilai) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, nilai);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      const tombol = (teks) => [...document.querySelectorAll('button')]
+        .find((b) => b.innerText.trim() === teks && b.offsetParent);
+      const pilih = () => document.querySelector('select[aria-label="Kategori bahan packing"]');
+      const opsi = () => [...document.querySelectorAll('select[aria-label="Kategori bahan packing"] option')].map((o) => o.value);
+
+      tombol('Kelola kategori').click();
+      await tunggu(300);
+      const hapus = document.querySelector('button[aria-label="Hapus kategori Packing Uji"]');
+      if (!hapus) return { ok: false, pesan: 'tombol hapus kategori packing tidak ada' };
+      const bisaHapus = hapus.disabled !== true;
+      hapus.click();
+      await tunggu(200);
+      const konfirm = tombol('Hapus');
+      if (!konfirm) return { ok: false, pesan: 'konfirmasi hapus packing tidak muncul', bisaHapus };
+      konfirm.click();
+      while (Date.now() < batas && opsi().includes('Packing Uji')) await tunggu(100);
+      const hilang = !opsi().includes('Packing Uji');
+
+      const tutup = tombol('Tutup daftar kategori');
+      if (tutup) {
+        tutup.click();
+        await tunggu(200);
+      }
+      pilih().click();
+      while (Date.now() < batas && !document.querySelector('input[aria-label="Nama kategori baru"]')) await tunggu(100);
+      const isian = document.querySelector('input[aria-label="Nama kategori baru"]');
+      if (!isian) return { ok: false, pesan: 'kotak kategori baru packing tidak terbuka saat buat ulang', bisaHapus, hilang };
+      setNilai(isian, 'Packing Uji');
+      await tunggu(100);
+      tombol('Simpan kategori').click();
+      while (Date.now() < batas && !opsi().includes('Packing Uji')) await tunggu(100);
+      return { ok: true, bisaHapus, hilang, dibuatUlang: opsi().includes('Packing Uji'), opsi: opsi() };
+    })()`)
+    console.log('SMOKE_COBA_DEMO_KELOLA_PACKING ' + JSON.stringify(kelolaPacking))
+    if (!kelolaPacking || kelolaPacking.ok === false) {
+      throw new Error('kelola kategori packing gagal: ' + (kelolaPacking && kelolaPacking.pesan))
+    }
+    if (!kelolaPacking.bisaHapus) throw new Error('kategori packing kosong tidak bisa dihapus')
+    if (!kelolaPacking.hilang) throw new Error('kategori packing kosong tidak hilang dari dropdown')
+    if (!kelolaPacking.dibuatUlang) throw new Error('kategori packing yang dihapus tidak bisa dibuat lagi')
+
+    await cek(`(() => {
+      const tab = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Input Bahan Barang');
+      if (tab) tab.click();
+      return true;
+    })()`)
     await tunggu(600)
+
+    // Simpan gambar panel kelola kategori supaya susunannya bisa diperiksa tanpa membuka app.
+    const bukaPanel = await cek(`(() => {
+      const btn = [...document.querySelectorAll('button')]
+        .find((b) => b.innerText.trim() === 'Kelola kategori' && b.offsetParent);
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`)
+    if (bukaPanel) {
+      await tunggu(1200)
+      await geserBingkai(jendela)
+      await tunggu(400)
+      const panel = await potret()
+      const pngPanel = panel ? panel.toPNG() : Buffer.alloc(0)
+      if (pngPanel.length > 1000) fs.writeFileSync(keluar.replace(/\.png$/i, '') + '-kelola.png', pngPanel)
+      await cek(`(() => {
+        const btn = [...document.querySelectorAll('button')]
+          .find((b) => b.innerText.trim() === 'Tutup daftar kategori' && b.offsetParent);
+        if (btn) btn.click();
+        return true;
+      })()`)
+      await tunggu(300)
+    }
+
     await geserBingkai(jendela)
-    const gambar = await jendela.webContents.capturePage()
-    const png = gambar.toPNG()
+    const gambar = await potret()
+    const png = gambar ? gambar.toPNG() : Buffer.alloc(0)
     if (png.length > 1000) fs.writeFileSync(keluar, png)
 
-    // Reset data di mode coba-coba harus memuat ulang ke contoh awal, bukan ke layar masuk.
+    // Reset data di mode coba-coba harus mengosongkan lagi, bukan kembali ke layar masuk.
     const muatReset = new Promise((r) => jendela.webContents.once('did-finish-load', r))
     const klikReset = await cek(`(() => {
       const btn = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Reset data'));
@@ -3456,14 +4618,15 @@ async function ujiCobaDemo(jendela, keluar) {
     const setelahReset = await sampaiNilai(
       () => cek(`(() => {
         const t = document.body.innerText;
-        if (!/mode demo/i.test(t) || !t.includes('Resin Epoxy Set 1 kg')) return false;
+        if (!/mode demo/i.test(t) || !t.includes('Belum ada bahan')) return false;
         if (document.querySelector('input[name="email"]')) return false;
-        return { adaForm: false };
+        return { kosong: document.querySelectorAll('tbody tr').length === 0, adaUji: t.includes('UJI-KOSONG-01') };
       })()`),
       { batas: 25000 },
     )
-    if (!setelahReset) throw new Error('Reset data tidak kembali ke contoh awal di mode demo')
+    if (!setelahReset) throw new Error('Reset data tidak mengosongkan demo')
     console.log('SMOKE_COBA_DEMO_RESET ' + JSON.stringify(setelahReset))
+    if (!setelahReset.kosong || setelahReset.adaUji) throw new Error('Reset data tidak menghapus isian demo')
 
     const klikKeluar = await cek(`(() => {
       const btn = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Keluar demo'));
@@ -3658,7 +4821,7 @@ async function uji(jendela) {
       const tombol = (label) => [...document.querySelectorAll('button')].find((b) => b.innerText.trim().includes(label));
       const isian = (nama) => document.querySelector('input[aria-label="' + nama + '"]');
       const pilih = (nama) => document.querySelector('select[aria-label="' + nama + '"]');
-      const barisBahan = () => [...document.querySelectorAll('tbody tr')];
+      const barisBahan = () => [...document.querySelectorAll('tbody tr:not(.baris-lapisan)')];
       const bersih = (el) => el.innerText.replace(/\\s+/g, ' ').trim();
     `
 
@@ -3802,19 +4965,65 @@ function tangani(kanal, fn) {
 }
 
 /**
- * Build demo selalu dibuka sebagai lembar kosong: simpanan localStorage dari
- * kunjungan sebelumnya dibuang sebelum jendela dibuat, jadi yang muncul selalu
- * data contoh yang utuh. Dibersihkan di awal, bukan saat ditutup, supaya jendela
- * yang dimatikan paksa atau crash tidak meninggalkan sisa.
+ * Build demo biasanya dibuka sebagai lembar kosong. Pratinjau dengan NAMI_DEMO_GUDANG=1
+ * mempertahankan localStorage supaya contoh stok bisa dilihat dan dipakai lintas buka.
+ * Foto dan cadangan demo tetap dibersihkan saat mulai.
  */
 async function bersihkanDataDemo() {
-  await session.defaultSession.clearStorageData({ storages: ['localstorage'] })
+  if (process.env.NAMI_DEMO_GUDANG !== '1') {
+    await session.defaultSession.clearStorageData({ storages: ['localstorage'] })
+  }
   const akar = await akarAtauGagal(app.getPath('userData'))
   for (const nama of ['foto', 'cadangan']) {
     await fsp.rm(path.join(akar, nama), { recursive: true, force: true })
   }
   await pastikanFolder(akar)
   return akar
+}
+
+/**
+ * Pembaruan dari rilis GitHub. Hanya build asli yang terpasang yang boleh memeriksa:
+ * build demo dan jendela uji otomatis tidak menyentuh jaringan rilis sama sekali.
+ */
+function pasangPembaruan() {
+  if (!app.isPackaged || DEMO || SMOKE) return
+  let autoUpdater
+  try {
+    ;({ autoUpdater } = require('electron-updater'))
+  } catch (e) {
+    console.error('PEMBARUAN_GALAT pustaka: ' + String(e?.message ?? e))
+    return
+  }
+  const kartu = require('./kartu-unduh.cjs')
+  // Uji pembaruan dijalankan tanpa jendela, jadi jejaknya ditulis ke berkas yang
+  // alamatnya diberikan penguji. Aplikasi biasa tidak pernah menulis berkas ini.
+  const catat = (teks) => {
+    console.log(teks)
+    if (!process.env.NAMU_UJI_LOG) return
+    try {
+      fs.appendFileSync(process.env.NAMU_UJI_LOG, teks + '\n')
+    } catch {}
+  }
+  autoUpdater.logger = console
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+
+  const periksa = () => {
+    autoUpdater.checkForUpdates().catch((e) => catat('PEMBARUAN_GALAT periksa: ' + String(e?.message ?? e)))
+  }
+
+  sambungkanPembaruan(autoUpdater, {
+    dialog,
+    induk: () => (jendelaUtama && !jendelaUtama.isDestroyed() ? jendelaUtama : null),
+    catat,
+    kartu,
+    bolehKartu: () => process.env.NAMU_UJI_PEMBARUAN !== '1',
+  })
+
+  // Diperiksa sejak aplikasi dibuka, termasuk saat layar masuk masih tampil.
+  periksa()
+  const pengatur = setInterval(periksa, 6 * 60 * 60 * 1000)
+  pengatur.unref?.()
 }
 
 app.whenReady().then(async () => {
@@ -4037,10 +5246,11 @@ app.whenReady().then(async () => {
   if (DEMO) {
     await bersihkanDataDemo()
   }
-  buatJendela()
+  jendelaUtama = buatJendela()
+  pasangPembaruan()
 
   app.on('second-instance', () => {
-    const [j] = BrowserWindow.getAllWindows()
+    const j = jendelaUtama && !jendelaUtama.isDestroyed() ? jendelaUtama : null
     if (!j) return
     if (j.isMinimized()) j.restore()
     j.show()
@@ -4048,7 +5258,7 @@ app.whenReady().then(async () => {
   })
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) buatJendela()
+    if (BrowserWindow.getAllWindows().length === 0) jendelaUtama = buatJendela()
   })
 })
 

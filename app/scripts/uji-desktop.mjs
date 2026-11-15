@@ -50,7 +50,7 @@ const tanggalFolder = `${tanggalUji.getFullYear()}-${String(tanggalUji.getMonth(
 ).padStart(2, '0')}`
 const cadanganUji = path.join(driveUji, 'cadangan', tanggalFolder, 'lengkap.json')
 const perintah = exe || require('electron')
-const argumen = exe ? ['--smoke'] : ['.', '--smoke']
+const argumen = exe ? ['--smoke', '--disable-gpu', '--disable-gpu-compositing'] : ['.', '--smoke', '--disable-gpu', '--disable-gpu-compositing']
 const pakaiEnv = {
   ...process.env,
   DEMO_EMAIL: env.DEMO_EMAIL,
@@ -62,7 +62,12 @@ const pakaiEnv = {
   VITE_SUPABASE_ANON_KEY: env.VITE_SUPABASE_ANON_KEY,
 }
 if (modeDev) pakaiEnv.NAMI_DEV_URL = process.env.NAMI_DEV_URL || 'http://127.0.0.1:5173'
-if (demo) pakaiEnv.NAMU_DEMO = '1'
+if (demo) {
+  pakaiEnv.NAMU_DEMO = '1'
+  // Uji demo memakai data contoh supaya seluruh alur bisa dicoba; aplikasi yang
+  // dikirim ke pemilik mulai kosong.
+  pakaiEnv.NAMI_SMOKE_CONTOH = '1'
+}
 
 console.log('menjalankan', exe ? path.basename(exe) : 'electron (hasil build)', modeDev ? 'mode dev' : 'mode berkas lokal')
 
@@ -73,11 +78,13 @@ const anak = spawn(perintah, argumen, {
   windowsHide: true,
 })
 
+// Alur demo penuh butuh lebih dari 150 detik di komputer yang tidak sekencang mesin build,
+// jadi batasnya diberi ruang: tanpa ini uji yang sebenarnya lolos ikut dihentikan.
 const waktu = setTimeout(() => {
-  console.error('uji desktop melewati 150 detik, dihentikan')
+  console.error('uji desktop melewati 300 detik, dihentikan')
   anak.kill()
   process.exit(1)
-}, 150000)
+}, 300000)
 
 anak.on('exit', (kode) => {
   clearTimeout(waktu)

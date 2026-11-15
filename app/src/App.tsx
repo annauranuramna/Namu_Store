@@ -39,6 +39,8 @@ const SESI_DEMO = {
   user: { id: 'demo-admin', email: 'demo@namustore.local' },
 } as unknown as Session
 
+const VERSI_APP = __VERSI_APP__
+
 const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'bahan', label: 'Daftar Bahan', sub: 'Kategori, kode, harga', ikon: Boxes },
   { id: 'produksi', label: 'Produksi', sub: 'Template & catatan harian', ikon: Factory },
@@ -446,12 +448,7 @@ export default function App() {
 
             <p className="masuk-catatan">
               {mode === 'masuk' ? (
-                <>
-                  Belum punya akun?{' '}
-                  <button type="button" onClick={() => gantiMode('daftar')} className="tautan tautan-netral">
-                    Buat akun baru
-                  </button>
-                </>
+                'Akun dibuat oleh pemilik toko. Minta email dan sandi kepadanya.'
               ) : (
                 <>
                   Sudah punya akun?{' '}
@@ -476,6 +473,8 @@ export default function App() {
                 </p>
               </>
             )}
+
+            <p className="masuk-catatan masuk-versi">Versi {VERSI_APP}</p>
           </section>
         </div>
       </main>
@@ -654,7 +653,7 @@ export default function App() {
           </div>
           {DEMO ? (
             <p className="demo-chip">
-              <Info size={13} /> Data contoh lokal
+              <Info size={13} /> Demo lokal
             </p>
           ) : (
             <button type="button" onClick={keluar} className="tombol tombol-halus tombol-keluar">
@@ -662,6 +661,7 @@ export default function App() {
               <span>Keluar</span>
             </button>
           )}
+          <p className="rail-versi">Versi {VERSI_APP}</p>
         </div>
       </aside>
 
@@ -672,8 +672,8 @@ export default function App() {
               <span className="demo-lencana">Mode demo</span>
               <p>
                 {DEMO_BAWAAN
-                  ? 'Semua yang kamu ketik di sini hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Setiap kali aplikasi dibuka lagi, isinya kembali ke contoh awal. Tekan Reset data untuk membersihkannya sekarang.'
-                  : 'Mode coba-coba: semua yang kamu ketik hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Tekan Keluar demo untuk kembali ke layar masuk, atau Reset data untuk mulai dari contoh lagi.'}
+                  ? 'Semua yang kamu ketik di sini hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Tekan Reset data untuk mengosongkan demo.'
+                  : 'Mode coba-coba: semua yang kamu ketik hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Tekan Keluar demo untuk kembali ke layar masuk, atau Reset data untuk mengosongkan lagi.'}
               </p>
             </div>
             <div className="demo-banner-aksi">

@@ -1,7 +1,7 @@
 {
   "name": "namu-store-app",
   "productName": "Namu Store",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Aplikasi gudang Namu Store",
   "author": "Namu Store",
   "private": true,
@@ -21,7 +21,7 @@
     "uji:alur": "node --env-file=../.env scripts/uji-alur.mjs",
     "app:coba": "electron .",
     "app:uji": "node scripts/uji-desktop.mjs",
-    "app:bangun": "npm run build && electron-builder --win nsis",
+    "app:bangun": "npm run build && electron-builder --win nsis --publish never",
     "app:bangun-demo": "npm run build:demo && electron-builder --win nsis --config electron-builder.demo.json",
     "app:bangun-demo-portabel": "npm run build:demo && electron-builder --win portable --config electron-builder.demo-portable.json"
   },
@@ -77,6 +77,16 @@
       "shortcutName": "Namu Store",
       "artifactName": "Namu-Store-Setup-${version}.${ext}",
       "deleteAppDataOnUninstall": true
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "annauranuramna",
+        "repo": "Namu_Store"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

@@ -37,7 +37,7 @@ type Bahan = {
   produk_per_kemasan: number
 }
 /** Satu baris komposisi template: berapa satuan beli bahan habis untuk satu produk. */
-type Isi = { template_id: string; bahan_id: string; jumlah: number; urutan: number }
+type Isi = { template_id: string; bahan_id: string; jumlah: number; urutan: number; per_kemasan: number }
 type Tindakan = 'stok' | 'buang' | 'perbaiki'
 /** Bahan yang sudah dipilih operator, disimpan mentah supaya angkanya tidak berubah sendiri. */
 type Balikan = { jumlah?: string; tindakan?: Tindakan }
@@ -98,10 +98,16 @@ function uang(n: number) {
 }
 
 // Angka yang sama dengan fun.perlu_bahan() di database dan dengan pratinjau Catat Produksi:
-// berapa satuan beli bahan yang habis untuk `pakai` produk.
-function perluDari(b: Bahan | undefined, jumlah: number, pakai: number) {
+// berapa satuan beli bahan yang habis untuk `pakai` produk. Bahan berkemasan memakai angka
+// kali pakai di template (kosong/0 dibaca sebagai sekali). `per` adalah ukuran potongan yang
+// dibekukan di template; kosong/0 artinya ikut ukuran utama bahan di Daftar Bahan.
+function perluDari(b: Bahan | undefined, jumlah: number, pakai: number, per: number = 0) {
   if (!b) return 0
-  if (b.cara_hitung === 'kemasan') return b.produk_per_kemasan > 0 ? bulat(pakai / b.produk_per_kemasan) : 0
+  if (b.cara_hitung === 'kemasan') {
+    const kali = jumlah > 0 ? jumlah : 1
+    const takaran = per > 0 ? per : b.produk_per_kemasan
+    return takaran > 0 ? bulat((pakai * kali) / takaran) : 0
+  }
   return jumlah > 0 ? bulat(jumlah * pakai) : 0
 }
 
@@ -171,7 +177,10 @@ export default function DataReturn({
         .from('bahan')
         .select('id,nama,kode,kategori,harga,satuan,cara_hitung,produk_per_kemasan')
         .order('nama', { ascending: true }),
-      supabase.from('template_bahan').select('template_id,bahan_id,jumlah,urutan').order('urutan', { ascending: true }),
+      supabase
+        .from('template_bahan')
+        .select('template_id,bahan_id,jumlah,urutan,per_kemasan')
+        .order('urutan', { ascending: true }),
       supabase
         .from('return_barang')
         .select('id,tanggal,pengiriman_barang_id,jumlah,rugi,catatan')
@@ -265,6 +274,7 @@ export default function DataReturn({
         bahan_id: String(m.bahan_id ?? ''),
         jumlah: Number(m.jumlah ?? 0),
         urutan: Number(m.urutan ?? 0),
+        per_kemasan: Number(m.per_kemasan ?? 0),
       })),
     )
     setBahan(
@@ -379,7 +389,7 @@ export default function DataReturn({
       .map((m) => {
         const b = petaBahan.get(m.bahan_id)
         const simpan = balikan[m.bahan_id]
-        const dasar = perluDari(b, m.jumlah, n)
+        const dasar = perluDari(b, m.jumlah, n, m.per_kemasan)
         // Kotak yang dikosongkan menghasilkan NaN. Kalau dibiarkan, barisnya lolos ke layar
         // sebagai "Rp NaN", pilihannya tetap bisa ditekan, tapi bahannya diam-diam tidak ikut
         // tercatat karena NaN > 0 itu false.

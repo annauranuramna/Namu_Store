@@ -25,3 +25,12 @@ AKUN-Namu-Store.txt
 
 # Cadangan struktur database untuk pembatalan manual
 supabase/snapshots/
+
+# Hasil pemetaan kode graphify
+graphify-out/
+
+# Cadangan data demo lokal
+cadangan-demo/
+
+# Berkas perantara TypeScript
+*.tsbuildinfo

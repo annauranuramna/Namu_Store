@@ -16,12 +16,12 @@ import {
 import { supabase } from '../lib/supabase'
 import { DEMO } from '../lib/mode'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
-import { biayaSatuPaket, bulatUang, hppSatuBarang, type BahanHitung, type IsiHitung } from '../lib/hpp'
+import { bulatUang } from '../lib/hpp'
 import FormatPaket from './FormatPaket'
 
-type Produk = { id: string; nama: string; hpp: number; jual: number }
+type Produk = { id: string; nama: string; jual: number }
 type Bekal = { packing_id: string; nama: string; jumlah: number }
-type Format = { id: string; nama: string; muat: number; bekal: Bekal[]; biaya: number }
+type Format = { id: string; nama: string; muat: number; bekal: Bekal[] }
 /** Paket kedua untuk kelebihan barang yang tidak muat di format pertama. */
 type SisaPaket = { paket_id: string; jumlah_paket: number; jumlah: number }
 type BarisForm = {
@@ -50,6 +50,8 @@ type Barang = {
   jumlah_paket: number
   paket_sisa: SisaPaket | null
   paket_grup: string
+  /** HPP yang dibekukan saat barang dikirim; tidak ikut berubah kalau harga bahan naik. */
+  hpp_total: number
 }
 /** Isi p_barang yang dikirim ke function database — urutan sama seperti yang dilihat di layar. */
 type Muatan = {
@@ -126,9 +128,9 @@ function bekalTeks(f: Format) {
 // sama, jadi tampil kembali sebagai satu kartu paket.
 function jadiBaris(h?: Hari): BarisForm[] {
   if (!h) return [barisKosong()]
-  // Varian kedua dan seterusnya tidak menyimpan format paketnya sendiri di database, jadi
+  // Varian kedua dan seterusnya tidak menyimpan template paketnya sendiri di database, jadi
   // format dibacakan dari baris yang memegang paket. Dengan begitu menghapus varian pertama
-  // tidak membuat format paketnya ikut hilang dari kartu.
+  // tidak membuat template paketnya ikut hilang dari kartu.
   const ketuaGrup = new Map<string, Barang>()
   for (const b of h.barang) {
     if (b.paket_id) ketuaGrup.set(b.paket_grup || b.id, b)
@@ -269,23 +271,20 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
   // harus ditekan dua kali. Angka ini menyimpan catatan mana yang sudah siap dihapus.
   const [hapusSiap, setHapusSiap] = useState<string | null>(null)
 
-  // Daftar format paket harus bisa disegarkan sendiri supaya tab Format Paket bisa langsung
+  // Daftar template paket harus bisa disegarkan sendiri supaya tab Template Paket bisa langsung
   // lapor begitu sebuah format dibuat atau dihapus. Memuat ulang seluruh halaman akan menimpa
   // baris kirim yang belum disimpan operator, jadi hanya bagian format yang diambil ulang.
   const muatFormat = useCallback(async () => {
     const [hFormat, hBagian, hPacking] = await Promise.all([
       supabase.from('template_packing').select('id,nama,muat').order('nama', { ascending: true }),
       supabase.from('template_packing_bagian').select('paket_id,packing_id,jumlah,urutan'),
-      supabase.from('packing').select('id,nama,satuan,harga'),
+      supabase.from('packing').select('id,nama'),
     ])
     const gagal = hFormat.error ?? hBagian.error ?? hPacking.error
     if (gagal) return pesanGalat(gagal, 'baca')
 
     const namaBekal = new Map<string, string>(
       (hPacking.data ?? []).map((p: Record<string, unknown>) => [String(p.id), String(p.nama ?? '')]),
-    )
-    const hargaPacking = new Map<string, number>(
-      (hPacking.data ?? []).map((p: Record<string, unknown>) => [String(p.id), Number(p.harga ?? 0)]),
     )
     const bekalPerPaket = new Map<string, Bekal[]>()
     for (const b of hBagian.data ?? []) {
@@ -303,7 +302,6 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
           nama: String(p.nama ?? ''),
           muat: Number(p.muat ?? 0),
           bekal,
-          biaya: biayaSatuPaket(bekal, hargaPacking),
         }
       }),
     )
@@ -311,13 +309,8 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
   }, [])
 
   const muat = useCallback(async () => {
-    const [hProduk, hHari, hBarang, hBalik, hBahan, hIsi, galatFormat] = await Promise.all([
-      // harga_jual hanya ada di emulator demo; database asli belum punya kolomnya, jadi mode
-      // asli tetap memakai daftar kolom yang sudah dikenal tipenya.
-      (DEMO
-        ? supabase.from('template').select('*')
-        : supabase.from('template').select('id,nama')
-      ).order('nama', { ascending: true }),
+    const [hProduk, hHari, hBarang, hBalik, galatFormat] = await Promise.all([
+      supabase.from('template').select('id,nama,harga_jual').order('nama', { ascending: true }),
       supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
       // paket_sisa hanya ada di emulator demo; database asli belum punya kolomnya, jadi
       // mode asli tetap memakai daftar kolom yang sudah dikenal tipenya.
@@ -325,42 +318,22 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
         ? supabase.from('pengiriman_barang').select('*')
         : supabase
             .from('pengiriman_barang')
-            .select('id,pengiriman_id,template_id,template_nama,jumlah,pembeli,urutan,paket_id,jumlah_paket')
+            .select('id,pengiriman_id,template_id,template_nama,jumlah,pembeli,urutan,paket_id,jumlah_paket,hpp_buah,hpp_total')
       ).order('urutan', { ascending: true }),
       supabase.from('return_barang').select('pengiriman_barang_id,jumlah'),
-      supabase.from('bahan').select('id,harga,cara_hitung,produk_per_kemasan'),
-      supabase.from('template_bahan').select('template_id,bahan_id,jumlah'),
       muatFormat(),
     ])
     setMemuat(false)
-    const gagal = hProduk.error ?? hHari.error ?? hBarang.error ?? hBalik.error ?? hBahan.error ?? hIsi.error
+    const gagal = hProduk.error ?? hHari.error ?? hBarang.error ?? hBalik.error
     if (gagal || galatFormat) {
       setPesan({ nada: 'salah', teks: `Data kirim gagal dimuat: ${galatFormat ?? pesanGalat(gagal, 'baca')}` })
       return null
     }
 
-    const petaBahan = new Map<string, BahanHitung>(
-      (hBahan.data ?? []).map((b: Record<string, unknown>) => [
-        String(b.id),
-        {
-          harga: Number(b.harga ?? 0),
-          cara_hitung: String(b.cara_hitung ?? 'piece'),
-          produk_per_kemasan: Number(b.produk_per_kemasan ?? 0),
-        },
-      ]),
-    )
-    const isiPerTemplate = new Map<string, IsiHitung[]>()
-    for (const m of hIsi.data ?? []) {
-      const kunci = String(m.template_id)
-      const list = isiPerTemplate.get(kunci) ?? []
-      list.push({ bahan_id: String(m.bahan_id), jumlah: Number(m.jumlah ?? 0) })
-      isiPerTemplate.set(kunci, list)
-    }
     setProduk(
       (hProduk.data ?? []).map((t: Record<string, unknown>) => ({
         id: String(t.id),
         nama: String(t.nama ?? ''),
-        hpp: hppSatuBarang(isiPerTemplate.get(String(t.id)) ?? [], petaBahan),
         jual: Number(t.harga_jual ?? 0),
       })),
     )
@@ -391,6 +364,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
               }
             : null,
         paket_grup: b.paket_grup ? String(b.paket_grup) : '',
+        hpp_total: Number(b.hpp_total ?? 0),
       }
       const kunci = String(b.pengiriman_id)
       barangPerHari.set(kunci, [...(barangPerHari.get(kunci) ?? []), barang])
@@ -461,7 +435,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
     tanggalAwal.current = ini
   }, [ini, pilihTanggal])
   const balikPerBaris = new Map((terpilih?.barang ?? []).map((b) => [b.id, b]))
-  // Baris tanpa format paket disimpan dengan jumlah_paket 1 supaya angkanya tidak berubah, tapi
+  // Baris tanpa template paket disimpan dengan jumlah_paket 1 supaya angkanya tidak berubah, tapi
   // paket itu tidak pernah memakai bekal apa pun — jadi tidak ikut dihitung di rekap, sama
   // seperti di pesan simpan.
   const totalPaketHari = (terpilih?.barang ?? []).reduce(
@@ -488,12 +462,10 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
       let lengkap = true
       for (const b of p.baris) {
         const pr = petaProduk.get(b.template_id)
-        hpp += (pr?.hpp ?? 0) * b.jumlah
+        hpp += b.hpp_total
         if (!pr || !(pr.jual > 0)) lengkap = false
         else omset += pr.jual * b.jumlah
       }
-      hpp += (f?.biaya ?? 0) * ketua.jumlah_paket
-      if (sisaF && ketua.paket_sisa) hpp += sisaF.biaya * ketua.paket_sisa.jumlah_paket
       return {
         ketua,
         baris: p.baris,
@@ -539,7 +511,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
     tulisBaris((lama) => lama.map((b, j) => (j === i ? { ...b, ...ganti } : b)))
   }
 
-  // Satu kartu = satu paket. Varian di dalamnya berbagi pembeli, format paket, dan angka paket,
+  // Satu kartu = satu paket. Varian di dalamnya berbagi pembeli, template paket, dan angka paket,
   // jadi semua isian paket ditulis ke seluruh baris grup sekaligus.
   const paketTampil = useMemo(() => {
     const hasil: { grup: string; nomor: number; baris: { b: BarisForm; i: number }[] }[] = []
@@ -651,7 +623,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
     tulisBaris((lama) => [...lama, barisKosong()])
   }
 
-  // Varian baru menumpang paket yang sama: pembeli dan formatnya ikut, produk dan jumlahnya kosong.
+  // Varian baru menumpang paket yang sama: pembeli dan template paketnya ikut, produk dan jumlahnya kosong.
   function tambahVarian(grup: string) {
     tulisBaris((lama) => {
       const anggota = lama.filter((b) => b.grup === grup)
@@ -767,15 +739,15 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
       const contoh = rincian[0].b
       const f = contoh.paket_id ? petaFormat.get(contoh.paket_id) : undefined
       if (contoh.paket_id && !f) {
-        return { galat: `Paket ${p.nomor}: format paketnya sudah tidak ada di daftar. Buka tab Format Paket, lalu pilih lagi.` }
+        return { galat: `Paket ${p.nomor}: template paketnya sudah tidak ada di daftar. Buka tab Template Paket, lalu pilih lagi.` }
       }
       const grupDemo = DEMO ? { paket_grup: p.grup } : {}
-      // Baris lama yang belum pernah memakai format paket boleh tetap kosong: stok packing untuk
+      // Baris lama yang belum pernah memakai template paket boleh tetap kosong: stok packing untuk
       // kejadian itu memang tidak pernah dipotong.
       if (!f) {
         if (rincian.some(({ b }) => !b.id)) {
           return {
-            galat: `Pilih dulu format paket untuk paket ${p.nomor}. Kalau daftar formatnya masih kosong, buat di tab Format Paket.`,
+            galat: `Pilih dulu template paket untuk paket ${p.nomor}. Kalau daftar templatenya masih kosong, buat di tab Template Paket.`,
           }
         }
         for (const { b, n } of rincian) {
@@ -812,13 +784,13 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
         }
         if (!contoh.sisa_paket_id) {
           return {
-            galat: `Pilih dulu format paket untuk ${angka(sisaJumlah)} barang sisa di paket ${p.nomor}.`,
+            galat: `Pilih dulu template paket untuk ${angka(sisaJumlah)} barang sisa di paket ${p.nomor}.`,
           }
         }
         const sf = petaFormat.get(contoh.sisa_paket_id)
         if (!sf) {
           return {
-            galat: `Paket ${p.nomor}: format paket sisa sudah tidak ada di daftar. Buka tab Format Paket, lalu pilih lagi.`,
+            galat: `Paket ${p.nomor}: template paket sisa sudah tidak ada di daftar. Buka tab Template Paket, lalu pilih lagi.`,
           }
         }
         const sisaKeDitulis = numerik(contoh.sisa_paket)
@@ -837,7 +809,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
         const sisaKe = sisaKeDitulis
         if (sisaKe * sf.muat < sisaJumlah) {
           return {
-            galat: `Format paket sisa "${sf.nama}" muat ${angka(sf.muat)} barang. ${angka(
+            galat: `Template paket sisa "${sf.nama}" muat ${angka(sf.muat)} barang. ${angka(
               sisaJumlah,
             )} barang butuh paling sedikit ${angka(Math.ceil(sisaJumlah / sf.muat))} paket.`,
           }
@@ -845,7 +817,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
         paketSisa = { paket_id: sf.id, jumlah_paket: sisaKe, jumlah: sisaJumlah }
       } else if (ke * f.muat < total) {
         return {
-          galat: `Format paket "${f.nama}" muat ${angka(f.muat)} barang. ${angka(total)} barang butuh paling sedikit ${angka(
+          galat: `Template paket "${f.nama}" muat ${angka(f.muat)} barang. ${angka(total)} barang butuh paling sedikit ${angka(
             Math.ceil(total / f.muat),
           )} paket.`,
         }
@@ -872,7 +844,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
     const hasil = periksa()
     if ('galat' in hasil) return setPesan({ nada: 'salah', teks: hasil.galat })
     const jumlahBarang = hasil.muatan.reduce((a, b) => a + b.jumlah, 0)
-    // Baris lama tanpa format paket dikirim dengan jumlah_paket 1 supaya nilainya tidak berubah,
+    // Baris lama tanpa template paket dikirim dengan jumlah_paket 1 supaya nilainya tidak berubah,
     // tapi paket itu tidak pernah dihitung dari bekal apa pun — ikut menambahnya jadi 1 paket
     // palsu di pesan.
     const totalPaket = hasil.muatan.reduce(
@@ -971,7 +943,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
   const beralih = (
     <div className="segmen" role="group" aria-label="Bagian pengiriman">
       <button type="button" onClick={() => setTab('paket')} aria-pressed={tab === 'paket'}>
-        <Package size={15} /> Format Paket
+        <Package size={15} /> Template Paket
       </button>
       <button type="button" onClick={() => setTab('kirim')} aria-pressed={tab === 'kirim'}>
         <Truck size={15} /> Daftar Kirim
@@ -979,7 +951,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
     </div>
   )
 
-  // Halaman format paket berdiri sendiri, jadi tidak perlu ikut memuat daftar kirim.
+  // Halaman template paket berdiri sendiri, jadi tidak perlu ikut memuat daftar kirim.
   if (tab === 'paket') {
     return (
       <div className="flex flex-col gap-4 sm:gap-5">
@@ -1068,7 +1040,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
               </h2>
               <p className="bagian-sub">
                 Satu hari satu daftar berisi paket. Satu paket boleh memuat beberapa varian: tulis produk dan jumlah
-                tiap varian, lalu pilih satu format paket untuk seluruh isinya. Pembeli boleh dikosongkan kalau
+                tiap varian, lalu pilih satu template paket untuk seluruh isinya. Pembeli boleh dikosongkan kalau
                 paketnya untuk satu orang. Angka inilah yang dipakai menghitung sisa stok barang jadi di menu
                 Produksi; stok bahan packing terpotong sekali per paket.
               </p>
@@ -1238,16 +1210,16 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
 
                   <div className="grid items-end gap-3 sm:grid-cols-12">
                     <label className="ruas col-span-12 sm:col-span-5">
-                      <span className="label">Format paket</span>
+                      <span className="label">Template paket</span>
                       <select
                         value={utama.paket_id}
                         onChange={(e) => pilihFormat(p.grup, e.target.value)}
                         disabled={sibuk || format.length === 0}
-                        aria-label={`Format paket ${p.nomor}`}
+                        aria-label={`Template paket ${p.nomor}`}
                         className="isian"
                       >
                         <option value="">
-                          {format.length === 0 ? 'Belum ada format paket' : '— Pilih format paket —'}
+                          {format.length === 0 ? 'Belum ada template paket' : '— Pilih template paket —'}
                         </option>
                         {format.map((x) => (
                           <option key={x.id} value={x.id}>
@@ -1270,11 +1242,11 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                     <p className="bantuan col-span-12 self-end sm:col-span-5">
                       {!f ? (
                         format.length === 0 ? (
-                          'Buat format paketnya dulu di tab Format Paket supaya stok bahan packing ikut terpotong.'
+                          'Buat template paketnya dulu di tab Template Paket supaya stok bahan packing ikut terpotong.'
                         ) : utama.id ? (
-                          'Baris lama tanpa format paket — stok packing kejadian ini memang tidak pernah terpotong.'
+                          'Baris lama tanpa template paket — stok packing kejadian ini memang tidak pernah terpotong.'
                         ) : (
-                          'Pilih format paketnya; dus dan lakban yang terpakai ikut terpotong dari stok.'
+                          'Pilih template paketnya; dus dan lakban yang terpakai ikut terpotong dari stok.'
                         )
                       ) : (
                         <>
@@ -1306,15 +1278,15 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                         />
                       </label>
                       <label className="ruas col-span-6 sm:col-span-5">
-                        <span className="label">Format paket sisa</span>
+                        <span className="label">Template paket sisa</span>
                         <select
                           value={utama.sisa_paket_id}
                           onChange={(e) => pilihSisaFormat(p.grup, e.target.value)}
                           disabled={sibuk || format.length === 0}
-                          aria-label={`Format paket sisa ${p.nomor}`}
+                          aria-label={`Template paket sisa ${p.nomor}`}
                           className="isian"
                         >
-                          <option value="">— Pilih format paket —</option>
+                          <option value="">— Pilih template paket —</option>
                           {format.map((x) => (
                             <option key={x.id} value={x.id}>
                               {x.nama} (muat {angka(x.muat)} barang)
@@ -1335,7 +1307,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                       </label>
                       <p className="bantuan col-span-12">
                         {!sisaF
-                          ? 'Pilih format paket untuk sisanya; bahan packingnya ikut terpotong dari stok.'
+                          ? 'Pilih template paket untuk sisanya; bahan packingnya ikut terpotong dari stok.'
                           : (
                             <>
                               {bekalTeks(sisaF)} per paket
@@ -1436,7 +1408,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                       <tr key={ketua.paket_grup || ketua.id}>
                         <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
                         <td className="text-[0.8rem]">
-                          {f ? `${f.nama} × ${angka(ketua.jumlah_paket)}` : 'tanpa format paket'}
+                          {f ? `${f.nama} × ${angka(ketua.jumlah_paket)}` : 'tanpa template paket'}
                           {ketua.paket_sisa && sisaF
                             ? ` + ${sisaF.nama} × ${angka(ketua.paket_sisa.jumlah_paket)}`
                             : ''}

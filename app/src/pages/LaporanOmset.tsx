@@ -3,11 +3,9 @@ import { Calculator, CircleAlert, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { DEMO } from '../lib/mode'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
-import { biayaSatuPaket, bulatUang, hppSatuBarang, type BahanHitung, type IsiHitung } from '../lib/hpp'
+import { bulatUang } from '../lib/hpp'
 
 type Rentang = '7hari' | 'bulan' | 'sendiri'
-type Produk = { hpp: number; jual: number }
-type Format = { biaya: number }
 type Barang = {
   id: string
   template_id: string
@@ -15,6 +13,8 @@ type Barang = {
   paket_id: string
   jumlah_paket: number
   paket_sisa: { paket_id: string; jumlah_paket: number } | null
+  /** HPP yang dibekukan saat barang dikirim; tidak ikut berubah kalau harga bahan naik. */
+  hpp_total: number
 }
 type Hari = {
   tanggal: string
@@ -55,78 +55,32 @@ export default function LaporanOmset() {
         : [dari || tanggalHilang(6), sampai || hariIni()]
 
   const muat = useCallback(async () => {
-    const [hHari, hBarang, hBalik, hProduk, hBahan, hIsi, hBagian, hPacking] = await Promise.all([
+    const [hHari, hBarang, hBalik, hProduk] = await Promise.all([
       supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
       // paket_sisa hanya ada di emulator demo; database asli belum punya kolomnya.
       DEMO
         ? supabase.from('pengiriman_barang').select('*')
         : supabase
             .from('pengiriman_barang')
-            .select('id,pengiriman_id,template_id,jumlah,paket_id,jumlah_paket')
+            .select('id,pengiriman_id,template_id,jumlah,paket_id,jumlah_paket,hpp_buah,hpp_total')
             .order('urutan', { ascending: true }),
       supabase.from('return_barang').select('pengiriman_barang_id,jumlah'),
-      // harga_jual hanya ada di emulator demo; database asli belum punya kolomnya.
-      DEMO ? supabase.from('template').select('*') : supabase.from('template').select('id,nama'),
-      supabase.from('bahan').select('id,harga,cara_hitung,produk_per_kemasan'),
-      supabase.from('template_bahan').select('template_id,bahan_id,jumlah'),
-      supabase.from('template_packing_bagian').select('paket_id,packing_id,jumlah'),
-      supabase.from('packing').select('id,harga'),
+      supabase.from('template').select('id,nama,harga_jual'),
     ])
     setMemuat(false)
-    const gagal =
-      hHari.error ??
-      hBarang.error ??
-      hBalik.error ??
-      hProduk.error ??
-      hBahan.error ??
-      hIsi.error ??
-      hBagian.error ??
-      hPacking.error
+    const gagal = hHari.error ?? hBarang.error ?? hBalik.error ?? hProduk.error
     if (gagal) {
       setPesan(`Laporan omset gagal dimuat: ${pesanGalat(gagal, 'baca')}`)
       return
     }
 
-    const hargaPacking = new Map<string, number>(
-      (hPacking.data ?? []).map((p: Record<string, unknown>) => [String(p.id), Number(p.harga ?? 0)]),
-    )
-    const bagianPerPaket = new Map<string, { packing_id: string; jumlah: number }[]>()
-    for (const b of hBagian.data ?? []) {
-      const kunci = String(b.paket_id)
-      const list = bagianPerPaket.get(kunci) ?? []
-      list.push({ packing_id: String(b.packing_id), jumlah: Number(b.jumlah ?? 0) })
-      bagianPerPaket.set(kunci, list)
-    }
-    const petaFormat = new Map<string, Format>()
-    for (const [id, bagian] of bagianPerPaket) {
-      petaFormat.set(id, { biaya: biayaSatuPaket(bagian, hargaPacking) })
-    }
-
-    const petaBahan = new Map<string, BahanHitung>(
-      (hBahan.data ?? []).map((b: Record<string, unknown>) => [
-        String(b.id),
-        {
-          harga: Number(b.harga ?? 0),
-          cara_hitung: String(b.cara_hitung ?? 'piece'),
-          produk_per_kemasan: Number(b.produk_per_kemasan ?? 0),
-        },
-      ]),
-    )
-    const isiPerTemplate = new Map<string, IsiHitung[]>()
-    for (const m of hIsi.data ?? []) {
-      const kunci = String(m.template_id)
-      const list = isiPerTemplate.get(kunci) ?? []
-      list.push({ bahan_id: String(m.bahan_id), jumlah: Number(m.jumlah ?? 0) })
-      isiPerTemplate.set(kunci, list)
-    }
-    const petaProduk = new Map<string, Produk>()
+    // Harga jual dipakai untuk omset. HPP tidak dihitung ulang di sini: angkanya sudah
+    // dibekukan di tiap baris kirim, jadi harga bahan yang naik belakangan tidak menggeser
+    // keuntungan hari-hari yang sudah lewat.
+    const jualProduk = new Map<string, number>()
     for (const t of hProduk.data ?? []) {
-      const id = String((t as Record<string, unknown>).id)
-      const mentah = t as Record<string, unknown>
-      petaProduk.set(id, {
-        hpp: hppSatuBarang(isiPerTemplate.get(id) ?? [], petaBahan),
-        jual: Number(mentah.harga_jual ?? 0),
-      })
+      const row = t as Record<string, unknown>
+      jualProduk.set(String(row.id), Number(row.harga_jual ?? 0))
     }
 
     const balikPerBarang = new Map<string, number>()
@@ -151,6 +105,7 @@ export default function LaporanOmset() {
                 jumlah_paket: Number((paketSisa as Record<string, unknown>).jumlah_paket ?? 1),
               }
             : null,
+        hpp_total: Number(b.hpp_total ?? 0),
       }
       const kunci = String(b.pengiriman_id)
       barangPerHari.set(kunci, [...(barangPerHari.get(kunci) ?? []), barang])
@@ -167,22 +122,14 @@ export default function LaporanOmset() {
       let omset = 0
       let lengkap = true
       for (const b of isi) {
-        const pr = petaProduk.get(b.template_id)
+        const jual = jualProduk.get(b.template_id) ?? 0
         barang += b.jumlah
         balik += balikPerBarang.get(b.id) ?? 0
-        hpp += (pr?.hpp ?? 0) * b.jumlah
-        if (!pr || !(pr.jual > 0)) lengkap = false
-        else omset += pr.jual * b.jumlah
-        const f = b.paket_id ? petaFormat.get(b.paket_id) : undefined
-        if (f) {
-          paket += b.jumlah_paket
-          hpp += f.biaya * b.jumlah_paket
-        }
-        const sisa = b.paket_sisa ? petaFormat.get(b.paket_sisa.paket_id) : undefined
-        if (sisa && b.paket_sisa) {
-          paket += b.paket_sisa.jumlah_paket
-          hpp += sisa.biaya * b.paket_sisa.jumlah_paket
-        }
+        hpp += b.hpp_total
+        if (jual > 0) omset += jual * b.jumlah
+        else lengkap = false
+        if (b.paket_id) paket += b.jumlah_paket
+        if (b.paket_sisa) paket += b.paket_sisa.jumlah_paket
       }
       laporan.push({
         tanggal: String(k.tanggal ?? ''),
