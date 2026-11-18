@@ -85,6 +85,8 @@ type SimpananDemo = {
   template_bahan?: Baris[]
   produksi?: Baris[]
   produksi_bahan?: Baris[]
+  produksi_packing?: Baris[]
+  produksi_setengah?: Baris[]
   rejeck_bahan?: Baris[]
   pengiriman?: Baris[]
   pengiriman_barang?: Baris[]
@@ -118,6 +120,7 @@ export function buatKlienDemo() {
   // Daftar bahan produksi: kategori bebas, kode unik, harga per satuan.
   const kategoriBahan: Baris[] = [
     { id: 'kbn-1', nama: 'Bahan Baku', dibuat_pada: hariLalu(6) },
+    { id: 'kbn-6', nama: 'Cat', dibuat_pada: hariLalu(5) },
     { id: 'kbn-2', nama: 'Cetak', dibuat_pada: hariLalu(6) },
     { id: 'kbn-3', nama: 'Kaleng', dibuat_pada: hariLalu(6) },
     { id: 'kbn-5', nama: 'Kayu', dibuat_pada: hariLalu(4) },
@@ -193,7 +196,7 @@ export function buatKlienDemo() {
       nama: "Triplek Lwp 3 mm 120x240",
       kode: 'BHN-KYU-01',
       harga: 42000,
-      kuantitas: 25,
+      kuantitas: 30,
       satuan: 'lembar',
       cara_hitung: 'kemasan',
       produk_per_kemasan: 10,
@@ -274,6 +277,90 @@ export function buatKlienDemo() {
       produk_per_kemasan: 0,
       dibuat_pada: hariLalu(3),
     },
+    {
+      id: 'bhn-cat-01',
+      kategori: 'Cat',
+      nama: 'Cat Air Merah 250 g',
+      kode: 'BHN-CAT-01',
+      harga: 12000,
+      kuantitas: 14,
+      satuan: 'kaleng',
+      cara_hitung: 'kemasan',
+      produk_per_kemasan: 25,
+      dibuat_pada: hariLalu(5),
+    },
+    {
+      id: 'bhn-cat-02',
+      kategori: 'Cat',
+      nama: 'Cat Dasar Putih 250 g',
+      kode: 'BHN-CAT-02',
+      harga: 11000,
+      kuantitas: 10,
+      satuan: 'kaleng',
+      cara_hitung: 'kemasan',
+      produk_per_kemasan: 25,
+      dibuat_pada: hariLalu(5),
+    },
+    {
+      id: 'bhn-cat-03',
+      kategori: 'Cat',
+      nama: 'Pernis Kayu 200 ml',
+      kode: 'BHN-CAT-03',
+      harga: 15000,
+      kuantitas: 6,
+      satuan: 'kaleng',
+      cara_hitung: 'kemasan',
+      produk_per_kemasan: 20,
+      dibuat_pada: hariLalu(5),
+    },
+    {
+      id: 'bhn-gk-01',
+      kategori: 'Kayu',
+      nama: 'Gagang Kayu Silinder 8 cm',
+      kode: 'BHN-KYU-02',
+      harga: 1500,
+      kuantitas: 80,
+      satuan: 'buah',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(5),
+    },
+    {
+      id: 'bhn-tl-01',
+      kategori: 'Bahan Baku',
+      nama: 'Tali Rami 3 mm',
+      kode: 'BHN-BBK-06',
+      harga: 8000,
+      kuantitas: 20,
+      satuan: 'roll',
+      cara_hitung: 'kemasan',
+      produk_per_kemasan: 30,
+      dibuat_pada: hariLalu(4),
+    },
+    {
+      id: 'bhn-sk-02',
+      kategori: 'Bahan Baku',
+      nama: 'Sekrup Kecil 1 cm + Ring',
+      kode: 'BHN-BBK-07',
+      harga: 450,
+      kuantitas: 500,
+      satuan: 'set',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(4),
+    },
+    {
+      id: 'bhn-fl-01',
+      kategori: 'Bahan Baku',
+      nama: 'Kain Flanel 30x30 cm',
+      kode: 'BHN-BBK-08',
+      harga: 3000,
+      kuantitas: 60,
+      satuan: 'lembar',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+      dibuat_pada: hariLalu(3),
+    },
   ]
 
   // Bekal kirim punya daftar sendiri: dipakai saat barang berangkat, hampir tidak pernah
@@ -339,6 +426,42 @@ export function buatKlienDemo() {
       paket_per_kemasan: 300,
       dibuat_pada: hariLalu(2),
     },
+    {
+      id: 'pkg-du-03',
+      kategori: 'Dus',
+      nama: 'Kardus Box 15x15x15',
+      kode: 'PKG-DUS-03',
+      harga: 2000,
+      kuantitas: 60,
+      satuan: 'buah',
+      cara_hitung: 'paket',
+      paket_per_kemasan: 0,
+      dibuat_pada: hariLalu(3),
+    },
+    {
+      id: 'pkg-bl-02',
+      kategori: 'Pelindung',
+      nama: 'Busa Lembaran 2 mm',
+      kode: 'PKG-BLB-02',
+      harga: 5000,
+      kuantitas: 30,
+      satuan: 'lembar',
+      cara_hitung: 'kemasan',
+      paket_per_kemasan: 10,
+      dibuat_pada: hariLalu(4),
+    },
+    {
+      id: 'pkg-lk-02',
+      kategori: 'Perekat',
+      nama: 'Solasi Bening 1 inch',
+      kode: 'PKG-LKB-02',
+      harga: 6000,
+      kuantitas: 25,
+      satuan: 'roll',
+      cara_hitung: 'kemasan',
+      paket_per_kemasan: 5,
+      dibuat_pada: hariLalu(2),
+    },
   ]
 
   // Template paket dirakit sekali, dipakai berkali-kali: "muat" isi satu paket, bagian-bagiannya
@@ -347,6 +470,7 @@ export function buatKlienDemo() {
     { id: 'pkt-1', nama: 'Dus 20x20', muat: 6, dibuat_pada: hariLalu(3) },
     { id: 'pkt-2', nama: 'Dus 30x30', muat: 12, dibuat_pada: hariLalu(3) },
     { id: 'pkt-3', nama: 'Dus Besar + Isi Dus Kecil', muat: 18, dibuat_pada: hariLalu(2) },
+    { id: 'pkt-4', nama: 'Dus 15x15', muat: 20, dibuat_pada: hariLalu(3) },
   ]
 
   const paketBagian: Baris[] = [
@@ -364,6 +488,9 @@ export function buatKlienDemo() {
     { id: 'pkb-9', paket_id: 'pkt-3', packing_id: 'pkg-bl-01', jumlah: 0.2, urutan: 3 },
     { id: 'pkb-10', paket_id: 'pkt-3', packing_id: 'pkg-la-01', jumlah: 0.4, urutan: 4 },
     { id: 'pkb-12', paket_id: 'pkt-3', packing_id: 'pkg-lb-01', jumlah: 0.006, urutan: 5 },
+    { id: 'pkb-13', paket_id: 'pkt-4', packing_id: 'pkg-du-03', jumlah: 1, urutan: 1 },
+    { id: 'pkb-14', paket_id: 'pkt-4', packing_id: 'pkg-la-01', jumlah: 0.1, urutan: 2 },
+    { id: 'pkb-15', paket_id: 'pkt-4', packing_id: 'pkg-lb-01', jumlah: 0.003, urutan: 3 },
   ]
 
   // Template contoh: kebutuhannya per produk hanya untuk bahan 'piece'. Bahan 'kemasan'
@@ -371,26 +498,62 @@ export function buatKlienDemo() {
   // kecuali bahan yang punya beberapa ukuran potongan: template menyimpan pilihannya di
   // per_kemasan (5 = seperlima lembar per produk, sama dengan 0,2 lembar seperti sebelumnya).
   // harga_jual = harga jual 1 pcs yang sudah diketahui pemilik, dipakai lagi di Catat produksi.
+  // jenis bertingkat: 'jadi' (produk siap kirim, hanya merakit ½ jadi 3), 'setengah3' (Proses
+  // Barang 3: bahan/packing + ½ jadi 2), 'setengah2' (Proses Barang 2: bahan/packing + ½ jadi),
+  // atau 'setengah' (Proses Barang 1: bahan/packing saja).
   const template: Baris[] = [
-    { id: 'tpl-1', nama: 'Celengan Kaleng Motif', catatan: 'contoh template', harga_jual: 18000, dibuat_pada: hariLalu(1) },
-    { id: 'tpl-2', nama: "Celengan Ka'bah 20 cm", catatan: 'triplek + stiker + lem + baud', harga_jual: 20000, dibuat_pada: hariLalu(4) },
-    { id: 'tpl-3', nama: "Celengan Ka'bah Mini 12 cm", catatan: 'varian kecil', harga_jual: 12000, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-1', nama: 'Celengan Kaleng Motif', catatan: 'contoh template', jenis: 'jadi', harga_jual: 18000, dibuat_pada: hariLalu(1) },
+    { id: 'tpl-2', nama: "Celengan Ka'bah 20 cm", catatan: 'body kayu siap + kardus', jenis: 'jadi', harga_jual: 20000, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-3', nama: "Celengan Ka'bah Mini 12 cm", catatan: 'varian kecil', jenis: 'jadi', harga_jual: 12000, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-4', nama: 'Body Celengan Kayu', catatan: '½ jadi: 1 lembar triplek jadi 5 bodi', jenis: 'setengah', harga_jual: 0, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-5', nama: 'Celengan Kayu Rakit', catatan: 'rakit siap dari bodi ½ jadi 3', jenis: 'jadi', harga_jual: 28000, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-6', nama: 'Body Kaleng', catatan: '½ jadi: kaleng + tutup', jenis: 'setengah', harga_jual: 0, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-7', nama: 'Kaleng Siap Motif', catatan: '½ jadi 2: body kaleng + stiker + busa', jenis: 'setengah2', harga_jual: 0, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-8', nama: "Body Ka'bah 20 Siap", catatan: '½ jadi 2: body kayu + stiker + kardus', jenis: 'setengah2', harga_jual: 0, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-9', nama: 'Body Mini', catatan: '½ jadi: 1 lembar triplek jadi 10 bodi', jenis: 'setengah', harga_jual: 0, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-10', nama: 'Mini Siap', catatan: '½ jadi 2: body mini + stiker', jenis: 'setengah2', harga_jual: 0, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-11', nama: 'Rakit Siap', catatan: '½ jadi 2: body kayu + stiker + baud', jenis: 'setengah2', harga_jual: 0, dibuat_pada: hariLalu(4) },
+    // Proses Barang 3: merapikan hasil Proses Barang 2 sebelum dirakit jadi barang siap kirim.
+    { id: 'tpl-12', nama: 'Kaleng Motif Siap Rakit', catatan: '½ jadi 3: kaleng siap motif', jenis: 'setengah3', harga_jual: 0, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-13', nama: "Ka'bah 20 Siap Rakit", catatan: '½ jadi 3: body ka bah siap', jenis: 'setengah3', harga_jual: 0, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-14', nama: 'Mini 12 Siap Rakit', catatan: '½ jadi 3: mini siap', jenis: 'setengah3', harga_jual: 0, dibuat_pada: hariLalu(4) },
+    { id: 'tpl-15', nama: 'Kayu Siap Rakit', catatan: '½ jadi 3: rakit siap', jenis: 'setengah3', harga_jual: 0, dibuat_pada: hariLalu(4) },
   ]
 
   const templateBahan: Baris[] = [
-    { id: 'tbp-1', template_id: 'tpl-1', bahan_id: 'bhn-kl-01', jumlah: 1, urutan: 1 },
-    { id: 'tbp-2', template_id: 'tpl-1', bahan_id: 'bhn-kl-02', jumlah: 1, urutan: 2 },
-    { id: 'tbp-3', template_id: 'tpl-1', bahan_id: 'bhn-ct-01', jumlah: 2, urutan: 3 },
-    { id: 'tbp-4', template_id: 'tpl-1', bahan_id: 'bhn-bb-01', jumlah: null, urutan: 4 },
-    { id: 'tbp-11', template_id: 'tpl-2', bahan_id: 'bhn-tp-01', jumlah: null, per_kemasan: 5, urutan: 1 },
-    { id: 'tbp-12', template_id: 'tpl-2', bahan_id: 'bhn-sk-01', jumlah: 2, urutan: 2 },
-    { id: 'tbp-13', template_id: 'tpl-2', bahan_id: 'bhn-lm-01', jumlah: null, urutan: 3 },
-    { id: 'tbp-14', template_id: 'tpl-2', bahan_id: 'bhn-bd-01', jumlah: 4, urutan: 4 },
-    { id: 'tbp-15', template_id: 'tpl-2', bahan_id: 'bhn-kd-01', jumlah: 1, urutan: 5 },
-    { id: 'tbp-21', template_id: 'tpl-3', bahan_id: 'bhn-tp-01', jumlah: null, per_kemasan: 10, urutan: 1 },
-    { id: 'tbp-22', template_id: 'tpl-3', bahan_id: 'bhn-sk-01', jumlah: 1, urutan: 2 },
-    { id: 'tbp-23', template_id: 'tpl-3', bahan_id: 'bhn-lm-01', jumlah: null, urutan: 3 },
-    { id: 'tbp-24', template_id: 'tpl-3', bahan_id: 'bhn-bd-01', jumlah: 4, urutan: 4 },
+    // Barang jadi merakit ½ jadi 3, tidak menyentuh bahan atau ½ jadi 2 langsung.
+    { id: 'tbp-11', template_id: 'tpl-1', bahan_id: null, komponen_id: 'tpl-12', jumlah: 1, urutan: 1 },
+    { id: 'tbp-12', template_id: 'tpl-2', bahan_id: null, komponen_id: 'tpl-13', jumlah: 1, urutan: 1 },
+    { id: 'tbp-13', template_id: 'tpl-3', bahan_id: null, komponen_id: 'tpl-14', jumlah: 1, urutan: 1 },
+    { id: 'tbp-51', template_id: 'tpl-5', bahan_id: null, komponen_id: 'tpl-15', jumlah: 1, urutan: 1 },
+    // Proses Barang 1: body dari bahan saja.
+    { id: 'tbp-41', template_id: 'tpl-4', bahan_id: 'bhn-tp-01', komponen_id: null, jumlah: null, per_kemasan: 5, urutan: 1 },
+    { id: 'tbp-42', template_id: 'tpl-4', bahan_id: 'bhn-lm-01', komponen_id: null, jumlah: null, urutan: 2 },
+    { id: 'tbp-43', template_id: 'tpl-4', bahan_id: 'bhn-bd-01', komponen_id: null, jumlah: 4, urutan: 3 },
+    { id: 'tbp-61', template_id: 'tpl-6', bahan_id: 'bhn-kl-01', komponen_id: null, jumlah: 1, urutan: 1 },
+    { id: 'tbp-62', template_id: 'tpl-6', bahan_id: 'bhn-kl-02', komponen_id: null, jumlah: 1, urutan: 2 },
+    // Contoh bahan packing ikut masuk komposisi Proses Barang 1: busa 1 lembar untuk 10 body.
+    { id: 'tbp-63', template_id: 'tpl-6', bahan_id: null, komponen_id: null, packing_id: 'pkg-bl-02', jumlah: 1, urutan: 3 },
+    { id: 'tbp-91', template_id: 'tpl-9', bahan_id: 'bhn-tp-01', komponen_id: null, jumlah: null, per_kemasan: 10, urutan: 1 },
+    { id: 'tbp-92', template_id: 'tpl-9', bahan_id: 'bhn-lm-01', komponen_id: null, jumlah: null, urutan: 2 },
+    { id: 'tbp-93', template_id: 'tpl-9', bahan_id: 'bhn-bd-01', komponen_id: null, jumlah: 4, urutan: 3 },
+    // Proses Barang 2: ½ jadi dari Proses Barang 1 + bahan finishing.
+    { id: 'tbp-71', template_id: 'tpl-7', bahan_id: null, komponen_id: 'tpl-6', jumlah: 1, urutan: 1 },
+    { id: 'tbp-72', template_id: 'tpl-7', bahan_id: 'bhn-ct-01', komponen_id: null, jumlah: 2, urutan: 2 },
+    { id: 'tbp-73', template_id: 'tpl-7', bahan_id: 'bhn-bb-01', komponen_id: null, jumlah: null, urutan: 3 },
+    { id: 'tbp-81', template_id: 'tpl-8', bahan_id: null, komponen_id: 'tpl-4', jumlah: 1, urutan: 1 },
+    { id: 'tbp-82', template_id: 'tpl-8', bahan_id: 'bhn-sk-01', komponen_id: null, jumlah: 2, urutan: 2 },
+    { id: 'tbp-83', template_id: 'tpl-8', bahan_id: 'bhn-kd-01', komponen_id: null, jumlah: 1, urutan: 3 },
+    { id: 'tbp-101', template_id: 'tpl-10', bahan_id: null, komponen_id: 'tpl-9', jumlah: 1, urutan: 1 },
+    { id: 'tbp-102', template_id: 'tpl-10', bahan_id: 'bhn-sk-01', komponen_id: null, jumlah: 1, urutan: 2 },
+    { id: 'tbp-111', template_id: 'tpl-11', bahan_id: null, komponen_id: 'tpl-4', jumlah: 1, urutan: 1 },
+    { id: 'tbp-112', template_id: 'tpl-11', bahan_id: 'bhn-sk-01', komponen_id: null, jumlah: 1, urutan: 2 },
+    { id: 'tbp-113', template_id: 'tpl-11', bahan_id: 'bhn-bd-01', komponen_id: null, jumlah: 2, urutan: 3 },
+    // Proses Barang 3: merapikan hasil Proses Barang 2.
+    { id: 'tbp-121', template_id: 'tpl-12', bahan_id: null, komponen_id: 'tpl-7', jumlah: 1, urutan: 1 },
+    { id: 'tbp-131', template_id: 'tpl-13', bahan_id: null, komponen_id: 'tpl-8', jumlah: 1, urutan: 1 },
+    { id: 'tbp-141', template_id: 'tpl-14', bahan_id: null, komponen_id: 'tpl-10', jumlah: 1, urutan: 1 },
+    { id: 'tbp-151', template_id: 'tpl-15', bahan_id: null, komponen_id: 'tpl-11', jumlah: 1, urutan: 1 },
   ]
 
   // Ukuran potongan tambahan untuk bahan/packing yang dihitung per kemasan. Ukuran utama
@@ -404,6 +567,12 @@ export function buatKlienDemo() {
 
   const produksi: Baris[] = []
   const produksiBahan: Baris[] = []
+  // Pemakaian bahan packing saat produksi (migrasi 0034). Dipotong dari lapisan packing,
+  // sama seperti bekal kirim, dan biayanya ikut HPP.
+  const produksiPacking: Baris[] = []
+  // Catatan pemakaian ½ jadi per produksi: nama dan biaya dibekukan di barisnya, seperti
+  // produksi_bahan. Stok ½ jadi = produksi masuk dikurangi baris ini dan kiriman.
+  const produksiSetengah: Baris[] = []
   // Catatan bahan cacat/rusak. Seperti produksi_bahan, nama/satuan/harga dibekukan di barisnya.
   const rejeck: Baris[] = []
   // Satu catatan kirim = satu hari (kop-nya di `pengiriman`), isinya beberapa barang di
@@ -443,10 +612,37 @@ export function buatKlienDemo() {
       catatan: 'Kayu 20 cm',
       harga_jual: 25000,
     }
-    template.splice(2)
-    for (let i = templateBahan.length - 1; i >= 0; i--) {
-      if (String(templateBahan[i].template_id) === 'tpl-3') templateBahan.splice(i, 1)
+    // Template ketiga menjadi produk kecil: gantungan kunci kayu dengan tali rami.
+    // Rantai tingkatnya ikut diganti: papan ½ jadi dari Proses Barang 1, lalu gantungan
+    // siap ½ jadi 2 yang dirakit template barang jadi.
+    template[2] = {
+      ...template[2],
+      nama: 'Gantungan Kunci Kayu',
+      catatan: 'Kayu 5 cm + tali rami',
+      harga_jual: 8000,
     }
+    template[8] = {
+      ...template[8],
+      nama: 'Papan Gantungan',
+      catatan: '½ jadi: 1 lembar triplek jadi 20 papan',
+    }
+    template[9] = {
+      ...template[9],
+      nama: 'Gantungan Siap',
+      catatan: '½ jadi 2: papan + stiker + tali',
+    }
+    for (let i = templateBahan.length - 1; i >= 0; i--) {
+      const id = String(templateBahan[i].template_id)
+      if (id === 'tpl-9' || id === 'tpl-10') templateBahan.splice(i, 1)
+    }
+    templateBahan.push(
+      { id: 'tbp-31', template_id: 'tpl-9', bahan_id: 'bhn-tp-01', komponen_id: null, jumlah: null, per_kemasan: 20, urutan: 1 },
+      { id: 'tbp-32', template_id: 'tpl-9', bahan_id: 'bhn-lm-01', komponen_id: null, jumlah: null, urutan: 2 },
+      { id: 'tbp-33', template_id: 'tpl-10', bahan_id: null, komponen_id: 'tpl-9', jumlah: 1, urutan: 1 },
+      { id: 'tbp-34', template_id: 'tpl-10', bahan_id: 'bhn-ct-01', komponen_id: null, jumlah: 1, urutan: 2 },
+      { id: 'tbp-35', template_id: 'tpl-10', bahan_id: 'bhn-tl-01', komponen_id: null, jumlah: 1, urutan: 3 },
+      { id: 'tbp-36', template_id: 'tpl-10', bahan_id: 'bhn-sk-02', komponen_id: null, jumlah: 1, urutan: 4 },
+    )
   } else if (window.namuDemo?.contoh !== true) {
     kategoriBahan.length = 0
     kategoriPacking.length = 0
@@ -493,6 +689,12 @@ export function buatKlienDemo() {
     if (Array.isArray(simpanan.produksi)) produksi.splice(0, produksi.length, ...simpanan.produksi)
     if (Array.isArray(simpanan.produksi_bahan)) {
       produksiBahan.splice(0, produksiBahan.length, ...simpanan.produksi_bahan)
+    }
+    if (Array.isArray(simpanan.produksi_packing)) {
+      produksiPacking.splice(0, produksiPacking.length, ...simpanan.produksi_packing)
+    }
+    if (Array.isArray(simpanan.produksi_setengah)) {
+      produksiSetengah.splice(0, produksiSetengah.length, ...simpanan.produksi_setengah)
     }
     if (Array.isArray(simpanan.rejeck_bahan)) rejeck.splice(0, rejeck.length, ...simpanan.rejeck_bahan)
     if (Array.isArray(simpanan.pengiriman)) pengiriman.splice(0, pengiriman.length, ...simpanan.pengiriman)
@@ -574,6 +776,8 @@ export function buatKlienDemo() {
         template_bahan: templateBahan,
         produksi,
         produksi_bahan: produksiBahan,
+        produksi_packing: produksiPacking,
+        produksi_setengah: produksiSetengah,
         rejeck_bahan: rejeck,
         pengiriman,
         pengiriman_barang: pengirimanBarang,
@@ -599,6 +803,8 @@ export function buatKlienDemo() {
     if (nama === 'template_bahan') return templateBahan
     if (nama === 'produksi') return produksi
     if (nama === 'produksi_bahan') return produksiBahan
+    if (nama === 'produksi_packing') return produksiPacking
+    if (nama === 'produksi_setengah') return produksiSetengah
     if (nama === 'rejeck_bahan') return rejeck
     if (nama === 'pengiriman') return pengiriman
     if (nama === 'pengiriman_barang') return pengirimanBarang
@@ -671,7 +877,7 @@ export function buatKlienDemo() {
       l.sisa = bulat(Number(l.sisa) - ambil)
       rinci.push({
         lapisan_id: l.id,
-        ...(jenis === 'packing' ? { packing_id: String(id) } : {}),
+        [kolomLapisan(jenis)]: String(id),
         jumlah: ambil,
         harga: Number(l.harga),
       })
@@ -744,6 +950,12 @@ export function buatKlienDemo() {
     const cara = String(calon.cara_hitung ?? 'piece')
     const perKemasan = Number(calon.produk_per_kemasan ?? 0)
     const isi = Number(calon.isi_per_kemasan ?? 0)
+    const penggunaan = (kunci: string, bawaan: boolean) => {
+      const nilai = calon[kunci]
+      if (nilai === undefined || nilai === null) return bawaan
+      if (typeof nilai !== 'boolean') throw buatGalat('Pilihan penggunaan barang tidak sah.', '23514')
+      return nilai
+    }
     if (!kategori) throw buatGalat('Kategori wajib diisi.', '23514')
     if (!nama) throw buatGalat('Nama barang wajib diisi.', '23514')
     if (!kode) throw buatGalat('Kode barang wajib diisi.')
@@ -768,6 +980,10 @@ export function buatKlienDemo() {
       cara_hitung: cara,
       produk_per_kemasan: bulat(perKemasan),
       isi_per_kemasan: bulat(isi),
+      pakai_p1: penggunaan('pakai_p1', true),
+      pakai_p2: penggunaan('pakai_p2', true),
+      pakai_p3: penggunaan('pakai_p3', true),
+      pakai_template_kemasan: penggunaan('pakai_template_kemasan', false),
     }
   }
 
@@ -919,6 +1135,7 @@ export function buatKlienDemo() {
 
   function bagianPaketDibersihkan(calon: Baris, sendiri?: Baris) {
     const paketId = String(calon.paket_id ?? '')
+    const bahanId = String(calon.bahan_id ?? '')
     const packingId = String(calon.packing_id ?? '')
     const jumlah = Number(calon.jumlah ?? 0)
     const mentahPer = calon.per_kemasan
@@ -929,7 +1146,16 @@ export function buatKlienDemo() {
     if (!templatePacking.some((p) => String(p.id) === paketId)) {
       throw buatGalat('Template paketnya tidak ditemukan.', '23503')
     }
-    if (!packing.some((p) => String(p.id) === packingId)) {
+    if (Boolean(bahanId) === Boolean(packingId)) {
+      throw buatGalat('Pilih satu sumber bahan untuk template packing.', '23514')
+    }
+    if (bahanId) {
+      const b = bahan.find((row) => String(row.id) === bahanId)
+      if (!b) throw buatGalat('Bahan tidak ditemukan.', '23503')
+      if (b.pakai_template_kemasan !== true) {
+        throw buatGalat('Bahan ini belum dipilih untuk Template Packing.', '23514')
+      }
+    } else if (!packing.some((p) => String(p.id) === packingId)) {
       throw buatGalat('Bahan packingnya tidak ditemukan.', '23503')
     }
     if (!(jumlah > 0)) throw buatGalat('Jumlah pemakaian harus lebih dari nol.', '23514')
@@ -938,14 +1164,18 @@ export function buatKlienDemo() {
     }
     if (
       paketBagian.some(
-        (m) => m !== sendiri && String(m.paket_id) === paketId && String(m.packing_id) === packingId,
+        (m) =>
+          m !== sendiri &&
+          String(m.paket_id) === paketId &&
+          (bahanId ? String(m.bahan_id ?? '') === bahanId : String(m.packing_id ?? '') === packingId),
       )
     ) {
-      throw buatGalat('Bahan packing itu sudah ada di template paket ini.', '23505')
+      throw buatGalat('Bahan itu sudah ada di template paket ini.', '23505')
     }
     return {
       paket_id: paketId,
-      packing_id: packingId,
+      bahan_id: bahanId || null,
+      packing_id: packingId || null,
       jumlah: bulat(jumlah),
       per_kemasan: perKemasan === null ? null : bulat(perKemasan),
       urutan: Number(calon.urutan ?? 1),
@@ -961,11 +1191,68 @@ export function buatKlienDemo() {
   function templateDibersihkan(calon: Baris, sendiri?: Baris) {
     const nama = String(calon.nama ?? '').trim()
     const catatan = String(calon.catatan ?? '')
+    const jenisMentah = String(calon.jenis ?? '')
+    const jenis =
+      jenisMentah === 'setengah' || jenisMentah === 'setengah2' || jenisMentah === 'setengah3'
+        ? jenisMentah
+        : 'jadi'
+    const dibeli = calon.dibeli === true
+    const mentahJual = calon.harga_jual
+    const hargaJual =
+      mentahJual === null || mentahJual === undefined || String(mentahJual).trim() === ''
+        ? sendiri
+          ? Number(sendiri.harga_jual ?? 0)
+          : 0
+        : Number(String(mentahJual).replace(',', '.'))
+    if (!Number.isFinite(hargaJual) || hargaJual < 0) {
+      throw buatGalat('Harga jual tidak boleh negatif.', '23514')
+    }
     if (!nama) throw buatGalat('Nama template wajib diisi.', '23514')
     if (template.some((t) => t !== sendiri && String(t.nama).trim().toLowerCase() === nama.toLowerCase())) {
       throw buatGalat('Template dengan nama itu sudah ada.', '23505')
     }
-    return { nama, catatan }
+    // Sama dengan fun.jaga_jenis_template() di database: barang jadi yang dibeli tetap
+    // berjenis jadi, dan karena tidak punya resep komposisinya harus kosong.
+    if (dibeli && jenis !== 'jadi') {
+      throw buatGalat('Barang jadi yang dibeli harus tetap berjenis barang jadi.')
+    }
+    if (dibeli && sendiri && templateBahan.some((m) => String(m.template_id) === String(sendiri.id))) {
+      throw buatGalat('Barang jadi yang dibeli tidak boleh punya komposisi.')
+    }
+    // Template yang masih dipakai sebagai komponen tidak boleh digeser jenisnya, dan pindah
+    // jenis tidak boleh membuat komposisinya melanggar aturan tingkat.
+    if (sendiri && String(sendiri.jenis) !== jenis) {
+      if (templateBahan.some((m) => String(m.komponen_id ?? '') === String(sendiri.id))) {
+        throw buatGalat('Template ini masih dipakai sebagai komponen ½ jadi di template lain, jadi jenisnya tidak bisa diubah.')
+      }
+      const isiSendiri = templateBahan.filter((m) => String(m.template_id) === String(sendiri.id))
+      const adaBahanLangsung = isiSendiri.some(
+        (m) => String(m.bahan_id ?? '') !== '' || String(m.packing_id ?? '') !== '',
+      )
+      if (jenis === 'jadi' && adaBahanLangsung) {
+        throw buatGalat('Template barang jadi cuma boleh memakai barang Proses Barang 3, jadi komposisinya tidak boleh berisi bahan langsung.')
+      }
+      if (jenis === 'setengah' && isiSendiri.some((m) => String(m.komponen_id ?? '') !== '')) {
+        throw buatGalat('Template Proses Barang 1 hanya boleh berisi bahan dan packing, tidak boleh memakai barang ½ jadi.')
+      }
+      const wajibKomponen =
+        jenis === 'setengah2' ? 'setengah' : jenis === 'setengah3' ? 'setengah2' : null
+      if (
+        wajibKomponen &&
+        isiSendiri.some(
+          (m) =>
+            String(m.komponen_id ?? '') !== '' &&
+            String(template.find((t) => String(t.id) === String(m.komponen_id))?.jenis ?? '') !== wajibKomponen,
+        )
+      ) {
+        throw buatGalat(
+          jenis === 'setengah2'
+            ? 'Template Proses Barang 2 cuma boleh memakai hasil Proses Barang 1.'
+            : 'Template Proses Barang 3 cuma boleh memakai hasil Proses Barang 2.',
+        )
+      }
+    }
+    return { nama, catatan, jenis, dibeli, harga_jual: uang(hargaJual) }
   }
 
   function tambahTemplate(muatan: Baris) {
@@ -978,47 +1265,149 @@ export function buatKlienDemo() {
     return row
   }
 
+  // Apakah template `dari` memakai template `cari` lewat komponen (langsung atau bertingkat)?
+  // Dipakai untuk menolak komposisi melingkar, sama seperti penjaga p_sisa di fun.hpp_komponen().
+  function memakaiKomponen(dari: string, cari: string, sisa = 20): boolean {
+    if (sisa <= 0) return true
+    return templateBahan
+      .filter((m) => String(m.template_id) === dari && String(m.komponen_id ?? '') !== '')
+      .some((m) => String(m.komponen_id) === cari || memakaiKomponen(String(m.komponen_id), cari, sisa - 1))
+  }
+
   function bahanTemplateDibersihkan(calon: Baris, sendiri?: Baris) {
     const templateId = String(calon.template_id ?? '')
-    const bahanId = String(calon.bahan_id ?? '')
-    const mentah = calon.jumlah
-    const jumlah =
-      mentah === null || mentah === undefined || String(mentah).trim() === ''
+    const teks = (v: unknown) => (v === null || v === undefined || String(v) === '' ? null : String(v))
+    const angka = (v: unknown) =>
+      v === null || v === undefined || String(v).trim() === ''
         ? null
-        : Number(String(mentah).replace(',', '.'))
-    const b = bahan.find((x) => String(x.id) === bahanId)
-    const mentahPer = calon.per_kemasan
-    const perKemasan =
-      mentahPer === null || mentahPer === undefined || String(mentahPer).trim() === ''
-        ? null
-        : Number(String(mentahPer).replace(',', '.'))
+        : Number(String(v).replace(',', '.'))
+    const bahanId = teks(calon.bahan_id)
+    const komponenId = teks(calon.komponen_id)
+    const packingId = teks(calon.packing_id)
+    const mentah = angka(calon.jumlah)
     // Dibulatkan lebih dulu, baru dinilai. Kolom database numeric(14,3) juga membulatkan
     // sebelum CHECK-nya bekerja, jadi angka 0,0001 tidak pernah benar-benar masuk. Tanpa
     // urutan ini, demo menyimpan 0 diam-diam dan produksi berikutnya tidak memotong stok.
-    const utuh = jumlah === null ? null : bulat(jumlah)
-    if (!template.some((t) => String(t.id) === templateId)) throw buatGalat('Template tidak ditemukan.')
-    if (!b) throw buatGalat('Bahan tidak ditemukan.', '23503')
+    const utuh = mentah === null ? null : bulat(mentah)
+    const mentahPer = angka(calon.per_kemasan)
+    const perKemasan = mentahPer === null ? null : bulat(mentahPer)
+    const induk = template.find((t) => String(t.id) === templateId)
+    if (!induk) throw buatGalat('Template tidak ditemukan.')
+    const jenisInduk = String(induk.jenis ?? '')
+    if (induk.dibeli === true) {
+      throw buatGalat('Barang jadi yang dibeli tidak memakai komposisi.')
+    }
+    const b = bahanId === null ? undefined : bahan.find((x) => String(x.id) === bahanId)
+    const p = packingId === null ? undefined : packing.find((x) => String(x.id) === packingId)
+    const k = komponenId === null ? undefined : template.find((x) => String(x.id) === komponenId)
+
+    // Tepat satu sumber per baris: bahan barang, bahan packing, atau template ½ jadi.
+    const sumber = [bahanId, packingId, komponenId].filter((x) => x !== null).length
+    if (sumber === 0) {
+      throw buatGalat('Baris komposisi belum diisi bahan, packing, atau komponennya.', '23514')
+    }
+    if (sumber > 1) {
+      throw buatGalat('Satu baris komposisi cuma boleh berisi satu sumber: bahan, packing, atau komponen.', '23514')
+    }
     if (utuh !== null && (!Number.isFinite(utuh) || utuh <= 0)) {
       throw buatGalat('Jumlah pemakaian harus lebih dari nol.', '23514')
-    }
-    if (utuh === null && String(b.cara_hitung) !== 'kemasan') {
-      throw buatGalat('Tulis dulu kebutuhan bahan ini untuk 1 produk.', '23514')
     }
     if (perKemasan !== null && (!Number.isFinite(perKemasan) || perKemasan <= 0)) {
       throw buatGalat('Ukuran potongan yang dipilih tidak sah.', '23514')
     }
-    if (
-      templateBahan.some(
-        (m) => m !== sendiri && String(m.template_id) === templateId && String(m.bahan_id) === bahanId,
-      )
-    ) {
-      throw buatGalat('Bahan itu sudah ada di template ini.', '23505')
+
+    // Sama seperti pemicu jaga_komposisi_template di database: template barang jadi hanya
+    // merakit hasil Proses Barang 3.
+    if (jenisInduk === 'jadi' && bahanId !== null) {
+      throw buatGalat('Template barang jadi cuma boleh memakai barang Proses Barang 3, bukan bahan langsung.')
+    }
+    if (jenisInduk === 'jadi' && packingId !== null) {
+      throw buatGalat('Template barang jadi cuma boleh memakai barang Proses Barang 3, bukan bahan packing langsung.')
+    }
+
+    if (bahanId !== null) {
+      if (!b) throw buatGalat('Bahan tidak ditemukan.', '23503')
+      if (utuh === null && String(b?.cara_hitung) !== 'kemasan') {
+        throw buatGalat('Tulis dulu kebutuhan bahan ini untuk 1 produk.', '23514')
+      }
+      if (
+        templateBahan.some(
+          (m) => m !== sendiri && String(m.template_id) === templateId && String(m.bahan_id) === bahanId,
+        )
+      ) {
+        throw buatGalat('Bahan itu sudah ada di template ini.', '23505')
+      }
+    } else if (packingId !== null) {
+      if (!p) throw buatGalat('Bahan packing tidak ditemukan.', '23503')
+      if (utuh === null && String(p?.cara_hitung) !== 'kemasan') {
+        throw buatGalat('Tulis dulu kebutuhan packing ini untuk 1 produk.', '23514')
+      }
+      if (
+        templateBahan.some(
+          (m) => m !== sendiri && String(m.template_id) === templateId && String(m.packing_id) === packingId,
+        )
+      ) {
+        throw buatGalat('Bahan packing itu sudah ada di template ini.', '23505')
+      }
+    } else {
+      // Sampai di sini tepat satu sumber terisi; bentuk begini sekalian menyempitkan tipe
+      // komponenId supaya baris berikutnya aman.
+      if (komponenId === null || !k) throw buatGalat('Komponen tidak ditemukan.', '23503')
+      if (utuh === null) {
+        throw buatGalat('Tulis dulu kebutuhan komponen ini untuk 1 produk.', '23514')
+      }
+      // Kecocokan diperiksa per tingkat: P1 hanya bahan/packing, P2 hanya hasil P1, P3 hanya
+      // hasil P2, barang jadi hanya hasil P3. Barang jadi buatan sendiri tidak boleh menjadi
+      // komponen, tetapi barang jadi yang dibeli boleh karena rantainya berhenti di situ.
+      const jenisKomponen = String(k?.jenis ?? '')
+      const dibeliKomponen = k?.dibeli === true
+      if (jenisKomponen === 'jadi' && !dibeliKomponen) {
+        throw buatGalat(`Hanya barang ½ jadi yang boleh menjadi komponen. "${k?.nama}" adalah barang jadi.`)
+      }
+      if (dibeliKomponen) {
+        if (jenisInduk === 'setengah') {
+          throw buatGalat(
+            'Template Proses Barang 1 hanya boleh berisi bahan dan packing, tidak boleh memakai barang jadi.',
+          )
+        }
+      } else {
+        const wajib =
+          jenisInduk === 'setengah2'
+            ? 'setengah'
+            : jenisInduk === 'setengah3'
+              ? 'setengah2'
+              : jenisInduk === 'jadi'
+                ? 'setengah3'
+                : null
+        if (jenisInduk === 'setengah') {
+          throw buatGalat('Template Proses Barang 1 hanya boleh berisi bahan dan packing, tidak boleh memakai barang ½ jadi.')
+        }
+        if (wajib && jenisKomponen !== wajib) {
+          const label = wajib === 'setengah' ? 'Proses Barang 1' : wajib === 'setengah2' ? 'Proses Barang 2' : 'Proses Barang 3'
+          throw buatGalat(`Template ini hanya boleh memakai hasil ${label}. "${k?.nama}" tidak cocok di template ini.`)
+        }
+      }
+      if (komponenId === templateId) {
+        throw buatGalat('Template tidak boleh memakai dirinya sendiri sebagai komponen.', '23514')
+      }
+      if (memakaiKomponen(komponenId, templateId)) {
+        throw buatGalat('Komposisi melingkar: komponen ini pada akhirnya memakai template ini.', '23514')
+      }
+      if (
+        templateBahan.some(
+          (m) => m !== sendiri && String(m.template_id) === templateId && String(m.komponen_id) === komponenId,
+        )
+      ) {
+        throw buatGalat('Komponen itu sudah ada di template ini.', '23505')
+      }
     }
     return {
       template_id: templateId,
       bahan_id: bahanId,
+      komponen_id: komponenId,
+      packing_id: packingId,
       jumlah: utuh,
-      per_kemasan: perKemasan === null ? null : bulat(perKemasan),
+      per_kemasan: perKemasan,
       urutan: Number(calon.urutan ?? 1),
     }
   }
@@ -1037,6 +1426,14 @@ export function buatKlienDemo() {
       .reduce((a, p) => a + Number(p.jumlah ?? 0), 0)
   }
 
+  // Baris bersumber 'beli' adalah barang jadi yang datang dari produsen lain. Stoknya ikut
+  // dihitung bersama produksi sendiri, tetapi ditampilkan di kolom Masuk, bukan Diproduksi.
+  function jumlahMasuk(templateId: string) {
+    return produksi
+      .filter((p) => String(p.template_id) === templateId && String(p.sumber ?? 'buat') === 'beli')
+      .reduce((a, p) => a + Number(p.jumlah ?? 0), 0)
+  }
+
   // `kecuali` dipakai waktu memperbaiki sebuah hari: baris milik hari itu tidak dihitung dua
   // kali, persis seperti p_hari di fun.periksa_barang_kirim().
   function jumlahKirim(templateId: string, kecuali?: (baris: Baris) => boolean) {
@@ -1045,22 +1442,39 @@ export function buatKlienDemo() {
       .reduce((a, b) => a + Number(b.jumlah ?? 0), 0)
   }
 
+  // Berapa buah ½ jadi yang sudah dirakit produksi lain (keluar dari stoknya).
+  function jumlahTerpakai(templateId: string) {
+    return produksiSetengah
+      .filter((s) => String(s.komponen_id) === templateId)
+      .reduce((a, s) => a + Number(s.terpakai ?? 0), 0)
+  }
+
   function barangJadi(): Baris[] {
     return template.map((t) => {
-      const diproduksi = jumlahProduksi(String(t.id))
+      const total = jumlahProduksi(String(t.id))
+      const masuk = jumlahMasuk(String(t.id))
+      const diproduksi = total - masuk
       const dikirim = jumlahKirim(String(t.id))
+      const terpakai = jumlahTerpakai(String(t.id))
       return {
         template_id: t.id,
         template_nama: t.nama,
         diproduksi,
         dikirim,
-        stok: diproduksi - dikirim,
+        stok: bulat(total - dikirim - terpakai),
+        terpakai,
+        jenis:
+          String(t.jenis) === 'setengah' || String(t.jenis) === 'setengah2' || String(t.jenis) === 'setengah3'
+            ? String(t.jenis)
+            : 'jadi',
+        masuk,
       }
     })
   }
 
   // Sama seperti v_stok_harian di database: satu baris per tanggal + produk, berisi angka
-  // produksi dan kirim hari itu. Tanggal yang cuma punya salah satunya tetap muncul.
+  // produksi, kirim, dan pemakaian ½ jadi hari itu. Tanggal yang cuma punya salah satunya
+  // tetap muncul.
   function stokHarian(): Baris[] {
     const peta = new Map<string, Baris>()
     const ambil = (tanggal: string, templateId: string) => {
@@ -1074,7 +1488,9 @@ export function buatKlienDemo() {
           template_id: templateId,
           template_nama: tpl.nama,
           diproduksi: 0,
+          masuk: 0,
           dikirim: 0,
+          terpakai: 0,
         }
         peta.set(kunci, row)
       }
@@ -1082,13 +1498,24 @@ export function buatKlienDemo() {
     }
     for (const p of produksi) {
       const row = ambil(String(p.tanggal), String(p.template_id))
-      if (row) row.diproduksi = Number(row.diproduksi) + Number(p.jumlah ?? 0)
+      if (!row) continue
+      if (String(p.sumber ?? 'buat') === 'beli') {
+        row.masuk = Number(row.masuk) + Number(p.jumlah ?? 0)
+      } else {
+        row.diproduksi = Number(row.diproduksi) + Number(p.jumlah ?? 0)
+      }
     }
     for (const b of pengirimanBarang) {
       const hari = pengiriman.find((k) => String(k.id) === String(b.pengiriman_id))
       if (!hari) continue
       const row = ambil(String(hari.tanggal), String(b.template_id))
       if (row) row.dikirim = Number(row.dikirim) + Number(b.jumlah ?? 0)
+    }
+    for (const s of produksiSetengah) {
+      const p = produksi.find((pr) => String(pr.id) === String(s.produksi_id))
+      if (!p) continue
+      const row = ambil(String(p.tanggal), String(s.komponen_id))
+      if (row) row.terpakai = Number(row.terpakai) + Number(s.terpakai ?? 0)
     }
     return [...peta.values()]
   }
@@ -1105,7 +1532,7 @@ export function buatKlienDemo() {
   function biayaBekalBaris(baris: Baris) {
     let total = 0
     for (const x of bekalBaris(baris)) {
-      const p = packing.find((row) => String(row.id) === x.id)
+      const p = tabelStok(x.jenis).find((row) => String(row.id) === x.id)
       total += x.pakai * Number(p?.harga ?? 0)
     }
     return uang(total)
@@ -1115,8 +1542,17 @@ export function buatKlienDemo() {
   function bekalPaket(paketId: unknown, jumlahPaket: number) {
     return paketBagian
       .filter((m) => String(m.paket_id) === String(paketId))
-      .map((m) => ({ id: String(m.packing_id), pakai: bulat(Number(m.jumlah) * jumlahPaket) }))
-      .filter((x) => packing.some((p) => String(p.id) === x.id))
+      .map((m) => {
+        const bahanId = String(m.bahan_id ?? '')
+        const packingId = String(m.packing_id ?? '')
+        const jenis: JenisStok = bahanId ? 'bahan' : 'packing'
+        return {
+          jenis,
+          id: bahanId || packingId,
+          pakai: bulat(Number(m.jumlah) * jumlahPaket),
+        }
+      })
+      .filter((x) => Boolean(x.id) && tabelStok(x.jenis).some((p) => String(p.id) === x.id))
   }
 
   function jumlahPaketDari(baris: Baris) {
@@ -1126,11 +1562,13 @@ export function buatKlienDemo() {
   // Satu baris kirim bisa memakai dua format sekaligus (paket utama + paket sisa), jadi
   // bekal keduanya dijumlahkan per bahan sebelum menyentuh stok.
   function bekalBaris(baris: Baris) {
-    const hasil = new Map<string, number>()
+    const hasil = new Map<string, { jenis: JenisStok; id: string; pakai: number }>()
     const tambah = (paketId: unknown, paketKe: number) => {
       if (!paketId) return
       for (const x of bekalPaket(paketId, paketKe)) {
-        hasil.set(x.id, bulat((hasil.get(x.id) ?? 0) + x.pakai))
+        const kunci = `${x.jenis}:${x.id}`
+        const sebelumnya = hasil.get(kunci)
+        hasil.set(kunci, { ...x, pakai: bulat((sebelumnya?.pakai ?? 0) + x.pakai) })
       }
     }
     if (baris.paket_id) tambah(baris.paket_id, jumlahPaketDari(baris))
@@ -1138,7 +1576,7 @@ export function buatKlienDemo() {
     if (sisa && typeof sisa === 'object' && sisa.paket_id) {
       tambah(sisa.paket_id, Math.max(1, Math.round(Number(sisa.jumlah_paket ?? 1))))
     }
-    return [...hasil].map(([id, pakai]) => ({ id, pakai }))
+    return [...hasil.values()]
   }
 
   // Pemicu fun.isi_hpp_kirim() di database: bekal memotong lapisan packing tertua saat baris
@@ -1147,8 +1585,8 @@ export function buatKlienDemo() {
   function tulisBekalKirim(baris: Baris) {
     const rinci: Baris[] = []
     for (const x of bekalBaris(baris)) {
-      rinci.push(...pakaiLapisan('packing', x.id, x.pakai))
-      sinkronLapisan('packing', x.id)
+      rinci.push(...pakaiLapisan(x.jenis, x.id, x.pakai))
+      sinkronLapisan(x.jenis, x.id)
     }
     baris.bekal_rinci = rinci
     baris.hpp_buah = Number(baris.hpp_buah ?? hppRataProduksi(String(baris.template_id)))
@@ -1158,22 +1596,26 @@ export function buatKlienDemo() {
 
   function kembalikanBekalKirim(baris: Baris) {
     if (Array.isArray(baris.bekal_rinci) && baris.bekal_rinci.length) {
-      const perPacking = new Map<string, Baris[]>()
+      const perJenis = new Map<string, { jenis: JenisStok; id: string; rinci: Baris[] }>()
       for (const x of baris.bekal_rinci) {
-        const id = String(x.packing_id ?? '')
+        const bahanId = String(x.bahan_id ?? '')
+        const jenis: JenisStok = bahanId ? 'bahan' : 'packing'
+        const id = bahanId || String(x.packing_id ?? '')
         if (!id) continue
-        perPacking.set(id, [...(perPacking.get(id) ?? []), x])
+        const kunci = `${jenis}:${id}`
+        const sebelumnya = perJenis.get(kunci)
+        perJenis.set(kunci, { jenis, id, rinci: [...(sebelumnya?.rinci ?? []), x] })
       }
-      for (const [id, rinci] of perPacking) kembalikanLapisan('packing', id, rinci)
+      for (const x of perJenis.values()) kembalikanLapisan(x.jenis, x.id, x.rinci)
       return
     }
     // Baris lama belum punya rincian lapisan: barangnya masuk sebagai lapisan baru di harga
-    // packing yang sedang tampil, sama seperti pemicu di database.
+    // yang sedang tampil, sama seperti pemicu di database.
     for (const x of bekalBaris(baris)) {
-      const p = packing.find((row) => String(row.id) === x.id)
+      const p = tabelStok(x.jenis).find((row) => String(row.id) === x.id)
       if (!p) continue
-      buatLapisan('packing', p.id, x.pakai, Number(p.harga ?? 0))
-      sinkronLapisan('packing', p.id)
+      buatLapisan(x.jenis, p.id, x.pakai, Number(p.harga ?? 0))
+      sinkronLapisan(x.jenis, p.id)
     }
   }
 
@@ -1249,7 +1691,12 @@ export function buatKlienDemo() {
     }
     const kunci = new Set<string>()
     const total = new Map<string, number>()
-    const butuh = new Map<string, number>()
+    const butuh = new Map<string, { jenis: JenisStok; id: string; pakai: number }>()
+    const tambahButuh = (x: { jenis: JenisStok; id: string; pakai: number }) => {
+      const kunciStok = `${x.jenis}:${x.id}`
+      const sebelumnya = butuh.get(kunciStok)
+      butuh.set(kunciStok, { ...x, pakai: bulat((sebelumnya?.pakai ?? 0) + x.pakai) })
+    }
     const rincian: Rincian[] = []
     const grup = new Map<string, GrupKirim>()
     const urutanGrup: string[] = []
@@ -1271,7 +1718,7 @@ export function buatKlienDemo() {
       const pembeli = String(calon.pembeli ?? '').trim()
       const tanda = `${templateId}|${pembeli.toLowerCase()}`
       if (kunci.has(tanda)) {
-        throw buatGalat(`Barang "${tpl.nama}" ditulis dua kali dalam satu hari — satukan jumlahnya jadi satu baris.`)
+        throw buatGalat(`Barang "${tpl.nama}" ditulis dua kali dalam satu hari. Satukan jumlahnya jadi satu baris.`)
       }
       kunci.add(tanda)
       total.set(templateId, (total.get(templateId) ?? 0) + jumlah)
@@ -1359,7 +1806,7 @@ export function buatKlienDemo() {
           jumlah_paket: paketKe,
           paket_sisa: { paket_id: String(sisaPaket.id), jumlah_paket: sisaKe, jumlah: sisaJumlah },
         })) {
-          butuh.set(x.id, bulat((butuh.get(x.id) ?? 0) + x.pakai))
+          tambahButuh(x)
         }
         paketSisa = { paket_id: String(sisaPaket.id), jumlah_paket: sisaKe, jumlah: sisaJumlah }
       } else {
@@ -1370,7 +1817,7 @@ export function buatKlienDemo() {
           )
         }
         for (const x of bekalPaket(paketId, paketKe)) {
-          butuh.set(x.id, bulat((butuh.get(x.id) ?? 0) + x.pakai))
+          tambahButuh(x)
         }
       }
       paketGrup.set(kunciGrup, { paketId, paketKe, sisa: paketSisa })
@@ -1413,25 +1860,28 @@ export function buatKlienDemo() {
       }
     }
 
-    // Bekal kirim dicek per bahan packing, bukan per baris: yang dihitung tersedia adalah stok
+    // Bekal kirim dicek per barang sumber, bukan per baris: yang dihitung tersedia adalah stok
     // di rak ditambah bekal yang sedang dipegang hari itu, karena barisnya nanti disesuaikan.
     const kembali = new Map<string, number>()
     if (hari) {
       for (const b of barisKirimHarian(hari.id)) {
         for (const x of bekalBaris(b)) {
-          kembali.set(x.id, bulat((kembali.get(x.id) ?? 0) + x.pakai))
+          const kunciStok = `${x.jenis}:${x.id}`
+          kembali.set(kunciStok, bulat((kembali.get(kunciStok) ?? 0) + x.pakai))
         }
       }
     }
-    for (const [packingId, perlu] of butuh) {
-      const p = packing.find((x) => String(x.id) === packingId)
+    for (const x of butuh.values()) {
+      const kunciStok = `${x.jenis}:${x.id}`
+      const p = tabelStok(x.jenis).find((row) => String(row.id) === x.id)
       if (!p) continue
-      const tersedia = bulat(Number(p.kuantitas) + (kembali.get(packingId) ?? 0))
-      if (perlu > tersedia) {
+      const tersedia = bulat(Number(p.kuantitas) + (kembali.get(kunciStok) ?? 0))
+      if (x.pakai > tersedia) {
         const satuan = String(p.satuan ?? '').trim()
+        const label = x.jenis === 'bahan' ? 'bahan' : 'bahan packing'
         throw buatGalat(
-          `Stok bahan packing "${p.nama}" tinggal ${angkaId(tersedia)}, ` +
-            `tidak cukup untuk memakai ${angkaId(perlu)}${satuan ? ` ${satuan}` : ''}`,
+          `Stok ${label} "${p.nama}" tinggal ${angkaId(tersedia)}, ` +
+            `tidak cukup untuk memakai ${angkaId(x.pakai)}${satuan ? ` ${satuan}` : ''}`,
         )
       }
     }
@@ -1550,10 +2000,16 @@ export function buatKlienDemo() {
     pengiriman.splice(pengiriman.indexOf(hari), 1)
   }
 
-  // Bahan yang tersusun di sebuah template, urut seperti di database.
+  // Bahan yang tersusun di sebuah template, urut seperti di database. Baris packing punya
+  // jalurnya sendiri di bawah.
   function susunBahanTemplate(templateId: string) {
     return templateBahan
-      .filter((m) => String(m.template_id) === templateId)
+      .filter(
+        (m) =>
+          String(m.template_id) === templateId &&
+          String(m.komponen_id ?? '') === '' &&
+          String(m.packing_id ?? '') === '',
+      )
       .map((m) => ({ m, b: bahan.find((x) => String(x.id) === String(m.bahan_id)) }))
       .filter((x): x is { m: Baris; b: Baris } => Boolean(x.b))
       .sort(
@@ -1561,6 +2017,67 @@ export function buatKlienDemo() {
           Number(a.m.urutan ?? 1) - Number(b.m.urutan ?? 1) ||
           String(a.b.nama).localeCompare(String(b.b.nama), 'id'),
       )
+  }
+
+  // Bahan packing yang tersusun di sebuah template (migrasi 0034), urut seperti di database.
+  function susunPackingTemplate(templateId: string) {
+    return templateBahan
+      .filter((m) => String(m.template_id) === templateId && String(m.packing_id ?? '') !== '')
+      .map((m) => ({ m, p: packing.find((x) => String(x.id) === String(m.packing_id)) }))
+      .filter((x): x is { m: Baris; p: Baris } => Boolean(x.p))
+      .sort(
+        (a, b) =>
+          Number(a.m.urutan ?? 1) - Number(b.m.urutan ?? 1) ||
+          String(a.p.nama).localeCompare(String(b.p.nama), 'id'),
+      )
+  }
+
+  // Komponen ½ jadi yang tersusun di sebuah template, urut seperti di database.
+  function susunKomponenTemplate(templateId: string) {
+    return templateBahan
+      .filter((m) => String(m.template_id) === templateId && String(m.komponen_id ?? '') !== '')
+      .map((m) => ({ m, k: template.find((x) => String(x.id) === String(m.komponen_id)) }))
+      .filter((x): x is { m: Baris; k: Baris } => Boolean(x.k))
+      .sort(
+        (a, b) =>
+          Number(a.m.urutan ?? 1) - Number(b.m.urutan ?? 1) ||
+          String(a.k.nama).localeCompare(String(b.k.nama), 'id'),
+      )
+  }
+
+  // HPP 1 buah ½ jadi yang belum pernah diproduksi: harga bahan hari ini menurut komposisinya,
+  // boleh bertingkat. Siklus ditolak lewat sisa — sama seperti fun.hpp_komponen() di database.
+  function hppKomponen(templateId: string, sisa = 10): number {
+    const tpl = template.find((t) => String(t.id) === templateId)
+    if (!tpl) throw buatGalat('Komponen tidak ditemukan di template Produksi.')
+    if (sisa <= 0) {
+      throw buatGalat(`Komposisi "${tpl.nama}" melingkar: ada ½ jadi yang memakai dirinya sendiri lewat komposisi.`)
+    }
+    let total = 0
+    for (const { m, b } of susunBahanTemplate(templateId)) {
+      total += perluBahan(b, m, 1) * Number(b.harga ?? 0)
+    }
+    for (const { m, p } of susunPackingTemplate(templateId)) {
+      total += perluPacking(p, m, 1) * Number(p.harga ?? 0)
+    }
+    for (const { m, k } of susunKomponenTemplate(templateId)) {
+      const terakhir = produksiTerakhir(String(k.id))
+      const hpp = terakhir ? Number(terakhir.hpp_buah ?? 0) : hppKomponen(String(k.id), sisa - 1)
+      total += hpp * Number(m.jumlah ?? 0)
+    }
+    return uang(total)
+  }
+
+  // Catatan produksi terakhir sebuah template: HPP-nya yang dibekukan saat template itu
+  // dipakai sebagai komponen, sama seperti catat_produksi di database.
+  function produksiTerakhir(templateId: string) {
+    return produksi
+      .filter((p) => String(p.template_id) === templateId)
+      .sort(
+        (a, b) =>
+          String(b.tanggal ?? '').localeCompare(String(a.tanggal ?? '')) ||
+          String(b.dibuat_pada ?? '').localeCompare(String(a.dibuat_pada ?? '')),
+      )[0]
   }
 
   // Satukan dengan fun.perlu_bahan() di database: satuan beli bahan yang habis untuk
@@ -1583,6 +2100,27 @@ export function buatKlienDemo() {
     return bulat(pemakaian * jumlah)
   }
 
+  // Satukan dengan fun.perlu_bahan() untuk bahan packing: satu satuan beli cukup untuk
+  // paket_per_kemasan paket. Ukuran potongan template menang atas ukuran utama.
+  function perluPacking(p: Baris, m: Baris, jumlah: number) {
+    if (String(p.cara_hitung) === 'kemasan') {
+      const perKemasan = Number(m.per_kemasan ?? p.paket_per_kemasan ?? 0)
+      if (!(perKemasan > 0)) {
+        throw buatGalat(
+          `Bahan packing "${p.nama}": tulis dulu 1 kemasan untuk berapa paket di Input Bahan Packing.`,
+        )
+      }
+      const mentah = Number(m.jumlah ?? 0)
+      const kali = Number.isFinite(mentah) && mentah > 0 ? mentah : 1
+      return bulat((jumlah * kali) / perKemasan)
+    }
+    const pemakaian = Number(m.jumlah ?? 0)
+    if (!(pemakaian > 0)) {
+      throw buatGalat(`Bahan packing "${p.nama}": tulis dulu kebutuhannya untuk 1 produk.`)
+    }
+    return bulat(pemakaian * jumlah)
+  }
+
   function catatProduksi(args: Record<string, any>) {
     const templateId = String(args.p_template_id ?? '')
     const jumlah = Number(args.p_jumlah ?? 0)
@@ -1592,7 +2130,11 @@ export function buatKlienDemo() {
       throw buatGalat('Jumlah produk yang dibuat harus lebih dari nol.')
     }
     const isi = susunBahanTemplate(templateId)
-    if (!isi.length) throw buatGalat('Template ini belum punya bahan, jadi tidak bisa diproduksi.')
+    const isiPacking = susunPackingTemplate(templateId)
+    const isiKomponen = susunKomponenTemplate(templateId)
+    if (!isi.length && !isiPacking.length && !isiKomponen.length) {
+      throw buatGalat('Template ini belum punya komposisi, jadi tidak bisa diproduksi.')
+    }
 
     const kurang: string[] = []
     for (const { m, b } of isi) {
@@ -1605,7 +2147,36 @@ export function buatKlienDemo() {
         )
       }
     }
-    if (kurang.length) throw buatGalat(`Bahan belum cukup — ${kurang.join('; ')}`)
+    for (const { m, p } of isiPacking) {
+      const perlu = perluPacking(p, m, jumlah)
+      if (Number(p.kuantitas) < perlu) {
+        const satuan = p.satuan ? ` ${String(p.satuan)}` : ''
+        kurang.push(
+          `${p.nama}: perlu ${angkaId(perlu)}${satuan}, sisa ${angkaId(Number(p.kuantitas))}${satuan}, ` +
+            `kurang ${angkaId(perlu - Number(p.kuantitas))}${satuan}`,
+        )
+      }
+    }
+    let adaKomponen = false
+    for (const { m, k } of isiKomponen) {
+      adaKomponen = true
+      const mentah = Number(m.jumlah ?? 0)
+      if (!(mentah > 0)) throw buatGalat(`Komponen "${k.nama}": tulis dulu kebutuhannya untuk 1 produk.`)
+      const perlu = bulat(mentah * jumlah)
+      const sisa =
+        jumlahProduksi(String(k.id)) - jumlahKirim(String(k.id)) - jumlahTerpakai(String(k.id))
+      if (sisa < perlu) {
+        kurang.push(
+          `${k.nama}: perlu ${angkaId(perlu)} buah, sisa ${angkaId(sisa)} buah, ` +
+            `kurang ${angkaId(perlu - sisa)} buah`,
+        )
+      }
+    }
+    if (kurang.length) {
+      throw buatGalat(
+        `${adaKomponen || isiPacking.length ? 'Stok belum cukup' : 'Bahan belum cukup'}: ${kurang.join('; ')}`,
+      )
+    }
 
     // Harga jual boleh kosong. Kalau diisi, simpan ke catatan produksi dan template agar
     // harga terakhir muncul saat template dipilih lagi.
@@ -1656,6 +2227,51 @@ export function buatKlienDemo() {
         harga,
         terpakai,
         biaya: uang(biaya),
+        urutan: urut,
+      })
+    }
+
+    // Bahan packing dipotong sesudah bahan, lewat lapisan packing yang sama dengan bekal
+    // kirim. Biayanya ikut HPP, jadi hasil produksi tidak pernah lebih murah dari bahannya.
+    for (const { m, p } of isiPacking) {
+      urut += 1
+      const terpakai = perluPacking(p, m, jumlah)
+      const rinci = pakaiLapisan('packing', p.id, terpakai)
+      const biaya = biayaRinci(rinci)
+      sinkronLapisan('packing', p.id)
+      const harga = terpakai > 0 ? uang(biaya / terpakai) : 0
+
+      total += biaya
+      produksiPacking.push({
+        id: idBaru('prp'),
+        produksi_id: row.id,
+        packing_id: p.id,
+        packing_nama: String(p.nama),
+        packing_satuan: String(p.satuan ?? ''),
+        harga,
+        terpakai,
+        biaya: uang(biaya),
+        urutan: urut,
+      })
+    }
+
+    // Komponen ½ jadi dipotong sesudah bahan. HPP per buahnya dari catatan produksi terakhir
+    // komponen itu; kalau belum pernah diproduksi, dihitung dari komposisinya — sama seperti
+    // fun.hpp_komponen() di database. Angkanya dibekukan di baris produksi_setengah.
+    for (const { m, k } of isiKomponen) {
+      urut += 1
+      const terpakai = bulat(Number(m.jumlah ?? 0) * jumlah)
+      const terakhir = produksiTerakhir(String(k.id))
+      const hpp = terakhir ? Number(terakhir.hpp_buah ?? 0) : hppKomponen(String(k.id), 10)
+      const biaya = uang(terpakai * hpp)
+      total += biaya
+      produksiSetengah.push({
+        id: idBaru('prs'),
+        produksi_id: row.id,
+        komponen_id: k.id,
+        komponen_nama: String(k.nama),
+        terpakai,
+        biaya,
         urutan: urut,
       })
     }
@@ -2028,7 +2644,7 @@ export function buatKlienDemo() {
         if (lapisan && b.tindakan === 'stok' && Number(lapisan.sisa) < Number(b.jumlah)) {
           throw buatGalat(
             `Bahan "${b.bahan_nama}": stok tinggal ${angkaId(Number(lapisan.sisa))}, ` +
-              `bagian return ini ${angkaId(Number(b.jumlah))}, sudah terlanjur dipakai produksi — koreksi stoknya dulu.`,
+              `bagian return ini ${angkaId(Number(b.jumlah))}, sudah terlanjur dipakai produksi. Koreksi stoknya dulu.`,
           )
         }
         lepas.set(idBahan, [...(lepas.get(idBahan) ?? []), String(b.lapisan_id)])
@@ -2045,7 +2661,7 @@ export function buatKlienDemo() {
       if (balik < Number(b.jumlah)) {
         throw buatGalat(
           `Bahan "${b.bahan_nama}": stok tinggal ${angkaId(balik)}, ` +
-            `bagian return ini ${angkaId(Number(b.jumlah))}, sudah terlanjur dipakai produksi — koreksi stoknya dulu.`,
+            `bagian return ini ${angkaId(Number(b.jumlah))}, sudah terlanjur dipakai produksi. Koreksi stoknya dulu.`,
         )
       }
       akan.set(idBahan, bulat(balik - Number(b.jumlah)))
@@ -2079,15 +2695,46 @@ export function buatKlienDemo() {
 
   // Barang datang selalu menjadi lapisan baru dengan harganya sendiri, sama seperti
   // tambah_stok_bahan / tambah_stok_packing. Stok lama tidak ikut berubah harga.
+  // Tanggal beli boleh dipilih; kalau kosong jatuh ke hari ini seperti database.
   function tambahStok(jenis: JenisStok, args: Record<string, any>, pesanCari: string) {
     const row = tabelStok(jenis).find((x) => String(x.id) === String(args.p_id ?? ''))
     if (!row) throw buatGalat(pesanCari)
     const jumlah = bulat(Number(args.p_jumlah ?? 0))
     const harga = uang(Number(args.p_harga ?? 0))
+    const tanggal = String(args.p_tanggal ?? '').trim() || hariIni()
     if (!(jumlah > 0)) throw buatGalat('Jumlah barang datang harus lebih dari nol.')
     if (!Number.isFinite(harga) || harga < 0) throw buatGalat('Harga beli tidak boleh minus.')
-    buatLapisan(jenis, row.id, jumlah, harga)
+    buatLapisan(jenis, row.id, jumlah, harga, tanggal)
     sinkronLapisan(jenis, row.id)
+    return salin(row)
+  }
+
+  // Barang jadi yang dibeli dicatat sebagai baris produksi bersumber 'beli'. Stoknya ikut
+  // v_barang_jadi dan HPP-nya jadi harga beli, sama seperti catat_barang_masuk().
+  function catatBarangMasuk(args: Record<string, any>) {
+    const tpl = template.find((t) => String(t.id) === String(args.p_template_id ?? ''))
+    const jumlah = bulat(Number(args.p_jumlah ?? 0))
+    const harga = uang(Number(args.p_harga ?? 0))
+    if (!(jumlah > 0)) throw buatGalat('Jumlah barang yang masuk harus lebih dari nol.')
+    if (!Number.isFinite(harga) || harga < 0) throw buatGalat('Harga beli tidak boleh negatif.')
+    if (!tpl || String(tpl.jenis) !== 'jadi' || tpl.dibeli !== true) {
+      throw buatGalat('Barang jadi itu tidak ditemukan di daftar barang jadi. Buat barangnya dulu di Input Barang Jadi.')
+    }
+    const row: Baris = {
+      id: idBaru('prd'),
+      tanggal: String(args.p_tanggal ?? '').trim() || hariIni(),
+      template_id: tpl.id,
+      template_nama: String(tpl.nama),
+      jumlah,
+      harga_jual: null,
+      hpp_buah: harga,
+      hpp_total: uang(harga * jumlah),
+      catatan: String(args.p_catatan ?? ''),
+      pembuat_id: 'demo-admin',
+      sumber: 'beli',
+      dibuat_pada: new Date().toISOString(),
+    }
+    produksi.push(row)
     return salin(row)
   }
 
@@ -2106,6 +2753,11 @@ export function buatKlienDemo() {
       }
       if (nama === 'catat_produksi') {
         const hasil = catatProduksi(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_barang_masuk') {
+        const hasil = catatBarangMasuk(args)
         simpanDemo()
         return { data: hasil, error: null }
       }
@@ -2357,8 +3009,19 @@ export function buatKlienDemo() {
         if (this.tabel === 'pengiriman_barang' && punyaReturn(row.id)) {
           throw buatGalat(PESAN_KIRIM_PUNYA_RETURN, '23503')
         }
+        if (this.tabel === 'bahan' && paketBagian.some((m) => String(m.bahan_id ?? '') === String(row.id))) {
+          throw buatGalat(`Bahan "${row.nama}" masih dipakai di template packing.`, '23503')
+        }
         if (this.tabel === 'packing' && paketBagian.some((m) => String(m.packing_id) === String(row.id))) {
           throw buatGalat(`Bahan packing "${row.nama}" masih dipakai di template paket.`, '23503')
+        }
+        // Bahan packing sekarang juga bisa jadi komponen produksi (migrasi 0034). Database
+        // menahan penghapusannya lewat on delete restrict, jadi demo harus menolak juga.
+        if (this.tabel === 'packing' && templateBahan.some((m) => String(m.packing_id) === String(row.id))) {
+          throw buatGalat(`Bahan packing "${row.nama}" masih dipakai di template produksi.`, '23503')
+        }
+        if (this.tabel === 'packing' && produksiPacking.some((x) => String(x.packing_id) === String(row.id))) {
+          throw buatGalat(`Bahan packing "${row.nama}" masih terpakai di catatan produksi.`, '23503')
         }
         if (this.tabel === 'template_packing') {
           if (pengirimanBarang.some((b) => String(b.paket_id) === String(row.id))) {
@@ -2371,6 +3034,9 @@ export function buatKlienDemo() {
         if (this.tabel === 'template') {
           if (pengirimanBarang.some((b) => String(b.template_id) === String(row.id))) {
             throw buatGalat(`Template "${row.nama}" sudah tercatat di Data Pengiriman.`, '23503')
+          }
+          if (produksiSetengah.some((s) => String(s.komponen_id) === String(row.id))) {
+            throw buatGalat(`Template "${row.nama}" sudah dipakai sebagai komponen di template lain.`, '23503')
           }
           if (produksi.some((p) => String(p.template_id) === String(row.id))) {
             throw buatGalat(`Template "${row.nama}" sudah punya catatan produksi, jadi tidak bisa dihapus.`, '23503')
@@ -2436,23 +3102,161 @@ export function buatKlienDemo() {
     signOut: async () => ({ error: null }),
   }
 
-  // Dua batch contoh memakai fungsi produksi yang sama dengan input pengguna, jadi stok
-  // bahan, lapisan biaya, HPP, dan stok barang jadi tetap saling cocok.
+  // Data contoh pratinjau gudang: semua catatan lahir dari fungsi yang sama dengan input
+  // pengguna (tambahStok, catatProduksi, catatPengiriman, catatReturn, catatRejeck), jadi
+  // stok bahan, lapisan biaya, HPP beku, rugi return, dan stok barang jadi tetap cocok.
   if (demoAwalDenganData && !simpanan) {
-    catatProduksi({
-      p_template_id: 'tpl-1',
-      p_jumlah: 30,
-      p_tanggal: new Date(sekarang - 2 * 86_400_000).toISOString().slice(0, 10),
-      p_harga_jual: 18000,
-      p_catatan: 'Produksi contoh celengan kaleng',
+    const hariLaluTanggal = (hari: number) =>
+      new Date(sekarang - hari * 86_400_000).toISOString().slice(0, 10)
+
+    // Barang datang hari ini dengan harga beli baru: sebagian naik, sebagian turun,
+    // jadi tanda "2 harga" dan riwayat lapisan mudah ditemukan di Daftar Bahan.
+    tambahStok('bahan', { p_id: 'bhn-kl-01', p_jumlah: 40, p_harga: 3100 }, 'Bahan contoh tidak ditemukan.')
+    tambahStok('bahan', { p_id: 'bhn-ct-01', p_jumlah: 500, p_harga: 380 }, 'Bahan contoh tidak ditemukan.')
+    tambahStok('bahan', { p_id: 'bhn-pk-01', p_jumlah: 5, p_harga: 19000 }, 'Bahan contoh tidak ditemukan.')
+    tambahStok('bahan', { p_id: 'bhn-bb-01', p_jumlah: 4, p_harga: 88000 }, 'Bahan contoh tidak ditemukan.')
+    tambahStok('packing', { p_id: 'pkg-du-01', p_jumlah: 100, p_harga: 2600 }, 'Bahan packing contoh tidak ditemukan.')
+    tambahStok('packing', { p_id: 'pkg-la-01', p_jumlah: 10, p_harga: 9800 }, 'Bahan packing contoh tidak ditemukan.')
+
+    // Rantai empat tingkat disiapkan dulu: produksi Proses Barang 1, 2, dan 3 persis
+    // sejumlah yang dirakit barang jadi, supaya stok tingkat antara habis dan
+    // kembali ke nol. Bodi kayu sengaja disisakan 24 buah (batch 10 + 14 di bawah) supaya
+    // baris "terpakai" di ringkasan stok langsung kelihatan.
+    catatProduksi({ p_template_id: 'tpl-6', p_jumlah: 80, p_tanggal: hariLaluTanggal(13), p_catatan: 'Body kaleng untuk celengan' })
+    catatProduksi({ p_template_id: 'tpl-7', p_jumlah: 80, p_tanggal: hariLaluTanggal(12), p_catatan: 'Kaleng siap motif' })
+    catatProduksi({ p_template_id: 'tpl-4', p_jumlah: 68, p_tanggal: hariLaluTanggal(13), p_catatan: 'Bodi celengan kayu' })
+    catatProduksi({ p_template_id: 'tpl-8', p_jumlah: 48, p_tanggal: hariLaluTanggal(8), p_catatan: "Bodi ka'bah 20 siap rakit" })
+    catatProduksi({ p_template_id: 'tpl-11', p_jumlah: 20, p_tanggal: hariLaluTanggal(7), p_catatan: 'Rakit siap celengan kayu' })
+    catatProduksi({ p_template_id: 'tpl-9', p_jumlah: 65, p_tanggal: hariLaluTanggal(13), p_catatan: 'Papan gantungan kunci' })
+    catatProduksi({ p_template_id: 'tpl-10', p_jumlah: 65, p_tanggal: hariLaluTanggal(12), p_catatan: 'Gantungan siap dengan stiker dan tali' })
+
+    // Proses Barang 3: merapikan hasil Proses Barang 2 jadi ½ jadi 3, persis sejumlah yang
+    // dibutuhkan barang jadi, supaya stok tingkat antara kembali ke nol.
+    catatProduksi({ p_template_id: 'tpl-12', p_jumlah: 80, p_tanggal: hariLaluTanggal(11), p_catatan: 'Kaleng motif siap rakit' })
+    catatProduksi({ p_template_id: 'tpl-13', p_jumlah: 48, p_tanggal: hariLaluTanggal(7), p_catatan: "Ka'bah 20 siap rakit" })
+    catatProduksi({ p_template_id: 'tpl-14', p_jumlah: 65, p_tanggal: hariLaluTanggal(11), p_catatan: 'Mini 12 siap rakit' })
+    catatProduksi({ p_template_id: 'tpl-15', p_jumlah: 20, p_tanggal: hariLaluTanggal(6), p_catatan: 'Kayu siap rakit' })
+
+    // Produksi tersebar dua belas hari supaya riwayat produksi dan laporan omset terasa hidup.
+    catatProduksi({ p_template_id: 'tpl-1', p_jumlah: 18, p_tanggal: hariLaluTanggal(12), p_harga_jual: 18000, p_catatan: 'Produksi contoh celengan kaleng' })
+    catatProduksi({ p_template_id: 'tpl-1', p_jumlah: 24, p_tanggal: hariLaluTanggal(10), p_harga_jual: 18000, p_catatan: 'Tambah stok celengan kaleng' })
+    catatProduksi({ p_template_id: 'tpl-2', p_jumlah: 16, p_tanggal: hariLaluTanggal(8), p_harga_jual: 25000, p_catatan: 'Produksi contoh celengan kayu' })
+    catatProduksi({ p_template_id: 'tpl-3', p_jumlah: 40, p_tanggal: hariLaluTanggal(7), p_harga_jual: 8000, p_catatan: 'Produksi contoh gantungan kunci' })
+    catatProduksi({ p_template_id: 'tpl-2', p_jumlah: 10, p_tanggal: hariLaluTanggal(5), p_harga_jual: 25000, p_catatan: 'Pesanan minggu ini' })
+    // Satu batch dengan harga jual beda, supaya riwayat produksi dan laporan omset
+    // punya lebih dari satu angka untuk dibandingkan.
+    catatProduksi({ p_template_id: 'tpl-1', p_jumlah: 8, p_tanggal: hariLaluTanggal(3), p_harga_jual: 17000, p_catatan: 'Uji coba harga baru' })
+    catatProduksi({ p_template_id: 'tpl-1', p_jumlah: 30, p_tanggal: hariLaluTanggal(2), p_harga_jual: 18000, p_catatan: 'Produksi contoh celengan kaleng' })
+    catatProduksi({ p_template_id: 'tpl-3', p_jumlah: 25, p_tanggal: hariLaluTanggal(2), p_harga_jual: 8000, p_catatan: 'Tambah stok gantungan kunci' })
+    catatProduksi({ p_template_id: 'tpl-2', p_jumlah: 22, p_tanggal: hariIni(), p_harga_jual: 25000, p_catatan: 'Produksi contoh celengan kayu' })
+    // Alur ½ jadi: dua batch bodi ekstra jadi stok cadangan yang belum terpakai.
+    catatProduksi({ p_template_id: 'tpl-4', p_jumlah: 10, p_tanggal: hariLaluTanggal(6), p_catatan: 'Bodi celengan kayu' })
+    catatProduksi({ p_template_id: 'tpl-4', p_jumlah: 14, p_tanggal: hariLaluTanggal(4), p_catatan: 'Tambah bodi celengan kayu' })
+    catatProduksi({ p_template_id: 'tpl-5', p_jumlah: 12, p_tanggal: hariLaluTanggal(3), p_harga_jual: 28000, p_catatan: 'Rakit celengan kayu' })
+    catatProduksi({ p_template_id: 'tpl-5', p_jumlah: 8, p_tanggal: hariLaluTanggal(1), p_harga_jual: 28000, p_catatan: 'Rakit pesanan minggu ini' })
+
+    // Rejeck murni: satuan beli (stiker, cat, flanel) dan per biji (paku memakai
+    // takaran isi_per_kemasan yang tersimpan di Daftar Bahan).
+    catatRejeck({ p_bahan_id: 'bhn-fl-01', p_jumlah: 6, p_tanggal: hariLaluTanggal(6), p_alasan: 'Kena noda minyak' })
+    catatRejeck({ p_bahan_id: 'bhn-cat-02', p_jumlah: 1, p_tanggal: hariLaluTanggal(5), p_alasan: 'Menggumpal di dalam kaleng' })
+    catatRejeck({ p_bahan_id: 'bhn-pk-01', p_biji: 25, p_tanggal: hariLaluTanggal(3), p_alasan: 'Ujung paku tumpul' })
+    catatRejeck({ p_bahan_id: 'bhn-ct-01', p_jumlah: 50, p_tanggal: hariLaluTanggal(1), p_alasan: 'Warna pudar kena sinar matahari' })
+    catatRejeck({ p_bahan_id: 'bhn-pk-01', p_biji: 30, p_tanggal: hariLaluTanggal(1), p_alasan: 'Kepala paku bengkok' })
+
+    // Empat hari kirim: ada paket utama + paket sisa, ada dua pembeli dalam satu hari,
+    // dan tiga template produk ikut semua.
+    catatPengiriman({
+      p_tanggal: hariLaluTanggal(6),
+      p_barang: [
+        { template_id: 'tpl-1', jumlah: 12, pembeli: 'Toko Anugerah', paket_id: 'pkt-1', jumlah_paket: 2 },
+      ],
     })
-    catatProduksi({
-      p_template_id: 'tpl-2',
-      p_jumlah: 22,
+    catatPengiriman({
+      p_tanggal: hariLaluTanggal(4),
+      p_barang: [
+        { template_id: 'tpl-2', jumlah: 8, pembeli: 'Kios Pak Slamet', paket_id: 'pkt-2', jumlah_paket: 1 },
+        { template_id: 'tpl-3', jumlah: 20, pembeli: 'Toko Sumber Rezeki', paket_id: 'pkt-4', jumlah_paket: 1 },
+      ],
+    })
+    catatPengiriman({
+      p_tanggal: hariLaluTanggal(1),
+      p_barang: [
+        {
+          template_id: 'tpl-1',
+          jumlah: 10,
+          pembeli: 'Toko Barokah',
+          paket_id: 'pkt-1',
+          jumlah_paket: 1,
+          paket_sisa: { paket_id: 'pkt-1', jumlah_paket: 1, jumlah: 4 },
+        },
+        {
+          template_id: 'tpl-3',
+          jumlah: 30,
+          pembeli: 'Toko Barokah',
+          paket_id: 'pkt-4',
+          jumlah_paket: 1,
+          paket_sisa: { paket_id: 'pkt-4', jumlah_paket: 1, jumlah: 10 },
+        },
+      ],
+    })
+    catatPengiriman({
       p_tanggal: hariIni(),
-      p_harga_jual: 25000,
-      p_catatan: 'Produksi contoh celengan kayu',
+      p_barang: [
+        { template_id: 'tpl-2', jumlah: 12, pembeli: 'Bu Rina', paket_id: 'pkt-2', jumlah_paket: 1 },
+        { template_id: 'tpl-1', jumlah: 5, pembeli: 'Pak Hendra', paket_id: 'pkt-1', jumlah_paket: 1 },
+      ],
     })
+
+    // Tiga catatan return dari kiriman di atas: tindakan per bahan mencakup ketiganya —
+    // stok kembali ke lapisan, buang jadi catatan rejeck, perbaiki cuma tercatat.
+    const kirimKaleng = pengirimanBarang.find(
+      (b) => String(b.template_id) === 'tpl-1' && String(b.pembeli) === 'Toko Barokah',
+    )
+    if (!kirimKaleng) throw buatGalat('Baris kirim contoh kaleng tidak ditemukan.')
+    catatReturn({
+      p_pengiriman_barang_id: kirimKaleng.id,
+      p_jumlah: 3,
+      p_tanggal: hariIni(),
+      p_catatan: 'Dua kaleng lecet, satu bodi penyok',
+      p_bagian: [
+        { bahan_id: 'bhn-kl-01', jumlah: 1, tindakan: 'buang', alasan: 'Bodi penyok, tidak bisa dipakai' },
+        { bahan_id: 'bhn-kl-02', jumlah: 1, tindakan: 'stok' },
+        { bahan_id: 'bhn-ct-01', jumlah: 2, tindakan: 'perbaiki' },
+      ],
+    })
+    const kirimKayu = pengirimanBarang.find(
+      (b) => String(b.template_id) === 'tpl-2' && String(b.pembeli) === 'Bu Rina',
+    )
+    if (!kirimKayu) throw buatGalat('Baris kirim contoh kayu tidak ditemukan.')
+    catatReturn({
+      p_pengiriman_barang_id: kirimKayu.id,
+      p_jumlah: 1,
+      p_tanggal: hariIni(),
+      p_catatan: 'Kayu retak di sambungan',
+      p_bagian: [
+        { bahan_id: 'bhn-tp-01', jumlah: 0.2, tindakan: 'buang', alasan: 'Sambungan retak, tidak bisa dipakai' },
+        { bahan_id: 'bhn-sk-01', jumlah: 2, tindakan: 'stok' },
+        { bahan_id: 'bhn-bd-01', jumlah: 4, tindakan: 'stok' },
+      ],
+    })
+    const kirimGantungan = pengirimanBarang.find(
+      (b) => String(b.template_id) === 'tpl-3' && String(b.pembeli) === 'Toko Sumber Rezeki',
+    )
+    if (!kirimGantungan) throw buatGalat('Baris kirim contoh gantungan kunci tidak ditemukan.')
+    catatReturn({
+      p_pengiriman_barang_id: kirimGantungan.id,
+      p_jumlah: 2,
+      p_tanggal: hariLaluTanggal(2),
+      p_catatan: 'Dua gantungan kunci kembali karena kayu retak',
+      p_bagian: [
+        { bahan_id: 'bhn-tp-01', jumlah: 0.1, tindakan: 'buang', alasan: 'Kayu retak, tidak bisa dipakai' },
+        { bahan_id: 'bhn-ct-01', jumlah: 2, tindakan: 'buang', alasan: 'Stiker lecet terkelupas' },
+        { bahan_id: 'bhn-sk-02', jumlah: 2, tindakan: 'stok' },
+      ],
+    })
+    // Potongan triplek ke-3 (1 lembar untuk 20 produk) dipakai template gantungan kunci,
+    // jadi hanya ada di pratinjau gudang — daftar potongan contoh tetap 5 dan 2.
+    bahanPecahan.push({ id: 'bpc-3', bahan_id: 'bhn-tp-01', jumlah_bagian: 20, dibuat_pada: hariLaluTanggal(3) })
     simpanDemo()
   }
 

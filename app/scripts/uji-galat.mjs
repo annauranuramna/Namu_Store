@@ -22,7 +22,7 @@ function cek(nama, dapat, harus) {
 cek(
   'nama dobel',
   pesanGalat({ code: '23505', message: 'duplicate key value violates unique constraint "template_nama_unik"' }),
-  'Nama atau kode ini sudah dipakai data lain — jangan dobel.',
+  'Nama atau kode ini sudah dipakai data lain. Jangan dobel.',
 )
 cek(
   'bahan masih dipakai template',
@@ -74,12 +74,12 @@ cek('kalimat Indonesia bukan jaringan', gagalTersambung('Kode pemilik salah.'), 
 cek(
   'jaringan putus saat menyimpan',
   pesanGalat({ code: null, message: 'Failed to fetch' }),
-  'Tidak bisa menghubungi penyimpanan — periksa koneksi lalu coba lagi.',
+  'Tidak bisa menghubungi penyimpanan. Periksa koneksi lalu coba lagi.',
 )
 cek(
   'server tidak merespons',
   pesanGalat({ code: 'ETIMEDOUT', message: 'connection to server failed' }),
-  'Tidak bisa menghubungi penyimpanan — periksa koneksi lalu coba lagi.',
+  'Tidak bisa menghubungi penyimpanan. Periksa koneksi lalu coba lagi.',
 )
 
 // Jalur baca memakai kalimat sendiri: "tidak punya hak menyimpan" salah arah kalau yang gagal
@@ -92,12 +92,12 @@ cek(
 cek(
   'baca tabel belum ada',
   pesanGalat({ code: '42P01', message: 'relation "template_packing" does not exist' }, 'baca'),
-  'Daftar datanya belum ada di penyimpanan — aplikasi perlu diperbarui.',
+  'Daftar datanya belum ada di penyimpanan. Aplikasi perlu diperbarui.',
 )
 cek(
   'baca kode asing',
   pesanGalat({ code: '08006', message: 'connection to server failed' }, 'baca'),
-  'Tidak bisa menghubungi penyimpanan — periksa koneksi lalu coba lagi.',
+  'Tidak bisa menghubungi penyimpanan. Periksa koneksi lalu coba lagi.',
 )
 cek(
   'baca tanpa keterangan',
@@ -117,7 +117,7 @@ const indonesia = [
 for (const g of indonesia) cek(`lolos utuh: ${g.message}`, pesanGalat(g), g.message)
 
 // Tidak boleh ada satu pun hasil yang masih menyisakan istilah Postgres.
-const semua = [...indonesia.map((g) => pesanGalat(g)), 'Nama atau kode ini sudah dipakai data lain — jangan dobel.']
+const semua = [...indonesia.map((g) => pesanGalat(g)), 'Nama atau kode ini sudah dipakai data lain. Jangan dobel.']
 cek(
   'tidak ada istilah teknis',
   semua.filter((t) => /violates|constraint|relation|column|null value|invalid input/i.test(t)).length,
@@ -131,7 +131,7 @@ cek(
 cek(
   'hapus galat lain ikut diterjemah',
   galatHapus({ code: '23505', message: 'duplicate key value violates unique constraint "bahan_kode_key"' }, '-', 'Lem Fox'),
-  '“Lem Fox” gagal dihapus: Nama atau kode ini sudah dipakai data lain — jangan dobel.',
+  '“Lem Fox” gagal dihapus: Nama atau kode ini sudah dipakai data lain. Jangan dobel.',
 )
 
 console.log(`${lulus + gagal} uji, ${lulus} lulus, ${gagal} gagal`)

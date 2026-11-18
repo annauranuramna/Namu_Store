@@ -4,6 +4,13 @@ Project: aplikasi gudang / stok / produksi desktop (Electron 45 + React 19 + Typ
 Path source utama: `app/src/` (App.tsx, index.css, pages/, lib/).
 Semua AI agent (Qoder, GitHub Copilot, dan lain-lain) **wajib membaca** file ini sebelum mengubah atau menambah UI, copy, atau tata letak.
 
+## Batas kerja
+
+- Commit setiap tugas atau perbaikan selesai, langsung di akhir pekerjaan, sebagai catatan riwayat. Jangan menunggu permintaan commit baru. Jangan push ke remote tanpa permintaan.
+- Jangan commit folder alat agent (`.qoder/`), berkas cadangan (`*.bak-*`), atau dokumen sumber berformat biner.
+- Jangan longgarkan trigger, tes database, atau aturan HPP/stok/cycle guard agar pemeriksaan lama lulus.
+- Migrasi ke Supabase produksi hanya dengan izin eksplisit; uji dulu lewat `npm run uji:lokal` dari `app/`.
+
 ## Stack teknis yang harus diketahui AI
 
 | Item | Nilai |
@@ -42,6 +49,26 @@ Sebelum menyentuh UI, baca `DESIGN.md` bagian **14. Aturan Ketik: Gap, Ikon, Fon
 - **Font** — hanya `Plus Jakarta Sans`, teks bantuan minimal 0.75rem, sentence case, tidak ada uppercase paksa.
 
 `DESIGN.md` adalah sumber arah desain; skill antislop adalah filter di atasnya.
+
+## Build dan rilis
+
+Semua perintah npm di bagian ini dijalankan dari folder `app/`.
+
+- **Aplikasi utama** — installer NSIS untuk rilis GitHub, hanya bila diminta: `npm run app:bangun`, versi di `app/package.json`, artefak di `app/rilis/`.
+- **Demo** — selalu **portable exe saja, tidak pernah installer**. Demo adalah sarana testing developer, bukan produk distribusi. Kalau user bilang "build baru", maksudnya build demo portable (script `app:bangun-demo-portabel`, config `app/electron-builder.demo-portable.json`).
+- Exe demo aktif: `app/rilis-demo-baru3/Namu-Store-Demo.exe`, dibuka lewat shortcut desktop yang menunjuk `app/Namu Store Demo (contoh data).vbs` (menyalakan `NAMI_DEMO_GUDANG=1` supaya data contoh tersimpan antar bukaan).
+- **Build di dalam workspace bisa gagal** (EBUSY/EPERM): Qoder memegang `default_app.asar` lewat pemantau folder. Jalankan electron-builder dengan output di luar workspace (`-c.directories.output="C:/Users/<user>/AppData/Local/Temp/namu-build"`) lalu salin hasilnya masuk.
+
+## Verifikasi
+
+Jalankan dari folder `app/`:
+
+- `npm run uji:lokal` — migrasi dan logika database di PGlite.
+- `npm run uji:galat` — pemeriksaan pesan galat.
+- `node scripts/uji-desktop.mjs --demo` — smoke Electron untuk build demo.
+- `node scripts/cek-seed-demo.mjs` — seed data contoh gudang.
+
+Ulangi cek yang terkait perubahan, bukan hanya typecheck.
 
 ## Two Usage Modes (antislop core)
 

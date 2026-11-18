@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Boxes, CheckCircle2, CircleAlert, Loader2, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, galatHapus, numerik, pesanGalat } from '../lib/format'
+import { DEMO } from '../lib/mode'
+import UrutJudul, { UrutNo } from '../components/UrutJudul'
+import { useUrut, urutkan } from '../lib/urut'
 
 type Packing = {
   id: string
@@ -13,14 +16,29 @@ type Packing = {
   satuan: string
   cara_hitung: string
   paket_per_kemasan: number
+  kunci: string
+  sumber: 'bahan' | 'packing'
+  pakai_template_kemasan: boolean
 }
 type Paket = { id: string; nama: string; muat: number }
-type Bagian = { id: string; paket_id: string; packing_id: string; jumlah: number; urutan: number; per_kemasan: number }
+type Bagian = {
+  id: string
+  paket_id: string
+  bahan_id: string
+  packing_id: string
+  jumlah: number
+  urutan: number
+  per_kemasan: number
+}
 type Pecahan = { id: string; packing_id: string; jumlah_bagian: number }
-type Susun = { packing_id: string; jumlah: number; teks: string; kali: string; per: number }
+type Susun = { kunci: string; bahan_id: string; packing_id: string; jumlah: number; teks: string; kali: string; per: number }
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
 
 const KOSONG = { nama: '', muat: '' }
+
+const buatKunciBekal = (sumber: 'bahan' | 'packing', id: string) => `${sumber}:${id}`
+const kunciBagian = (bagian: { bahan_id?: string; packing_id?: string }) =>
+  bagian.bahan_id ? buatKunciBekal('bahan', bagian.bahan_id) : buatKunciBekal('packing', bagian.packing_id ?? '')
 
 function bulat(n: number) {
   return Math.round(n * 1000) / 1000
@@ -30,9 +48,9 @@ function uang(n: number) {
   return Math.round(n * 100) / 100
 }
 
-/** Bekal satu paket, dinilai dari harga bahan packing yang sekarang. */
+/** Bekal satu paket, dinilai dari harga bahan atau packing yang sekarang. */
 function biayaBekal(b: Bagian, peta: Map<string, Packing>) {
-  const p = peta.get(b.packing_id)
+  const p = peta.get(kunciBagian(b))
   return uang(b.jumlah * Number(p?.harga ?? 0))
 }
 
@@ -74,28 +92,35 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
   const [sibuk, setSibuk] = useState(false)
 
   const muat = useCallback(async () => {
-    const [hPacking, hPaket, hBagian, hKirim, hPecahan] = await Promise.all([
+    const kueriBahan = (
+      DEMO ? supabase.from('bahan').select('*') : supabase.from('bahan').select('id')
+    )
+      .order('kategori', { ascending: true })
+      .order('nama', { ascending: true })
+    const kueriBagian = (
+      DEMO
+        ? supabase.from('template_packing_bagian').select('*')
+        : supabase.from('template_packing_bagian').select('id,paket_id,packing_id,jumlah,urutan,per_kemasan')
+    ).order('urutan', { ascending: true })
+    const [hPacking, hBahan, hPaket, hBagian, hKirim, hPecahan] = await Promise.all([
       supabase
         .from('packing')
         .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan')
         .order('kategori', { ascending: true })
         .order('nama', { ascending: true }),
+      kueriBahan,
       supabase.from('template_packing').select('id,nama,muat').order('nama', { ascending: true }),
-      supabase
-        .from('template_packing_bagian')
-        .select('id,paket_id,packing_id,jumlah,urutan,per_kemasan')
-        .order('urutan', { ascending: true }),
+      kueriBagian,
       supabase.from('pengiriman_barang').select('paket_id'),
       supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
     ])
     setMemuat(false)
-    const galat = hPacking.error ?? hPaket.error ?? hBagian.error ?? hKirim.error
+    const galat = hPacking.error ?? (DEMO ? hBahan.error : null) ?? hPaket.error ?? hBagian.error ?? hKirim.error
     if (galat) {
       setPesan({ nada: 'salah', teks: `Daftar template paket gagal dimuat: ${pesanGalat(galat, 'baca')}` })
       return false
     }
-    setPacking(
-      (hPacking.data ?? []).map((p: Record<string, unknown>) => ({
+    const bahanPacking: Packing[] = (hPacking.data ?? []).map((p) => ({
         id: String(p.id),
         kategori: String(p.kategori ?? ''),
         nama: String(p.nama ?? ''),
@@ -105,24 +130,50 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
         satuan: String(p.satuan ?? ''),
         cara_hitung: String(p.cara_hitung ?? 'paket'),
         paket_per_kemasan: Number(p.paket_per_kemasan ?? 0),
-      })),
-    )
+        kunci: buatKunciBekal('packing', String(p.id)),
+        sumber: 'packing',
+        pakai_template_kemasan: true,
+      }))
+    const bahanBarang: Packing[] = DEMO
+      ? (hBahan.data ?? []).map((baris) => {
+          const b = baris as unknown as Record<string, unknown>
+          return {
+            id: String(b.id),
+            kategori: String(b.kategori ?? ''),
+            nama: String(b.nama ?? ''),
+            kode: String(b.kode ?? ''),
+            harga: Number(b.harga ?? 0),
+            kuantitas: Number(b.kuantitas ?? 0),
+            satuan: String(b.satuan ?? ''),
+            cara_hitung: String(b.cara_hitung ?? 'piece'),
+            paket_per_kemasan: 0,
+            kunci: buatKunciBekal('bahan', String(b.id)),
+            sumber: 'bahan',
+            pakai_template_kemasan: Boolean(b.pakai_template_kemasan),
+          }
+        })
+      : []
+    setPacking([...bahanPacking, ...bahanBarang])
     setPaket(
-      (hPaket.data ?? []).map((p: Record<string, unknown>) => ({
+      (hPaket.data ?? []).map((p) => ({
         id: String(p.id),
         nama: String(p.nama ?? ''),
         muat: Number(p.muat ?? 0),
       })),
     )
     setBagian(
-      (hBagian.data ?? []).map((b: Record<string, unknown>) => ({
-        id: String(b.id),
-        paket_id: String(b.paket_id ?? ''),
-        packing_id: String(b.packing_id ?? ''),
-        jumlah: Number(b.jumlah ?? 0),
-        urutan: Number(b.urutan ?? 1),
-        per_kemasan: Number(b.per_kemasan ?? 0),
-      })),
+      (hBagian.data ?? []).map((baris) => {
+        const b = baris as unknown as Record<string, unknown>
+        return {
+          id: String(b.id),
+          paket_id: String(b.paket_id ?? ''),
+          bahan_id: String(b.bahan_id ?? ''),
+          packing_id: String(b.packing_id ?? ''),
+          jumlah: Number(b.jumlah ?? 0),
+          urutan: Number(b.urutan ?? 1),
+          per_kemasan: Number(b.per_kemasan ?? 0),
+        }
+      }),
     )
     // Tabel pecahan belum tentu ada kalau migrasinya belum dipasang. Form tetap terbuka;
     // yang hilang hanya pilihan ukuran potongan, bekal tetap pakai ukuran utama.
@@ -148,7 +199,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
     void muat()
   }, [muat])
 
-  const petaPacking = useMemo(() => new Map(packing.map((p) => [p.id, p])), [packing])
+  const petaPacking = useMemo(() => new Map(packing.map((p) => [p.kunci, p])), [packing])
   // Ukuran potongan lain tiap bahan packing, urut dari kecil, untuk pilihan di wizard.
   const pecahanPer = useMemo(() => {
     const peta = new Map<string, number[]>()
@@ -169,18 +220,82 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
   }, [bagian])
 
   const daftarKategori = useMemo(() => {
-    const set = new Set(packing.map((p) => p.kategori).filter(Boolean))
+    const set = new Set(
+      packing
+        .filter((p) => p.sumber === 'packing' || p.pakai_template_kemasan)
+        .map((p) => p.kategori)
+        .filter(Boolean),
+    )
     return [...set].sort((a, b) => a.localeCompare(b, 'id'))
   }, [packing])
 
-  const sudahSusun = useMemo(() => new Set(susun.map((s) => s.packing_id)), [susun])
+  const sudahSusun = useMemo(() => new Set(susun.map((s) => s.kunci)), [susun])
 
   const calonList = useMemo(
-    () => (kategori ? packing.filter((p) => p.kategori === kategori && !sudahSusun.has(p.id)) : []),
+    () =>
+      kategori
+        ? packing.filter(
+            (p) =>
+              p.kategori === kategori &&
+              (p.sumber === 'packing' || p.pakai_template_kemasan) &&
+              !sudahSusun.has(p.kunci),
+          )
+        : [],
     [packing, kategori, sudahSusun],
   )
 
-  const biayaPaket = susun.reduce((a, s) => a + uang(s.jumlah * Number(petaPacking.get(s.packing_id)?.harga ?? 0)), 0)
+  // Klik judul kolom mengurutkan ulang tiap tabel; No. mengembalikan urutan awal.
+  const urutCalon = useUrut('nama')
+  const calonUrut = useMemo(
+    () =>
+      urutkan(calonList, urutCalon.urut, {
+        nama: (p) => p.nama,
+        harga: [(p) => p.harga, (p) => p.nama],
+        stok: [(p) => p.kuantitas, (p) => p.nama],
+      }),
+    [calonList, urutCalon.urut],
+  )
+
+  const posisiSusun = useMemo(() => new Map(susun.map((s, i) => [s.kunci, i])), [susun])
+  const urutSusun = useUrut('urutan')
+  const susunUrut = useMemo(
+    () =>
+      urutkan(susun, urutSusun.urut, {
+        urutan: (s) => posisiSusun.get(s.kunci) ?? 0,
+        bahan: [(s) => petaPacking.get(s.kunci)?.nama ?? '', (s) => posisiSusun.get(s.kunci) ?? 0],
+        kategori: [(s) => petaPacking.get(s.kunci)?.kategori ?? '', (s) => posisiSusun.get(s.kunci) ?? 0],
+        jumlah: [(s) => s.jumlah, (s) => petaPacking.get(s.kunci)?.nama ?? ''],
+        kali: [(s) => numerik(s.kali) || 1, (s) => petaPacking.get(s.kunci)?.nama ?? ''],
+        harga: [(s) => petaPacking.get(s.kunci)?.harga ?? 0, (s) => petaPacking.get(s.kunci)?.nama ?? ''],
+        biaya: [
+          (s) => uang(s.jumlah * Number(petaPacking.get(s.kunci)?.harga ?? 0)),
+          (s) => petaPacking.get(s.kunci)?.nama ?? '',
+        ],
+      }),
+    [susun, petaPacking, posisiSusun, urutSusun.urut],
+  )
+
+  const urutPaket = useUrut('nama')
+  const paketUrut = useMemo(
+    () =>
+      urutkan(paket, urutPaket.urut, {
+        nama: (p) => p.nama,
+        muat: [(p) => p.muat, (p) => p.nama],
+        bekal: [
+          (p) =>
+            (bagianPaket.get(p.id) ?? []).map((b) => petaPacking.get(kunciBagian(b))?.nama ?? '').join(' · '),
+          (p) => p.nama,
+        ],
+        biaya: [
+          (p) => uang((bagianPaket.get(p.id) ?? []).reduce((a, b) => a + biayaBekal(b, petaPacking), 0)),
+          (p) => p.nama,
+        ],
+        pakai: [(p) => terpakai[p.id] ?? 0, (p) => p.nama],
+      }),
+    [paket, bagianPaket, petaPacking, terpakai, urutPaket.urut],
+  )
+
+  const biayaPaket = susun.reduce((a, s) => a + uang(s.jumlah * Number(petaPacking.get(s.kunci)?.harga ?? 0)), 0)
 
   function ganti(nama: keyof typeof KOSONG, nilai: string) {
     setForm((lama) => ({ ...lama, [nama]: nilai }))
@@ -194,7 +309,8 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
     // butuh lebih dari sekali.
     if (aktif) {
       const p = petaPacking.get(id)
-      const per = p?.cara_hitung === 'kemasan' ? Number(p.paket_per_kemasan ?? 0) : 0
+      const per =
+        p?.sumber === 'packing' && p.cara_hitung === 'kemasan' ? Number(p.paket_per_kemasan ?? 0) : 0
       setCentang((lama) =>
         lama[id] === undefined ? { ...lama, [id]: per > 0 ? angka(dasarKemasan(per)) : '1' } : lama,
       )
@@ -228,7 +344,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
 
   function kunciBekal() {
     const tercentang = Object.keys(centang)
-    if (!tercentang.length) return setPesan({ nada: 'salah', teks: 'Centang dulu bahan packing yang dipakai.' })
+    if (!tercentang.length) return setPesan({ nada: 'salah', teks: 'Centang dulu bahan yang dipakai.' })
     const belum = tercentang.filter((id) => {
       // Kotak yang dikosongkan menghasilkan NaN, dan NaN <= 0 itu false — tanpa dicek dulu
       // bekal tanpa angka ikut tersimpan dan database menolaknya dengan pesan Inggris.
@@ -256,8 +372,11 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
       .map((id) => {
         const dasar = numerik(centang[id])
         const kali = numerik(kaliCentang[id] ?? '1')
+        const item = petaPacking.get(id)
         return {
-          packing_id: id,
+          kunci: id,
+          bahan_id: item?.sumber === 'bahan' ? item.id : '',
+          packing_id: item?.sumber === 'packing' ? item.id : '',
           jumlah: bulat(dasar * kali),
           teks: centang[id],
           kali: kaliCentang[id] ?? '1',
@@ -278,7 +397,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
   function ubahSusun(id: string, ruas: 'teks' | 'kali', nilai: string) {
     setSusun((lama) =>
       lama.map((s) => {
-        if (s.packing_id !== id) return s
+        if (s.kunci !== id) return s
         const baru = { ...s, [ruas]: nilai }
         const dasar = numerik(baru.teks)
         const kali = numerik(baru.kali)
@@ -292,7 +411,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
   function ubahPerSusun(id: string, per: number) {
     setSusun((lama) =>
       lama.map((s) => {
-        if (s.packing_id !== id) return s
+        if (s.kunci !== id) return s
         const dasar = dasarKemasan(per)
         const kali = numerik(s.kali)
         return { ...s, per, teks: angka(dasar), jumlah: bulat(dasar * kali) || 0 }
@@ -301,7 +420,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
   }
 
   function keluarBekal(id: string) {
-    setSusun((lama) => lama.filter((s) => s.packing_id !== id))
+    setSusun((lama) => lama.filter((s) => s.kunci !== id))
   }
 
   function resetForm() {
@@ -322,16 +441,25 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
     setForm({ nama: p.nama, muat: angka(p.muat) })
     setSusun(
       (bagianPaket.get(p.id) ?? []).map((b) => {
-        const item = petaPacking.get(b.packing_id)
+        const kunci = kunciBagian(b)
+        const item = petaPacking.get(kunci)
         // Ukuran yang dipilih template menang atas ukuran utama; kosong berarti ikut utama.
         const per =
-          item?.cara_hitung === 'kemasan'
+          item?.sumber === 'packing' && item.cara_hitung === 'kemasan'
             ? b.per_kemasan > 0
               ? b.per_kemasan
               : Number(item.paket_per_kemasan ?? 0)
             : 0
         const { dasar, kali } = pecahBekal(b.jumlah, per)
-        return { packing_id: b.packing_id, jumlah: b.jumlah, teks: angka(dasar), kali, per: b.per_kemasan }
+        return {
+          kunci,
+          bahan_id: b.bahan_id,
+          packing_id: b.packing_id,
+          jumlah: b.jumlah,
+          teks: angka(dasar),
+          kali,
+          per: b.per_kemasan,
+        }
       }),
     )
   }
@@ -346,13 +474,13 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
       return setPesan({ nada: 'salah', teks: 'Tulis dulu 1 paket ini muat berapa barang, misalnya 6.' })
     }
     if (susun.length === 0) {
-      return setPesan({ nada: 'salah', teks: 'Belum ada bekal. Centang bahan packing, lalu tekan Pilih Bahan.' })
+      return setPesan({ nada: 'salah', teks: 'Belum ada bekal. Centang bahan yang dipakai, lalu tekan Pilih Bahan.' })
     }
     const kurang = susun.filter((s) => !Number.isFinite(s.jumlah) || s.jumlah <= 0)
     if (kurang.length) {
       return setPesan({
         nada: 'salah',
-        teks: `Jumlah ${kurang.map((s) => petaPacking.get(s.packing_id)?.nama ?? 'bahan terhapus').join(', ')} belum ditulis.`,
+        teks: `Jumlah ${kurang.map((s) => petaPacking.get(s.kunci)?.nama ?? 'bahan terhapus').join(', ')} belum ditulis.`,
       })
     }
 
@@ -378,7 +506,9 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
     if (!galat && id) {
       const baru = susun.map((s, i) => ({
         paket_id: id,
-        packing_id: s.packing_id,
+        ...(DEMO
+          ? { bahan_id: s.bahan_id || null, packing_id: s.packing_id || null }
+          : { packing_id: s.packing_id }),
         jumlah: s.jumlah,
         per_kemasan: s.per > 0 ? s.per : null,
         urutan: i + 1,
@@ -388,7 +518,9 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
         // disimpan: kalau sisipan gagal, format tidak boleh tinggal tanpa bekal sama sekali.
         const lama = (bagianPaket.get(ubahId) ?? []).map((b, i) => ({
           paket_id: id,
-          packing_id: b.packing_id,
+          ...(DEMO
+            ? { bahan_id: b.bahan_id || null, packing_id: b.packing_id || null }
+            : { packing_id: b.packing_id }),
           jumlah: b.jumlah,
           per_kemasan: b.per_kemasan > 0 ? b.per_kemasan : null,
           urutan: i + 1,
@@ -401,7 +533,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
             galat = pesanGalat(masuk)
             const { error: pulih } = await supabase.from('template_packing_bagian').insert(lama)
             galat += pulih
-              ? ' Bekal packing lama juga gagal dikembalikan — buka format ini dan tulis bekalnya lagi.'
+              ? ' Bekal packing lama juga gagal dikembalikan. Buka format ini dan tulis bekalnya lagi.'
               : ' Bekal packing lama sudah dikembalikan.'
           }
         }
@@ -467,7 +599,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
     setPesan({ nada: 'ok', teks: `Template paket “${p.nama}” dihapus.` })
   }
 
-  const belumBekal = packing.length === 0
+  const belumBekal = daftarKategori.length === 0
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -481,7 +613,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
               <h2 className="bagian-judul">{ubahId ? 'Ubah template paket' : 'Buat template paket'}</h2>
               <p className="bagian-sub">
                 Satu template dipakai berulang kali di daftar kirim. Isi muat berapa barang yang naik di satu paket, lalu
-                ambil bahan packingnya per kategori — boleh lebih dari satu ukuran dus sekaligus.
+                pilih bahan dari kategori yang sesuai. Satu template bisa memakai bahan barang dan bahan packing.
               </p>
             </div>
           </div>
@@ -516,22 +648,22 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
 
           {belumBekal ? (
             <p className="bantuan">
-              Belum ada bahan packing. Isi dulu di menu Daftar Bahan, tab Input Bahan Packing, supaya template paket punya
-              bekal.
+              Belum ada bahan untuk template packing. Centang Template Packing di Input Bahan Barang atau tambahkan
+              bahan di Input Bahan Packing.
             </p>
           ) : (
             <>
               <div className="kaca-dalam flex flex-col gap-3 p-3">
                 <div className="grid items-end gap-3.5 sm:grid-cols-12">
                   <label className="ruas sm:col-span-4">
-                    <span className="label">Kategori bahan packing</span>
+                    <span className="label">Kategori bahan kemasan</span>
                     <select
                       value={kategori}
                       onChange={(e) => {
                         setKategori(e.target.value)
                         setCentang({})
                       }}
-                      aria-label="Kategori bahan packing"
+                      aria-label="Kategori bahan kemasan"
                       className="isian"
                     >
                       <option value="">Pilih kategori…</option>
@@ -544,10 +676,10 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                   </label>
                   <p className="bantuan sm:col-span-8">
                     {!kategori
-                      ? 'Pilih satu kategori dulu. Bahan packing kategori itu muncul di bawah, lengkap dengan harga dan stoknya.'
+                      ? 'Pilih kategori untuk melihat barang yang boleh dipakai di template packing.'
                       : calonList.length === 0
-                        ? `Semua bahan packing kategori ${kategori} sudah masuk bekal.`
-                        : `${calonList.length} bahan packing kategori ${kategori} belum masuk bekal. Centang yang dipakai — lakban dan bubble langsung terisi sendiri, dus tetap 1.`}
+                        ? `Semua barang kategori ${kategori} sudah masuk bekal.`
+                        : `${calonList.length} barang kategori ${kategori} belum masuk bekal. Centang yang dipakai. Lakban dan bubble langsung terisi sendiri, dus tetap 1.`}
                   </p>
                 </div>
 
@@ -558,33 +690,41 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                         <thead>
                           <tr>
                             <th className="w-14">Pilih</th>
-                            <th>Bahan packing</th>
-                            <th className="w-32 text-right">Harga</th>
-                            <th className="w-28 text-right">Stok</th>
+                            <th aria-sort={urutCalon.ariaUrut('nama')}>
+                              <UrutJudul label="Bahan untuk kemasan" kunci="nama" urut={urutCalon.urut} onKlik={urutCalon.klikUrut} />
+                            </th>
+                            <th className="w-32 text-right" aria-sort={urutCalon.ariaUrut('harga')}>
+                              <UrutJudul label="Harga" kunci="harga" urut={urutCalon.urut} onKlik={urutCalon.klikUrut} />
+                            </th>
+                            <th className="w-28 text-right" aria-sort={urutCalon.ariaUrut('stok')}>
+                              <UrutJudul label="Stok" kunci="stok" urut={urutCalon.urut} onKlik={urutCalon.klikUrut} />
+                            </th>
                             <th className="w-36 text-right">Jumlah 1 paket</th>
                             <th className="w-28 text-right">Kali pakai</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {calonList.map((p) => {
-                            const aktif = p.id in centang
-                            const dasar = numerik(centang[p.id] ?? '')
-                            const kali = numerik(kaliCentang[p.id] ?? '1')
+                          {calonUrut.map((p) => {
+                            const aktif = p.kunci in centang
+                            const dasar = numerik(centang[p.kunci] ?? '')
+                            const kali = numerik(kaliCentang[p.kunci] ?? '1')
                             const total = Number.isFinite(dasar) && Number.isFinite(kali) ? bulat(dasar * kali) : null
                             return (
-                              <tr key={p.id} className={aktif ? 'baris-ubah' : undefined}>
+                              <tr key={p.kunci} className={aktif ? 'baris-ubah' : undefined}>
                                 <td>
                                   <input
                                     type="checkbox"
                                     checked={aktif}
-                                    onChange={(e) => centangBekal(p.id, e.target.checked)}
+                                    onChange={(e) => centangBekal(p.kunci, e.target.checked)}
                                     aria-label={`Centang ${p.nama}`}
                                     className="cek-bahan"
                                   />
                                 </td>
                                 <td>
                                   <p className="font-semibold leading-snug">{p.nama}</p>
-                                  <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">{p.kode}</p>
+                                  <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
+                                    {p.kode} · {p.sumber === 'bahan' ? 'Bahan' : 'Packing'}
+                                  </p>
                                 </td>
                                 <td className="angka text-right">
                                   Rp {angka(p.harga)}
@@ -597,19 +737,22 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                                 </td>
                                 <td className="text-right">
                                   <input
-                                    value={centang[p.id] ?? ''}
-                                    onChange={(e) => setCentang((lama) => ({ ...lama, [p.id]: e.target.value }))}
+                                    value={centang[p.kunci] ?? ''}
+                                    onChange={(e) => setCentang((lama) => ({ ...lama, [p.kunci]: e.target.value }))}
                                     disabled={!aktif}
                                     inputMode="decimal"
                                     placeholder="0"
                                     aria-label={`Jumlah ${p.nama} untuk 1 paket`}
                                     className="isian angka text-right"
                                   />
-                                  {aktif && p.cara_hitung === 'kemasan' && p.paket_per_kemasan > 0 && (
-                                    (pecahanPer.get(p.id)?.length ?? 0) > 0 ? (
+                                  {aktif &&
+                                    p.sumber === 'packing' &&
+                                    p.cara_hitung === 'kemasan' &&
+                                    p.paket_per_kemasan > 0 &&
+                                    ((pecahanPer.get(p.id)?.length ?? 0) > 0 ? (
                                       <select
-                                        value={String(centangPer[p.id] ?? 0)}
-                                        onChange={(e) => pilihPer(p.id, Number(e.target.value))}
+                                        value={String(centangPer[p.kunci] ?? 0)}
+                                        onChange={(e) => pilihPer(p.kunci, Number(e.target.value))}
                                         aria-label={`Ukuran potongan ${p.nama}`}
                                         className="isian isian-ringkas mt-1"
                                       >
@@ -626,13 +769,14 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                                       <p className="bantuan text-right">
                                         1 {p.satuan || 'kemasan'} untuk {angka(p.paket_per_kemasan)} paket
                                       </p>
-                                    )
-                                  )}
+                                    ))}
                                 </td>
                                 <td className="text-right">
                                   <input
-                                    value={kaliCentang[p.id] ?? '1'}
-                                    onChange={(e) => setKaliCentang((lama) => ({ ...lama, [p.id]: e.target.value }))}
+                                    value={kaliCentang[p.kunci] ?? '1'}
+                                    onChange={(e) =>
+                                      setKaliCentang((lama) => ({ ...lama, [p.kunci]: e.target.value }))
+                                    }
                                     disabled={!aktif}
                                     inputMode="decimal"
                                     placeholder="1"
@@ -674,7 +818,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
 
                 {susun.length === 0 ? (
                   <p className="bantuan">
-                    Belum ada bekal. Centang bahan packing di atas, lalu tekan <b>Pilih Bahan</b> untuk menguncinya ke
+                    Belum ada bekal. Centang bahan di atas, lalu tekan <b>Pilih Bahan</b> untuk menguncinya ke
                     sini.
                   </p>
                 ) : (
@@ -682,50 +826,67 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                     <table className="tabel">
                       <thead>
                         <tr>
-                          <th className="w-10">No.</th>
-                          <th>Bahan packing</th>
-                          <th className="w-28">Kategori</th>
-                          <th className="w-36 text-right">Jumlah 1 paket</th>
-                          <th className="w-28 text-right">Kali pakai</th>
-                          <th className="w-28 text-right">Harga</th>
-                          <th className="w-32 text-right">Biaya 1 paket</th>
+                          <th className="w-10">
+                            <UrutNo onKlik={urutSusun.urutAwal} />
+                          </th>
+                          <th aria-sort={urutSusun.ariaUrut('bahan')}>
+                            <UrutJudul label="Bahan packing" kunci="bahan" urut={urutSusun.urut} onKlik={urutSusun.klikUrut} />
+                          </th>
+                          <th className="w-28" aria-sort={urutSusun.ariaUrut('kategori')}>
+                            <UrutJudul label="Kategori" kunci="kategori" urut={urutSusun.urut} onKlik={urutSusun.klikUrut} />
+                          </th>
+                          <th className="w-36 text-right" aria-sort={urutSusun.ariaUrut('jumlah')}>
+                            <UrutJudul label="Jumlah 1 paket" kunci="jumlah" urut={urutSusun.urut} onKlik={urutSusun.klikUrut} />
+                          </th>
+                          <th className="w-28 text-right" aria-sort={urutSusun.ariaUrut('kali')}>
+                            <UrutJudul label="Kali pakai" kunci="kali" urut={urutSusun.urut} onKlik={urutSusun.klikUrut} />
+                          </th>
+                          <th className="w-28 text-right" aria-sort={urutSusun.ariaUrut('harga')}>
+                            <UrutJudul label="Harga" kunci="harga" urut={urutSusun.urut} onKlik={urutSusun.klikUrut} />
+                          </th>
+                          <th className="w-32 text-right" aria-sort={urutSusun.ariaUrut('biaya')}>
+                            <UrutJudul label="Biaya 1 paket" kunci="biaya" urut={urutSusun.urut} onKlik={urutSusun.klikUrut} />
+                          </th>
                           <th className="w-12 text-right">Hapus</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {susun.map((s, i) => {
-                          const p = petaPacking.get(s.packing_id)
+                        {susunUrut.map((s, i) => {
+                          const p = petaPacking.get(s.kunci)
                           return (
-                            <tr key={s.packing_id}>
+                            <tr key={s.kunci}>
                               <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
                               <td>
-                                <p className="font-semibold leading-snug">{p?.nama ?? 'Bahan packing terhapus'}</p>
+                                <p className="font-semibold leading-snug">{p?.nama ?? 'Bahan terhapus'}</p>
                                 <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
-                                  {p?.kode ?? 'bahan packing terhapus'}
+                                  {p?.kode ?? 'bahan terhapus'} · {p?.sumber === 'bahan' ? 'Bahan' : 'Packing'}
                                 </p>
                               </td>
                               <td className="text-[0.78rem]">{p?.kategori || '—'}</td>
                               <td className="text-right">
                                 <input
                                   value={s.teks}
-                                  onChange={(e) => ubahSusun(s.packing_id, 'teks', e.target.value)}
+                                  onChange={(e) => ubahSusun(s.kunci, 'teks', e.target.value)}
                                   inputMode="decimal"
                                   placeholder="0"
                                   aria-label={`Jumlah ${p?.nama ?? 'bahan'} di 1 paket`}
                                   className="isian angka text-right"
                                 />
-                                {p && p.cara_hitung === 'kemasan' && p.paket_per_kemasan > 0 && (
-                                  (pecahanPer.get(s.packing_id)?.length ?? 0) > 0 ? (
+                                {p &&
+                                  p.sumber === 'packing' &&
+                                  p.cara_hitung === 'kemasan' &&
+                                  p.paket_per_kemasan > 0 &&
+                                  ((pecahanPer.get(p.id)?.length ?? 0) > 0 ? (
                                     <select
                                       value={String(s.per ?? 0)}
-                                      onChange={(e) => ubahPerSusun(s.packing_id, Number(e.target.value))}
+                                      onChange={(e) => ubahPerSusun(s.kunci, Number(e.target.value))}
                                       aria-label={`Ukuran potongan ${p.nama}`}
                                       className="isian isian-ringkas mt-1"
                                     >
                                       <option value="0">
                                         1 {p.satuan || 'kemasan'} untuk {angka(p.paket_per_kemasan)} paket
                                       </option>
-                                      {(pecahanPer.get(s.packing_id) ?? []).map((n) => (
+                                      {(pecahanPer.get(p.id) ?? []).map((n) => (
                                         <option key={n} value={String(n)}>
                                           1 {p.satuan || 'kemasan'} untuk {angka(n)} paket
                                         </option>
@@ -735,13 +896,12 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                                     <p className="bantuan text-right">
                                       1 {p.satuan || 'kemasan'} untuk {angka(p.paket_per_kemasan)} paket
                                     </p>
-                                  )
-                                )}
+                                  ))}
                               </td>
                               <td className="text-right">
                                 <input
                                   value={s.kali}
-                                  onChange={(e) => ubahSusun(s.packing_id, 'kali', e.target.value)}
+                                  onChange={(e) => ubahSusun(s.kunci, 'kali', e.target.value)}
                                   inputMode="decimal"
                                   placeholder="1"
                                   aria-label={`Kali pakai ${p?.nama ?? 'bahan'} di 1 paket`}
@@ -758,9 +918,9 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                               <td className="text-right">
                                 <button
                                   type="button"
-                                  onClick={() => keluarBekal(s.packing_id)}
-                                  title="Keluarkan bahan packing dari bekal"
-                                  aria-label={`Keluarkan ${p?.nama ?? 'bahan packing'}`}
+                                  onClick={() => keluarBekal(s.kunci)}
+                                  title="Keluarkan bahan dari bekal"
+                                  aria-label={`Keluarkan ${p?.nama ?? 'bahan'}`}
                                   className="tautan-ikon tautan-bahaya"
                                 >
                                   <Trash2 size={14} />
@@ -775,11 +935,10 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                 )}
 
                 <p className="bantuan">
-                  Jumlah 1 paket = pemakaian dasar, terisi sendiri dari Input Bahan Packing — 0,003 artinya satu roll
-                  thermal untuk 300 paket. Kali pakai mengalikannya kalau satu paket butuh lebih dari sekali: 0,003 × 2 =
-                  0,006. Bahan yang punya beberapa ukuran potongan (mis. 1 roll untuk 300 atau 150 paket) bisa dipilih di
-                  bawah angka dasarnya, dan angkanya ikut berubah. Biayanya ikut harga bahan packing yang sekarang,
-                  tidak perlu diketik ulang.
+                  Untuk bahan packing, jumlah dasar terisi dari Input Bahan Packing. Misalnya 0,003 berarti satu roll
+                  thermal untuk 300 paket. Kali pakai mengalikan jumlah itu jika satu paket butuh lebih dari sekali.
+                  Bahan packing dengan beberapa ukuran potongan bisa dipilih di bawah jumlah dasar. Bahan dari Input
+                  Bahan Barang memakai jumlah yang dimasukkan di sini dan mengambil dari stok bahan yang sama.
                 </p>
               </div>
 
@@ -788,7 +947,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                   {!form.nama.trim()
                     ? 'Isi nama template paketnya dulu di atas.'
                     : susun.length === 0
-                      ? 'Centang minimal satu bahan packing, lalu tekan Pilih Bahan.'
+                      ? 'Centang minimal satu bahan, lalu tekan Pilih Bahan.'
                       : `${susun.length} bekal · Rp ${angka(biayaPaket)} per paket.`}
                 </span>
                 <div className="flex flex-wrap items-center justify-end gap-2.5">
@@ -833,8 +992,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
             <div>
               <h2 className="bagian-judul">Daftar template paket</h2>
               <p className="bagian-sub">
-                Muncul di pilihan setiap baris kirim. Biayanya ikut harga bahan packing yang sekarang, jadi tidak ada
-                angka yang perlu diperbaiki dua kali.
+                Muncul di pilihan setiap baris kirim. Biayanya mengikuti harga bahan yang berlaku.
               </p>
             </div>
           </div>
@@ -852,25 +1010,37 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
               <Package size={20} />
             </span>
             <p className="kosong-judul">Belum ada template paket</p>
-            <p className="kosong-teks">Buat satu template di atas supaya daftar kirim bisa memilih dusnya.</p>
+            <p className="kosong-teks">Buat template di atas agar daftar kirim bisa memilih kemasan yang sesuai.</p>
           </div>
         ) : (
           <div className="tabel-gulir">
             <table className="tabel">
               <thead>
                 <tr>
-                  <th className="w-10">No.</th>
-                  <th className="w-52">Template paket</th>
-                  <th className="w-24 text-right">Muat</th>
-                  <th>Bekal 1 paket</th>
-                  <th className="w-36 text-right">Biaya 1 paket</th>
-                  <th className="w-24 text-right">Dipakai</th>
+                  <th className="w-10">
+                    <UrutNo onKlik={urutPaket.urutAwal} />
+                  </th>
+                  <th className="w-52" aria-sort={urutPaket.ariaUrut('nama')}>
+                    <UrutJudul label="Template paket" kunci="nama" urut={urutPaket.urut} onKlik={urutPaket.klikUrut} />
+                  </th>
+                  <th className="w-24 text-right" aria-sort={urutPaket.ariaUrut('muat')}>
+                    <UrutJudul label="Muat" kunci="muat" urut={urutPaket.urut} onKlik={urutPaket.klikUrut} />
+                  </th>
+                  <th aria-sort={urutPaket.ariaUrut('bekal')}>
+                    <UrutJudul label="Bekal 1 paket" kunci="bekal" urut={urutPaket.urut} onKlik={urutPaket.klikUrut} />
+                  </th>
+                  <th className="w-36 text-right" aria-sort={urutPaket.ariaUrut('biaya')}>
+                    <UrutJudul label="Biaya 1 paket" kunci="biaya" urut={urutPaket.urut} onKlik={urutPaket.klikUrut} />
+                  </th>
+                  <th className="w-24 text-right" aria-sort={urutPaket.ariaUrut('pakai')}>
+                    <UrutJudul label="Dipakai" kunci="pakai" urut={urutPaket.urut} onKlik={urutPaket.klikUrut} />
+                  </th>
                   <th className="w-12 text-right">Ubah</th>
                   <th className="w-12 text-right">Hapus</th>
                 </tr>
               </thead>
               <tbody>
-                {paket.map((p, i) => {
+                {paketUrut.map((p, i) => {
                   const isi = bagianPaket.get(p.id) ?? []
                   const biaya = uang(isi.reduce((a, b) => a + biayaBekal(b, petaPacking), 0))
                   const pakai = terpakai[p.id] ?? 0
@@ -887,7 +1057,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                         ) : (
                           <p className="leading-snug text-[0.8rem]">
                             {isi.map((b) => {
-                              const item = petaPacking.get(b.packing_id)
+                              const item = petaPacking.get(kunciBagian(b))
                               return `${angka(b.jumlah)} ${item?.nama ?? 'bahan terhapus'}`
                             }).join(' · ')}
                           </p>

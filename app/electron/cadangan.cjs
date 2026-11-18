@@ -233,7 +233,7 @@ async function tulisCadangan(userData, muatan) {
       `Dibuat: ${waktuLokal()}`,
       `Folder: ${folder}`,
       '',
-      ...Object.entries(baris).map(([nama, jumlah]) => `${NAMA_BERKAS[nama]} — ${jumlah} baris`),
+      ...Object.entries(baris).map(([nama, jumlah]) => `${NAMA_BERKAS[nama]}: ${jumlah} baris`),
       '',
       'Berkas CSV bisa dibuka dengan Excel atau Google Sheets.',
       'lengkap.json berisi seluruh data sebagai arsip, untuk ditelusuri manual bila perlu.',

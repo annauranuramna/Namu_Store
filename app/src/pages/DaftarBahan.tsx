@@ -1,27 +1,33 @@
 import { useState } from 'react'
-import { Boxes, Package } from 'lucide-react'
+import { Boxes, Package, ShoppingBag } from 'lucide-react'
 import InputBahanBarang from './InputBahanBarang'
 import InputBahanPacking from './InputBahanPacking'
+import InputBarangJadi from './InputBarangJadi'
 
 /**
- * Satu menu, dua buku besar. Bahan barang habis saat produk dibuat, bahan packing habis
- * saat barang berangkat — dipisah supaya dus tidak mungkin nyasar jadi komposisi produksi.
+ * Satu menu, tiga buku besar. Bahan barang habis saat produk dibuat, bahan packing habis
+ * saat barang berangkat, dan barang jadi beli disimpan tanpa resep — dipisah supaya dus
+ * tidak mungkin nyasar jadi komposisi produksi dan barang beli tidak tertukar dengan
+ * hasil produksi sendiri.
  */
 export default function DaftarBahan() {
-  const [tab, setTab] = useState<'barang' | 'packing'>('barang')
+  const [tab, setTab] = useState<'barang' | 'packing' | 'jadi'>('barang')
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <div className="segmen" role="group" aria-label="Bagian daftar bahan">
+      <div className="segmen flex-wrap" role="group" aria-label="Bagian daftar bahan">
         <button type="button" onClick={() => setTab('barang')} aria-pressed={tab === 'barang'}>
           <Boxes size={15} /> Input Bahan Barang
         </button>
         <button type="button" onClick={() => setTab('packing')} aria-pressed={tab === 'packing'}>
           <Package size={15} /> Input Bahan Packing
         </button>
+        <button type="button" onClick={() => setTab('jadi')} aria-pressed={tab === 'jadi'}>
+          <ShoppingBag size={15} /> Input Barang Jadi
+        </button>
       </div>
 
-      {tab === 'barang' ? <InputBahanBarang /> : <InputBahanPacking />}
+      {tab === 'barang' ? <InputBahanBarang /> : tab === 'packing' ? <InputBahanPacking /> : <InputBarangJadi />}
     </div>
   )
 }

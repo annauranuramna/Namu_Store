@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import UrutJudul, { UrutNo } from '../components/UrutJudul'
+import { useUrut, urutkan } from '../lib/urut'
 
 // Satu baris kiriman = satu produk untuk satu pembeli pada satu hari. Return menempel di
 // sini, bukan di hari, jadi "berapa yang balik" selalu nyambung dengan barang yang benar.
@@ -36,8 +38,15 @@ type Bahan = {
   cara_hitung: string
   produk_per_kemasan: number
 }
-/** Satu baris komposisi template: berapa satuan beli bahan habis untuk satu produk. */
-type Isi = { template_id: string; bahan_id: string; jumlah: number; urutan: number; per_kemasan: number }
+/** Satu baris komposisi template: bahan langsung atau komponen ½ jadi, dengan kali pakai per produk. */
+type Isi = {
+  template_id: string
+  bahan_id: string
+  komponen_id: string
+  jumlah: number
+  urutan: number
+  per_kemasan: number
+}
 type Tindakan = 'stok' | 'buang' | 'perbaiki'
 /** Bahan yang sudah dipilih operator, disimpan mentah supaya angkanya tidak berubah sendiri. */
 type Balikan = { jumlah?: string; tindakan?: Tindakan }
@@ -50,6 +59,7 @@ type Rencana = {
   jumlah: number
   teks: string
   tindakan: Tindakan
+  urutan: number
 }
 type Bagian = {
   bahan_id: string
@@ -77,6 +87,9 @@ const TINDAKAN: Record<Tindakan, { label: string; bantuan: string }> = {
   buang: { label: 'Buang', bantuan: 'Jadi kerugian dan tercatat di Data Rejeck Bahan.' },
   perbaiki: { label: 'Perbaiki', bantuan: 'Menunggu diperbaiki: jumlahnya dicatat, stok belum bergerak.' },
 }
+
+// Urutan tetap tindakan di tabel hasil return, juga dipakai saat kolom Tindakan diurutkan.
+const PERINGKAT_TINDAKAN: Record<Tindakan, number> = { stok: 0, buang: 1, perbaiki: 2 }
 
 function hariIni() {
   const d = new Date()
@@ -179,7 +192,7 @@ export default function DataReturn({
         .order('nama', { ascending: true }),
       supabase
         .from('template_bahan')
-        .select('template_id,bahan_id,jumlah,urutan,per_kemasan')
+        .select('template_id,bahan_id,komponen_id,jumlah,urutan,per_kemasan')
         .order('urutan', { ascending: true }),
       supabase
         .from('return_barang')
@@ -272,6 +285,7 @@ export default function DataReturn({
       (hIsi.data ?? []).map((m: Record<string, unknown>) => ({
         template_id: String(m.template_id ?? ''),
         bahan_id: String(m.bahan_id ?? ''),
+        komponen_id: String(m.komponen_id ?? ''),
         jumlah: Number(m.jumlah ?? 0),
         urutan: Number(m.urutan ?? 0),
         per_kemasan: Number(m.per_kemasan ?? 0),
@@ -310,7 +324,7 @@ export default function DataReturn({
       setBalikan({})
       setPesan({
         nada: 'ok',
-        teks: `Kiriman “${k.template_nama}” ${tanggalTampil(k.tanggal)} terpilih. Komposisi bahannya sudah muncul — tentukan tindakannya.`,
+        teks: `Kiriman “${k.template_nama}” ${tanggalTampil(k.tanggal)} terpilih. Komposisi bahannya sudah muncul. Tentukan tindakannya.`,
       })
     }
     kirimanSudahDipakai()
@@ -332,7 +346,7 @@ export default function DataReturn({
   const teksKiriman =
     cariKiriman ??
     (pilih
-      ? `${pilih.template_nama}${pilih.pembeli ? ` — ${pilih.pembeli}` : ''} · ${tanggalTampil(pilih.tanggal)}`
+      ? `${pilih.template_nama}${pilih.pembeli ? ` · ${pilih.pembeli}` : ''} · ${tanggalTampil(pilih.tanggal)}`
       : '')
   const kirimanTampil =
     kandidatKirimanBuka && !form.pengiriman_barang_id && (cariKiriman ?? '').trim().length >= 2
@@ -379,23 +393,45 @@ export default function DataReturn({
   }
 
   // Komposisi produk kiriman ini × jumlah barang return. Baris yang sudah diketik operator
-  // tetap pakai angkanya; sisanya ikut berubah kalau jumlah return diubah.
+  // tetap pakai angkanya; sisanya ikut berubah kalau jumlah return diubah. Baris komponen
+  // ½ jadi digelar dulu sampai ke bahannya, sama seperti rincian Catat Produksi: kali pakai
+  // dikalikan sepanjang rantai (boleh dua tingkat), lalu kebutuhan bahan dihitung di ujungnya.
+  const petaIsi = useMemo(() => {
+    const peta = new Map<string, Isi[]>()
+    for (const m of isi) {
+      const daftar = peta.get(m.template_id)
+      if (daftar) daftar.push(m)
+      else peta.set(m.template_id, [m])
+    }
+    for (const daftar of peta.values()) daftar.sort((a, b) => a.urutan - b.urutan)
+    return peta
+  }, [isi])
+
   const komposisi = useMemo<Rencana[]>(() => {
     const n = Math.round(numerik(form.jumlah))
     if (!pilih || !(n > 0)) return []
-    return isi
-      .filter((m) => m.template_id === pilih.template_id)
-      .sort((a, b) => a.urutan - b.urutan)
-      .map((m) => {
+    const hasil: Rencana[] = []
+    const gelar = (templateId: string, pengali: number, sisa: number) => {
+      // Siklus komposisi ditolak saat template disimpan, batas 10 tingkat cuma pengaman
+      // supaya layar tidak menggantung kalau ada data ganjil.
+      if (sisa <= 0) return
+      for (const m of petaIsi.get(templateId) ?? []) {
+        if (m.komponen_id) {
+          gelar(m.komponen_id, pengali * (m.jumlah > 0 ? m.jumlah : 1), sisa - 1)
+          continue
+        }
         const b = petaBahan.get(m.bahan_id)
         const simpan = balikan[m.bahan_id]
-        const dasar = perluDari(b, m.jumlah, n, m.per_kemasan)
+        // Kosong/0 pada bahan berkemasan dibaca sekali pakai, bahan satuan tetap nol —
+        // angka yang sama dipakai fun.perlu_bahan() di database.
+        const kali = (m.jumlah > 0 ? m.jumlah : b?.cara_hitung === 'kemasan' ? 1 : 0) * pengali
+        const dasar = perluDari(b, kali, n, m.per_kemasan)
         // Kotak yang dikosongkan menghasilkan NaN. Kalau dibiarkan, barisnya lolos ke layar
         // sebagai "Rp NaN", pilihannya tetap bisa ditekan, tapi bahannya diam-diam tidak ikut
         // tercatat karena NaN > 0 itu false.
         const ditulis = simpan?.jumlah === undefined ? dasar : bulat(numerik(simpan.jumlah))
         const jumlah = Number.isFinite(ditulis) ? ditulis : 0
-        return {
+        hasil.push({
           bahan_id: m.bahan_id,
           nama: b?.nama ?? 'bahan terhapus',
           satuan: b?.satuan || 'satuan',
@@ -403,9 +439,13 @@ export default function DataReturn({
           jumlah,
           teks: simpan?.jumlah ?? angka(dasar),
           tindakan: simpan?.tindakan ?? 'stok',
-        }
-      })
-  }, [pilih, form.jumlah, isi, petaBahan, balikan])
+          urutan: hasil.length + 1,
+        })
+      }
+    }
+    gelar(pilih.template_id, 1, 10)
+    return hasil
+  }, [pilih, form.jumlah, petaIsi, petaBahan, balikan])
 
   const dihitung = useMemo(() => komposisi.filter((r) => r.jumlah > 0), [komposisi])
   const rugiPratinjau = uang(dihitung.filter((r) => r.tindakan === 'buang').reduce((a, r) => a + rugiSatuan(r), 0))
@@ -423,6 +463,33 @@ export default function DataReturn({
       })
       .filter((h) => h.rows.length > 0)
   }, [dihitung])
+
+  // Klik judul kolom mengurutkan ulang; No. mengembalikan urutan awal komposisi template.
+  const urutKomposisi = useUrut('urutan')
+  const komposisiUrut = useMemo(
+    () =>
+      urutkan(komposisi, urutKomposisi.urut, {
+        urutan: (r) => r.urutan,
+        bahan: [(r) => r.nama, (r) => r.urutan],
+        jumlah: [(r) => r.jumlah, (r) => r.nama],
+        harga: [(r) => r.harga, (r) => r.nama],
+        nilai: [(r) => rugiSatuan(r), (r) => r.nama],
+        tindakan: [(r) => PERINGKAT_TINDAKAN[r.tindakan], (r) => r.nama],
+      }),
+    [komposisi, urutKomposisi.urut],
+  )
+
+  const urutHasil = useUrut('tindakan')
+  const hasilUrut = useMemo(
+    () =>
+      urutkan(hasil, urutHasil.urut, {
+        tindakan: (h) => PERINGKAT_TINDAKAN[h.tindakan],
+        isi: [(h) => h.rows.map((r) => r.nama).join(' · '), (h) => PERINGKAT_TINDAKAN[h.tindakan]],
+        banyak: [(h) => h.rows.length, (h) => PERINGKAT_TINDAKAN[h.tindakan]],
+        nilai: [(h) => h.nilai, (h) => PERINGKAT_TINDAKAN[h.tindakan]],
+      }),
+    [hasil, urutHasil.urut],
+  )
 
   function gantiJumlah(id: string, teks: string) {
     setBalikan((lama) => ({ ...lama, [id]: { ...lama[id], jumlah: teks } }))
@@ -532,6 +599,23 @@ export default function DataReturn({
     [daftar, batasDari, batasSampai],
   )
 
+  // Klik judul kolom mengurutkan ulang; yang terbaru ada paling atas saat daftar muncul.
+  const urutBalik = useUrut('tanggal', -1)
+  const balikUrut = useMemo(
+    () =>
+      urutkan(balikTampil, urutBalik.urut, {
+        tanggal: (r) => r.tanggal,
+        produk: [(r) => r.template_nama, (r) => r.tanggal],
+        balik: [(r) => r.jumlah, (r) => r.template_nama],
+        bagian: [
+          (r) => (bagianPerCatatan[r.id] ?? []).map((b) => b.bahan_nama).join(' · '),
+          (r) => r.template_nama,
+        ],
+        rugi: [(r) => r.rugi, (r) => r.template_nama],
+      }),
+    [balikTampil, bagianPerCatatan, urutBalik.urut],
+  )
+
   const totalKirim = kirimTampil.reduce((a, k) => a + k.jumlah, 0)
   const totalBalik = balikTampil.reduce((a, r) => a + r.jumlah, 0)
   const totalRugi = balikTampil.reduce((a, r) => uang(a + r.rugi), 0)
@@ -625,7 +709,7 @@ export default function DataReturn({
               <p className="bagian-sub">
                 Pilih kiriman dan tulis jumlah barang return. Komposisi produknya muncul sendiri, tinggal ditulis
                 tindakannya per bahan: simpan stok, buang, atau perbaiki. Dus dan lakban yang sudah dibuka dianggap
-                habis — catatan return tidak menambah stok bahan packing.
+                habis. Catatan return tidak menambah stok bahan packing.
               </p>
             </div>
           </div>
@@ -771,16 +855,53 @@ export default function DataReturn({
                   <table className="tabel">
                     <thead>
                       <tr>
-                        <th className="w-10">No.</th>
-                        <th>Bahan</th>
-                        <th className="w-32 text-right">Jumlah bahan return</th>
-                        <th className="w-28 text-right">Harga</th>
-                        <th className="w-28 text-right">Nilai</th>
-                        <th className="w-40">Tindakan</th>
+                        <th className="w-10">
+                          <UrutNo onKlik={urutKomposisi.urutAwal} />
+                        </th>
+                        <th aria-sort={urutKomposisi.ariaUrut('bahan')}>
+                          <UrutJudul
+                            label="Bahan"
+                            kunci="bahan"
+                            urut={urutKomposisi.urut}
+                            onKlik={urutKomposisi.klikUrut}
+                          />
+                        </th>
+                        <th className="w-32 text-right" aria-sort={urutKomposisi.ariaUrut('jumlah')}>
+                          <UrutJudul
+                            label="Jumlah bahan return"
+                            kunci="jumlah"
+                            urut={urutKomposisi.urut}
+                            onKlik={urutKomposisi.klikUrut}
+                          />
+                        </th>
+                        <th className="w-28 text-right" aria-sort={urutKomposisi.ariaUrut('harga')}>
+                          <UrutJudul
+                            label="Harga"
+                            kunci="harga"
+                            urut={urutKomposisi.urut}
+                            onKlik={urutKomposisi.klikUrut}
+                          />
+                        </th>
+                        <th className="w-28 text-right" aria-sort={urutKomposisi.ariaUrut('nilai')}>
+                          <UrutJudul
+                            label="Nilai"
+                            kunci="nilai"
+                            urut={urutKomposisi.urut}
+                            onKlik={urutKomposisi.klikUrut}
+                          />
+                        </th>
+                        <th className="w-40" aria-sort={urutKomposisi.ariaUrut('tindakan')}>
+                          <UrutJudul
+                            label="Tindakan"
+                            kunci="tindakan"
+                            urut={urutKomposisi.urut}
+                            onKlik={urutKomposisi.klikUrut}
+                          />
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
-                      {komposisi.map((r, i) => (
+                      {komposisiUrut.map((r, i) => (
                         <tr key={r.bahan_id} className={r.jumlah > 0 ? undefined : 'baris-ubah'}>
                           <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
                           <td>
@@ -850,20 +971,48 @@ export default function DataReturn({
               </div>
 
               {hasil.length === 0 ? (
-                <p className="bantuan">Belum ada bahan yang dihitung — semua jumlahnya masih 0.</p>
+                <p className="bantuan">Belum ada bahan yang dihitung. Semua jumlahnya masih 0.</p>
               ) : (
                 <div className="tabel-gulir">
                   <table className="tabel">
                     <thead>
                       <tr>
-                        <th className="w-40">Tindakan</th>
-                        <th>Bahan dan jumlahnya</th>
-                        <th className="w-28 text-right">Banyak bahan</th>
-                        <th className="w-32 text-right">Nilai</th>
+                        <th className="w-40" aria-sort={urutHasil.ariaUrut('tindakan')}>
+                          <UrutJudul
+                            label="Tindakan"
+                            kunci="tindakan"
+                            urut={urutHasil.urut}
+                            onKlik={urutHasil.klikUrut}
+                          />
+                        </th>
+                        <th aria-sort={urutHasil.ariaUrut('isi')}>
+                          <UrutJudul
+                            label="Bahan dan jumlahnya"
+                            kunci="isi"
+                            urut={urutHasil.urut}
+                            onKlik={urutHasil.klikUrut}
+                          />
+                        </th>
+                        <th className="w-28 text-right" aria-sort={urutHasil.ariaUrut('banyak')}>
+                          <UrutJudul
+                            label="Banyak bahan"
+                            kunci="banyak"
+                            urut={urutHasil.urut}
+                            onKlik={urutHasil.klikUrut}
+                          />
+                        </th>
+                        <th className="w-32 text-right" aria-sort={urutHasil.ariaUrut('nilai')}>
+                          <UrutJudul
+                            label="Nilai"
+                            kunci="nilai"
+                            urut={urutHasil.urut}
+                            onKlik={urutHasil.klikUrut}
+                          />
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
-                      {hasil.map((h) => (
+                      {hasilUrut.map((h) => (
                         <tr key={h.tindakan}>
                           <td>
                             <span className={`chip ${h.tindakan === 'buang' ? 'chip-selisih' : 'chip-kaca'}`}>
@@ -937,7 +1086,7 @@ export default function DataReturn({
             <div>
               <h2 className="bagian-judul">Daftar return</h2>
               <p className="bagian-sub">
-                Yang terbaru ada paling atas. Salah catat tidak bisa diperbaiki — hapus catatannya, lalu catat ulang
+                Yang terbaru ada paling atas. Salah catat tidak bisa diperbaiki. Hapus catatannya, lalu catat ulang
                 dari atas. Stok dan rugi rejecknya ikut kembali seperti semula.
               </p>
             </div>
@@ -966,16 +1115,31 @@ export default function DataReturn({
             <table className="tabel">
               <thead>
                 <tr>
-                  <th className="w-28">Tanggal</th>
-                  <th>Produk</th>
-                  <th className="w-24 text-right">Barang return</th>
-                  <th>Jumlah bahan hasil return</th>
-                  <th className="w-28 text-right">Rugi</th>
+                  <th className="w-28" aria-sort={urutBalik.ariaUrut('tanggal')}>
+                    <UrutJudul label="Tanggal" kunci="tanggal" urut={urutBalik.urut} onKlik={urutBalik.klikUrut} />
+                  </th>
+                  <th aria-sort={urutBalik.ariaUrut('produk')}>
+                    <UrutJudul label="Produk" kunci="produk" urut={urutBalik.urut} onKlik={urutBalik.klikUrut} />
+                  </th>
+                  <th className="w-24 text-right" aria-sort={urutBalik.ariaUrut('balik')}>
+                    <UrutJudul label="Barang return" kunci="balik" urut={urutBalik.urut} onKlik={urutBalik.klikUrut} />
+                  </th>
+                  <th aria-sort={urutBalik.ariaUrut('bagian')}>
+                    <UrutJudul
+                      label="Jumlah bahan hasil return"
+                      kunci="bagian"
+                      urut={urutBalik.urut}
+                      onKlik={urutBalik.klikUrut}
+                    />
+                  </th>
+                  <th className="w-28 text-right" aria-sort={urutBalik.ariaUrut('rugi')}>
+                    <UrutJudul label="Rugi" kunci="rugi" urut={urutBalik.urut} onKlik={urutBalik.klikUrut} />
+                  </th>
                   <th className="w-12 text-right">Hapus</th>
                 </tr>
               </thead>
               <tbody>
-                {balikTampil.map((r) => (
+                {balikUrut.map((r) => (
                   <tr key={r.id}>
                     <td className="mono text-[0.75rem]">{tanggalTampil(r.tanggal)}</td>
                     <td>

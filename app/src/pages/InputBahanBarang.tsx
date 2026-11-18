@@ -5,6 +5,9 @@ import { angka, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/fo
 import TambahStok from '../components/TambahStok'
 import PotonganKemasan from '../components/PotonganKemasan'
 import SaranSatuan from '../components/SaranSatuan'
+import UrutJudul, { UrutNo } from '../components/UrutJudul'
+import { useUrut, urutkan } from '../lib/urut'
+import { DEMO } from '../lib/mode'
 
 type Bahan = {
   id: string
@@ -17,6 +20,10 @@ type Bahan = {
   cara_hitung: string
   produk_per_kemasan: number
   isi_per_kemasan: number
+  pakai_p1: boolean
+  pakai_p2: boolean
+  pakai_p3: boolean
+  pakai_template_kemasan: boolean
 }
 
 // Satu kedatangan = satu lapisan. Tabel membaca sisanya saja; lapisan yang sudah habis
@@ -45,7 +52,20 @@ const KOSONG = {
   cara_hitung: 'piece',
   produk_per_kemasan: '',
   isi_per_kemasan: '',
+  // Semua kotak penggunaan mulai kosong: operator yang memilih sendiri di mana bahan ini
+  // boleh dipakai, supaya bahan baru tidak tiba-tiba muncul di semua komposisi.
+  pakai_p1: false,
+  pakai_p2: false,
+  pakai_p3: false,
+  pakai_template_kemasan: false,
 }
+
+const PILIHAN_PENGGUNAAN = [
+  { kunci: 'pakai_p1', label: 'Proses Barang 1' },
+  { kunci: 'pakai_p2', label: 'Proses Barang 2' },
+  { kunci: 'pakai_p3', label: 'Proses Barang 3' },
+  { kunci: 'pakai_template_kemasan', label: 'Template Packing' },
+] as const
 
 // Pilihan paling atas di dropdown kategori: bukan nama kategori sungguhan, cuma pemicu form tambah.
 const TAMBAH = '+tambah'
@@ -58,6 +78,8 @@ export default function InputBahanBarang() {
   const [pecahanAda, setPecahanAda] = useState(false)
   const [potongan, setPotongan] = useState<string[]>([])
   const [cari, setCari] = useState('')
+  // Kolom yang sedang mengurutkan daftar. Awal: kategori A-Z lalu nama A-Z, sesuai permintaan klien.
+  const { urut, klikUrut, urutAwal, ariaUrut } = useUrut('nama')
   // Baris yang sedang memperlihatkan lapisan harganya; semua tertutup saat halaman dibuka.
   const [bukaLapis, setBukaLapis] = useState<Set<string>>(new Set())
   const [form, setForm] = useState(KOSONG)
@@ -79,11 +101,15 @@ export default function InputBahanBarang() {
   const atasForm = useRef<HTMLDivElement>(null)
 
   const muat = useCallback(async () => {
+    const kueriBahan = (
+      DEMO
+        ? supabase.from('bahan').select('*')
+        : supabase
+            .from('bahan')
+            .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan,isi_per_kemasan')
+    ).order('nama', { ascending: true })
     const [hasilBahan, hasilKategori, hasilLapisan, hasilPecahan] = await Promise.all([
-      supabase
-        .from('bahan')
-        .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan,isi_per_kemasan')
-        .order('nama', { ascending: true }),
+      kueriBahan,
       supabase.from('kategori_bahan').select('id,nama').order('nama'),
       supabase
         .from('lapisan_bahan')
@@ -103,18 +129,25 @@ export default function InputBahanBarang() {
       return false
     }
     setDaftar(
-      (hasilBahan.data ?? []).map((b: Record<string, unknown>) => ({
-        id: String(b.id),
-        kategori: String(b.kategori ?? ''),
-        nama: String(b.nama ?? ''),
-        kode: String(b.kode ?? ''),
-        harga: Number(b.harga ?? 0),
-        kuantitas: Number(b.kuantitas ?? 0),
-        satuan: String(b.satuan ?? ''),
-        cara_hitung: String(b.cara_hitung ?? 'piece'),
-        produk_per_kemasan: Number(b.produk_per_kemasan ?? 0),
-        isi_per_kemasan: Number(b.isi_per_kemasan ?? 0),
-      })),
+      (hasilBahan.data ?? []).map((baris) => {
+        const b = baris as unknown as Record<string, unknown>
+        return {
+          id: String(b.id),
+          kategori: String(b.kategori ?? ''),
+          nama: String(b.nama ?? ''),
+          kode: String(b.kode ?? ''),
+          harga: Number(b.harga ?? 0),
+          kuantitas: Number(b.kuantitas ?? 0),
+          satuan: String(b.satuan ?? ''),
+          cara_hitung: String(b.cara_hitung ?? 'piece'),
+          produk_per_kemasan: Number(b.produk_per_kemasan ?? 0),
+          isi_per_kemasan: Number(b.isi_per_kemasan ?? 0),
+          pakai_p1: b.pakai_p1 === undefined ? true : Boolean(b.pakai_p1),
+          pakai_p2: b.pakai_p2 === undefined ? true : Boolean(b.pakai_p2),
+          pakai_p3: b.pakai_p3 === undefined ? true : Boolean(b.pakai_p3),
+          pakai_template_kemasan: Boolean(b.pakai_template_kemasan),
+        }
+      }),
     )
     setKategori(
       (hasilKategori.data ?? []).map((k: Record<string, unknown>) => ({
@@ -163,6 +196,10 @@ export default function InputBahanBarang() {
   }, [memuat, kategori.length])
 
   function ganti(nama: keyof typeof KOSONG, nilai: string) {
+    setForm((lama) => ({ ...lama, [nama]: nilai }))
+  }
+
+  function gantiPenggunaan(nama: 'pakai_p1' | 'pakai_p2' | 'pakai_p3' | 'pakai_template_kemasan', nilai: boolean) {
     setForm((lama) => ({ ...lama, [nama]: nilai }))
   }
 
@@ -239,6 +276,10 @@ export default function InputBahanBarang() {
       cara_hitung: b.cara_hitung,
       produk_per_kemasan: b.produk_per_kemasan ? angka(b.produk_per_kemasan) : '',
       isi_per_kemasan: b.isi_per_kemasan ? angka(b.isi_per_kemasan) : '',
+      pakai_p1: b.pakai_p1,
+      pakai_p2: b.pakai_p2,
+      pakai_p3: b.pakai_p3,
+      pakai_template_kemasan: b.pakai_template_kemasan,
     })
     setPotongan(
       semuaPecahan
@@ -430,6 +471,14 @@ export default function InputBahanBarang() {
       isi_per_kemasan: isiBiji,
       harga,
       kuantitas,
+      ...(DEMO
+        ? {
+            pakai_p1: form.pakai_p1,
+            pakai_p2: form.pakai_p2,
+            pakai_p3: form.pakai_p3,
+            pakai_template_kemasan: form.pakai_template_kemasan,
+          }
+        : {}),
     }
     const { data, error } = ubahId
       ? await supabase.from('bahan').update(nilai).eq('id', ubahId)
@@ -476,7 +525,7 @@ export default function InputBahanBarang() {
     if (!(await muat())) {
       return setPesan({
         nada: 'salah',
-        teks: `${kabar} Daftarnya belum berhasil dimuat ulang — buka menu lain lalu kembali lagi ke Daftar Bahan.`,
+        teks: `${kabar} Daftarnya belum berhasil dimuat ulang. Buka menu lain lalu kembali lagi ke Daftar Bahan.`,
       })
     }
     if (galatPecahan) {
@@ -505,7 +554,7 @@ export default function InputBahanBarang() {
         nada: 'salah',
         teks: galatHapus(
           error,
-          `Bahan “${b.nama}” masih dipakai di komposisi produksi, catatan produksi, catatan rejeck, atau catatan return, jadi tidak bisa dihapus.`,
+          `Bahan “${b.nama}” masih dipakai di komposisi produksi, template packing, catatan produksi, catatan rejeck, atau catatan return, jadi tidak bisa dihapus.`,
           b.nama,
         ),
       })
@@ -547,12 +596,37 @@ export default function InputBahanBarang() {
     return [...set].sort((a, b) => a.localeCompare(b, 'id'))
   }, [daftar])
 
+  // Daftar diurutkan di layar supaya klik judul kolom langsung berpengaruh tanpa baca ulang.
+  // Seri diputus nama supaya urutannya pasti, tidak bergantung urutan kiriman database.
+  const daftarUrut = useMemo(
+    () =>
+      urutkan(daftar, urut, {
+        kategori: [(b) => b.kategori, (b) => b.nama],
+        kode: [(b) => b.kode, (b) => b.nama],
+        nama: [(b) => b.nama, (b) => b.kode],
+        harga: [(b) => b.harga, (b) => b.nama],
+        kuantitas: [(b) => b.kuantitas, (b) => b.nama],
+        nilai: [(b) => b.harga * b.kuantitas, (b) => b.nama],
+        satuan: [(b) => b.satuan, (b) => b.nama],
+        cara: [(b) => (b.cara_hitung === 'kemasan' ? 0 : 1), (b) => b.nama],
+        isi: [(b) => b.isi_per_kemasan, (b) => b.nama],
+      }),
+    [daftar, urut],
+  )
+
   // Kotak cari baru menyaring setelah 2 huruf; sebelum itu daftar tampil utuh.
   const daftarSaring = useMemo(() => {
     const k = cari.trim().toLowerCase()
-    if (k.length < 2) return daftar
-    return daftar.filter((b) => b.nama.toLowerCase().includes(k) || b.kode.toLowerCase().includes(k))
-  }, [daftar, cari])
+    if (k.length < 2) return daftarUrut
+    return daftarUrut.filter((b) => b.nama.toLowerCase().includes(k) || b.kode.toLowerCase().includes(k))
+  }, [daftarUrut, cari])
+
+  // Nilai aset bahan = harga yang berlaku sekarang kali sisa kuantitas.
+  // Totalnya ikut daftar yang sedang tampil: kalau kotak cari terisi, hanya yang cocok yang dihitung.
+  const totalNilai = useMemo(
+    () => daftarSaring.reduce((a, b) => a + b.harga * b.kuantitas, 0),
+    [daftarSaring],
+  )
 
   function klikBaris(id: string, adaLapis: boolean) {
     if (!adaLapis) return
@@ -610,6 +684,33 @@ export default function InputBahanBarang() {
   }
 
   const belumKategori = kategori.length === 0
+
+  // Kolom dibuka berurutan supaya tidak ada isian yang terlewat: kategori dulu, lalu nama,
+  // kode, penggunaan, harga, kuantitas, satuan, dan cara pakai. Mode ubah membuka semua
+  // kolom karena datanya sudah lengkap, dan tambah stok tetap mengunci seluruh form.
+  const adaIsi = (nilai: string) => nilai.trim() !== ''
+  const urutTerbuka = Boolean(ubahId)
+  const bukaNama = urutTerbuka || adaIsi(form.kategori)
+  const bukaKode = urutTerbuka || (adaIsi(form.kategori) && adaIsi(form.nama))
+  const bukaPakai = urutTerbuka || (adaIsi(form.kategori) && adaIsi(form.nama) && adaIsi(form.kode))
+  const bukaHarga = bukaPakai
+  const bukaKuantitas =
+    urutTerbuka || (adaIsi(form.kategori) && adaIsi(form.nama) && adaIsi(form.kode) && adaIsi(form.harga))
+  const bukaSatuan =
+    urutTerbuka ||
+    (adaIsi(form.kategori) &&
+      adaIsi(form.nama) &&
+      adaIsi(form.kode) &&
+      adaIsi(form.harga) &&
+      adaIsi(form.kuantitas))
+  const bukaCara =
+    urutTerbuka ||
+    (adaIsi(form.kategori) &&
+      adaIsi(form.nama) &&
+      adaIsi(form.kode) &&
+      adaIsi(form.harga) &&
+      adaIsi(form.kuantitas) &&
+      adaIsi(form.satuan))
   const satuanLabel = form.satuan.trim() || 'kemasan'
 
   return (
@@ -689,6 +790,7 @@ export default function InputBahanBarang() {
               spellCheck={false}
               placeholder="Mis. Badan Kaleng Kosong 10 cm"
               aria-label="Nama barang"
+              disabled={sibuk || !bukaNama}
               className="isian"
             />
           </label>
@@ -702,9 +804,35 @@ export default function InputBahanBarang() {
               spellCheck={false}
               placeholder="Mis. BHN-KLK-01"
               aria-label="Kode barang"
+              disabled={sibuk || !bukaKode}
               className="isian mono"
             />
           </label>
+
+          {DEMO && (
+            <fieldset className="ruas min-w-0 sm:col-span-12">
+              <legend className="label">Penggunaan barang</legend>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-4">
+                {PILIHAN_PENGGUNAAN.map(({ kunci, label }) => (
+                  <label
+                    key={kunci}
+                    className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg border border-[var(--garis)] px-3 py-2 text-[0.82rem]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={form[kunci]}
+                      onChange={(e) => gantiPenggunaan(kunci, e.target.checked)}
+                      aria-label={label}
+                      disabled={sibuk || !bukaPakai}
+                      className="cek-bahan"
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="bantuan">Centang semua lokasi yang boleh memakai stok barang ini.</p>
+            </fieldset>
+          )}
 
           {bukaTambah && (
             <div className="kaca-dalam flex flex-wrap items-center gap-2.5 p-3 sm:col-span-12">
@@ -810,6 +938,7 @@ export default function InputBahanBarang() {
               inputMode="decimal"
               placeholder="0"
               aria-label="Harga bahan"
+              disabled={sibuk || !bukaHarga}
               className="isian angka text-right"
             />
             {ubahId && (
@@ -828,6 +957,7 @@ export default function InputBahanBarang() {
               inputMode="decimal"
               placeholder="0"
               aria-label="Kuantitas bahan"
+              disabled={sibuk || !bukaKuantitas}
               className="isian angka text-right"
             />
             {ubahId && (
@@ -843,7 +973,7 @@ export default function InputBahanBarang() {
             pilihan={saranSatuan}
             label="Satuan bahan"
             placeholder="lembar"
-            disabled={sibuk}
+            disabled={sibuk || !bukaSatuan}
             onGanti={(v) => ganti('satuan', v)}
           />
 
@@ -854,6 +984,7 @@ export default function InputBahanBarang() {
               value={form.cara_hitung}
               onChange={(e) => pilihCara(e.target.value)}
               aria-label="Cara pakai bahan"
+              disabled={sibuk || !bukaCara}
               className="isian"
             >
               <option value="piece">Dihitung per produk</option>
@@ -946,8 +1077,10 @@ export default function InputBahanBarang() {
             <div>
               <h2 className="bagian-judul">Daftar bahan</h2>
               <p className="bagian-sub">
-                Urut A-Z. Barang yang punya beberapa harga ditandai. Klik barisnya untuk melihat stok
-                tiap harga — yang paling lama dipakai lebih dulu.
+                Urut kategori lalu nama, A-Z. Klik judul kolom untuk urutan lain, klik lagi untuk membalik arah.
+                Barang yang punya beberapa harga ditandai. Klik barisnya untuk melihat stok tiap harga,
+                yang paling lama dipakai lebih dulu. Nilai = harga yang berlaku kali sisa kuantitas, dan
+                total di bawah tabel ikut daftar yang sedang tampil.
               </p>
             </div>
           </div>
@@ -1008,15 +1141,36 @@ export default function InputBahanBarang() {
             <table className="tabel">
               <thead>
                 <tr>
-                  <th className="w-10">No.</th>
-                  <th className="w-40">Kategori</th>
-                  <th className="w-36">Kode</th>
-                  <th>Nama Barang</th>
-                  <th className="w-32 text-right">Harga (Rp)</th>
-                  <th className="w-28 text-right">Kuantitas</th>
-                  <th className="w-24">Satuan</th>
-                  <th className="w-48">Cara pakai</th>
-                  <th className="w-32 text-right">Isi per satuan</th>
+                  <th className="w-10">
+                    <UrutNo onKlik={urutAwal} />
+                  </th>
+                  <th className="w-40" aria-sort={ariaUrut('kategori')}>
+                    <UrutJudul label="Kategori" kunci="kategori" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-36" aria-sort={ariaUrut('kode')}>
+                    <UrutJudul label="Kode" kunci="kode" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th aria-sort={ariaUrut('nama')}>
+                    <UrutJudul label="Nama Barang" kunci="nama" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-32 text-right" aria-sort={ariaUrut('harga')}>
+                    <UrutJudul label="Harga (Rp)" kunci="harga" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-28 text-right" aria-sort={ariaUrut('kuantitas')}>
+                    <UrutJudul label="Kuantitas" kunci="kuantitas" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-32 text-right sel-nilai" aria-sort={ariaUrut('nilai')}>
+                    <UrutJudul label="Nilai (Rp)" kunci="nilai" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-24" aria-sort={ariaUrut('satuan')}>
+                    <UrutJudul label="Satuan" kunci="satuan" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-48" aria-sort={ariaUrut('cara')}>
+                    <UrutJudul label="Cara pakai" kunci="cara" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-32 text-right" aria-sort={ariaUrut('isi')}>
+                    <UrutJudul label="Isi per satuan" kunci="isi" urut={urut} onKlik={klikUrut} />
+                  </th>
                   <th className="w-12 text-right">Ubah</th>
                   <th className="w-12 text-right">Hapus</th>
                 </tr>
@@ -1062,6 +1216,7 @@ export default function InputBahanBarang() {
                         </td>
                         <td className="angka text-right">{angka(b.harga)}</td>
                         <td className="angka text-right font-semibold">{angka(b.kuantitas)}</td>
+                        <td className="angka text-right sel-nilai">{angka(b.harga * b.kuantitas)}</td>
                         <td className="text-[0.78rem]">{b.satuan || '—'}</td>
                         <td className="text-[0.78rem]">
                           {b.cara_hitung === 'kemasan'
@@ -1140,6 +1295,7 @@ export default function InputBahanBarang() {
                                 )}
                               </td>
                               <td className="angka text-right">{angka(l.sisa)}</td>
+                              <td />
                               <td className="text-[0.75rem]">{b.satuan || '—'}</td>
                               <td />
                               <td />
@@ -1189,6 +1345,16 @@ export default function InputBahanBarang() {
                   )
                 })}
               </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={4} />
+                  <td colSpan={2} className="text-right">
+                    Total aset bahan
+                  </td>
+                  <td className="angka text-right sel-nilai">Rp {angka(totalNilai)}</td>
+                  <td colSpan={5} />
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}

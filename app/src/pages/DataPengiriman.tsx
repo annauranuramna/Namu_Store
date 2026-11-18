@@ -17,6 +17,8 @@ import { supabase } from '../lib/supabase'
 import { DEMO } from '../lib/mode'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
+import UrutJudul, { UrutNo } from '../components/UrutJudul'
+import { useUrut, urutkan } from '../lib/urut'
 import FormatPaket from './FormatPaket'
 
 type Produk = { id: string; nama: string; jual: number }
@@ -453,7 +455,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
       if (b.paket_id && !isi.ketua) isi.ketua = b
       peta.set(kunci, isi)
     }
-    return [...peta.values()].map((p) => {
+    return [...peta.values()].map((p, i) => {
       const ketua = p.ketua ?? p.baris[0]
       const f = ketua.paket_id ? petaFormat.get(ketua.paket_id) : undefined
       const sisaF = ketua.paket_sisa ? petaFormat.get(ketua.paket_sisa.paket_id) : undefined
@@ -471,6 +473,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
         baris: p.baris,
         f,
         sisaF,
+        urutan: i,
         jumlah: p.baris.reduce((a, b) => a + b.jumlah, 0),
         balik: p.baris.reduce((a, b) => a + b.balik, 0),
         hpp: bulatUang(hpp),
@@ -479,6 +482,26 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
       }
     })
   }, [terpilih, petaFormat, petaProduk])
+
+  // Klik judul kolom mengurutkan ulang; No. mengembalikan urutan seperti ditulis operator.
+  const { urut, klikUrut, urutAwal, ariaUrut } = useUrut('urutan')
+  const rekapUrut = useMemo(
+    () =>
+      urutkan(rekapPaket, urut, {
+        urutan: (p) => p.urutan,
+        paket: [(p) => (p.f ? p.f.nama : ''), (p) => p.urutan],
+        isi: [
+          (p) => p.baris.map((b) => b.template_nama).join(' · '),
+          (p) => p.urutan,
+        ],
+        jumlah: [(p) => p.jumlah, (p) => p.urutan],
+        hpp: [(p) => p.hpp, (p) => p.urutan],
+        omset: [(p) => p.omset, (p) => p.urutan],
+        pembeli: [(p) => p.ketua.pembeli, (p) => p.urutan],
+        balik: [(p) => p.balik, (p) => p.urutan],
+      }),
+    [rekapPaket, urut],
+  )
 
   const totalHppHari = bulatUang(rekapPaket.reduce((a, p) => a + p.hpp, 0))
   const totalOmsetHari = bulatUang(rekapPaket.reduce((a, p) => a + p.omset, 0))
@@ -729,7 +752,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
         }
         const tanda = `${b.template_id}|${pembeli.toLowerCase()}`
         if (kunci.has(tanda)) {
-          return { galat: `Barang "${namaProduk(b.template_id)}" ditulis dua kali dalam satu hari — satukan jumlahnya jadi satu baris.` }
+          return { galat: `Barang "${namaProduk(b.template_id)}" ditulis dua kali dalam satu hari. Satukan jumlahnya jadi satu baris.` }
         }
         kunci.add(tanda)
         total += ditulis
@@ -1042,7 +1065,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                 Satu hari satu daftar berisi paket. Satu paket boleh memuat beberapa varian: tulis produk dan jumlah
                 tiap varian, lalu pilih satu template paket untuk seluruh isinya. Pembeli boleh dikosongkan kalau
                 paketnya untuk satu orang. Angka inilah yang dipakai menghitung sisa stok barang jadi di menu
-                Produksi; stok bahan packing terpotong sekali per paket.
+                Produksi; stok bahan yang dipilih terpotong sekali per paket.
               </p>
             </div>
           </div>
@@ -1187,7 +1210,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                             <p className="bantuan col-span-12">
                               <span className="chip chip-selisih">Return {angka(tersimpan.balik)} barang</span> dari{' '}
                               {angka(tersimpan.jumlah)} barang {tersimpan.template_nama}
-                              {tersimpan.pembeli ? ` — ${tersimpan.pembeli}` : ''}. Jumlahnya baru boleh diubah lagi
+                              {tersimpan.pembeli ? ` · ${tersimpan.pembeli}` : ''}. Jumlahnya baru boleh diubah lagi
                               setelah catatan returnnya dihapus.
                             </p>
                           ) : null}
@@ -1219,7 +1242,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                         className="isian"
                       >
                         <option value="">
-                          {format.length === 0 ? 'Belum ada template paket' : '— Pilih template paket —'}
+                          {format.length === 0 ? 'Belum ada template paket' : 'Pilih template paket'}
                         </option>
                         {format.map((x) => (
                           <option key={x.id} value={x.id}>
@@ -1242,17 +1265,17 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                     <p className="bantuan col-span-12 self-end sm:col-span-5">
                       {!f ? (
                         format.length === 0 ? (
-                          'Buat template paketnya dulu di tab Template Paket supaya stok bahan packing ikut terpotong.'
+                          'Buat template paketnya dulu di tab Template Paket supaya stok bahan yang dipilih ikut terpotong.'
                         ) : utama.id ? (
-                          'Baris lama tanpa template paket — stok packing kejadian ini memang tidak pernah terpotong.'
+                          'Baris lama tanpa template paket. Stok packing kejadian ini memang tidak pernah terpotong.'
                         ) : (
-                          'Pilih template paketnya; dus dan lakban yang terpakai ikut terpotong dari stok.'
+                          'Pilih template paketnya; bahan yang dipakai ikut terpotong dari stok masing-masing.'
                         )
                       ) : (
                         <>
                           {f.bekal.length === 0 ? 'Format ini belum diisi bekal' : bekalTeks(f)} per paket
                           {ke > 1 ? ` · ${angka(ke)} paket` : ''}
-                          {kurang ? ` — kurang, perlu ${angka(minimal)} paket` : ''}
+                          {kurang ? ` (kurang, perlu ${angka(minimal)} paket)` : ''}
                         </>
                       )}
                     </p>
@@ -1264,7 +1287,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                         Paket pertama {f.nama} × {angka(ke)} untuk {angka(utamaQty)} barang.
                         {sisaQty > 0
                           ? ` Sisa ${angka(sisaQty)} barang terlalu banyak untuk masuk ke sana, jadi dipaketkan dengan format di bawah.`
-                          : ` Sisa ${angka(Math.max(0, total - utamaQty))} barang belum tertampung — tulis jumlah sisanya, atau tambah jumlah paket pertama.`}
+                          : ` Sisa ${angka(Math.max(0, total - utamaQty))} barang belum tertampung. Tulis jumlah sisanya, atau tambah jumlah paket pertama.`}
                       </p>
                       <label className="ruas col-span-12 sm:col-span-4">
                         <span className="label">Jumlah barang sisa</span>
@@ -1286,7 +1309,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                           aria-label={`Template paket sisa ${p.nomor}`}
                           className="isian"
                         >
-                          <option value="">— Pilih template paket —</option>
+                          <option value="">Pilih template paket</option>
                           {format.map((x) => (
                             <option key={x.id} value={x.id}>
                               {x.nama} (muat {angka(x.muat)} barang)
@@ -1307,13 +1330,13 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                       </label>
                       <p className="bantuan col-span-12">
                         {!sisaF
-                          ? 'Pilih template paket untuk sisanya; bahan packingnya ikut terpotong dari stok.'
+                          ? 'Pilih template paket untuk sisanya; bahan yang dipakai ikut terpotong dari stok masing-masing.'
                           : (
                             <>
                               {bekalTeks(sisaF)} per paket
                               {sisaKe > 1 ? ` · ${angka(sisaKe)} paket` : ''}
                               {sisaKe * sisaF.muat < sisaQty
-                                ? ` — kurang, perlu ${angka(Math.ceil(sisaQty / sisaF.muat))} paket`
+                                ? ` (kurang, perlu ${angka(Math.ceil(sisaQty / sisaF.muat))} paket)`
                                 : ''}
                             </>
                           )}
@@ -1375,7 +1398,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
               </h2>
               <p className="bagian-sub">
                 Isi tanggal {tanggalTampil(pilihTanggal)} apa adanya, termasuk yang sudah di-return. Dihitung per
-                paket — varian tiap paket ditulis di dalam barisnya. HPP paket sudah termasuk bekal packing; omset
+                paket. Varian tiap paket ditulis di dalam barisnya. HPP paket sudah termasuk bekal packing; omset
                 memakai harga jual per pcs. Baris terakhir totalnya.
               </p>
             </div>
@@ -1390,18 +1413,34 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
               <table className="tabel">
                 <thead>
                   <tr>
-                    <th className="w-10">No.</th>
-                    <th className="w-44">Paket dipakai</th>
-                    <th>Isi paket</th>
-                    <th className="w-20 text-right">Jumlah</th>
-                    <th className="w-28 text-right">HPP paket</th>
-                    <th className="w-28 text-right">Omset</th>
-                    <th className="w-36">Pembeli</th>
-                    <th className="w-20 text-right">Return</th>
+                    <th className="w-10">
+                      <UrutNo onKlik={urutAwal} />
+                    </th>
+                    <th className="w-44" aria-sort={ariaUrut('paket')}>
+                      <UrutJudul label="Paket dipakai" kunci="paket" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th aria-sort={ariaUrut('isi')}>
+                      <UrutJudul label="Isi paket" kunci="isi" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="w-20 text-right" aria-sort={ariaUrut('jumlah')}>
+                      <UrutJudul label="Jumlah" kunci="jumlah" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="w-28 text-right" aria-sort={ariaUrut('hpp')}>
+                      <UrutJudul label="HPP paket" kunci="hpp" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="w-28 text-right" aria-sort={ariaUrut('omset')}>
+                      <UrutJudul label="Omset" kunci="omset" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="w-36" aria-sort={ariaUrut('pembeli')}>
+                      <UrutJudul label="Pembeli" kunci="pembeli" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="w-20 text-right" aria-sort={ariaUrut('balik')}>
+                      <UrutJudul label="Return" kunci="balik" urut={urut} onKlik={klikUrut} />
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rekapPaket.map((p, i) => {
+                  {rekapUrut.map((p, i) => {
                     const ketua = p.ketua
                     const { f, sisaF } = p
                     return (
@@ -1416,7 +1455,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
                         <td className="text-[0.8rem]">
                           {p.baris.map((b) => (
                             <p key={b.id} className="leading-snug">
-                              <span className="font-semibold">{b.template_nama}</span> — {angka(b.jumlah)} barang
+                              <span className="font-semibold">{b.template_nama}</span> · {angka(b.jumlah)} barang
                               {b.balik ? (
                                 <span className="chip chip-selisih ml-1.5">return {angka(b.balik)}</span>
                               ) : null}

@@ -1,0 +1,278 @@
+# Penjelasan Revisi Sistem
+
+Dokumen ini menjelaskan 24 poin revisi dari klien di berkas `system tambahan.docx` dengan bahasa sederhana dan analogi sehari-hari. Tujuannya supaya poin-poin itu mudah dipahami, dipelajari, dan jadi bahan diskusi sebelum dikerjakan.
+
+Catatan penomoran: di dokumen asli poin pertama tidak diberi nomor, lalu sisanya diberi nomor 2 sampai 24. Di sini semua poin saya nomori urut 1 sampai 24. Poin 1 sampai 5 sudah dibuat di aplikasi, sisanya masih dibahas.
+
+Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagian Status bisa juga berisi pertanyaan diskusi.
+
+## 1. Hitungan bahan per kemasan
+
+**Kata klien.** "Daftar bahan harus dihitung per kemasan. Tujuannya beberapa produk atau jumlah. Contoh: 150 pcs, 100 pcs, 50 pcs, 40 pcs, dan seterusnya."
+
+**Maksudnya.** Satu bahan bisa datang dalam beberapa ukuran kemasan, misalnya isi 150, 100, atau 50 pcs. Aplikasi harus mencatat bahan per kemasan dan bisa menghitung pecahan pemakaiannya dengan benar.
+
+**Analogi.** Seperti membeli kue kaleng. Satu kaleng isi 150 keping, tapi satu pesanan cuma butuh 30 keping. Aplikasi mencatat kalengnya utuh, lalu memotong pemakaian sesuai keperluan tanpa salah hitung.
+
+**Status.** Sudah ada, yaitu fitur pecahan kemasan. Pertanyaan diskusi: ukuran kemasan per bahan cukup satu pakem, atau boleh beda di tiap pembelian?
+
+## 2. Kolom pencarian bahan
+
+**Kata klien.** "Di daftar bahan harus ada kolom untuk pencarian bahan, untuk mempermudah."
+
+**Maksudnya.** Ada kotak pencarian di daftar bahan. Ketik nama atau kode barang, daftar langsung menyaring sendiri.
+
+**Analogi.** Seperti mencari chat di WhatsApp. Ketik beberapa huruf, yang cocok langsung muncul.
+
+**Status.** Sudah ada.
+
+## 3. Riwayat bahan dipindah atau disembunyikan
+
+**Kata klien.** "Tampilan daftar bahan jangan ada riwayat di bahan tersebut, tapi harus ada di lain tempat. Atau bisa disembunyikan kalau mau di nama barang tersebut."
+
+**Maksudnya.** Daftar bahan tetap ringkas. Riwayat mutasi bahan jangan menumpuk di baris daftar. Pindahkan ke tempat sendiri, atau jadikan lipatan yang terbuka hanya saat dibutuhkan.
+
+**Analogi.** Seperti lemari pajangan dan gudang. Barang yang sering dilihat ada di depan, arsip riwayat disimpan di belakang dan dibuka hanya saat perlu.
+
+**Status.** Sudah ada. Pertanyaan diskusi: tempat riwayat sekarang sudah pas, atau mau dipindah lagi?
+
+## 4. Urut abjad kategori lalu nama barang
+
+**Kata klien.** "Semua daftar kategorinya harus sesuai abjad, dan nama barang harus sesuai abjad. Jadi yang sesuai abjad kategori terlebih dahulu, baru nama barang."
+
+**Maksudnya.** Kategori diurut A sampai Z, lalu di dalam satu kategori nama barang juga diurut A sampai Z.
+
+**Analogi.** Seperti daftar isi kamus. Huruf pertama dulu, baru huruf kedua.
+
+**Status.** Sudah ada.
+
+## 5. Satu jenis barang cukup satu entri
+
+**Kata klien.** "Satu jenis barang harus satu meskipun beda tempat. Contoh: di daftar bahan ada Kardus Indorama, di daftar packing tidak perlu ada Kardus Indorama lagi meskipun butuh Indorama-nya. Ini harusnya cukup satu produk saja meskipun fungsi barangnya berbeda."
+
+**Maksudnya.** Satu jenis barang didaftarkan sekali saja, tidak dobel di daftar bahan dan daftar packing. Fungsinya boleh berbeda, entrinya satu.
+
+**Analogi.** Seperti satu orang satu KTP. Orang yang sama bisa jadi guru di sekolah dan pelatih di lapangan, tapi kartu identitasnya cuma satu.
+
+**Status.** Sudah ada. Catatan untuk diskusi: keputusan ini menyentuh poin 11 dan 13, karena komposisi dan pemakaian packing nantinya merujuk ke satu daftar barang yang sama.
+
+## 6. Total nominal rupiah di tiap daftar
+
+**Kata klien.** "Harus ada total nominal rupiah daftar bahan, daftar alat packing, dan stok barang, untuk mengetahui jumlah aset bahan atau barang jadi pada saat ini."
+
+**Maksudnya.** Di bawah setiap daftar tampilkan total nilai uangnya, yaitu jumlah stok dikali harga. Bukan cuma jumlah potong, tapi nilai asetnya.
+
+**Analogi.** Seperti struk belanja. Di baris paling bawah ada total yang harus dibayar. Di aplikasi ini total itu berarti nilai aset yang tersimpan di gudang hari ini.
+
+**Status.** Belum ada. Pertanyaan diskusi: total dihitung dari harga beli terakhir, atau dari rata-rata harga semua lapisan stok?
+
+## 7. Laporan pembelian per periode
+
+**Kata klien.** "Harus ada laporan pembelian barang per periode, per hari, per minggu, per bulan, jumlah barang dan nominal rupiahnya."
+
+**Maksudnya.** Laporan barang masuk atau pembelian dengan pilihan rentang harian, mingguan, bulanan. Isinya jumlah barang dan total rupiah.
+
+**Analogi.** Seperti buku kas pengeluaran belanja. Akhir minggu atau akhir bulan kamu tahu persis belanja bahan berapa, tanpa menjumlah manual.
+
+**Status.** Belum ada. Data dasarnya sudah tersimpan sebagai catatan stok masuk dengan harga, tinggal dibuatkan layar laporannya.
+
+## 8. Template barang setengah jadi
+
+**Kata klien.** "Harus ada template barang setengah jadi."
+
+**Maksudnya.** Ada jenis barang antara, yaitu barang setengah jadi. Barang ini punya resep sendiri seperti produk, dan hasilnya bisa dipakai sebagai bahan di resep lain.
+
+**Analogi.** Seperti adonan dasar kue. Adonan bukan tepung mentah, tapi juga belum kue jadi. Sekali bikin adonan, bisa dipakai untuk banyak jenis kue.
+
+**Status.** Belum ada. Ini penambahan arsitektur, jadi urutan pengerjaannya perlu dibahas dulu.
+
+## 9. Input barang sekaligus ala nota
+
+**Kata klien.** "Catatan produksi input barang atau bahan harus sekalian, jangan satu-satu. Kalau bisa langsung oleh format Microsoft Excel. Contoh: hari ini datang stiker BCA 10, BRI 10, BNI 10, di input barang dibuat satu nota. Barang masuk bahan, barang masuk packing, barang masuk barang jadi. Tanggal, nama barang, jumlah, harga, dan seterusnya, lalu langsung simpan."
+
+**Maksudnya.** Satu form berisi banyak baris barang sekaligus, seperti nota pembelian. Satu kali simpan untuk semua baris. Kalau memungkinkan, bisa tempel atau impor dari Excel.
+
+**Analogi.** Seperti kasir di toko. Satu nota memuat belasan barang, kasir tidak membuat struk baru untuk tiap barang.
+
+**Status.** Belum ada. Sekarang input stok masih satu barang satu form. Pertanyaan diskusi: impor Excel benar-benar dibutuhkan, atau tempel teks dari Excel sudah cukup?
+
+## 10. Tambah stok barang jadi tanpa produksi
+
+**Kata klien.** "Harus bisa menambahkan barang baru di stok barang tanpa harus catat produksi."
+
+**Maksudnya.** Stok barang jadi bisa bertambah lewat catatan masuk langsung, tanpa melewati catatan produksi.
+
+**Analogi.** Seperti toko yang kadang kulakan barang jadi dari tempat lain lalu dijual lagi. Barang masuk tanpa harus bikin sendiri.
+
+**Status.** Belum ada. Sekarang barang jadi hanya bertambah lewat produksi.
+
+## 11. Komposisi boleh dari mana saja
+
+**Kata klien.** "Harus bisa menambahkan komposisi produk dari mana saja. Contoh: dari bahan bisa, dari bahan setengah jadi bisa, dari bahan packing bisa, dari stok barang bisa."
+
+**Maksudnya.** Saat menyusun resep, semua jenis barang boleh masuk ke komposisi, tidak terbatas bahan mentah.
+
+**Analogi.** Seperti resep masakan rumahan. Boleh pakai bahan mentah, boleh pakai bumbu jadi, boleh juga pakai sisa masakan kemarin.
+
+**Status.** Belum ada. Sekarang resep hanya menerima bahan barang, bahan packing terpisah di template paket. Pertanyaan diskusi: ini beririsan dengan poin 5. Kalau semua barang jadi satu daftar, komposisi campur jadi lebih mudah. Mau tetap pisah atau satukan?
+
+## 12. Penyesuaian stok untuk stock opname
+
+**Kata klien.** "Harus bisa kurangi atau tambah stok barang jadi atau barang setengah jadi, kebutuhan S.O. Dan nominal plus minus S.O harus ada nominal rupiahnya. Contoh: hari ini ada SO dan barang lebih 2, di stok barang di-update, dan nominal rupiah SO hari ini plus 20.000, atau sebaliknya jadi nominal SO hari ini minus 20.000."
+
+**Maksudnya.** Penyesuaian stok manual untuk stock opname. Selisih antara catatan dan kenyataan bisa ditambah atau dikurang, dan selisih itu tercatat nilainya dalam rupiah per hari.
+
+**Analogi.** Seperti hitung fisik kas di akhir hari. Kalau uang di laci lebih banyak dari catatan, ada selisih lebih. Kalau kurang, ada selisih kurang. Keduanya dicatat dan dihitung nilainya.
+
+**Status.** Belum ada. Pertanyaan diskusi: SO dibuat per barang saja, atau satu form SO untuk banyak barang sekaligus?
+
+## 13. Pengeluaran alat packing menggantikan template paket
+
+**Kata klien.** "Template paket harus diganti dengan pengeluaran alat packing, dan ada laporan pengeluaran alat packing per periode dengan nominal rupiahnya. Karena sistem yang sekarang implementasi lapangan bakal susah dijalankan."
+
+**Maksudnya.** Klien merasa hitungan template paket ribet dipakai sehari-hari. Maunya pemakaian alat packing dicatat langsung sebagai pengeluaran, dan ada laporannya per periode dengan nilai rupiah.
+
+**Analogi.** Seperti catatan belanja dapur harian. Daripada memperkirakan pemakaian dari resep, catat saja yang benar-benar dipakai hari ini.
+
+**Status.** Belum ada. Pertanyaan diskusi: template paket dibuang total, atau tetap ada tapi berdampingan dengan catatan manual?
+
+## 14. Daftar kirim ala nota yang bisa dicetak
+
+**Kata klien.** "Daftar kirim diubah dengan secara langsung barang yang hari ini keluar dengan cara seperti nota atau faktur. Atau dibuat seperti contoh nomor 5, dan nota bisa dicetak."
+
+**Maksudnya.** Input barang keluar harian dalam satu form gaya nota, dan notanya bisa dicetak sebagai faktur.
+
+**Analogi.** Seperti faktur toko bangunan. Satu lembar berisi banyak barang yang keluar hari itu, bisa dicetak dan diberikan ke pembeli.
+
+**Status.** Sebagian ada. Form kirim sudah mencatat barang per hari, tapi belum berbentuk nota dan belum bisa dicetak.
+
+## 15. Info sisa stok saat input barang keluar
+
+**Kata klien.** "Penambahan informasi sisa stok ketika input barang keluar. Contohnya seperti di menu Produksi, Template Barang, Membuat Komposisi. Jadi ketika pemilihan bahan ada informasi sisa stok barang."
+
+**Maksudnya.** Saat memilih barang di form keluar atau kirim, tampilkan sisa stoknya. Jangan sampai menjanjikan barang yang tidak ada.
+
+**Analogi.** Seperti label sisa di rak toko. Sebelum mengambil, kamu lihat dulu masih ada berapa.
+
+**Status.** Sebagian ada. Polanya sudah dipakai di pembuat komposisi, tinggal ditiru di form lain.
+
+## 16. Pengingat stok kurang
+
+**Kata klien.** "Harus ada pengingat di kala stok kurang, baik stok bahan, bahan packing, barang setengah jadi, stok barang."
+
+**Maksudnya.** Aplikasi memberi peringatan saat stok di bawah batas minimal, untuk semua jenis barang.
+
+**Analogi.** Seperti lampu indikator bensin di motor. Begitu mendekati habis, lampu menyala dan kamu tahu saatnya isi.
+
+**Status.** Belum ada. Perlu ditambah batas minimal per barang sebagai patokan.
+
+## 17. Return barang di menu mana
+
+**Kata klien.** "Perbaiki return barangnya ke menu apa?"
+
+**Maksudnya.** Ini pertanyaan klien, bukan permintaan fitur. Klien bingung return sebaiknya jadi menu sendiri atau digabung ke tempat lain.
+
+**Analogi.** Seperti memilih loket di kantor. Return itu loket sendiri, atau antre di loket kiriman?
+
+**Status.** Perlu diskusi. Sekarang return adalah menu sendiri.
+
+## 18. Return dibagi ke beberapa tindakan
+
+**Kata klien.** "Return tidak ada pilihan pembagian tindakan. Misal 10 kunci, yang dibuang 2, yang masuk stok 8."
+
+**Maksudnya.** Satu barang return bisa dipecah jumlahnya ke beberapa tindakan. Sebagian dibuang, sebagian masuk stok, sebagian diperbaiki.
+
+**Analogi.** Seperti memilah cucian kotor. Dari sepuluh baju, dua sobek dibuang, delapan masih bagus dilipat masuk lemari.
+
+**Status.** Belum ada. Sekarang satu barang return hanya satu tindakan untuk seluruh jumlahnya.
+
+## 19. Return masuk ke stok jadi atau setengah jadi
+
+**Kata klien.** "Barang return harus bisa barangnya masuk ke proses setengah jadi atau stok barang."
+
+**Maksudnya.** Hasil return tidak hanya balik ke bahan, tapi bisa masuk stok barang jadi atau diproses jadi barang setengah jadi.
+
+**Analogi.** Seperti barang retur di toko elektronik. Yang masih bagus dijual lagi, yang rusak dibongkar dan bagiannya dipakai lagi.
+
+**Status.** Belum ada. Terkait poin 8 karena barang setengah jadi belum ada.
+
+## 20. Rijek dari semua jenis barang
+
+**Kata klien.** "Data rijek harus bisa dari mana saja. Misal rijek stok barang atau setengah jadi."
+
+**Maksudnya.** Pencatatan barang rusak tidak hanya untuk bahan, tapi juga barang jadi dan barang setengah jadi.
+
+**Analogi.** Seperti satu tempat sampah terpusat di rumah. Rusak apa pun, dari dapur atau dari gudang, dibuang dan dicatat di tempat yang sama.
+
+**Status.** Belum ada. Sekarang rijek hanya untuk bahan.
+
+## 21. Laporan gabungan dengan ekspor Excel
+
+**Kata klien.** "Ada laporan All yang bisa ditarik data, format tarik data memakai Excel atau sejenisnya. Contoh kebutuhan laporan: jumlah bahan yang keluar beserta nominal rupiahnya, jumlah alat packing yang keluar atau dipakai beserta nominalnya, jumlah barang jadi yang keluar beserta nominalnya, jumlah nominal rupiah SO plus minus berapa, total rugi barang return, dan seterusnya."
+
+**Maksudnya.** Satu laporan gabungan berisi semua angka penting, dan bisa diekspor ke Excel untuk dibawa ke pembukuan.
+
+**Analogi.** Seperti laporan kas bulanan untuk akuntan. Semua pemasukan dan pengeluaran dalam satu berkas yang bisa dikirim.
+
+**Status.** Belum ada. Aplikasi belum punya fitur ekspor sama sekali.
+
+## 22. Tombol refresh
+
+**Kata klien.** "Di aplikasi tambah menu refresh, menghindari aplikasi blank."
+
+**Maksudnya.** Tombol muat ulang data agar layar tidak kosong saat ada gangguan.
+
+**Analogi.** Seperti menekan F5 di browser saat halaman macet.
+
+**Status.** Belum ada.
+
+## 23. HPP dan laba dipisah di laporan omset
+
+**Kata klien.** "Dashboard laporan omset, HPP barang dan bekas packing dipisah, laba bersih dan laba kotor dipisah."
+
+**Maksudnya.** Di laporan omset, biaya pokok bahan dan biaya alat packing ditampilkan terpisah. Laba kotor dan laba bersih juga terpisah.
+
+**Analogi.** Seperti laporan keuangan toko. Modal beli barang dan modal beli perlengkapan dipisah, supaya terlihat untung sebenarnya setelah semua biaya.
+
+**Status.** Sebagian ada. Laporan omset sudah ada, tapi belum memisah seperti ini. Pertanyaan diskusi: laba kotor itu omset dikurangi HPP bahan saja, atau termasuk packing? Definisi ini perlu disepakati dulu.
+
+## 24. Laporan omset bisa dicetak
+
+**Kata klien.** "Laporan omset bisa dicetak untuk arsip per bulan, untuk laporan per bulan."
+
+**Maksudnya.** Tombol cetak di laporan omset supaya hasilnya bisa diarsipkan per bulan.
+
+**Analogi.** Seperti laporan bulanan yang dicetak dan disimpan di map untuk pemilik atau pajak.
+
+**Status.** Belum ada. Aplikasi belum punya fitur cetak.
+
+## Ringkasan status
+
+| Nomor | Inti singkat | Status |
+|-------|--------------|--------|
+| 1 | Hitungan bahan per kemasan | Sudah ada |
+| 2 | Kolom pencarian bahan | Sudah ada |
+| 3 | Riwayat dipindah atau disembunyikan | Sudah ada |
+| 4 | Urut abjad kategori lalu nama | Sudah ada |
+| 5 | Satu barang cukup satu entri | Sudah ada |
+| 6 | Total nilai aset di tiap daftar | Belum ada |
+| 7 | Laporan pembelian per periode | Belum ada |
+| 8 | Template barang setengah jadi | Belum ada |
+| 9 | Input banyak barang sekaligus ala nota | Belum ada |
+| 10 | Tambah stok barang jadi langsung | Belum ada |
+| 11 | Komposisi dari mana saja | Belum ada, perlu keputusan |
+| 12 | Stock opname dengan nilai rupiah | Belum ada |
+| 13 | Pengeluaran alat packing plus laporan | Belum ada, perlu keputusan |
+| 14 | Daftar kirim ala nota plus cetak | Sebagian ada |
+| 15 | Info sisa stok saat input keluar | Sebagian ada |
+| 16 | Pengingat stok kurang | Belum ada |
+| 17 | Posisi menu return | Pertanyaan klien, perlu diskusi |
+| 18 | Return dipecah beberapa tindakan | Belum ada |
+| 19 | Return masuk stok jadi atau setengah jadi | Belum ada |
+| 20 | Rijek dari semua jenis barang | Belum ada |
+| 21 | Laporan gabungan plus ekspor Excel | Belum ada |
+| 22 | Tombol refresh | Belum ada |
+| 23 | HPP dan laba dipisah | Sebagian ada, perlu definisi |
+| 24 | Cetak laporan omset | Belum ada |
+
+Dokumen ini adalah tafsiran saya atas tulisan klien, bukan keputusan akhir. Bagian yang bertanda perlu keputusan sebaiknya dibahas dulu dengan klien sebelum dikerjakan.

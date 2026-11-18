@@ -44,7 +44,7 @@ const POLA_TEKNIS =
 const ALASAN_POSTGRES: Record<string, string> = {
   '23502': 'Ada isian wajib yang belum diisi.',
   '23503': 'Data ini masih terkait catatan lain, jadi belum bisa disimpan.',
-  '23505': 'Nama atau kode ini sudah dipakai data lain — jangan dobel.',
+  '23505': 'Nama atau kode ini sudah dipakai data lain. Jangan dobel.',
   '23514': 'Angka yang ditulis ditolak aturan penyimpanan (harus lebih dari nol).',
   '22P02': 'Ada isian yang bukan angka atau bukan tanggal.',
   '42501': 'Akun ini tidak punya hak menyimpan perubahan itu.',
@@ -62,7 +62,7 @@ export const gagalTersambung = (teks: string) => POLA_JARINGAN.test(String(teks 
 // Galat baca hampir selalu soal hak akses atau tabel yang belum ada, bukan salah ketik.
 const ALASAN_BACA: Record<string, string> = {
   '42501': 'Akun ini tidak punya hak membaca datanya.',
-  '42P01': 'Daftar datanya belum ada di penyimpanan — aplikasi perlu diperbarui.',
+  '42P01': 'Daftar datanya belum ada di penyimpanan. Aplikasi perlu diperbarui.',
 }
 
 export function pesanGalat(
@@ -78,7 +78,7 @@ export function pesanGalat(
   if (!POLA_TEKNIS.test(teks)) return teks
   // Keterangan asli tetap tertulis di log supaya yang memeriksa masih bisa menelusuri kolomnya.
   console.warn('[galat penyimpanan]', galat?.code ?? '-', teks)
-  if (POLA_JARINGAN.test(teks)) return 'Tidak bisa menghubungi penyimpanan — periksa koneksi lalu coba lagi.'
+  if (POLA_JARINGAN.test(teks)) return 'Tidak bisa menghubungi penyimpanan. Periksa koneksi lalu coba lagi.'
   const alasan = (cara === 'baca' ? ALASAN_BACA : ALASAN_POSTGRES)[String(galat?.code ?? '')]
   return alasan ?? (cara === 'baca' ? 'Datanya tidak bisa dibaca dari penyimpanan.' : 'Data ditolak aturan penyimpanan.')
 }

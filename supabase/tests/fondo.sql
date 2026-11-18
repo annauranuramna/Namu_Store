@@ -1146,8 +1146,10 @@ begin
          ('00000000-0000-4000-8000-000000000063', 'Keras', 'Baud M4 x 10', 'BHN-UJI-12', 500, 1000, 'buah', 'piece', 0),
          ('00000000-0000-4000-8000-000000000064', 'Lem', 'Lem K2 Kaleng Besar', 'BHN-UJI-13', 12000, 5, 'kaleng', 'kemasan', 200);
 
-  insert into public.template (id, nama)
-  values ('00000000-0000-4000-8000-000000000071', 'Celengan Ka''bah');
+  -- Proses Barang 1: komposisinya bahan mentah, jadi jenisnya 'setengah'
+  -- (aturan migrasi 0033: template 'jadi' tidak boleh berisi bahan langsung).
+  insert into public.template (id, nama, jenis)
+  values ('00000000-0000-4000-8000-000000000071', 'Celengan Ka''bah', 'setengah');
 
   insert into public.template_bahan (template_id, bahan_id, jumlah, urutan)
   values ('00000000-0000-4000-8000-000000000071', '00000000-0000-4000-8000-000000000061', 1, 1),
@@ -3139,7 +3141,7 @@ begin
     ('00000000-0000-4000-8000-00000000006a', date '2026-10-02', 6, 6, 4000);
   perform fun.sinkron_bahan('00000000-0000-4000-8000-00000000006a');
 
-  insert into public.template (id, nama) values ('00000000-0000-4000-8000-000000000073', 'Produk Kertas');
+  insert into public.template (id, nama, jenis) values ('00000000-0000-4000-8000-000000000073', 'Produk Kertas', 'setengah');
   insert into public.template_bahan (template_id, bahan_id, jumlah, urutan)
   values ('00000000-0000-4000-8000-000000000073', '00000000-0000-4000-8000-00000000006a', 2, 1);
 
@@ -3190,7 +3192,7 @@ begin
     ('00000000-0000-4000-8000-00000000006b', date '2026-10-02', 10, 10, 2000);
   perform fun.sinkron_bahan('00000000-0000-4000-8000-00000000006b');
 
-  insert into public.template (id, nama) values ('00000000-0000-4000-8000-000000000072', 'Produk Susu');
+  insert into public.template (id, nama, jenis) values ('00000000-0000-4000-8000-000000000072', 'Produk Susu', 'setengah');
   insert into public.template_bahan (template_id, bahan_id, jumlah, urutan)
   values ('00000000-0000-4000-8000-000000000072', '00000000-0000-4000-8000-00000000006b', 1, 1);
 
@@ -3602,7 +3604,7 @@ begin
   insert into public.bahan (id, kategori, nama, kode, harga, kuantitas) values
     ('00000000-0000-4000-8000-0000000000d1', 'Uji', 'Bahan Ruang A', 'BHN-UJI-RUANG-A', 1000, 0);
   perform public.tambah_stok_bahan('00000000-0000-4000-8000-0000000000d1', 50, 1000);
-  insert into public.template (id, nama) values ('00000000-0000-4000-8000-0000000000d2', 'Produk Ruang A');
+  insert into public.template (id, nama, jenis) values ('00000000-0000-4000-8000-0000000000d2', 'Produk Ruang A', 'setengah');
   insert into public.template_bahan (template_id, bahan_id, jumlah, urutan) values
     ('00000000-0000-4000-8000-0000000000d2', '00000000-0000-4000-8000-0000000000d1', 1, 1);
   insert into public.template_packing (id, nama, muat) values
@@ -3622,7 +3624,7 @@ begin
   insert into public.bahan (id, kategori, nama, kode, harga, kuantitas) values
     ('00000000-0000-4000-8000-0000000000d4', 'Uji', 'Bahan Ruang B', 'BHN-UJI-RUANG-B', 1000, 0);
   perform public.tambah_stok_bahan('00000000-0000-4000-8000-0000000000d4', 50, 1000);
-  insert into public.template (id, nama) values ('00000000-0000-4000-8000-0000000000d5', 'Produk Ruang B');
+  insert into public.template (id, nama, jenis) values ('00000000-0000-4000-8000-0000000000d5', 'Produk Ruang B', 'setengah');
   insert into public.template_bahan (template_id, bahan_id, jumlah, urutan) values
     ('00000000-0000-4000-8000-0000000000d5', '00000000-0000-4000-8000-0000000000d4', 1, 1);
   insert into public.template_packing (id, nama, muat) values
@@ -3876,9 +3878,9 @@ begin
   values ('00000000-0000-4000-8000-0000000000f1', date '2026-10-01', 3, 3, 12000);
   perform fun.sinkron_bahan('00000000-0000-4000-8000-0000000000f1');
 
-  insert into public.template (id, nama) values
-    ('00000000-0000-4000-8000-0000000000f8', 'Produk Lem Dua Kali'),
-    ('00000000-0000-4000-8000-0000000000f9', 'Produk Lem Normal');
+  insert into public.template (id, nama, jenis) values
+    ('00000000-0000-4000-8000-0000000000f8', 'Produk Lem Dua Kali', 'setengah'),
+    ('00000000-0000-4000-8000-0000000000f9', 'Produk Lem Normal', 'setengah');
   -- 12 produk per kaleng. Baris pertama minta 2 kali pakai, baris kedua membiarkan kosong
   -- (data lama) yang harus dibaca sebagai 1 kali.
   insert into public.template_bahan (template_id, bahan_id, jumlah, urutan) values
@@ -3924,7 +3926,7 @@ begin
   values ('00000000-0000-4000-8000-0000000000f2', date '2026-10-01', 100, 100, 5000);
   perform fun.sinkron_bahan('00000000-0000-4000-8000-0000000000f2');
 
-  insert into public.template (id, nama) values ('00000000-0000-4000-8000-0000000000fa', 'Produk Uji Jual');
+  insert into public.template (id, nama, jenis) values ('00000000-0000-4000-8000-0000000000fa', 'Produk Uji Jual', 'setengah');
   insert into public.template_bahan (template_id, bahan_id, jumlah, urutan)
   values ('00000000-0000-4000-8000-0000000000fa', '00000000-0000-4000-8000-0000000000f2', 1, 1);
 
@@ -3981,9 +3983,9 @@ begin
   values ('00000000-0000-4000-8000-0000000000f1', 4),
          ('00000000-0000-4000-8000-0000000000f1', 3);
 
-  insert into public.template (id, nama) values
-    ('00000000-0000-4000-8000-0000000000fb', 'Produk Lem Potongan 4'),
-    ('00000000-0000-4000-8000-0000000000fc', 'Produk Lem Potongan 3');
+  insert into public.template (id, nama, jenis) values
+    ('00000000-0000-4000-8000-0000000000fb', 'Produk Lem Potongan 4', 'setengah'),
+    ('00000000-0000-4000-8000-0000000000fc', 'Produk Lem Potongan 3', 'setengah');
   -- per_kemasan dipilih template; jumlah kosong = sekali pakai, seperti data lama.
   insert into public.template_bahan (template_id, bahan_id, jumlah, per_kemasan, urutan) values
     ('00000000-0000-4000-8000-0000000000fb', '00000000-0000-4000-8000-0000000000f1', null, 4, 1),
@@ -4042,6 +4044,360 @@ exception when others then
   values ('78. pecahan kemasan: ukuran potongan lebih dari satu, beku di template, sekamar', false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 79. matriks tingkat: P1/P2/P3 hanya memakai hasil tingkat sebelumnya ===
+
+do $$
+declare
+  n int := 0;
+  tolak_p1 boolean := false;
+  tolak_p2 boolean := false;
+  tolak_p3_p1 boolean := false;
+  tolak_jadi_p2 boolean := false;
+  tolak_jadi_bahan boolean := false;
+  tolak_jadi_packing boolean := false;
+  tolak_p3_jadi boolean := false;
+  msg text := '';
+begin
+  insert into public.bahan (id, kategori, nama, kode, harga, kuantitas, satuan, cara_hitung, produk_per_kemasan)
+  values ('00000000-0000-4000-8000-0000000000e7', 'Kayu', 'Bahan Uji Tingkat', 'BHN-UJI-30', 1000, 100, 'lembar', 'piece', 0);
+
+  insert into public.packing (id, kategori, nama, kode, satuan, harga, kuantitas)
+  values ('00000000-0000-4000-8000-0000000000e8', 'Dus Uji', 'Dus Uji Tingkat', 'PKG-UJI-30', 'buah', 3000, 0);
+
+  insert into public.template (id, nama, jenis) values
+    ('00000000-0000-4000-8000-0000000000e1', 'Uji P1 Induk', 'setengah'),
+    ('00000000-0000-4000-8000-0000000000e2', 'Uji P1 Komponen', 'setengah'),
+    ('00000000-0000-4000-8000-0000000000e3', 'Uji P2', 'setengah2'),
+    ('00000000-0000-4000-8000-0000000000e4', 'Uji P3', 'setengah3'),
+    ('00000000-0000-4000-8000-0000000000e5', 'Uji Jadi', 'jadi'),
+    ('00000000-0000-4000-8000-0000000000e6', 'Uji P2 Lain', 'setengah2');
+
+  begin
+    insert into public.template_bahan (template_id, komponen_id, jumlah)
+    values ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000e2', 1);
+    msg := msg || 'P1 terima komponen; ';
+  exception when raise_exception then
+    tolak_p1 := sqlerrm like '%Proses Barang 1%';
+    if not tolak_p1 then msg := msg || 'P1: ' || sqlerrm || '; '; end if;
+  end;
+
+  begin
+    insert into public.template_bahan (template_id, komponen_id, jumlah)
+    values ('00000000-0000-4000-8000-0000000000e3', '00000000-0000-4000-8000-0000000000e6', 1);
+    msg := msg || 'P2 terima sesama P2; ';
+  exception when raise_exception then
+    tolak_p2 := sqlerrm like '%Proses Barang 2%';
+    if not tolak_p2 then msg := msg || 'P2: ' || sqlerrm || '; '; end if;
+  end;
+
+  begin
+    insert into public.template_bahan (template_id, komponen_id, jumlah)
+    values ('00000000-0000-4000-8000-0000000000e4', '00000000-0000-4000-8000-0000000000e2', 1);
+    msg := msg || 'P3 terima P1 langsung; ';
+  exception when raise_exception then
+    tolak_p3_p1 := sqlerrm like '%Proses Barang 3%';
+    if not tolak_p3_p1 then msg := msg || 'P3: ' || sqlerrm || '; '; end if;
+  end;
+
+  begin
+    insert into public.template_bahan (template_id, komponen_id, jumlah)
+    values ('00000000-0000-4000-8000-0000000000e5', '00000000-0000-4000-8000-0000000000e3', 1);
+    msg := msg || 'barang jadi terima P2; ';
+  exception when raise_exception then
+    tolak_jadi_p2 := sqlerrm like '%Proses Barang 3%';
+    if not tolak_jadi_p2 then msg := msg || 'jadi<-P2: ' || sqlerrm || '; '; end if;
+  end;
+
+  begin
+    insert into public.template_bahan (template_id, bahan_id, jumlah)
+    values ('00000000-0000-4000-8000-0000000000e5', '00000000-0000-4000-8000-0000000000e7', 1);
+    msg := msg || 'barang jadi terima bahan; ';
+  exception when raise_exception then
+    tolak_jadi_bahan := sqlerrm like '%bahan langsung%';
+    if not tolak_jadi_bahan then msg := msg || 'jadi<-bahan: ' || sqlerrm || '; '; end if;
+  end;
+
+  begin
+    insert into public.template_bahan (template_id, packing_id, jumlah)
+    values ('00000000-0000-4000-8000-0000000000e5', '00000000-0000-4000-8000-0000000000e8', 1);
+    msg := msg || 'barang jadi terima packing; ';
+  exception when raise_exception then
+    tolak_jadi_packing := sqlerrm like '%packing langsung%';
+    if not tolak_jadi_packing then msg := msg || 'jadi<-packing: ' || sqlerrm || '; '; end if;
+  end;
+
+  begin
+    insert into public.template_bahan (template_id, komponen_id, jumlah)
+    values ('00000000-0000-4000-8000-0000000000e4', '00000000-0000-4000-8000-0000000000e5', 1);
+    msg := msg || 'P3 terima barang jadi; ';
+  exception when raise_exception then
+    tolak_p3_jadi := sqlerrm like '%barang jadi%';
+    if not tolak_p3_jadi then msg := msg || 'P3<-jadi: ' || sqlerrm || '; '; end if;
+  end;
+
+  -- Yang memang boleh: P2 memakai P1, P3 memakai P2, barang jadi memakai P3.
+  insert into public.template_bahan (template_id, komponen_id, jumlah) values
+    ('00000000-0000-4000-8000-0000000000e3', '00000000-0000-4000-8000-0000000000e2', 1),
+    ('00000000-0000-4000-8000-0000000000e4', '00000000-0000-4000-8000-0000000000e3', 1),
+    ('00000000-0000-4000-8000-0000000000e5', '00000000-0000-4000-8000-0000000000e4', 1);
+
+  select count(*) into n from public.template_bahan
+   where template_id in ('00000000-0000-4000-8000-0000000000e3',
+                         '00000000-0000-4000-8000-0000000000e4',
+                         '00000000-0000-4000-8000-0000000000e5');
+
+  insert into uji (nama, lulus, catatan)
+  values ('79. matriks tingkat: P2 hanya P1, P3 hanya P2, barang jadi hanya P3',
+          tolak_p1 and tolak_p2 and tolak_p3_p1 and tolak_jadi_p2 and tolak_jadi_bahan
+          and tolak_jadi_packing and tolak_p3_jadi and n = 3,
+          'tolak P1<-komponen=' || tolak_p1 || ', P2<-P2=' || tolak_p2
+          || ', P3<-P1=' || tolak_p3_p1 || ', jadi<-P2=' || tolak_jadi_p2
+          || ', jadi<-bahan=' || tolak_jadi_bahan || ', jadi<-packing=' || tolak_jadi_packing
+          || ', P3<-jadi=' || tolak_p3_jadi || ', baris sah=' || n || ' ' || msg);
+end $$;
+
+-- === 80. bahan packing ikut jadi komponen dan memotong lapisan packing ===
+
+do $$
+declare
+  v public.produksi;
+  sisa_packing numeric := -1;
+  harga_packing numeric := -1;
+  sisa_bahan numeric := -1;
+  n_rinci int := -1;
+  pakai numeric := -1;
+  biaya_packing numeric := -1;
+  tolak boolean := false;
+  pesan text := '';
+  n_produksi int := 0;
+begin
+  insert into public.lapisan_packing (packing_id, tanggal, jumlah_awal, sisa, harga) values
+    ('00000000-0000-4000-8000-0000000000e8', date '2026-10-01', 2, 2, 3000),
+    ('00000000-0000-4000-8000-0000000000e8', date '2026-10-02', 10, 10, 5000);
+  perform fun.sinkron_packing('00000000-0000-4000-8000-0000000000e8');
+
+  insert into public.template_bahan (template_id, bahan_id, jumlah, urutan) values
+    ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000e7', 2, 1);
+  insert into public.template_bahan (template_id, packing_id, jumlah, urutan) values
+    ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000e8', 1, 2);
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  v := public.catat_produksi('00000000-0000-4000-8000-0000000000e1', 10);
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  select kuantitas, harga into sisa_packing, harga_packing
+    from public.packing where id = '00000000-0000-4000-8000-0000000000e8';
+  select kuantitas into sisa_bahan
+    from public.bahan where id = '00000000-0000-4000-8000-0000000000e7';
+  select count(*), coalesce(max(terpakai), 0), coalesce(max(biaya), 0)
+    into n_rinci, pakai, biaya_packing
+    from public.produksi_packing where produksi_id = v.id;
+
+  select count(*) into n_produksi from public.produksi;
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.catat_produksi('00000000-0000-4000-8000-0000000000e1', 100);
+    reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    pesan := 'kekurangan packing diterima; ';
+  exception when raise_exception then
+    reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    tolak := sqlerrm like '%Dus Uji Tingkat%' and sqlerrm like '%Stok belum cukup%';
+    pesan := sqlerrm;
+  end;
+
+  insert into uji (nama, lulus, catatan)
+  values ('80. bahan packing jadi komponen: lapisan tertua dipotong dan HPP ikut naik',
+          v.hpp_total = 66000 and v.hpp_buah = 6600
+          and sisa_bahan = 80 and sisa_packing = 2 and harga_packing = 5000
+          and n_rinci = 1 and pakai = 10 and biaya_packing = 46000
+          and tolak and n_produksi = (select count(*) from public.produksi),
+          'hpp total=' || v.hpp_total || ' per buah=' || v.hpp_buah
+          || ', bahan=' || sisa_bahan || ', packing=' || sisa_packing || '@' || harga_packing
+          || ', rincian=' || n_rinci || ' pakai=' || pakai || ' biaya=' || biaya_packing
+          || ', tolak=' || tolak || ' ' || pesan);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('80. bahan packing jadi komponen: lapisan tertua dipotong dan HPP ikut naik', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 81. jenis template yang sudah dipakai tidak bisa digeser tingkatnya ===
+
+do $$
+declare
+  tolak_dipakai boolean := false;
+  tolak_komposisi boolean := false;
+  msg text := '';
+begin
+  begin
+    update public.template set jenis = 'setengah'
+     where id = '00000000-0000-4000-8000-0000000000e4';
+    msg := msg || 'P3 yang dipakai barang jadi boleh pindah tingkat; ';
+  exception when raise_exception then
+    tolak_dipakai := sqlerrm like '%masih dipakai sebagai komponen%';
+    if not tolak_dipakai then msg := msg || 'dipakai: ' || sqlerrm || '; '; end if;
+  end;
+
+  begin
+    update public.template set jenis = 'setengah3'
+     where id = '00000000-0000-4000-8000-0000000000e5';
+    msg := msg || 'barang jadi boleh jadi P3 walau isinya P3; ';
+  exception when raise_exception then
+    tolak_komposisi := sqlerrm like '%Proses Barang 3%';
+    if not tolak_komposisi then msg := msg || 'komposisi: ' || sqlerrm || '; '; end if;
+  end;
+
+  insert into uji (nama, lulus, catatan)
+  values ('81. jenis template terkunci selama dipakai dan selama komposisinya tidak cocok',
+          tolak_dipakai and tolak_komposisi,
+          'tolak dipakai=' || tolak_dipakai || ', tolak komposisi=' || tolak_komposisi || ' ' || msg);
+end $$;
+
+-- === 82. barang jadi beli: masuk ke stok, HPP harga beli, bisa dikirim ===
+
+do $$
+declare
+  v public.produksi;
+  v_stok int := -1;
+  v_masuk int := -1;
+  v_diproduksi int := -1;
+  v_harian int := -1;
+  v_hpp_kirim numeric := -1;
+  v_kop uuid;
+  tolak_kirim boolean := false;
+  tolak_bukan_beli boolean := false;
+  pesan text := '';
+begin
+  insert into public.template (id, nama, jenis, dibeli, harga_jual)
+  values ('00000000-0000-4000-8000-0000000000f4', 'Seragam Uji Beli', 'jadi', true, 90000);
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  v := public.catat_barang_masuk('00000000-0000-4000-8000-0000000000f4', 10, 60000,
+                                 date '2026-11-15', 'dari produsen');
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  begin
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    perform public.catat_barang_masuk('00000000-0000-4000-8000-0000000000e4', 5, 1000);
+    reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    pesan := pesan || 'barang masuk untuk template non-beli diterima; ';
+  exception when raise_exception then
+    reset role;
+    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+    tolak_bukan_beli := sqlerrm like '%tidak ditemukan di daftar barang jadi%';
+    if not tolak_bukan_beli then pesan := pesan || 'non-beli: ' || sqlerrm || '; '; end if;
+  end;
+
+  select stok, masuk, diproduksi into v_stok, v_masuk, v_diproduksi
+    from public.v_barang_jadi where template_id = '00000000-0000-4000-8000-0000000000f4';
+  select masuk into v_harian from public.v_stok_harian
+   where tanggal = date '2026-11-15' and template_id = '00000000-0000-4000-8000-0000000000f4';
+
+  insert into public.pengiriman (tanggal) values (date '2026-11-16')
+    returning id into v_kop;
+  insert into public.pengiriman_barang (pengiriman_id, template_id, template_nama, jumlah)
+  values (v_kop, '00000000-0000-4000-8000-0000000000f4', 'Seragam Uji Beli', 4);
+
+  select hpp_buah into v_hpp_kirim from public.pengiriman_barang
+   where pengiriman_id = v_kop and template_id = '00000000-0000-4000-8000-0000000000f4';
+  select stok into v_stok from public.v_barang_jadi
+   where template_id = '00000000-0000-4000-8000-0000000000f4';
+
+  begin
+    insert into public.pengiriman_barang (pengiriman_id, template_id, template_nama, jumlah)
+    values (v_kop, '00000000-0000-4000-8000-0000000000f4', 'Seragam Uji Beli', 100);
+    pesan := pesan || 'kirim melebihi stok diterima; ';
+  exception when raise_exception then
+    tolak_kirim := sqlerrm like '%tinggal%';
+    if not tolak_kirim then pesan := pesan || 'kirim: ' || sqlerrm || '; '; end if;
+  end;
+
+  insert into uji (nama, lulus, catatan)
+  values ('82. barang jadi beli: masuk gudang, HPP harga beli, kiriman memakai stok gabungan',
+          v.sumber = 'beli' and v.hpp_buah = 60000 and v.hpp_total = 600000
+          and v_masuk = 10 and v_diproduksi = 0 and v_harian = 10
+          and v_stok = 6 and v_hpp_kirim = 60000
+          and tolak_kirim and tolak_bukan_beli,
+          'sumber=' || v.sumber || ', hpp=' || v.hpp_buah || '/' || v.hpp_total
+          || ', masuk=' || v_masuk || ', diproduksi=' || v_diproduksi
+          || ', harian=' || v_harian || ', stok sisa=' || v_stok
+          || ', hpp kirim=' || v_hpp_kirim
+          || ', tolak kirim=' || tolak_kirim || ', tolak non-beli=' || tolak_bukan_beli || ' ' || pesan);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('82. barang jadi beli: masuk gudang, HPP harga beli, kiriman memakai stok gabungan', false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 83. barang jadi beli boleh jadi komponen bundel, kecuali di Proses Barang 1 ===
+
+do $$
+declare
+  tolak_p1 boolean := false;
+  tolak_resep boolean := false;
+  tolak_jenis boolean := false;
+  n int := 0;
+  msg text := '';
+begin
+  insert into public.template (id, nama, jenis, dibeli) values
+    ('00000000-0000-4000-8000-0000000000f5', 'Bundel Uji Beli', 'jadi', false),
+    ('00000000-0000-4000-8000-0000000000f6', 'P1 Uji Beli', 'setengah', false),
+    ('00000000-0000-4000-8000-0000000000f7', 'P2 Uji Beli', 'setengah2', false),
+    ('00000000-0000-4000-8000-0000000000fd', 'P3 Uji Beli', 'setengah3', false);
+
+  begin
+    insert into public.template_bahan (template_id, komponen_id, jumlah)
+    values ('00000000-0000-4000-8000-0000000000f6', '00000000-0000-4000-8000-0000000000f4', 1);
+    msg := msg || 'P1 terima barang jadi beli; ';
+  exception when raise_exception then
+    tolak_p1 := sqlerrm like '%Proses Barang 1%';
+    if not tolak_p1 then msg := msg || 'P1: ' || sqlerrm || '; '; end if;
+  end;
+
+  begin
+    insert into public.template_bahan (template_id, komponen_id, jumlah)
+    values ('00000000-0000-4000-8000-0000000000f4', '00000000-0000-4000-8000-0000000000f7', 1);
+    msg := msg || 'barang jadi beli boleh punya resep; ';
+  exception when raise_exception then
+    tolak_resep := sqlerrm like '%tidak memakai komposisi%';
+    if not tolak_resep then msg := msg || 'resep: ' || sqlerrm || '; '; end if;
+  end;
+
+  begin
+    update public.template set jenis = 'setengah2'
+     where id = '00000000-0000-4000-8000-0000000000f4';
+    msg := msg || 'barang jadi beli pindah tingkat; ';
+  exception when raise_exception then
+    tolak_jenis := sqlerrm like '%harus tetap berjenis barang jadi%';
+    if not tolak_jenis then msg := msg || 'jenis: ' || sqlerrm || '; '; end if;
+  end;
+
+  insert into public.template_bahan (template_id, komponen_id, jumlah) values
+    ('00000000-0000-4000-8000-0000000000f7', '00000000-0000-4000-8000-0000000000f4', 1),
+    ('00000000-0000-4000-8000-0000000000fd', '00000000-0000-4000-8000-0000000000f4', 1),
+    ('00000000-0000-4000-8000-0000000000f5', '00000000-0000-4000-8000-0000000000f4', 1);
+
+  select count(*) into n from public.template_bahan
+   where komponen_id = '00000000-0000-4000-8000-0000000000f4';
+
+  insert into uji (nama, lulus, catatan)
+  values ('83. barang jadi beli boleh jadi komponen bundel, kecuali di Proses Barang 1',
+          tolak_p1 and tolak_resep and tolak_jenis and n = 3,
+          'tolak P1=' || tolak_p1 || ', tolak resep=' || tolak_resep
+          || ', tolak pindah jenis=' || tolak_jenis || ', komposisi sah=' || n || ' ' || msg);
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
 -- Urutannya penting: baris kirim lebih dulu, supaya pemicu pengembalian stok packing masih
 -- menemukan bahan packing-nya, dan format paket lebih dulu dari daftar packingnya sendiri.
@@ -4052,11 +4408,14 @@ delete from public.pengiriman_barang;
 delete from public.pengiriman;
 delete from public.template_packing_bagian;
 delete from public.template_packing;
+-- Produksi dulu, lalu komposisi, baru template dan packing: semuanya masih menunjuk satu sama
+-- lain dengan on delete restrict. 0034 menambah template_bahan.packing_id.
+delete from public.produksi;
+delete from public.template_bahan;
+delete from public.template;
 delete from public.packing;
 delete from public.kategori_packing;
 delete from public.rejeck_bahan;
-delete from public.produksi;
-delete from public.template;
 delete from public.bahan where kode like 'BHN-UJI-%';
 delete from public.kategori_bahan where nama in ('Kaleng', 'Kayu', 'Cetak', 'Bahan Baku');
 

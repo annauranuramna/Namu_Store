@@ -9,9 +9,8 @@ supabase/.temp/
 
 # Hasil build aplikasi desktop
 app/rilis/
-app/rilis-demo/
 app/rilis-dev/
-app/rilis-demo-portabel/
+app/rilis-demo-baru3/
 tangkapan-layar/
 
 # Kredensial OAuth yang ditanam ke build
@@ -34,3 +33,6 @@ cadangan-demo/
 
 # Berkas perantara TypeScript
 *.tsbuildinfo
+
+# Bundel sementara yang dibuat skrip simulasi
+app/scripts/.*.cjs

@@ -362,7 +362,7 @@ async function masuk(userData) {
       }
 
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-      res.end(halamanSelesai(true, 'Izin diterima. Namu Store sedang menyelesaikan sambungan — silakan kembali ke aplikasi.'))
+      res.end(halamanSelesai(true, 'Izin diterima. Namu Store sedang menyelesaikan sambungan. Silakan kembali ke aplikasi.'))
       if (tutup()) selesai(kodeBalik)
     })
 

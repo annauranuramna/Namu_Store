@@ -21,6 +21,11 @@ type Props = {
 
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
 
+function hariIni() {
+  const d = new Date()
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+}
+
 export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props) {
   const [cari, setCari] = useState<string | null>(null)
   const [pilihId, setPilihId] = useState('')
@@ -28,6 +33,7 @@ export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props)
   const [sorot, setSorot] = useState(0)
   const [jumlah, setJumlah] = useState('')
   const [harga, setHarga] = useState('')
+  const [tanggal, setTanggal] = useState(hariIni())
   const [sibuk, setSibuk] = useState(false)
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const kotak = useRef<HTMLElement>(null)
@@ -46,7 +52,7 @@ export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props)
     return daftar.filter((x) => `${x.nama} ${x.kode}`.toLowerCase().includes(k)).slice(0, 8)
   }, [daftar, cari])
 
-  const teksCari = cari ?? (pilih ? `${pilih.nama} — ${pilih.kode}` : '')
+  const teksCari = cari ?? (pilih ? `${pilih.nama} · ${pilih.kode}` : '')
   const saranTampil = bukaSaran && (cari ?? '').trim().length >= 2
 
   function ambil(row: BarisStok) {
@@ -84,12 +90,13 @@ export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props)
     if (Number.isNaN(hrg) || hrg < 0) {
       return setPesan({ nada: 'salah', teks: 'Harga beli harus angka dan tidak minus.' })
     }
+    if (!tanggal) return setPesan({ nada: 'salah', teks: 'Tanggal beli belum diisi.' })
 
     setSibuk(true)
     setPesan(null)
     const { data, error } = await supabase.rpc(
       jenis === 'bahan' ? 'tambah_stok_bahan' : 'tambah_stok_packing',
-      { p_id: pilih.id, p_jumlah: jml, p_harga: hrg },
+      { p_id: pilih.id, p_jumlah: jml, p_harga: hrg, p_tanggal: tanggal },
     )
     setSibuk(false)
     if (error) {
@@ -122,8 +129,9 @@ export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props)
           <div>
             <h2 className="bagian-judul">Barang datang</h2>
             <p className="bagian-sub">
-              Cari barangnya dulu, lalu tulis jumlah yang datang dan harga belinya. Barang datang dicatat
-              sebagai lapisan baru, jadi stok lama tidak ikut berubah harganya.
+              Cari barangnya dulu, lalu tulis jumlah yang datang dan harga belinya. Tanggal beli boleh
+              disesuaikan kalau inputnya telat. Barang datang dicatat sebagai lapisan baru, jadi stok
+              lama tidak ikut berubah harganya.
             </p>
           </div>
         </div>
@@ -193,7 +201,18 @@ export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props)
           </p>
         </div>
 
-        <label className="ruas sm:col-span-3">
+        <label className="ruas sm:col-span-2">
+          <span className="label">Tanggal beli</span>
+          <input
+            type="date"
+            value={tanggal}
+            onChange={(e) => setTanggal(e.target.value)}
+            aria-label="Tanggal pembelian"
+            className="isian"
+          />
+        </label>
+
+        <label className="ruas sm:col-span-2">
           <span className="label">Jumlah datang</span>
           <input
             value={jumlah}
@@ -205,7 +224,7 @@ export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props)
           />
         </label>
 
-        <label className="ruas sm:col-span-3">
+        <label className="ruas sm:col-span-2">
           <span className="label">Harga beli per satuan (Rp)</span>
           <input
             value={harga}

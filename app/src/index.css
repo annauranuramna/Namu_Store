@@ -464,6 +464,8 @@ select.isian {
   font-weight: 650;
   color: color-mix(in oklab, var(--color-tinta) 55%, transparent);
   white-space: nowrap;
+  /* Tailwind v4 memakai cursor default untuk button, jadi segmen perlu ditunjuk sendiri (R-39). */
+  cursor: pointer;
   transition:
     color 0.15s ease,
     background-color 0.15s ease,
@@ -991,6 +993,31 @@ select.isian {
   text-align: right;
 }
 
+/* Judul kolom yang bisa diklik untuk mengurutkan. Ikut gaya th, hanya warna yang berubah:
+   samar saat diam, penuh saat disorot atau sedang aktif. */
+.urut-judul {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.urut-judul:hover {
+  color: var(--tinta);
+}
+
+.urut-judul-aktif {
+  color: var(--tinta);
+}
+
 .tabel tfoot td {
   padding: 0.7rem 1rem;
   border-top: 1px solid var(--garis);
@@ -1026,13 +1053,20 @@ select.isian {
     background 120ms ease;
 }
 
-.cek-bahan:hover {
+.cek-bahan:hover:not(:disabled) {
   border-color: var(--color-masuk);
 }
 
 .cek-bahan:focus-visible {
   outline: 2px solid var(--color-masuk);
   outline-offset: 2px;
+}
+
+/* Kotak penggunaan ikut terkunci sampai kategori dan kode terisi, jadi tampilannya
+   harus ikut meredup supaya tidak terlihat bisa diklik. */
+.cek-bahan:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .cek-bahan:checked {
@@ -1109,6 +1143,17 @@ select.isian {
 
 .tabel .baris-ubah:hover td {
   background: color-mix(in oklab, var(--color-masuk) 8%, transparent);
+}
+
+/* Kolom nominal (nilai dan total baris) diberi hijau muda transparan supaya angka uang
+   langsung terbedakan dari kolom teks. Hover baris tetap menang atas latar kolom. */
+.tabel th.sel-nilai,
+.tabel td.sel-nilai {
+  background: color-mix(in oklab, var(--color-masuk) 8%, transparent);
+}
+
+.tabel tbody tr:hover td.sel-nilai {
+  background: color-mix(in oklab, var(--color-masuk) 12%, transparent);
 }
 
 /* Baris kecil per lapisan harga: lebih rapat dan diberi latar tipis supaya jelas milik barang

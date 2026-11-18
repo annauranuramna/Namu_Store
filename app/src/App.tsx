@@ -11,6 +11,7 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  PackagePlus,
   PackageX,
   RefreshCw,
   RotateCcw,
@@ -30,10 +31,11 @@ import DataPengiriman from './pages/DataPengiriman'
 import DataRejeck from './pages/DataRejeck'
 import DataReturn from './pages/DataReturn'
 import LaporanOmset from './pages/LaporanOmset'
+import LaporanPembelian from './pages/LaporanPembelian'
 import Produksi from './pages/Produksi'
 
 type Profil = { nama: string; peran: 'admin' | 'staff'; aktif: boolean }
-type Tab = 'bahan' | 'produksi' | 'pengiriman' | 'return' | 'laporan' | 'rejeck'
+type Tab = 'bahan' | 'produksi' | 'pengiriman' | 'return' | 'laporan' | 'laporan-beli' | 'rejeck'
 
 const SESI_DEMO = {
   user: { id: 'demo-admin', email: 'demo@namustore.local' },
@@ -47,6 +49,7 @@ const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'pengiriman', label: 'Data Pengiriman', sub: 'Barang berangkat ke pembeli', ikon: Truck },
   { id: 'return', label: 'Data Return', sub: 'Return, rugi, berhasil', ikon: Undo2 },
   { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, untung', ikon: Calculator },
+  { id: 'laporan-beli', label: 'Laporan Pembelian', sub: 'Barang masuk & nominal', ikon: PackagePlus },
   { id: 'rejeck', label: 'Data Rejeck Bahan', sub: 'Cacat, rusak, rugi', ikon: PackageX },
 ]
 
@@ -66,7 +69,7 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
     eyebrow: 'Barang berangkat',
     judul: 'Data Pengiriman',
     teks:
-      'Catat jumlah barang yang dikirim ke pembeli. Dus, lakban dan bubble yang terpakai langsung berkurang dari stok bahan packing.',
+      'Catat jumlah barang yang dikirim ke pembeli. Bahan yang dipilih di template packing akan dipotong dari stok sumbernya.',
   },
   return: {
     eyebrow: 'Return barang',
@@ -79,6 +82,12 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
     judul: 'Laporan Omset',
     teks:
       'Hitung omset, HPP, dan untung dari barang yang dikirim pada periode tertentu: 7 hari terakhir, bulan ini, atau rentang sendiri.',
+  },
+  'laporan-beli': {
+    eyebrow: 'Uang keluar',
+    judul: 'Laporan Pembelian',
+    teks:
+      'Lihat semua barang yang masuk dari Tambah Stok: jumlah dan nominalnya per hari, per minggu, atau per bulan.',
   },
   rejeck: {
     eyebrow: 'Bahan cacat',
@@ -131,7 +140,7 @@ function Merek({ sub = 'Gudang online shop' }: { sub?: string }) {
 // Galat login yang tidak dikenal hampir selalu berarti servernya belum terjangkau. Operator
 // cukup tahu harus mencoba lagi, tidak perlu membaca istilah teknis dari layanan akun.
 const galatMasuk = (pesan: string) =>
-  gagalTersambung(pesan) ? 'Server belum bisa dihubungi — periksa koneksi lalu coba lagi.' : pesan
+  gagalTersambung(pesan) ? 'Server belum bisa dihubungi. Periksa koneksi lalu coba lagi.' : pesan
 
 function pesanMasuk(pesan: string) {
   if (pesan.includes('Invalid login credentials')) return 'Email atau kata sandi salah.'
@@ -710,6 +719,7 @@ export default function App() {
           {tab === 'pengiriman' && <DataPengiriman bukaReturn={bukaReturn} />}
           {tab === 'return' && <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} />}
           {tab === 'laporan' && <LaporanOmset />}
+          {tab === 'laporan-beli' && <LaporanPembelian />}
           {tab === 'rejeck' && <DataRejeck />}
         </div>
       </main>

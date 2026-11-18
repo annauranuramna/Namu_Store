@@ -5,6 +5,8 @@ import { angka, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/fo
 import TambahStok from '../components/TambahStok'
 import PotonganKemasan from '../components/PotonganKemasan'
 import SaranSatuan from '../components/SaranSatuan'
+import UrutJudul, { UrutNo } from '../components/UrutJudul'
+import { useUrut, urutkan } from '../lib/urut'
 
 type Packing = {
   id: string
@@ -70,6 +72,8 @@ export default function InputBahanPacking() {
   const [pecahanAda, setPecahanAda] = useState(false)
   const [potongan, setPotongan] = useState<string[]>([])
   const [cari, setCari] = useState('')
+  // Kolom yang sedang mengurutkan daftar. Awal: kategori A-Z lalu nama A-Z, sesuai permintaan klien.
+  const { urut, klikUrut, urutAwal, ariaUrut } = useUrut('nama')
   // Baris yang sedang memperlihatkan lapisan harganya; semua tertutup saat halaman dibuka.
   const [bukaLapis, setBukaLapis] = useState<Set<string>>(new Set())
   const inputNama = useRef<HTMLInputElement>(null)
@@ -467,7 +471,7 @@ export default function InputBahanPacking() {
     if (!(await muat())) {
       return setPesan({
         nada: 'salah',
-        teks: `${kabar} Daftarnya belum berhasil dimuat ulang — buka menu lain lalu kembali lagi ke daftar bahan packing.`,
+        teks: `${kabar} Daftarnya belum berhasil dimuat ulang. Buka menu lain lalu kembali lagi ke daftar bahan packing.`,
       })
     }
     if (galatPecahan) {
@@ -538,12 +542,36 @@ export default function InputBahanPacking() {
     return [...set].sort((a, b) => a.localeCompare(b, 'id'))
   }, [daftar])
 
+  // Daftar diurutkan di layar supaya klik judul kolom langsung berpengaruh tanpa baca ulang.
+  // Seri diputus nama supaya urutannya pasti, tidak bergantung urutan kiriman database.
+  const daftarUrut = useMemo(
+    () =>
+      urutkan(daftar, urut, {
+        kategori: [(p) => p.kategori, (p) => p.nama],
+        kode: [(p) => p.kode, (p) => p.nama],
+        nama: [(p) => p.nama, (p) => p.kode],
+        harga: [(p) => p.harga, (p) => p.nama],
+        kuantitas: [(p) => p.kuantitas, (p) => p.nama],
+        nilai: [(p) => p.harga * p.kuantitas, (p) => p.nama],
+        satuan: [(p) => p.satuan, (p) => p.nama],
+        cara: [(p) => (p.cara_hitung === 'kemasan' ? 0 : 1), (p) => p.nama],
+      }),
+    [daftar, urut],
+  )
+
   // Kotak cari baru menyaring setelah 2 huruf; sebelum itu daftar tampil utuh.
   const daftarSaring = useMemo(() => {
     const k = cari.trim().toLowerCase()
-    if (k.length < 2) return daftar
-    return daftar.filter((p) => p.nama.toLowerCase().includes(k) || p.kode.toLowerCase().includes(k))
-  }, [daftar, cari])
+    if (k.length < 2) return daftarUrut
+    return daftarUrut.filter((p) => p.nama.toLowerCase().includes(k) || p.kode.toLowerCase().includes(k))
+  }, [daftarUrut, cari])
+
+  // Nilai aset packing = harga yang berlaku sekarang kali sisa kuantitas.
+  // Totalnya ikut daftar yang sedang tampil: kalau kotak cari terisi, hanya yang cocok yang dihitung.
+  const totalNilai = useMemo(
+    () => daftarSaring.reduce((a, p) => a + p.harga * p.kuantitas, 0),
+    [daftarSaring],
+  )
 
   function klikBaris(id: string, adaLapis: boolean) {
     if (!adaLapis) return
@@ -603,6 +631,32 @@ export default function InputBahanPacking() {
   const belumKategori = kategori.length === 0
   const satuanLabel = form.satuan.trim() || 'kemasan'
 
+  // Kolom dibuka berurutan supaya tidak ada isian yang terlewat: kategori dulu, lalu nama,
+  // kode, harga, kuantitas, satuan, dan cara pakai. Mode ubah membuka semua kolom karena
+  // datanya sudah lengkap, dan tambah stok tetap mengunci seluruh form.
+  const adaIsi = (nilai: string) => nilai.trim() !== ''
+  const urutTerbuka = Boolean(ubahId)
+  const bukaNama = urutTerbuka || adaIsi(form.kategori)
+  const bukaKode = urutTerbuka || (adaIsi(form.kategori) && adaIsi(form.nama))
+  const bukaHarga = urutTerbuka || (adaIsi(form.kategori) && adaIsi(form.nama) && adaIsi(form.kode))
+  const bukaKuantitas =
+    urutTerbuka || (adaIsi(form.kategori) && adaIsi(form.nama) && adaIsi(form.kode) && adaIsi(form.harga))
+  const bukaSatuan =
+    urutTerbuka ||
+    (adaIsi(form.kategori) &&
+      adaIsi(form.nama) &&
+      adaIsi(form.kode) &&
+      adaIsi(form.harga) &&
+      adaIsi(form.kuantitas))
+  const bukaCara =
+    urutTerbuka ||
+    (adaIsi(form.kategori) &&
+      adaIsi(form.nama) &&
+      adaIsi(form.kode) &&
+      adaIsi(form.harga) &&
+      adaIsi(form.kuantitas) &&
+      adaIsi(form.satuan))
+
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
       <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
@@ -616,7 +670,7 @@ export default function InputBahanPacking() {
               <p className="bagian-sub">
                 {ubahId
                   ? 'Perbaiki isinya lalu tekan Simpan perubahan. Tekan Batal kalau salah pilih.'
-                  : 'Isi bekal kirim: dus, lakban, bubble, label. Pilih cara pakainya — per paket untuk dus, per kemasan untuk lakban dan bubble.'}
+                  : 'Isi bekal kirim: dus, lakban, bubble, label. Pilih cara pakainya: per paket untuk dus, per kemasan untuk lakban dan bubble.'}
               </p>
             </div>
           </div>
@@ -680,6 +734,7 @@ export default function InputBahanPacking() {
               spellCheck={false}
               placeholder="Mis. Lakban Cokelat 2 inch"
               aria-label="Nama barang"
+              disabled={sibuk || !bukaNama}
               className="isian"
             />
           </label>
@@ -693,6 +748,7 @@ export default function InputBahanPacking() {
               spellCheck={false}
               placeholder="Mis. PKG-LKB-01"
               aria-label="Kode barang"
+              disabled={sibuk || !bukaKode}
               className="isian mono"
             />
           </label>
@@ -801,6 +857,7 @@ export default function InputBahanPacking() {
               inputMode="decimal"
               placeholder="0"
               aria-label="Harga bahan packing"
+              disabled={sibuk || !bukaHarga}
               className="isian angka text-right"
             />
             {ubahId && (
@@ -819,6 +876,7 @@ export default function InputBahanPacking() {
               inputMode="decimal"
               placeholder="0"
               aria-label="Kuantitas bahan packing"
+              disabled={sibuk || !bukaKuantitas}
               className="isian angka text-right"
             />
             {ubahId && (
@@ -834,7 +892,7 @@ export default function InputBahanPacking() {
             pilihan={saranSatuan}
             label="Satuan bahan packing"
             placeholder="roll"
-            disabled={sibuk}
+            disabled={sibuk || !bukaSatuan}
             onGanti={(v) => ganti('satuan', v)}
           />
 
@@ -847,6 +905,7 @@ export default function InputBahanPacking() {
               value={form.cara_hitung}
               onChange={(e) => pilihCara(e.target.value)}
               aria-label="Cara pakai bahan packing"
+              disabled={sibuk || !bukaCara}
               className="isian"
             >
               <option value="paket">Dihitung per paket</option>
@@ -938,8 +997,10 @@ export default function InputBahanPacking() {
             <div>
               <h2 className="bagian-judul">Daftar bahan packing</h2>
               <p className="bagian-sub">
-                Urut A-Z. Barang yang punya beberapa harga ditandai. Klik barisnya untuk melihat stok
-                tiap harga — yang paling lama dipakai lebih dulu.
+                Urut kategori lalu nama, A-Z. Klik judul kolom untuk urutan lain, klik lagi untuk membalik arah.
+                Barang yang punya beberapa harga ditandai. Klik barisnya untuk melihat stok tiap harga,
+                yang paling lama dipakai lebih dulu. Nilai = harga yang berlaku kali sisa kuantitas, dan
+                total di bawah tabel ikut daftar yang sedang tampil.
               </p>
             </div>
           </div>
@@ -1000,14 +1061,33 @@ export default function InputBahanPacking() {
             <table className="tabel">
               <thead>
                 <tr>
-                  <th className="w-10">No.</th>
-                  <th className="w-40">Kategori</th>
-                  <th className="w-36">Kode</th>
-                  <th>Nama Barang</th>
-                  <th className="w-32 text-right">Harga (Rp)</th>
-                  <th className="w-28 text-right">Kuantitas</th>
-                  <th className="w-24">Satuan</th>
-                  <th className="w-48">Cara pakai</th>
+                  <th className="w-10">
+                    <UrutNo onKlik={urutAwal} />
+                  </th>
+                  <th className="w-40" aria-sort={ariaUrut('kategori')}>
+                    <UrutJudul label="Kategori" kunci="kategori" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-36" aria-sort={ariaUrut('kode')}>
+                    <UrutJudul label="Kode" kunci="kode" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th aria-sort={ariaUrut('nama')}>
+                    <UrutJudul label="Nama Barang" kunci="nama" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-32 text-right" aria-sort={ariaUrut('harga')}>
+                    <UrutJudul label="Harga (Rp)" kunci="harga" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-28 text-right" aria-sort={ariaUrut('kuantitas')}>
+                    <UrutJudul label="Kuantitas" kunci="kuantitas" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-32 text-right sel-nilai" aria-sort={ariaUrut('nilai')}>
+                    <UrutJudul label="Nilai (Rp)" kunci="nilai" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-24" aria-sort={ariaUrut('satuan')}>
+                    <UrutJudul label="Satuan" kunci="satuan" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-48" aria-sort={ariaUrut('cara')}>
+                    <UrutJudul label="Cara pakai" kunci="cara" urut={urut} onKlik={klikUrut} />
+                  </th>
                   <th className="w-12 text-right">Ubah</th>
                   <th className="w-12 text-right">Hapus</th>
                 </tr>
@@ -1053,6 +1133,7 @@ export default function InputBahanPacking() {
                         </td>
                         <td className="angka text-right">{angka(p.harga)}</td>
                         <td className="angka text-right font-semibold">{angka(p.kuantitas)}</td>
+                        <td className="angka text-right sel-nilai">{angka(p.harga * p.kuantitas)}</td>
                         <td className="text-[0.78rem]">{p.satuan || '—'}</td>
                         <td className="text-[0.78rem]">
                           {p.cara_hitung === 'kemasan'
@@ -1128,6 +1209,7 @@ export default function InputBahanPacking() {
                                 )}
                               </td>
                               <td className="angka text-right">{angka(l.sisa)}</td>
+                              <td />
                               <td className="text-[0.75rem]">{p.satuan || '—'}</td>
                               <td />
                               <td className="text-right">
@@ -1176,6 +1258,16 @@ export default function InputBahanPacking() {
                   )
                 })}
               </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={4} />
+                  <td colSpan={2} className="text-right">
+                    Total aset packing
+                  </td>
+                  <td className="angka text-right sel-nilai">Rp {angka(totalNilai)}</td>
+                  <td colSpan={4} />
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}

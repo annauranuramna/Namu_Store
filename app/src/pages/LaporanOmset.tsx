@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase'
 import { DEMO } from '../lib/mode'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
+import UrutJudul from '../components/UrutJudul'
+import { useUrut, urutkan } from '../lib/urut'
 
 type Rentang = '7hari' | 'bulan' | 'sendiri'
 type Barang = {
@@ -152,6 +154,21 @@ export default function LaporanOmset() {
   const tampil = useMemo(
     () => hari.filter((h) => h.tanggal >= batasDari && h.tanggal <= batasSampai),
     [hari, batasDari, batasSampai],
+  )
+
+  // Klik judul kolom mengurutkan ulang; yang terbaru ada paling atas saat tabel muncul.
+  const { urut, klikUrut, ariaUrut } = useUrut('tanggal', -1)
+  const tampilUrut = useMemo(
+    () =>
+      urutkan(tampil, urut, {
+        tanggal: (h) => h.tanggal,
+        paket: [(h) => h.paket, (h) => h.tanggal],
+        barang: [(h) => h.barang, (h) => h.tanggal],
+        omset: [(h) => h.omset, (h) => h.tanggal],
+        hpp: [(h) => h.hpp, (h) => h.tanggal],
+        untung: [(h) => h.omset - h.hpp, (h) => h.tanggal],
+      }),
+    [tampil, urut],
   )
   const totalPaket = tampil.reduce((a, h) => a + h.paket, 0)
   const totalBarang = tampil.reduce((a, h) => a + h.barang, 0)
@@ -303,16 +320,28 @@ export default function LaporanOmset() {
               <table className="tabel">
                 <thead>
                   <tr>
-                    <th className="w-28">Tanggal</th>
-                    <th className="w-20 text-right">Paket</th>
-                    <th className="w-24 text-right">Barang</th>
-                    <th className="text-right">Omset</th>
-                    <th className="text-right">HPP</th>
-                    <th className="text-right">Untung</th>
+                    <th className="w-28" aria-sort={ariaUrut('tanggal')}>
+                      <UrutJudul label="Tanggal" kunci="tanggal" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="w-20 text-right" aria-sort={ariaUrut('paket')}>
+                      <UrutJudul label="Paket" kunci="paket" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="w-24 text-right" aria-sort={ariaUrut('barang')}>
+                      <UrutJudul label="Barang" kunci="barang" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('omset')}>
+                      <UrutJudul label="Omset" kunci="omset" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('hpp')}>
+                      <UrutJudul label="HPP" kunci="hpp" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('untung')}>
+                      <UrutJudul label="Untung" kunci="untung" urut={urut} onKlik={klikUrut} />
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {tampil.map((h) => {
+                  {tampilUrut.map((h) => {
                     const untung = bulatUang(h.omset - h.hpp)
                     return (
                       <tr key={h.tanggal}>

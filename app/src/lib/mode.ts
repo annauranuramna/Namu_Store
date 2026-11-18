@@ -1,4 +1,7 @@
-export const KUNCI_DEMO = 'namu-demo-v1'
+// Kunci naik ke v2 saat alur produksi jadi tiga tingkat (Proses Barang 1 -> Proses Barang 2
+// -> Template Barang). Simpanan v1 memakai struktur lama yang tidak cocok dengan aturan baru,
+// jadi data contoh dibuat ulang dari awal saat pertama dibuka.
+export const KUNCI_DEMO = 'namu-demo-v2'
 
 // Build demo bawaan selalu demo. Build asli mulai dari login, tetapi tombol "Coba demo"
 // di layar masuk boleh membawanya ke data lokal; pilihan itu diingat supaya muat ulang

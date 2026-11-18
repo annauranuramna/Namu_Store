@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import UrutJudul from '../components/UrutJudul'
+import { useUrut, urutkan } from '../lib/urut'
 
 type Bahan = {
   id: string
@@ -184,6 +186,20 @@ export default function DataRejeck() {
     [daftar, kata],
   )
 
+  // Klik judul kolom mengurutkan ulang; yang terbaru ada paling atas saat tabel muncul.
+  const { urut, klikUrut, ariaUrut } = useUrut('tanggal', -1)
+  const tampilUrut = useMemo(
+    () =>
+      urutkan(tampil, urut, {
+        tanggal: [(r) => r.tanggal, (r) => r.id],
+        bahan: [(r) => r.bahan_nama, (r) => r.tanggal],
+        dibuang: [(r) => r.jumlah, (r) => r.bahan_nama],
+        harga: [(r) => r.harga, (r) => r.bahan_nama],
+        rugi: [(r) => r.rugi, (r) => r.bahan_nama],
+      }),
+    [tampil, urut],
+  )
+
   // Kolom Bahan di atas bukan dropdown panjang: diketik dulu, minimal 2 huruf baru
   // keluar isinya dari gudang, tinggal diklik.
   const kandidat = useMemo(() => {
@@ -191,7 +207,7 @@ export default function DataRejeck() {
     if (k.length < 2) return []
     return bahan.filter((b) => `${b.nama} ${b.kode}`.toLowerCase().includes(k)).slice(0, 8)
   }, [bahan, cariBahan])
-  const teksBahan = cariBahan ?? (pilih ? `${pilih.nama} — ${pilih.kode}` : lama ? lama.bahan_nama : '')
+  const teksBahan = cariBahan ?? (pilih ? `${pilih.nama} · ${pilih.kode}` : lama ? lama.bahan_nama : '')
   const kandidatTampil = kandidatBuka && !ubahId && (cariBahan ?? '').trim().length >= 2
 
   function ambilBahan(b: Bahan) {
@@ -253,7 +269,7 @@ export default function DataRejeck() {
     if (bijiPecahan) {
       return setPesan({
         nada: 'salah',
-        teks: 'Hitungan biji harus angka utuh. Tulis 31, bukan 30,5 — setengah biji tidak dibuang ke gudang.',
+        teks: 'Hitungan biji harus angka utuh. Tulis 31, bukan 30,5. Setengah biji tidak dibuang ke gudang.',
       })
     }
     if (potong === null) {
@@ -542,11 +558,11 @@ export default function DataRejeck() {
                   ) : isi > 0 ? (
                     <>
                       Takaran {namaBahan}: 1 {satuan} = {angka(isi)} biji. Kalau isi bungkus kali ini beda, tulis
-                      angkanya lalu tekan Pakai sekali ini saja — catatan bahan ini tidak berubah.
+                      angkanya lalu tekan Pakai sekali ini saja. Catatan bahan ini tidak berubah.
                     </>
                   ) : (
                     <>
-                      {namaBahan} belum punya takaran biji. Tulis misalnya 100 — berarti 30 biji cacat dihitung 0,3{' '}
+                      {namaBahan} belum punya takaran biji. Tulis misalnya 100. Berarti 30 biji cacat dihitung 0,3{' '}
                       {satuan}.{' '}
                       {ubahId
                         ? 'Catatan lama ini dibuat tanpa takaran, jadi angka yang ditulis di sini hanya dipakai untuk catatan ini.'
@@ -564,8 +580,8 @@ export default function DataRejeck() {
                     ? 'Hitungan biji harus angka utuh, tidak boleh ada koma.'
                     : perluTakaran
                       ? numerik(takaranBaru) > 0
-                        ? 'Belum bisa hitung per biji — tekan Pakai sekali ini saja atau Simpan takaran dulu.'
-                        : 'Belum bisa hitung per biji — takarannya belum diisi.'
+                        ? 'Belum bisa hitung per biji. Tekan Pakai sekali ini saja atau Simpan takaran dulu.'
+                        : 'Belum bisa hitung per biji. Takarannya belum diisi.'
                       : 'Tulis angkanya, potong stok dan ruginya muncul di sini.'}
                 </span>
               ) : (
@@ -583,7 +599,7 @@ export default function DataRejeck() {
                   <span className="chip chip-selisih">Rugi Rp {angka(rugi ?? 0)}</span>
                   {potong > stokSebelum && (
                     <span className="bantuan">
-                      Kurang {angka(potong - stokSebelum)} {satuan} — stok bahan ini belum cukup untuk catatan sebesar itu.
+                      Kurang {angka(potong - stokSebelum)} {satuan}, stok bahan ini belum cukup untuk catatan sebesar itu.
                     </span>
                   )}
                 </>
@@ -687,17 +703,27 @@ export default function DataRejeck() {
             <table className="tabel">
               <thead>
                 <tr>
-                  <th className="w-28">Tanggal</th>
-                  <th>Bahan</th>
-                  <th className="w-32 text-right">Dibuang</th>
-                  <th className="w-28 text-right">Harga</th>
-                  <th className="w-32 text-right">Rugi</th>
+                  <th className="w-28" aria-sort={ariaUrut('tanggal')}>
+                    <UrutJudul label="Tanggal" kunci="tanggal" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th aria-sort={ariaUrut('bahan')}>
+                    <UrutJudul label="Bahan" kunci="bahan" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-32 text-right" aria-sort={ariaUrut('dibuang')}>
+                    <UrutJudul label="Dibuang" kunci="dibuang" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-28 text-right" aria-sort={ariaUrut('harga')}>
+                    <UrutJudul label="Harga" kunci="harga" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-32 text-right" aria-sort={ariaUrut('rugi')}>
+                    <UrutJudul label="Rugi" kunci="rugi" urut={urut} onKlik={klikUrut} />
+                  </th>
                   <th className="w-12 text-right">Ubah</th>
                   <th className="w-12 text-right">Hapus</th>
                 </tr>
               </thead>
               <tbody>
-                {tampil.map((r) => (
+                {tampilUrut.map((r) => (
                   <tr key={r.id} className={r.id === ubahId ? 'baris-ubah' : undefined}>
                     <td className="mono text-[0.75rem]">{tanggalTampil(r.tanggal)}</td>
                     <td>
