@@ -68,6 +68,7 @@ function hariIni() {
 
 type SimpananDemo = {
   versi: 1
+  contoh_sekolah?: boolean
   nomor: number
   profil: Baris[]
   // Tabel produksi belum ada di simpanan lama, jadi boleh hilang saat dibaca kembali.
@@ -658,6 +659,7 @@ export function buatKlienDemo() {
   }
 
   const simpanan = bacaSimpananDemo()
+  let contohSekolah = simpanan?.contoh_sekolah === true
   if (simpanan) {
     nomor = Math.max(1000, simpanan.nomor)
     profil.splice(0, profil.length, ...simpanan.profil)
@@ -760,6 +762,7 @@ export function buatKlienDemo() {
     try {
       const data: SimpananDemo = {
         versi: 1,
+        contoh_sekolah: contohSekolah,
         nomor,
         profil,
         bahan,
@@ -3257,6 +3260,51 @@ export function buatKlienDemo() {
     // Potongan triplek ke-3 (1 lembar untuk 20 produk) dipakai template gantungan kunci,
     // jadi hanya ada di pratinjau gudang — daftar potongan contoh tetap 5 dan 2.
     bahanPecahan.push({ id: 'bpc-3', bahan_id: 'bhn-tp-01', jumlah_bagian: 20, dibuat_pada: hariLaluTanggal(3) })
+    simpanDemo()
+  }
+
+  // Tambahkan sekali ke demo gudang, termasuk simpanan lama. Gunakan catatan baru
+  // agar stok, nama, dan isian pengguna tidak ditimpa saat contoh ini diperkenalkan.
+  if (demoAwalDenganData && !contohSekolah) {
+    const tanggalLalu = (hari: number) => {
+      const d = new Date(sekarang)
+      d.setDate(d.getDate() - hari)
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+    }
+    const buatContoh = (nama: string, jenis: string, hargaJual: number, dibeli = false) => {
+      let unik = nama
+      let urutan = 1
+      while (template.some((t) => String(t.nama).trim().toLowerCase() === unik.toLowerCase())) {
+        unik = `${nama} (contoh ${urutan++})`
+      }
+      return tambahTemplate({ nama: unik, jenis, harga_jual: hargaJual, dibeli, catatan: 'Simulasi paket sekolah' })
+    }
+    const seragam = buatContoh('Seragam sekolah putih M', 'jadi', 90000, true)
+    const dasi = buatContoh('Dasi sekolah merah', 'jadi', 15000, true)
+    const kaosKaki = buatContoh('Kaos kaki sekolah putih', 'jadi', 18000, true)
+    const topi = buatContoh('Topi sekolah merah', 'jadi', 0, true)
+    const pembelian = [
+      { barang: seragam, jumlah: 20, harga: 55000, hari: 8 },
+      { barang: seragam, jumlah: 10, harga: 60000, hari: 5 },
+      { barang: dasi, jumlah: 40, harga: 8000, hari: 8 },
+      { barang: kaosKaki, jumlah: 50, harga: 10000, hari: 8 },
+      { barang: topi, jumlah: 12, harga: 15000, hari: 5 },
+    ]
+    for (const p of pembelian) {
+      catatBarangMasuk({
+        p_template_id: p.barang.id, p_jumlah: p.jumlah, p_harga: p.harga,
+        p_tanggal: tanggalLalu(p.hari), p_catatan: 'Simulasi pembelian dari produsen',
+      })
+    }
+    const siap = buatContoh('Paket seragam siap', 'setengah3', 0)
+    for (const [urutan, barang] of [seragam, dasi, kaosKaki].entries()) {
+      tambahTemplateBahan({ template_id: siap.id, komponen_id: barang.id, jumlah: 1, urutan })
+    }
+    catatProduksi({ p_template_id: siap.id, p_jumlah: 10, p_tanggal: tanggalLalu(3), p_catatan: 'Simulasi P3: seragam, dasi, kaos kaki' })
+    const paket = buatContoh('Paket sekolah lengkap', 'jadi', 115000)
+    tambahTemplateBahan({ template_id: paket.id, komponen_id: siap.id, jumlah: 1, urutan: 0 })
+    catatProduksi({ p_template_id: paket.id, p_jumlah: 8, p_tanggal: tanggalLalu(2), p_harga_jual: 115000, p_catatan: 'Simulasi bundel siap dijual' })
+    contohSekolah = true
     simpanDemo()
   }
 

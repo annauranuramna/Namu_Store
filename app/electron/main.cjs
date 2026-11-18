@@ -6141,6 +6141,12 @@ async function ujiDemo(jendela, keluar) {
         const t = [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('Harga jual'));
         return t ? [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih)) : [];
       };
+      const kartu = (label) => {
+        const p = [...document.querySelectorAll('.kaca-dalam .label')].find((x) => bersih(x) === label);
+        const kotak = p ? p.parentElement : null;
+        const nilai = kotak ? kotak.querySelector('.angka') : null;
+        return nilai ? bersih(nilai) : '';
+      };
       tombol('Daftar Bahan').click();
       const tabJadi = await sampai(() => tombol('Input Barang Jadi'), 15000, 'tab Input Barang Jadi muncul');
       tabJadi.click();
@@ -6155,7 +6161,10 @@ async function ujiDemo(jendela, keluar) {
       }, 20000, 'barang jadi beli tersimpan');
       const barisBarang = await sampai(() => {
         const r = tabelBarang().find((x) => x[1].includes('Seragam Uji Beli'));
-        return r && r[1].includes('ukuran S–XL') && r[2] === 'Rp 90.000' && r[3] === 'belum ada' && r[4] === '0' ? r : null;
+        return r && r[1].includes('ukuran S–XL') && r[2] === 'belum ada' && r[3] === 'Rp 90.000' &&
+          r[4] === 'belum dihitung' && r[5] === '0' && r[6].includes('Rp 0') && r[7] === 'Ubah'
+          ? r
+          : null;
       }, 15000, 'baris barang jadi beli tampil');
       const pilihanBarang = await sampai(() => {
         const s = pilih('Barang jadi yang datang');
@@ -6176,8 +6185,20 @@ async function ujiDemo(jendela, keluar) {
       }, 20000, 'barang masuk tercatat');
       const barisSesudah = await sampai(() => {
         const r = tabelBarang().find((x) => x[1].includes('Seragam Uji Beli'));
-        return r && r[3] === 'Rp 60.000' && r[4] === '10' ? r : null;
-      }, 15000, 'stok dan harga beli terakhir ikut berubah');
+        return r && r[2].startsWith('Rp 60.000') && r[3] === 'Rp 90.000' &&
+          r[4].includes('Rp 30.000') && r[4].includes('33,3%') && r[5] === '10' &&
+          r[6].includes('Rp 600.000') && r[6].includes('jual Rp 900.000') && r[7] === 'Ubah'
+          ? r
+          : null;
+      }, 15000, 'modal, untung, dan nilai stok ikut berubah');
+      const kartuBeli = await sampai(() => {
+        const k = {
+          modal: kartu('Modal stok'),
+          jual: kartu('Nilai jual stok'),
+          untung: kartu('Perkiraan untung'),
+        };
+        return k.modal === 'Rp 600.000' && k.jual === 'Rp 900.000' && k.untung === 'Rp 300.000' ? k : null;
+      }, 15000, 'ringkasan modal dan nilai jual stok');
       const riwayat = await sampai(() => {
         const t = [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('Harga beli'));
         if (!t) return null;
@@ -6227,7 +6248,7 @@ async function ujiDemo(jendela, keluar) {
         pandang: document.documentElement.clientWidth,
         gulirSendiri: [...document.querySelectorAll('.tabel-gulir')].every((x) => getComputedStyle(x).overflowX !== 'visible'),
       };
-      return { ok: true, pesanTambah, barisBarang, pilihanBarang, stokAwal, pesanMasuk, barisSesudah, riwayat, ringkasBeli, harianBeli, centangBeli, lebar };
+      return { ok: true, pesanTambah, barisBarang, pilihanBarang, stokAwal, pesanMasuk, barisSesudah, kartuBeli, riwayat, ringkasBeli, harianBeli, centangBeli, lebar };
     })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
     console.log('SMOKE_DEMO_BARANG_JADI_BELI ' + JSON.stringify(jadiBeli))
     if (!jadiBeli.ok) throw new Error('barang jadi beli gagal: ' + jadiBeli.pesan + ' ' + (jadiBeli.potongan || ''))

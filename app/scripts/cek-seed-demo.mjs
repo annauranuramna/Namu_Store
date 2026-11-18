@@ -20,7 +20,12 @@ await build({
 })
 
 globalThis.window = { namuDemo: { gudang: true } }
-globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+const simpanan = new Map()
+globalThis.localStorage = {
+  getItem: (k) => simpanan.get(k) ?? null,
+  setItem: (k, v) => simpanan.set(k, v),
+  removeItem: (k) => simpanan.delete(k),
+}
 
 const { buatKlienDemo } = require(keluar)
 const klien = buatKlienDemo()
@@ -34,8 +39,8 @@ const cek = (nama, syarat, detail = '') => {
 }
 
 const template = await ambil('template')
-cek('template: 15 baris (4 jadi + 3 ½ jadi + 4 ½ jadi 2 + 4 ½ jadi 3)',
-  template.length === 15
+cek('template: 21 baris (15 gudang + 4 barang beli + 2 bundel)',
+  template.length === 21
   && template[0]?.nama === 'Celengan Kaleng'
   && template[1]?.nama === 'Celengan Kayu'
   && template[2]?.nama === 'Gantungan Kunci Kayu'
@@ -64,8 +69,8 @@ const jadi = await ambil('v_barang_jadi')
 
 cek('bahan: 18 barang contoh', bahan.length === 18, `${bahan.length} baris`)
 cek('packing: 8 bahan packing contoh', packing.length === 8, `${packing.length} baris`)
-cek('produksi: 24 batch (11 produk jadi + 2 bodi cadangan + 11 alur tingkat)',
-  produksi.length === 24, `${produksi.length} baris`)
+cek('produksi: 31 catatan (24 batch gudang + 5 pembelian + 2 batch bundel)',
+  produksi.length === 31, `${produksi.length} baris`)
 cek('pengiriman: 4 hari', pengiriman.length === 4, `${pengiriman.length} baris`)
 cek('pengiriman: 7 baris barang', kirim.length === 7, `${kirim.length} baris`)
 
@@ -171,6 +176,91 @@ cek('packing dus 20: 250 + 100 - 105 terpakai = 245', Number(dusKecil?.kuantitas
 const minusBahan = bahan.filter((b) => Number(b.kuantitas) < 0).length
 const minusPacking = packing.filter((p) => Number(p.kuantitas) < 0).length
 cek('tidak ada stok minus', minusBahan === 0 && minusPacking === 0)
+
+// Simulasi barang kulakan harus menggerakkan stok lewat pembelian dan perakitan,
+// bukan sekadar menambah angka yang hanya tampil di tabel.
+const beli = template.filter((t) => t.dibeli === true)
+cek('barang beli: seragam, dasi, kaos kaki, topi', beli.length === 4)
+const contohSekolah = [
+  ['Seragam sekolah putih M', 30, 20, 60000, 90000],
+  ['Dasi sekolah merah', 40, 30, 8000, 15000],
+  ['Kaos kaki sekolah putih', 50, 40, 10000, 18000],
+  ['Topi sekolah merah', 12, 12, 15000, 0],
+]
+for (const [nama, masuk, sisa, modal, jual] of contohSekolah) {
+  const t = beli.find((t) => t.nama === nama)
+  const s = jadi.find((s) => s.template_id === t?.id)
+  const riwayat = produksi.filter((p) => p.template_id === t?.id && p.sumber === 'beli')
+    .sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+  cek(`${nama}: masuk ${masuk}, stok ${sisa}, modal ${modal}, jual ${jual}`,
+    s?.masuk === masuk && s?.stok === sisa && s?.diproduksi === 0 &&
+    riwayat[0]?.hpp_buah === modal && t?.harga_jual === jual, JSON.stringify(s))
+}
+cek('pembelian: 5 catatan, seragam punya dua harga', produksi.filter((p) => p.sumber === 'beli').length === 5)
+const p3 = template.find((t) => t.nama === 'Paket seragam siap')
+const paket = template.find((t) => t.nama === 'Paket sekolah lengkap')
+const isi = await ambil('template_bahan')
+cek('P3 berisi seragam + dasi + kaos kaki, masing-masing satu',
+  p3?.jenis === 'setengah3' && isi.filter((m) => m.template_id === p3?.id).length === 3 &&
+  isi.filter((m) => m.template_id === p3?.id).every((m) => m.jumlah === 1 && beli.some((t) => t.id === m.komponen_id)))
+cek('bundel jadi: 8 paket, HPP 78.000, harga jual 115.000',
+  paket?.harga_jual === 115000 && jadi.find((s) => s.template_id === paket?.id)?.stok === 8 &&
+  produksi.find((p) => p.template_id === paket?.id)?.hpp_buah === 78000)
+cek('P3 tersisa 2 paket setelah 8 dirakit jadi', jadi.find((s) => s.template_id === p3?.id)?.stok === 2)
+
+// Buka ulang tidak boleh menambah contoh lagi atau mengganti isian pengguna.
+const tersimpan = simpanan.get('namu-demo-v2')
+buatKlienDemo()
+cek('buka ulang tidak menggandakan data', simpanan.get('namu-demo-v2') === tersimpan)
+const lama = JSON.parse(tersimpan)
+const idSekolah = new Set([...beli.map((t) => t.id), p3?.id, paket?.id])
+const idProduksiSekolah = new Set(lama.produksi.filter((p) => idSekolah.has(p.template_id)).map((p) => p.id))
+lama.template = lama.template.filter((t) => !idSekolah.has(t.id))
+lama.template_bahan = lama.template_bahan.filter((m) => !idSekolah.has(m.template_id))
+lama.produksi = lama.produksi.filter((p) => !idSekolah.has(p.template_id))
+lama.produksi_setengah = lama.produksi_setengah.filter((p) => !idProduksiSekolah.has(p.produksi_id))
+delete lama.contoh_sekolah
+lama.template[0].catatan = 'Catatan pengguna harus tetap ada'
+const bahanLama = JSON.stringify(lama.bahan)
+simpanan.set('namu-demo-v2', JSON.stringify(lama))
+const diperbarui = buatKlienDemo()
+cek('demo lama mendapat contoh barang beli tanpa reset',
+  (await diperbarui.from('template')).data.filter((t) => t.dibeli).length === 4)
+const hasilLama = JSON.parse(simpanan.get('namu-demo-v2'))
+cek('catatan pengguna dan stok bahan lama tetap utuh',
+  hasilLama.template[0].catatan === 'Catatan pengguna harus tetap ada' && JSON.stringify(hasilLama.bahan) === bahanLama)
+
+// Nama contoh tidak boleh mengambil alih barang lama dengan nama yang sama.
+const benturan = JSON.parse(JSON.stringify(lama))
+benturan.template[0].nama = 'Seragam sekolah putih M'
+simpanan.set('namu-demo-v2', JSON.stringify(benturan))
+const klienBenturan = buatKlienDemo()
+const templateBenturan = (await klienBenturan.from('template')).data
+cek('nama contoh yang bentrok mendapat akhiran sendiri',
+  templateBenturan.some((t) => t.dibeli && t.nama === 'Seragam sekolah putih M (contoh 1)'))
+cek('barang lama bernama sama tetap utuh',
+  JSON.stringify(templateBenturan.find((t) => t.id === benturan.template[0].id)) === JSON.stringify(benturan.template[0]))
+
+// Setelah contoh dikenalkan, suntingan pengguna tidak boleh dikembalikan saat buka ulang.
+const suntingan = JSON.parse(simpanan.get('namu-demo-v2'))
+const topiSunting = suntingan.template.find((t) => t.dibeli && t.nama === 'Topi sekolah merah')
+topiSunting.harga_jual = 27000
+topiSunting.catatan = 'Harga dan catatan saya'
+simpanan.set('namu-demo-v2', JSON.stringify(suntingan))
+const bukaSuntingan = buatKlienDemo()
+const topiBuka = (await bukaSuntingan.from('template')).data.find((t) => t.id === topiSunting.id)
+cek('harga dan catatan contoh yang disunting tidak ditimpa',
+  topiBuka.harga_jual === 27000 && topiBuka.catatan === 'Harga dan catatan saya')
+
+// Fixture smoke dan demo kosong harus tetap terpisah dari data pratinjau gudang.
+simpanan.clear()
+window.namuDemo = { contoh: true }
+const fixture = buatKlienDemo()
+cek('fixture smoke tetap 15 template tanpa barang kulakan', (await fixture.from('template')).data.length === 15)
+simpanan.clear()
+window.namuDemo = {}
+const kosong = buatKlienDemo()
+cek('demo biasa tetap kosong', (await kosong.from('template')).data.length === 0)
 
 console.log(gagal.length ? `GAGAL: ${gagal.length} pemeriksaan tidak lolos` : 'SEMUA LULUS')
 process.exit(gagal.length ? 1 : 0)

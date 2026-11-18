@@ -45,6 +45,11 @@ function kosongMasuk() {
   return { template_id: '', jumlah: '', harga: '', tanggal: hariIni(), catatan: '' }
 }
 
+// Margin dibaca per barang, misalnya "33,3%". Bukan persentase dari total modal.
+function persen(untung: number, jual: number) {
+  return `${((untung / jual) * 100).toFixed(1).replace('.', ',')}%`
+}
+
 export default function InputBarangJadi() {
   const [daftar, setDaftar] = useState<Barang[]>([])
   const [stok, setStok] = useState<Map<string, Stok>>(new Map())
@@ -59,14 +64,30 @@ export default function InputBarangJadi() {
   const inputNama = useRef<HTMLInputElement>(null)
 
   const muat = useCallback(async () => {
+    // Respons Supabase dibatasi server. Teruskan sampai halaman kosong, bukan
+    // sampai panjangnya < 500, karena batas server bisa lebih kecil dari permintaan.
+    type HasilBaca = { data: Record<string, unknown>[] | null; error: { message: string } | null }
+    const bacaSemua = async (halaman: (dari: number) => PromiseLike<HasilBaca>): Promise<HasilBaca> => {
+      const data: Record<string, unknown>[] = []
+      for (;;) {
+        const hasil = await halaman(data.length)
+        if (hasil.error) return { data: null, error: hasil.error }
+        if (!hasil.data?.length) return { data, error: null }
+        data.push(...hasil.data)
+      }
+    }
     const [hTpl, hStok, hMasuk] = await Promise.all([
-      supabase.from('template').select('id,nama,catatan,harga_jual,jenis,dibeli').order('nama', { ascending: true }),
-      supabase.from('v_barang_jadi').select('template_id,stok,masuk,dikirim'),
-      supabase
-        .from('produksi')
+      bacaSemua((dari) => supabase.from('template').select('id,nama,catatan,harga_jual,jenis,dibeli')
+        .eq('dibeli', true).eq('jenis', 'jadi')
+        .order('nama', { ascending: true }).order('id', { ascending: true }).range(dari, dari + 499)),
+      bacaSemua((dari) => supabase.from('v_barang_jadi').select('template_id,stok,masuk,dikirim')
+        .eq('jenis', 'jadi').order('template_id', { ascending: true }).range(dari, dari + 499)),
+      bacaSemua((dari) => supabase.from('produksi')
         .select('id,tanggal,template_id,template_nama,jumlah,hpp_buah,hpp_total,catatan,sumber')
+        .eq('sumber', 'beli')
         .order('tanggal', { ascending: false })
-        .order('dibuat_pada', { ascending: false }),
+        .order('dibuat_pada', { ascending: false })
+        .order('id', { ascending: false }).range(dari, dari + 499)),
     ])
     setMemuat(false)
     if (hTpl.error) {
@@ -75,6 +96,10 @@ export default function InputBarangJadi() {
     }
     if (hStok.error) {
       setPesan({ nada: 'salah', teks: `Stok barang gagal dimuat: ${pesanGalat(hStok.error, 'baca')}` })
+      return false
+    }
+    if (hMasuk.error) {
+      setPesan({ nada: 'salah', teks: `Riwayat harga beli gagal dimuat: ${pesanGalat(hMasuk.error, 'baca')}` })
       return false
     }
     setDaftar(
@@ -125,14 +150,42 @@ export default function InputBarangJadi() {
     void muat()
   }, [muat])
 
-  // Harga beli terakhir per barang, untuk kolom ringkas di daftar.
+  // Harga beli terakhir per barang, untuk kolom modal dan ringkasan.
   const beliTerakhir = useMemo(() => {
-    const peta = new Map<string, number>()
+    const peta = new Map<string, { harga: number; tanggal: string }>()
     for (const m of masuk) {
-      if (!peta.has(m.template_id)) peta.set(m.template_id, m.hpp_buah)
+      if (!peta.has(m.template_id)) peta.set(m.template_id, { harga: m.hpp_buah, tanggal: m.tanggal })
     }
     return peta
   }, [masuk])
+
+  // Estimasi modal memakai pembelian terakhir, bukan HPP rata-rata untuk pengiriman.
+  // Nilai dihitung dari stok yang masih ada; harga kosong bukan berarti rugi.
+  const ringkas = useMemo(() => {
+    let stokTotal = 0
+    let modalTotal = 0
+    let jualTotal = 0
+    let tanpaJual = 0
+    let tanpaModal = 0
+    for (const b of daftar) {
+      const s = stok.get(b.id)?.stok ?? 0
+      const beli = beliTerakhir.get(b.id)
+      stokTotal += s
+      if (beli) modalTotal += beli.harga * s
+      else if (s > 0) tanpaModal += 1
+      if (b.harga_jual > 0) jualTotal += b.harga_jual * s
+      else if (s > 0) tanpaJual += 1
+    }
+    return {
+      stokTotal,
+      modalTotal,
+      jualTotal,
+      tanpaJual,
+      tanpaModal,
+      untungTotal: tanpaJual || tanpaModal ? null : jualTotal - modalTotal,
+    }
+  }, [daftar, stok, beliTerakhir])
+
 
   function gantiBarang(nama: keyof typeof KOSONG_BARANG, nilai: string) {
     setFormBarang((lama) => ({ ...lama, [nama]: nilai }))
@@ -188,7 +241,7 @@ export default function InputBarangJadi() {
     const idBaru = ubahId ?? (data as { id?: string } | null)?.id ?? ''
     setFormBarang(KOSONG_BARANG)
     setUbahId(null)
-    await muat()
+    if (!(await muat())) return
     // Barang baru langsung dipilih di form barang masuk supaya tinggal isi jumlahnya.
     if (!ubahId && idBaru) setFormMasuk((lama) => ({ ...lama, template_id: idBaru }))
     setPesan({
@@ -234,7 +287,7 @@ export default function InputBarangJadi() {
     const tambah = Number(hasil.jumlah ?? jumlah)
     const stokLama = stok.get(barang.id)?.stok ?? 0
     setFormMasuk((lama) => ({ ...lama, jumlah: '', catatan: '' }))
-    await muat()
+    if (!(await muat())) return
     setPesan({
       nada: 'ok',
       teks:
@@ -244,7 +297,7 @@ export default function InputBarangJadi() {
   }
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
+    <div className="input-barang-jadi flex flex-col gap-4 sm:gap-5">
       <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">
@@ -254,8 +307,8 @@ export default function InputBarangJadi() {
             <div>
               <h2 className="bagian-judul">{ubahId ? 'Ubah barang jadi' : 'Barang jadi yang dibeli'}</h2>
               <p className="bagian-sub">
-                Barang dari produsen lain, seperti seragam atau dasi, didaftarkan di sini tanpa resep.
-                Stoknya masuk lewat form barang datang di bawah, bukan lewat catatan produksi.
+                Daftarkan barang dari produsen lain. Catat kedatangannya di bawah untuk menambah stok.
+                Modal memakai harga beli terakhir.
               </p>
             </div>
           </div>
@@ -318,71 +371,150 @@ export default function InputBarangJadi() {
         ) : daftar.length === 0 ? (
           <p className="bantuan">Belum ada barang jadi yang dibeli. Isi nama barangnya di atas untuk mulai.</p>
         ) : (
-          <div className="tabel-gulir">
-            <table className="tabel">
-              <thead>
-                <tr>
-                  <th className="w-10">No.</th>
-                  <th>Barang</th>
-                  <th className="w-36 text-right">Harga jual</th>
-                  <th className="w-36 text-right">Beli terakhir</th>
-                  <th className="w-28 text-right">Stok</th>
-                  <th className="w-24 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {daftar.map((b, i) => {
-                  const s = stok.get(b.id)
-                  const beli = beliTerakhir.get(b.id) ?? 0
-                  return (
-                    <tr key={b.id} className={ubahId === b.id ? 'baris-ubah' : undefined}>
-                      <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
-                      <td className="font-semibold leading-snug">
-                        {b.nama}
-                        {b.catatan && (
-                          <span className="block text-[0.72rem] font-normal text-[var(--tinta-samar)]">
-                            {b.catatan}
-                          </span>
-                        )}
-                      </td>
-                      <td className="angka text-right">
-                        {b.harga_jual > 0 ? (
-                          `Rp ${angka(b.harga_jual)}`
-                        ) : (
-                          <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum diisi</span>
-                        )}
-                      </td>
-                      <td className="angka text-right">
-                        {beli > 0 ? (
-                          `Rp ${angka(beli)}`
-                        ) : (
-                          <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum ada</span>
-                        )}
-                      </td>
-                      <td
-                        className={`angka text-right font-semibold ${
-                          (s?.stok ?? 0) <= 0 ? 'text-[var(--color-keluar)]' : ''
-                        }`}
-                      >
-                        {angka(s?.stok ?? 0)}
-                      </td>
-                      <td className="text-right">
-                        <button
-                          type="button"
-                          onClick={() => mulaiUbah(b)}
-                          className="tombol tombol-halus"
-                          aria-label={`Ubah ${b.nama}`}
+          <>
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="kaca-dalam px-3.5 py-3">
+                <p className="label">Modal stok</p>
+                <p className="angka mt-1 text-lg font-semibold">Rp {angka(ringkas.modalTotal)}</p>
+                <p className="bantuan mt-0.5">
+                  {ringkas.tanpaModal > 0
+                    ? `${ringkas.tanpaModal} barang berstok belum punya harga beli`
+                    : 'stok × harga beli terakhir'}
+                </p>
+              </div>
+              <div className="kaca-dalam px-3.5 py-3">
+                <p className="label">Nilai jual stok</p>
+                <p className="angka mt-1 text-lg font-semibold">Rp {angka(ringkas.jualTotal)}</p>
+                <p className="bantuan mt-0.5">
+                  {ringkas.tanpaJual > 0
+                    ? `${ringkas.tanpaJual} barang belum diisi harga jual`
+                    : 'stok × harga jual'}
+                </p>
+              </div>
+              <div className="kaca-dalam px-3.5 py-3">
+                <p className="label">Perkiraan untung</p>
+                <p
+                  className={`angka mt-1 text-lg font-semibold ${
+                    ringkas.untungTotal === null ? 'text-[var(--tinta-lembut)]' : ringkas.untungTotal < 0 ? 'text-[var(--color-keluar)]' : 'text-[var(--color-masuk)]'
+                  }`}
+                >
+                  {ringkas.untungTotal === null ? 'Belum lengkap' : `Rp ${angka(ringkas.untungTotal)}`}
+                </p>
+                <p className="bantuan mt-0.5">
+                  {ringkas.untungTotal === null ? 'Lengkapi harga barang yang masih berstok' : 'Selisih jual dan modal, belum biaya lain'}
+                </p>
+              </div>
+            </div>
+
+            <div className="tabel-gulir">
+              <table className="tabel">
+                <thead>
+                  <tr>
+                    <th className="w-10">No.</th>
+                    <th className="min-w-44">Barang</th>
+                    <th className="w-36 text-right">Modal per barang</th>
+                    <th className="w-28 text-right">Harga jual</th>
+                    <th className="w-32 text-right">Untung per barang</th>
+                    <th className="w-20 text-right">Stok</th>
+                    <th className="w-44 text-right">Nilai modal / jual</th>
+                    <th className="w-24 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {daftar.map((b, i) => {
+                    const s = stok.get(b.id)
+                    const beli = beliTerakhir.get(b.id)
+                    const modal = beli?.harga ?? 0
+                    const stokBarang = s?.stok ?? 0
+                    const untung = b.harga_jual > 0 && beli ? b.harga_jual - modal : null
+                    return (
+                      <tr key={b.id} className={ubahId === b.id ? 'baris-ubah' : undefined}>
+                        <td className="angka text-[0.75rem] text-[var(--tinta-samar)]">{i + 1}</td>
+                        <td className="font-semibold leading-snug">
+                          {b.nama}
+                          {b.catatan && (
+                            <span className="block text-[0.75rem] font-normal text-[var(--tinta-samar)]">
+                              {b.catatan}
+                            </span>
+                          )}
+                        </td>
+                        <td className="angka whitespace-nowrap text-right">
+                          {beli ? (
+                            <>
+                              <p>Rp {angka(modal)}</p>
+                              <p className="text-[0.75rem] font-normal text-[var(--tinta-samar)]">
+                                beli {tanggalTampil(beli?.tanggal ?? '')}
+                              </p>
+                            </>
+                          ) : (
+                            <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum ada</span>
+                          )}
+                        </td>
+                        <td className="angka whitespace-nowrap text-right">
+                          {b.harga_jual > 0 ? (
+                            `Rp ${angka(b.harga_jual)}`
+                          ) : (
+                            <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum diisi</span>
+                          )}
+                        </td>
+                        <td className={`angka whitespace-nowrap text-right ${untung !== null && untung < 0 ? 'text-[var(--color-keluar)]' : ''}`}>
+                          {untung !== null ? (
+                            <>
+                              <p>{untung < 0 ? `-Rp ${angka(Math.abs(untung))}` : `Rp ${angka(untung)}`}</p>
+                              <p
+                                className={`text-[0.75rem] font-normal ${
+                                  untung < 0 ? 'text-[var(--color-keluar)]' : 'text-[var(--tinta-samar)]'
+                                }`}
+                              >
+                                margin {persen(untung, b.harga_jual)}
+                              </p>
+                            </>
+                          ) : (
+                            <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum dihitung</span>
+                          )}
+                        </td>
+                        <td
+                          className={`angka whitespace-nowrap text-right font-semibold ${
+                            stokBarang <= 0 ? 'text-[var(--color-keluar)]' : ''
+                          }`}
                         >
-                          <Pencil size={14} />
-                          Ubah
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+                          {angka(stokBarang)}
+                        </td>
+                        <td className="angka whitespace-nowrap text-right">
+                          <p>{beli || stokBarang === 0 ? `Rp ${angka(modal * stokBarang)}` : 'belum ada'}</p>
+                          <p className="text-[0.75rem] font-normal text-[var(--tinta-samar)]">
+                            jual {b.harga_jual > 0 || stokBarang === 0 ? `Rp ${angka(b.harga_jual * stokBarang)}` : 'belum diisi'}
+                          </p>
+                        </td>
+                        <td className="text-right">
+                          <button
+                            type="button"
+                            onClick={() => mulaiUbah(b)}
+                            className="tombol tombol-halus"
+                            aria-label={`Ubah ${b.nama}`}
+                          >
+                            <Pencil size={14} />
+                            Ubah
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={5}>Total stok{ringkas.tanpaModal || ringkas.tanpaJual ? ' (harga belum lengkap)' : ''}</td>
+                    <td className="angka text-right">{angka(ringkas.stokTotal)}</td>
+                    <td className="angka whitespace-nowrap text-right">
+                      <p>Rp {angka(ringkas.modalTotal)}</p>
+                      <p className="text-[0.75rem] font-normal text-[var(--tinta-samar)]">jual Rp {angka(ringkas.jualTotal)}</p>
+                    </td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -395,8 +527,8 @@ export default function InputBarangJadi() {
             <div>
               <h2 className="bagian-judul">Barang datang</h2>
               <p className="bagian-sub">
-                Catat berapa barang yang datang dan harga beli satuannya. Harga itu dipakai sebagai HPP
-                saat barangnya dikirim, jadi untungnya tetap terbaca di laporan.
+                Catat jumlah barang datang dan harga beli satuannya. Riwayat ini menjadi dasar modal barang.
+                HPP pengiriman mengikuti rata-rata yang dihitung aplikasi.
               </p>
             </div>
             <span className="chip chip-kaca">{masuk.length} catatan</span>
@@ -407,7 +539,7 @@ export default function InputBarangJadi() {
           <p className="bantuan">Tambah dulu barang jadi di form atas, baru barang datangnya bisa dicatat.</p>
         ) : (
           <form className="grid gap-3.5 sm:grid-cols-12" onSubmit={simpanMasuk}>
-            <label className="ruas sm:col-span-4">
+            <label className="ruas sm:col-span-6">
               <span className="label">Barang</span>
               <select
                 value={formMasuk.template_id}
@@ -423,13 +555,22 @@ export default function InputBarangJadi() {
                 ))}
               </select>
             </label>
-            <div className="ruas sm:col-span-2">
+            <div className="ruas sm:col-span-3">
               <span className="label">Stok sekarang</span>
               <p className="isian-tetap angka text-right" aria-live="polite">
                 {angka(stok.get(formMasuk.template_id)?.stok ?? 0)}
               </p>
             </div>
-            <label className="ruas sm:col-span-2">
+            <div className="ruas sm:col-span-3">
+              <span className="label">Modal terakhir</span>
+              <p className="isian-tetap angka text-right">
+                {(() => {
+                  const beli = beliTerakhir.get(formMasuk.template_id)
+                  return beli ? `Rp ${angka(beli.harga)}` : 'belum ada'
+                })()}
+              </p>
+            </div>
+            <label className="ruas sm:col-span-4">
               <span className="label">Tanggal datang</span>
               <input
                 type="date"
@@ -439,7 +580,7 @@ export default function InputBarangJadi() {
                 className="isian"
               />
             </label>
-            <label className="ruas sm:col-span-2">
+            <label className="ruas sm:col-span-4">
               <span className="label">Jumlah datang</span>
               <input
                 value={formMasuk.jumlah}
@@ -450,7 +591,7 @@ export default function InputBarangJadi() {
                 className="isian angka text-right"
               />
             </label>
-            <label className="ruas sm:col-span-2">
+            <label className="ruas sm:col-span-4">
               <span className="label">Harga beli per barang (Rp)</span>
               <input
                 value={formMasuk.harga}
@@ -510,13 +651,13 @@ export default function InputBarangJadi() {
               <tbody>
                 {masuk.map((m, i) => (
                   <tr key={m.id}>
-                    <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
+                    <td className="angka text-[0.75rem] text-[var(--tinta-samar)]">{i + 1}</td>
                     <td className="whitespace-nowrap">{tanggalTampil(m.tanggal)}</td>
                     <td className="font-semibold leading-snug">{m.template_nama}</td>
                     <td className="angka text-right">{angka(m.jumlah)}</td>
                     <td className="angka text-right">Rp {angka(m.hpp_buah)}</td>
                     <td className="angka text-right">Rp {angka(m.hpp_total)}</td>
-                    <td className="text-[var(--tinta-samar)]">{m.catatan || '—'}</td>
+                    <td className="text-[var(--tinta-samar)]">{m.catatan || 'Tanpa catatan'}</td>
                   </tr>
                 ))}
               </tbody>

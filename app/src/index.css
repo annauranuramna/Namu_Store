@@ -954,6 +954,19 @@ select.isian {
   border: 1px solid color-mix(in oklab, #f59e0b 30%, white);
 }
 
+/* Kontrol barang beli tetap mudah disentuh; perubahan dibatasi ke halaman ini. */
+.input-barang-jadi .isian,
+.input-barang-jadi .isian-tetap,
+.input-barang-jadi .tombol {
+  min-height: 2.75rem;
+}
+
+.input-barang-jadi .tabel thead th {
+  font-size: 0.75rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 /* ---------- Tabel ---------- */
 
 .tabel-gulir {
