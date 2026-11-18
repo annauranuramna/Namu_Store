@@ -4398,6 +4398,43 @@ begin
           || ', tolak pindah jenis=' || tolak_jenis || ', komposisi sah=' || n || ' ' || msg);
 end $$;
 
+do $$
+declare
+  a public.template;
+  b public.template;
+  stok int;
+  n int;
+  ditolak boolean := false;
+begin
+  a := public.simpan_barang_beli('Seragam satu form', 'Putih M', 'pcs', 90000, 10, 60000, date '2026-11-10');
+  b := public.simpan_barang_beli('Seragam satu form', 'Putih L', 'pcs', 95000, 4, 65000, date '2026-11-11');
+  perform public.simpan_barang_beli('Seragam satu form', 'Putih M', 'pcs', 92000, 2, 62000, date '2026-11-12');
+  select v.stok into stok from public.v_barang_jadi v where template_id = a.id;
+  select count(*) into n from public.produksi where template_id = a.id and sumber = 'beli';
+  insert into uji(nama, lulus, catatan) values
+    ('84. satu form menyimpan varian terpisah dan menambah stok barang yang sama',
+     a.id <> b.id and a.varian = 'Putih M' and a.satuan = 'pcs' and stok = 12 and n = 2,
+     'stok=' || stok || ', pembelian=' || n);
+  perform public.simpan_barang_beli('Seragam satu form', 'Putih M', 'pcs', 99000, null, null, null, a.id);
+  select count(*) into n from public.produksi where template_id = a.id;
+  begin
+    perform public.simpan_barang_beli('Seragam satu form', 'Putih M', 'dus', 99000, 1, 1000, current_date, a.id);
+  exception when raise_exception then
+    ditolak := sqlerrm like '%Satuan%';
+  end;
+  insert into uji(nama, lulus, catatan) values
+    ('85. ubah data tidak menambah stok dan satuan bertransaksi terkunci', n = 2 and ditolak, 'catatan=' || n);
+  ditolak := false;
+  begin
+    perform public.simpan_barang_beli('Barang gagal atomik', '', 'pcs', 10000, 2, -1, current_date);
+  exception when raise_exception then
+    ditolak := true;
+  end;
+  insert into uji(nama, lulus) values
+    ('86. pembelian tidak valid tidak menyisakan barang separuh tersimpan',
+     ditolak and not exists(select 1 from public.template where nama = 'Barang gagal atomik'));
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
 -- Urutannya penting: baris kirim lebih dulu, supaya pemicu pengembalian stok packing masih
 -- menemukan bahan packing-nya, dan format paket lebih dulu dari daftar packingnya sendiri.

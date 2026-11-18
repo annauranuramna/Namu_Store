@@ -4651,14 +4651,14 @@ async function ujiDemo(jendela, keluar) {
       await sampai(() => (isian('Nama template') ? true : null), 20000, 'wizard Proses Barang 2 muncul');
       setNilai(isian('Nama template'), 'P2 Tanpa Harga');
       const centangKomponen = await sampai(
-        () => document.querySelector('input[aria-label="Centang ½ jadi P1 Tanpa Harga"]'),
+        () => document.querySelector('input[aria-label="Centang P1 P1 Tanpa Harga"]'),
         15000,
         'centang komponen P1 muncul',
       );
       centangKomponen.click();
       setNilai(await sampai(() => isian('Butuh P1 Tanpa Harga'), 15000, 'isian butuh P1 muncul'), '1');
-      tombol('Pilih ½ jadi').click();
-      await sampai(() => chip('1 ½ jadi'), 10000, 'komponen P1 terkunci di komposisi');
+      tombol('Pilih P1').click();
+      await sampai(() => chip('1 P1'), 10000, 'komponen P1 terkunci di komposisi');
       tombol('Buat Proses Barang 2').click();
       const pesanP2 = await sampai(
         () => (alert().includes('P2 Tanpa Harga') ? alert() : null),
@@ -4669,17 +4669,17 @@ async function ujiDemo(jendela, keluar) {
       await sampai(() => (isian('Nama template') ? true : null), 20000, 'wizard Proses Barang 3 muncul');
       setNilai(isian('Nama template'), 'P3 Tanpa Harga');
       const centangP3 = await sampai(
-        () => document.querySelector('input[aria-label="Centang ½ jadi 2 P2 Tanpa Harga"]'),
+        () => document.querySelector('input[aria-label="Centang P2 P2 Tanpa Harga"]'),
         15000,
         'centang komponen P2 muncul',
       );
       centangP3.click();
       setNilai(await sampai(() => isian('Butuh P2 Tanpa Harga'), 15000, 'isian butuh P2 muncul'), '1');
-      tombol('Pilih ½ jadi 2').click();
-      await sampai(() => chip('1 ½ jadi 2'), 10000, 'komponen P2 terkunci di komposisi');
+      tombol('Pilih P2').click();
+      await sampai(() => chip('1 P2'), 10000, 'komponen P2 terkunci di komposisi');
       tombol('Buat Proses Barang 3').click();
       const pesanP3 = await sampai(
-        () => (alert().includes('P3 Tanpa Harga') && alert().includes('dibuat dengan 1 ½ jadi 2') ? alert() : null),
+        () => (alert().includes('P3 Tanpa Harga') && alert().includes('dibuat dengan 1 P2') ? alert() : null),
         20000,
         'template P3 tanpa harga dibuat',
       );
@@ -4688,17 +4688,17 @@ async function ujiDemo(jendela, keluar) {
       await sampai(() => (isian('Nama template') ? true : null), 20000, 'wizard Template Barang muncul');
       setNilai(isian('Nama template'), 'Uji Tanpa Harga');
       const centangKomponen2 = await sampai(
-        () => document.querySelector('input[aria-label="Centang ½ jadi 3 P3 Tanpa Harga"]'),
+        () => document.querySelector('input[aria-label="Centang P3 P3 Tanpa Harga"]'),
         15000,
         'centang komponen P3 muncul',
       );
       centangKomponen2.click();
       setNilai(await sampai(() => isian('Butuh P3 Tanpa Harga'), 15000, 'isian butuh P3 muncul'), '1');
-      tombol('Pilih ½ jadi 3').click();
-      await sampai(() => chip('1 ½ jadi 3'), 10000, 'komponen P2 terkunci di komposisi');
+      tombol('Pilih P3').click();
+      await sampai(() => chip('1 P3'), 10000, 'komponen P2 terkunci di komposisi');
       tombol('Buat Template Barang').click();
       const pesanBuat = await sampai(
-        () => (alert().includes('Uji Tanpa Harga') && alert().includes('dibuat dengan 1 ½ jadi 3') ? alert() : null),
+        () => (alert().includes('Uji Tanpa Harga') && alert().includes('dibuat dengan 1 P3') ? alert() : null),
         20000,
         'template tanpa harga dibuat',
       );
@@ -4777,11 +4777,11 @@ async function ujiDemo(jendela, keluar) {
     if (!tanpaHarga.ok) throw new Error('cabang belum diisi nilai gagal: ' + tanpaHarga.pesan + ' ' + (tanpaHarga.potongan || ''))
     if (!tanpaHarga.pesanP1.includes('P1 Tanpa Harga') || !tanpaHarga.pesanP1.includes('dibuat dengan 1 bahan'))
       throw new Error('pesan buat template P1 uji salah: ' + tanpaHarga.pesanP1)
-    if (!tanpaHarga.pesanP2.includes('P2 Tanpa Harga') || !tanpaHarga.pesanP2.includes('dibuat dengan 1 ½ jadi'))
+    if (!tanpaHarga.pesanP2.includes('P2 Tanpa Harga') || !tanpaHarga.pesanP2.includes('dibuat dengan 1 P1'))
       throw new Error('pesan buat template P2 uji salah: ' + tanpaHarga.pesanP2)
-    if (!tanpaHarga.pesanP3.includes('P3 Tanpa Harga') || !tanpaHarga.pesanP3.includes('dibuat dengan 1 ½ jadi 2'))
+    if (!tanpaHarga.pesanP3.includes('P3 Tanpa Harga') || !tanpaHarga.pesanP3.includes('dibuat dengan 1 P2'))
       throw new Error('pesan buat template P3 uji salah: ' + tanpaHarga.pesanP3)
-    if (!tanpaHarga.pesanBuat.includes('Uji Tanpa Harga') || !tanpaHarga.pesanBuat.includes('dibuat dengan 1 ½ jadi 3'))
+    if (!tanpaHarga.pesanBuat.includes('Uji Tanpa Harga') || !tanpaHarga.pesanBuat.includes('dibuat dengan 1 P3'))
       throw new Error('pesan buat template uji salah: ' + tanpaHarga.pesanBuat)
     if (!tanpaHarga.modalAwal || tanpaHarga.modalAwal.label !== 'Total nilai modal' || tanpaHarga.modalAwal.total !== 0)
       throw new Error('total modal awal bukan nol, baseline setelah reset berubah: ' + JSON.stringify(tanpaHarga.modalAwal))
@@ -5391,7 +5391,7 @@ async function ujiDemo(jendela, keluar) {
       const tabProses = await sampai(() => tombol('Proses Barang 1'), 20000, 'tab Proses Barang 1 muncul');
       tabProses.click();
       setNilai(await sampai(() => isian('Nama template'), 20000, 'form template terbuka'), 'Bodi Uji Setengah');
-      if (teks().includes('Pakai barang ½ jadi 2')) throw new Error('form Proses Barang 1 masih menawarkan pemilih ½ jadi 2');
+      if (teks().includes('Pakai barang P2')) throw new Error('form Proses Barang 1 masih menawarkan pemilih P2');
       const kotakKat = await sampai(() => pilih('Kategori bahan template'), 15000, 'pilihan kategori template muncul');
       const kat = [...kotakKat.options].find((o) => o.textContent.trim() === 'Kayu');
       if (!kat) throw new Error('kategori Kayu tidak ada di pilihan wizard');
@@ -5471,16 +5471,16 @@ async function ujiDemo(jendela, keluar) {
         return b && b.includes('Rp 8.400') ? b : null;
       }, 15000, 'HPP bodi di pemilih komponen 8.400');
       const centangKomponen = await sampai(
-        () => document.querySelector('input[aria-label="Centang ½ jadi Bodi Uji Setengah"]'),
+        () => document.querySelector('input[aria-label="Centang P1 Bodi Uji Setengah"]'),
         15000,
         'centang komponen bodi muncul',
       );
       centangKomponen.click();
       setNilai(await sampai(() => isian('Butuh Bodi Uji Setengah'), 10000, 'isian butuh bodi muncul'), '1');
-      tombol('Pilih ½ jadi').click();
-      await sampai(() => chip('1 bahan + 1 ½ jadi'), 10000, 'komposisi campuran terkunci');
+      tombol('Pilih P1').click();
+      await sampai(() => chip('1 bahan + 1 P1'), 10000, 'komposisi campuran terkunci');
       const hppRakit = await sampai(
-        () => (teks().includes('Siap dibuat: 1 bahan + 1 ½ jadi, HPP 1 produk Rp 9.100') ? true : null),
+        () => (teks().includes('Siap dibuat: 1 bahan + 1 P1, HPP 1 produk Rp 9.100') ? true : null),
         10000,
         'status HPP bodi siap 9.100',
       );
@@ -5488,7 +5488,7 @@ async function ujiDemo(jendela, keluar) {
       const pesanRakit = await sampai(
         () =>
           alert().includes('Bodi Siap Uji') &&
-          alert().includes('dibuat dengan 1 bahan + 1 ½ jadi. HPP 1 produk Rp 9.100')
+          alert().includes('dibuat dengan 1 bahan + 1 P1. HPP 1 produk Rp 9.100')
             ? alert()
             : null,
         20000,
@@ -5505,16 +5505,16 @@ async function ujiDemo(jendela, keluar) {
         return b && b.includes('Rp 9.100') ? b : null;
       }, 15000, 'HPP bodi siap di pemilih komponen P3 9.100');
       const centangKomponen3 = await sampai(
-        () => document.querySelector('input[aria-label="Centang ½ jadi 2 Bodi Siap Uji"]'),
+        () => document.querySelector('input[aria-label="Centang P2 Bodi Siap Uji"]'),
         15000,
         'centang komponen bodi siap muncul di P3',
       );
       centangKomponen3.click();
       setNilai(await sampai(() => isian('Butuh Bodi Siap Uji'), 10000, 'isian butuh bodi siap muncul'), '1');
-      tombol('Pilih ½ jadi 2').click();
-      await sampai(() => chip('1 ½ jadi 2'), 10000, 'komposisi ½ jadi 2 terkunci di P3');
+      tombol('Pilih P2').click();
+      await sampai(() => chip('1 P2'), 10000, 'komposisi ½ jadi 2 terkunci di P3');
       const hppRakit3 = await sampai(
-        () => (teks().includes('Siap dibuat: 1 ½ jadi 2, HPP 1 produk Rp 9.100') ? true : null),
+        () => (teks().includes('Siap dibuat: 1 P2, HPP 1 produk Rp 9.100') ? true : null),
         10000,
         'status HPP bodi siap 3 9.100',
       );
@@ -5522,7 +5522,7 @@ async function ujiDemo(jendela, keluar) {
       const pesanRakit3 = await sampai(
         () =>
           alert().includes('Bodi Siap 3 Uji') &&
-          alert().includes('dibuat dengan 1 ½ jadi 2. HPP 1 produk Rp 9.100')
+          alert().includes('dibuat dengan 1 P2. HPP 1 produk Rp 9.100')
             ? alert()
             : null,
         20000,
@@ -5539,19 +5539,19 @@ async function ujiDemo(jendela, keluar) {
         return b && b.includes('Rp 9.100') ? b : null;
       }, 15000, 'HPP bodi siap 3 di pemilih komponen jadi 9.100');
       const centangKomponen2 = await sampai(
-        () => document.querySelector('input[aria-label="Centang ½ jadi 3 Bodi Siap 3 Uji"]'),
+        () => document.querySelector('input[aria-label="Centang P3 Bodi Siap 3 Uji"]'),
         15000,
         'centang komponen bodi siap 3 muncul di jadi',
       );
       centangKomponen2.click();
       setNilai(await sampai(() => isian('Butuh Bodi Siap 3 Uji'), 10000, 'isian butuh bodi siap 3 muncul'), '1');
-      tombol('Pilih ½ jadi 3').click();
-      await sampai(() => chip('1 ½ jadi 3'), 10000, 'komposisi ½ jadi 3 terkunci di jadi');
+      tombol('Pilih P3').click();
+      await sampai(() => chip('1 P3'), 10000, 'komposisi ½ jadi 3 terkunci di jadi');
       tombol('Buat Template Barang').click();
       const pesanRakitJadi = await sampai(
         () =>
           alert().includes('Rakit Uji') &&
-          alert().includes('dibuat dengan 1 ½ jadi 3. HPP 1 produk Rp 9.100')
+          alert().includes('dibuat dengan 1 P3. HPP 1 produk Rp 9.100')
             ? alert()
             : null,
         20000,
@@ -5771,7 +5771,7 @@ async function ujiDemo(jendela, keluar) {
         const b = tabelIsi('Biaya 1 produk').find((x) => x.includes('BHN-KYU-01') && x.includes('Rp 8.400'));
         return b || null;
       }, 15000, 'komposisi bodi berisi triplek Rp 8.400');
-      const tanpaPemilih = !teks().includes('Pakai barang ½ jadi');
+      const tanpaPemilih = !teks().includes('Pakai barang P');
       tombol('Batal').click();
       const tabTemplateG = await sampai(() => tombol('Template Barang'), 10000, 'tab Template Barang terbuka');
       tabTemplateG.click();
@@ -5787,6 +5787,12 @@ async function ujiDemo(jendela, keluar) {
         const baris = tabelIsi('HPP 1 buah (Rp)');
         return baris.length === 4 && baris.every((x) => !x.includes('Bodi Siap Uji')) && baris.some((x) => x.includes("Ka'bah 20 Siap Rakit")) ? baris : null;
       }, 15000, 'pemilih komponen di form ubah tersaring');
+      const judulBagian = [...document.querySelectorAll('h3.bagian-judul')].map(bersih);
+      const posP3 = judulBagian.indexOf('Pakai barang P3 atau barang jadi beli');
+      const posPacking = judulBagian.indexOf('Pakai bahan packing');
+      const posKomposisi = judulBagian.indexOf('Komposisi 1 produk');
+      if (posP3 < 0 || posPacking < 0 || posKomposisi < 0 || !(posP3 < posPacking && posPacking === posKomposisi - 1))
+        throw new Error('urutan bagian form template salah: ' + judulBagian.join(' // '));
       tombol('Batal').click();
 
       // H — bodi yang sudah dipakai template lain tidak boleh dihapus (di tab Proses Barang 1).
@@ -5865,11 +5871,11 @@ async function ujiDemo(jendela, keluar) {
       throw new Error('HPP bodi di pemilih komponen bukan 8.400: ' + JSON.stringify(setengahJadi.barisPilihKomponen))
     if (!setengahJadi.hppRakit)
       throw new Error('status HPP bodi siap campuran bukan 9.100')
-    if (!setengahJadi.pesanRakit || !setengahJadi.pesanRakit.includes('Bodi Siap Uji') || !setengahJadi.pesanRakit.includes('1 bahan + 1 ½ jadi') || !setengahJadi.pesanRakit.includes('Rp 9.100'))
+    if (!setengahJadi.pesanRakit || !setengahJadi.pesanRakit.includes('Bodi Siap Uji') || !setengahJadi.pesanRakit.includes('1 bahan + 1 P1') || !setengahJadi.pesanRakit.includes('Rp 9.100'))
       throw new Error('pesan buat template campuran salah: ' + setengahJadi.pesanRakit)
     if (!setengahJadi.barisPilihKomponen2 || !setengahJadi.barisPilihKomponen2.includes('Rp 9.100'))
       throw new Error('HPP bodi siap di pemilih komponen jadi bukan 9.100: ' + JSON.stringify(setengahJadi.barisPilihKomponen2))
-    if (!setengahJadi.pesanRakitJadi || !setengahJadi.pesanRakitJadi.includes('Rakit Uji') || !setengahJadi.pesanRakitJadi.includes('1 ½ jadi 3') || !setengahJadi.pesanRakitJadi.includes('Rp 9.100'))
+    if (!setengahJadi.pesanRakitJadi || !setengahJadi.pesanRakitJadi.includes('Rakit Uji') || !setengahJadi.pesanRakitJadi.includes('1 P3') || !setengahJadi.pesanRakitJadi.includes('Rp 9.100'))
       throw new Error('pesan buat template jadi dari ½ jadi 3 salah: ' + setengahJadi.pesanRakitJadi)
     if (!setengahJadi.daftarProses2Tab || setengahJadi.daftarProses2Tab.length !== 5)
       throw new Error('daftar tab Proses Barang 2 bukan lima baris: ' + JSON.stringify(setengahJadi.daftarProses2Tab))
@@ -5884,7 +5890,7 @@ async function ujiDemo(jendela, keluar) {
       throw new Error('daftar tab Template Barang bukan lima baris: ' + JSON.stringify(setengahJadi.daftarTemplateKembali))
     if (!setengahJadi.daftarProses3Tab || setengahJadi.daftarProses3Tab.length !== 5)
       throw new Error('daftar tab Proses Barang 3 bukan lima baris: ' + JSON.stringify(setengahJadi.daftarProses3Tab))
-    if (!setengahJadi.pesanRakit3 || !setengahJadi.pesanRakit3.includes('Bodi Siap 3 Uji') || !setengahJadi.pesanRakit3.includes('1 ½ jadi 2') || !setengahJadi.pesanRakit3.includes('Rp 9.100'))
+    if (!setengahJadi.pesanRakit3 || !setengahJadi.pesanRakit3.includes('Bodi Siap 3 Uji') || !setengahJadi.pesanRakit3.includes('1 P2') || !setengahJadi.pesanRakit3.includes('Rp 9.100'))
       throw new Error('pesan buat template P3 salah: ' + setengahJadi.pesanRakit3)
     if (!setengahJadi.barisPilihKomponen3 || !setengahJadi.barisPilihKomponen3.includes('Rp 9.100'))
       throw new Error('HPP bodi siap di pemilih komponen P3 bukan 9.100: ' + JSON.stringify(setengahJadi.barisPilihKomponen3))
@@ -6076,6 +6082,13 @@ async function ujiDemo(jendela, keluar) {
       );
       tambah.click();
       await sampai(() => (document.querySelectorAll('select[aria-label="Template produksi"]').length === 2 ? true : null), 15000, 'baris kedua muncul');
+      const hapus2 = document.querySelector('button[aria-label="Hapus baris 2"]');
+      if (!hapus2) throw new Error('tombol hapus baris 2 tidak punya aria-label');
+      if (hapus2.innerText.trim()) throw new Error('tombol hapus baris masih bertulisan: ' + hapus2.innerText.trim());
+      if (!hapus2.querySelector('svg')) throw new Error('tombol hapus baris tanpa ikon tong sampah');
+      const kotakHapus = hapus2.getBoundingClientRect();
+      if (kotakHapus.width < 44 || kotakHapus.height < 44)
+        throw new Error('target tombol hapus baris kurang dari 44px: ' + kotakHapus.width + 'x' + kotakHapus.height);
       const kotak = [...document.querySelectorAll('select[aria-label="Template produksi"]')];
       const jumlah = [...document.querySelectorAll('input[aria-label="Jumlah produk"]')];
       const catatan = [...document.querySelectorAll('input[aria-label="Catatan produksi"]')];
@@ -6129,8 +6142,8 @@ async function ujiDemo(jendela, keluar) {
       catatBanyak.warna.nilai === 'rgba(0, 0, 0, 0)')
       throw new Error('kolom nilai tidak diberi latar hijau muda: ' + JSON.stringify(catatBanyak.warna))
 
-    // Barang jadi dari produsen lain: didaftarkan di tab Input Barang Jadi tanpa resep,
-    // stoknya masuk lewat form barang datang, lalu boleh dipakai sebagai komponen bundel.
+    // Barang jadi dari produsen lain: satu form di tab Input Barang Jadi mendaftarkan barang
+    // sekaligus mencatat pembeliannya, lalu barang itu boleh dipakai sebagai komponen bundel.
     const jadiBeli = await jendela.webContents.executeJavaScript(`(async () => {
       ${alat}
       const pesanAlat = () => {
@@ -6150,47 +6163,32 @@ async function ujiDemo(jendela, keluar) {
       tombol('Daftar Bahan').click();
       const tabJadi = await sampai(() => tombol('Input Barang Jadi'), 15000, 'tab Input Barang Jadi muncul');
       tabJadi.click();
-      await sampai(() => isian('Nama barang jadi yang dibeli'), 15000, 'form barang jadi terbuka');
-      setNilai(isian('Nama barang jadi yang dibeli'), 'Seragam Uji Beli');
-      setNilai(isian('Harga jual per barang'), '90.000');
-      setNilai(isian('Catatan barang'), 'ukuran S–XL');
-      tombol('Tambah barang').click();
-      const pesanTambah = await sampai(() => {
-        const t = pesanAlat();
-        return t.includes('“Seragam Uji Beli” masuk daftar') ? t : null;
-      }, 20000, 'barang jadi beli tersimpan');
-      const barisBarang = await sampai(() => {
-        const r = tabelBarang().find((x) => x[1].includes('Seragam Uji Beli'));
-        return r && r[1].includes('ukuran S–XL') && r[2] === 'belum ada' && r[3] === 'Rp 90.000' &&
-          r[4] === 'belum dihitung' && r[5] === '0' && r[6].includes('Rp 0') && r[7] === 'Ubah'
-          ? r
-          : null;
-      }, 15000, 'baris barang jadi beli tampil');
-      const pilihanBarang = await sampai(() => {
-        const s = pilih('Barang jadi yang datang');
-        if (!s || !s.value) return null;
-        return s.options[s.selectedIndex].text.trim();
-      }, 10000, 'barang baru terpilih di form barang datang');
-      const stokAwal = bersih(document.querySelector('.isian-tetap'));
-      setNilai(isian('Jumlah barang datang'), '10');
-      setNilai(isian('Harga beli per barang'), '60.000');
-      setNilai(isian('Catatan barang datang'), 'pesanan seragam');
-      tombol('Catat barang masuk').click();
+      await sampai(() => isian('Nama barang'), 15000, 'form barang jadi terbuka');
+      const satuForm = document.querySelectorAll('.input-barang-jadi form').length === 1 &&
+        ![...document.querySelectorAll('h2')].some((h) => bersih(h).toLowerCase().includes('barang datang'));
+      const tanggalAwal = isian('Tanggal beli').value;
+      setNilai(isian('Nama barang'), 'Seragam Uji Beli');
+      setNilai(isian('Varian'), 'L');
+      setNilai(isian('Jumlah'), '10');
+      setNilai(isian('Satuan'), 'pcs');
+      setNilai(isian('Harga beli per satuan'), '60.000');
+      setNilai(isian('Harga jual per satuan'), '90.000');
+      document.querySelector('.input-barang-jadi form button[type="submit"]').click();
       const pesanMasuk = await sampai(() => {
         const t = pesanAlat();
-        return t.includes('Seragam Uji Beli: +10 masuk, stok jadi 10.') &&
-          t.includes('Harga beli Rp 60.000 per barang tersimpan sebagai HPP barang itu.')
+        return t.includes('Seragam Uji Beli (L): +10 pcs masuk, stok jadi 10.') &&
+          t.includes('HPP Rp 60.000 per pcs tersimpan.')
           ? t
           : null;
-      }, 20000, 'barang masuk tercatat');
+      }, 20000, 'barang baru langsung masuk stok');
       const barisSesudah = await sampai(() => {
-        const r = tabelBarang().find((x) => x[1].includes('Seragam Uji Beli'));
-        return r && r[2].startsWith('Rp 60.000') && r[3] === 'Rp 90.000' &&
-          r[4].includes('Rp 30.000') && r[4].includes('33,3%') && r[5] === '10' &&
-          r[6].includes('Rp 600.000') && r[6].includes('jual Rp 900.000') && r[7] === 'Ubah'
+        const r = tabelBarang().find((x) => x[1] === 'Seragam Uji Beli');
+        return r && r[2] === 'L' && r[3] === '10' && r[4] === 'pcs' && r[5] === 'Rp 60.000' &&
+          r[6] === 'Rp 90.000' && r[7].includes('Rp 30.000') && r[7].includes('33,3%') &&
+          /^[0-9]{2}[/][0-9]{2}[/][0-9]{4}$/.test(r[8]) && r[9] === 'Ubah'
           ? r
           : null;
-      }, 15000, 'modal, untung, dan nilai stok ikut berubah');
+      }, 15000, 'baris barang jadi beli lengkap');
       const kartuBeli = await sampai(() => {
         const k = {
           modal: kartu('Modal stok'),
@@ -6199,15 +6197,15 @@ async function ujiDemo(jendela, keluar) {
         };
         return k.modal === 'Rp 600.000' && k.jual === 'Rp 900.000' && k.untung === 'Rp 300.000' ? k : null;
       }, 15000, 'ringkasan modal dan nilai jual stok');
+      if (document.querySelector('.tabel-riwayat-beli')) throw new Error('riwayat beli sudah terbuka sebelum diminta');
+      tombol('Lihat riwayat (1)').click();
       const riwayat = await sampai(() => {
-        const t = [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('Harga beli'));
+        const t = document.querySelector('.tabel-riwayat-beli');
         if (!t) return null;
         const r = [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih));
-        const isi = r.find((x) => x[2].includes('Seragam Uji Beli'));
-        return isi && isi[3] === '10' && isi[4] === 'Rp 60.000' && isi[5] === 'Rp 600.000' && isi[6] === 'pesanan seragam'
-          ? isi
-          : null;
-      }, 15000, 'riwayat barang datang tersimpan');
+        const isi = r.find((x) => x[2].includes('Seragam Uji Beli (L)'));
+        return isi && isi[3] === '10 pcs' && isi[4] === 'Rp 60.000' && isi[5] === 'Rp 600.000' ? isi : null;
+      }, 15000, 'riwayat pembelian tersimpan');
       tombol('Produksi').click();
       await sampai(() => tombol('Stok barang'), 15000, 'menu Produksi terbuka');
       tombol('Stok barang').click();
@@ -6234,7 +6232,7 @@ async function ujiDemo(jendela, keluar) {
       );
       ubahRakit.click();
       const centangBeli = await sampai(() => {
-        const c = document.querySelector('input[aria-label="Centang barang jadi beli Seragam Uji Beli"]');
+        const c = document.querySelector('input[aria-label="Centang barang jadi beli Seragam Uji Beli (L)"]');
         if (!c) return null;
         const baris = bersih(c.closest('tr'));
         return baris.includes('Rp 60.000') && baris.includes('10 buah') ? { label: c.getAttribute('aria-label'), baris } : null;
@@ -6242,20 +6240,20 @@ async function ujiDemo(jendela, keluar) {
       tombol('Daftar Bahan').click();
       const tabAkhir = await sampai(() => tombol('Input Barang Jadi'), 15000, 'kembali ke daftar bahan');
       tabAkhir.click();
-      await sampai(() => isian('Nama barang jadi yang dibeli'), 15000, 'tab barang jadi terbuka lagi');
+      await sampai(() => isian('Nama barang'), 15000, 'tab barang jadi terbuka lagi');
       const lebar = {
         bocor: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         pandang: document.documentElement.clientWidth,
         gulirSendiri: [...document.querySelectorAll('.tabel-gulir')].every((x) => getComputedStyle(x).overflowX !== 'visible'),
       };
-      return { ok: true, pesanTambah, barisBarang, pilihanBarang, stokAwal, pesanMasuk, barisSesudah, kartuBeli, riwayat, ringkasBeli, harianBeli, centangBeli, lebar };
+      return { ok: true, satuForm, tanggalAwal, pesanMasuk, barisSesudah, kartuBeli, riwayat, ringkasBeli, harianBeli, centangBeli, lebar };
     })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
     console.log('SMOKE_DEMO_BARANG_JADI_BELI ' + JSON.stringify(jadiBeli))
     if (!jadiBeli.ok) throw new Error('barang jadi beli gagal: ' + jadiBeli.pesan + ' ' + (jadiBeli.potongan || ''))
-    if (jadiBeli.stokAwal !== '0')
-      throw new Error('stok awal barang jadi beli bukan nol: ' + jadiBeli.stokAwal)
-    if (jadiBeli.pilihanBarang !== 'Seragam Uji Beli')
-      throw new Error('barang baru tidak otomatis terpilih di form barang datang: ' + jadiBeli.pilihanBarang)
+    if (!jadiBeli.satuForm)
+      throw new Error('Input Barang Jadi masih punya form barang datang terpisah')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(jadiBeli.tanggalAwal))
+      throw new Error('tanggal beli tidak terisi otomatis: ' + jadiBeli.tanggalAwal)
     if (jadiBeli.lebar.bocor)
       throw new Error('tab Input Barang Jadi bocor ke samping: ' + JSON.stringify(jadiBeli.lebar))
 

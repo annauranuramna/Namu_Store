@@ -262,5 +262,31 @@ window.namuDemo = {}
 const kosong = buatKlienDemo()
 cek('demo biasa tetap kosong', (await kosong.from('template')).data.length === 0)
 
+const simpanBeli = (nilai) => kosong.rpc('simpan_barang_beli', {
+  p_nama: 'Seragam satu form', p_varian: 'Putih M', p_satuan: 'pcs',
+  p_harga_jual: 90000, p_jumlah: 10, p_harga: 60000, p_tanggal: '2026-11-10', ...nilai,
+})
+const pertama = await simpanBeli({})
+cek('satu form tersedia dan menyimpan barang beserta pembelian', !pertama.error, pertama.error?.message)
+if (!pertama.error) {
+  const kedua = await simpanBeli({ p_jumlah: 2, p_harga: 62000, p_tanggal: '2026-11-12' })
+  const varianL = await simpanBeli({ p_varian: 'Putih L', p_jumlah: 4 })
+  const stokBeli = (await kosong.from('v_barang_jadi')).data.find(t => t.template_id === pertama.data.id)
+  cek('pembelian ulang memakai ID sama, varian lain stok terpisah',
+    kedua.data?.id === pertama.data.id && varianL.data?.id !== pertama.data.id && stokBeli.stok === 12)
+  const ubah = await simpanBeli({ p_template_id: pertama.data.id, p_jumlah: null, p_harga: null, p_tanggal: null, p_harga_jual: 99000 })
+  cek('ubah harga jual tidak menambah pembelian', !ubah.error && (await kosong.from('produksi')).data.length === 3)
+  const sebelum = localStorage.getItem('namu-demo-v2')
+  const salahUnit = await simpanBeli({ p_template_id: pertama.data.id, p_satuan: 'dus' })
+  const salahHarga = await simpanBeli({ p_nama: 'Barang gagal atomik', p_harga: -1 })
+  const pecahan = await simpanBeli({ p_nama: 'Barang pecahan', p_jumlah: 1.5 })
+  cek('tolak pergantian satuan bertransaksi, harga minus, dan jumlah pecahan tanpa perubahan',
+    !!salahUnit.error && !!salahHarga.error && !!pecahan.error && localStorage.getItem('namu-demo-v2') === sebelum)
+  const buka = buatKlienDemo()
+  const tersimpan = (await buka.from('template')).data.find(t => t.id === pertama.data.id)
+  cek('nama, varian, satuan, dan harga bertahan saat dibuka ulang',
+    tersimpan.nama_barang === 'Seragam satu form' && tersimpan.varian === 'Putih M' && tersimpan.satuan === 'pcs' && tersimpan.harga_jual === 99000)
+}
+
 console.log(gagal.length ? `GAGAL: ${gagal.length} pemeriksaan tidak lolos` : 'SEMUA LULUS')
 process.exit(gagal.length ? 1 : 0)

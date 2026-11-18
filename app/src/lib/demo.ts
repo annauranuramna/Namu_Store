@@ -1255,7 +1255,26 @@ export function buatKlienDemo() {
         )
       }
     }
-    return { nama, catatan, jenis, dibeli, harga_jual: uang(hargaJual) }
+    const teksAtau = (v: unknown, cadangan: string) => (v === null || v === undefined ? cadangan : String(v).trim())
+    const satuan = teksAtau(calon.satuan, 'pcs').toLowerCase() || 'pcs'
+    // Sama dengan fun.jaga_satuan_barang_beli(): stok lama tidak boleh berganti arti satuan.
+    if (
+      sendiri?.dibeli === true &&
+      String(sendiri.satuan ?? 'pcs') !== satuan &&
+      produksi.some((p) => String(p.template_id) === String(sendiri.id))
+    ) {
+      throw buatGalat('Satuan barang yang sudah memiliki transaksi tidak boleh diubah.')
+    }
+    return {
+      nama,
+      catatan,
+      jenis,
+      dibeli,
+      harga_jual: uang(hargaJual),
+      nama_barang: teksAtau(calon.nama_barang, dibeli ? nama : ''),
+      varian: teksAtau(calon.varian, ''),
+      satuan,
+    }
   }
 
   function tambahTemplate(muatan: Baris) {
@@ -2741,9 +2760,72 @@ export function buatKlienDemo() {
     return salin(row)
   }
 
+  // Tiruan simpan_barang_beli(): semua isian diperiksa sebelum ada data yang berubah.
+  function simpanBarangBeli(args: Record<string, any>) {
+    const kosong = (v: unknown) => v === null || v === undefined || String(v).trim() === ''
+    const namaBarang = String(args.p_nama ?? '').trim()
+    const varian = String(args.p_varian ?? '').trim()
+    const satuan = String(args.p_satuan ?? '').trim().toLowerCase()
+    const hargaJual = Number(args.p_harga_jual)
+    const adaBeli = !kosong(args.p_jumlah)
+    const jumlah = Number(args.p_jumlah)
+    const harga = Number(args.p_harga)
+    if (!namaBarang) throw buatGalat('Nama barangnya belum diisi.')
+    if (!satuan) throw buatGalat('Satuan barangnya belum diisi.')
+    if (kosong(args.p_harga_jual) || !Number.isFinite(hargaJual) || hargaJual < 0) {
+      throw buatGalat('Harga jual harus angka dan tidak minus.')
+    }
+    if (adaBeli) {
+      if (!Number.isInteger(jumlah) || jumlah <= 0) throw buatGalat('Jumlah masuk harus bilangan bulat lebih dari nol.')
+      if (kosong(args.p_harga) || !Number.isFinite(harga) || harga < 0) throw buatGalat('Harga beli harus angka dan tidak minus.')
+      if (kosong(args.p_tanggal)) throw buatGalat('Tanggal pembeliannya belum diisi.')
+    } else if (kosong(args.p_template_id)) {
+      throw buatGalat('Jumlah masuk harus lebih dari nol.')
+    }
+    const cocok = (t: Baris) => t.dibeli === true && String(t.jenis) === 'jadi'
+    const sendiri = kosong(args.p_template_id)
+      ? template.find(
+          (t) =>
+            cocok(t) &&
+            String(t.nama_barang ?? t.nama).toLowerCase() === namaBarang.toLowerCase() &&
+            String(t.varian ?? '').toLowerCase() === varian.toLowerCase(),
+        )
+      : template.find((t) => cocok(t) && String(t.id) === String(args.p_template_id))
+    if (!kosong(args.p_template_id) && !sendiri) throw buatGalat('Barang beli tidak ditemukan.')
+    const muatan = {
+      ...(sendiri ?? {}),
+      nama: namaBarang + (varian ? ` (${varian})` : ''),
+      nama_barang: namaBarang,
+      varian,
+      satuan,
+      harga_jual: hargaJual,
+      catatan: args.p_catatan === null || args.p_catatan === undefined ? String(sendiri?.catatan ?? '') : String(args.p_catatan),
+      jenis: 'jadi',
+      dibeli: true,
+    }
+    const bersih = templateDibersihkan(muatan, sendiri)
+    let tpl: Baris
+    if (sendiri) {
+      Object.assign(sendiri, bersih)
+      tpl = sendiri
+    } else {
+      tpl = { id: idBaru('tpl'), dibuat_pada: new Date().toISOString(), ...bersih }
+      template.push(tpl)
+    }
+    if (adaBeli) {
+      catatBarangMasuk({ p_template_id: tpl.id, p_jumlah: jumlah, p_harga: harga, p_tanggal: args.p_tanggal, p_catatan: args.p_catatan })
+    }
+    return salin(tpl)
+  }
+
   function jalankanRpc(nama: string, args: Record<string, any>): Hasil {
     try {
       if (nama === 'klaim_akun') return { data: null, error: null }
+      if (nama === 'simpan_barang_beli') {
+        const hasil = simpanBarangBeli(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
       if (nama === 'tambah_stok_bahan') {
         const hasil = tambahStok('bahan', args, 'Bahan tidak ditemukan di Daftar Bahan.')
         simpanDemo()
@@ -3271,17 +3353,17 @@ export function buatKlienDemo() {
       d.setDate(d.getDate() - hari)
       return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
     }
-    const buatContoh = (nama: string, jenis: string, hargaJual: number, dibeli = false) => {
+    const buatContoh = (nama: string, jenis: string, hargaJual: number, dibeli = false, rinci: Baris = {}) => {
       let unik = nama
       let urutan = 1
       while (template.some((t) => String(t.nama).trim().toLowerCase() === unik.toLowerCase())) {
         unik = `${nama} (contoh ${urutan++})`
       }
-      return tambahTemplate({ nama: unik, jenis, harga_jual: hargaJual, dibeli, catatan: 'Simulasi paket sekolah' })
+      return tambahTemplate({ nama: unik, jenis, harga_jual: hargaJual, dibeli, catatan: 'Simulasi paket sekolah', ...rinci })
     }
-    const seragam = buatContoh('Seragam sekolah putih M', 'jadi', 90000, true)
+    const seragam = buatContoh('Seragam sekolah putih M', 'jadi', 90000, true, { nama_barang: 'Seragam sekolah putih', varian: 'M' })
     const dasi = buatContoh('Dasi sekolah merah', 'jadi', 15000, true)
-    const kaosKaki = buatContoh('Kaos kaki sekolah putih', 'jadi', 18000, true)
+    const kaosKaki = buatContoh('Kaos kaki sekolah putih', 'jadi', 18000, true, { satuan: 'pasang' })
     const topi = buatContoh('Topi sekolah merah', 'jadi', 0, true)
     const pembelian = [
       { barang: seragam, jumlah: 20, harga: 55000, hari: 8 },

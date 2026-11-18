@@ -441,6 +441,11 @@ select.isian {
   opacity: 0.4;
 }
 
+.hapus-baris-catat {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
 /* ---------- Segmen & chip ---------- */
 
 .segmen {
@@ -962,9 +967,15 @@ select.isian {
 }
 
 .input-barang-jadi .tabel thead th {
+  padding-block: 0;
   font-size: 0.75rem;
   text-transform: none;
   letter-spacing: normal;
+}
+
+/* Judul kolom di halaman ini adalah tombol urut, jadi tinggi sentuhnya ikut 44px. */
+.input-barang-jadi .urut-judul {
+  min-height: 2.75rem;
 }
 
 /* ---------- Tabel ---------- */

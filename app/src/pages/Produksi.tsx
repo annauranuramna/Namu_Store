@@ -1029,7 +1029,7 @@ export default function Produksi() {
   // Label tingkat komponen yang sedang dipilih di wizard: Proses Barang 2 memakai ½ jadi,
   // Proses Barang 3 memakai ½ jadi 2, Template Barang memakai ½ jadi 3.
   const labelTingkatKomponen =
-    jenisTab === 'setengah2' ? '½ jadi' : jenisTab === 'setengah3' ? '½ jadi 2' : jenisTab === 'jadi' ? '½ jadi 3' : '½ jadi'
+    jenisTab === 'setengah2' ? 'P1' : jenisTab === 'setengah3' ? 'P2' : jenisTab === 'jadi' ? 'P3' : 'P1'
 
   // Ringkasan isi komposisi untuk chip dan pesan; bagian yang nol tidak disebut.
   const teksSusun = [
@@ -1960,6 +1960,113 @@ export default function Produksi() {
                   <div className="bagian-kepala">
                     <div className="flex items-start gap-2.5">
                       <span className="ikon-petak" aria-hidden>
+                        <Layers size={15} />
+                      </span>
+                      <div>
+                        <h3 className="bagian-judul">
+                          {jenisTab === 'setengah2'
+                            ? 'Pakai barang P1'
+                            : jenisTab === 'setengah3'
+                              ? 'Pakai barang P2'
+                              : 'Pakai barang P3 atau barang jadi beli'}
+                        </h3>
+                        <p className="bagian-sub">
+                          {jenisTab === 'setengah2'
+                            ? 'P1 dibuat di tab Proses Barang 1, barang jadi beli dicatat di Input Barang Jadi. Yang stoknya sudah ada bisa masuk komposisi.'
+                            : jenisTab === 'setengah3'
+                              ? 'P2 dibuat di tab Proses Barang 2, barang jadi beli dicatat di Input Barang Jadi. Yang stoknya sudah ada bisa masuk komposisi.'
+                              : 'P3 dibuat di tab Proses Barang 3, barang jadi beli dicatat di Input Barang Jadi. Keduanya bisa langsung masuk bundel.'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="chip chip-kaca">
+                      {kandidatKomponen.length} {labelTingkatKomponen}
+                    </span>
+                  </div>
+
+                  {kandidatKomponen.length === 0 ? (
+                    <p className="bantuan">
+                      {jenisTab === 'setengah2'
+                        ? daftarSetengah.length === 0 && daftarBeli.length === 0
+                          ? 'Belum ada barang P1 atau barang jadi beli. Buat di Proses Barang 1 atau Input Barang Jadi.'
+                          : 'Template yang memakai template ini tidak ditampilkan, supaya komposisi tidak melingkar.'
+                        : jenisTab === 'setengah3'
+                          ? daftarSetengah2.length === 0 && daftarBeli.length === 0
+                            ? 'Belum ada barang P2 atau barang jadi beli. Buat di Proses Barang 2 atau Input Barang Jadi.'
+                            : 'Template yang memakai template ini tidak ditampilkan, supaya komposisi tidak melingkar.'
+                          : daftarSetengah3.length === 0 && daftarBeli.length === 0
+                            ? 'Belum ada barang P3 atau barang jadi beli. Buat di Proses Barang 3 atau Input Barang Jadi.'
+                            : 'Template yang memakai template ini tidak ditampilkan, supaya komposisi tidak melingkar.'}
+                    </p>
+                  ) : kandidatUrut.length === 0 ? (
+                    <p className="bantuan">Semua barang {labelTingkatKomponen} sudah masuk komposisi.</p>
+                  ) : (
+                    <>
+                      <div className="tabel-gulir">
+                        <table className="tabel">
+                          <thead>
+                            <tr>
+                              <th className="w-14">Pilih</th>
+                              <th>{labelTingkatKomponen} di gudang</th>
+                              <th className="w-32 text-right">HPP 1 buah (Rp)</th>
+                              <th className="w-24 text-right">Stok</th>
+                              <th className="w-44 text-right">Butuh untuk 1 produk</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {kandidatUrut.map(({ t, hpp, stok }) => {
+                              const aktif = t.id in centangK
+                              const labelBaris = t.dibeli ? 'barang jadi beli' : labelTingkatKomponen
+                              return (
+                                <tr key={t.id} className={aktif ? 'baris-ubah' : undefined}>
+                                  <td>
+                                    <input
+                                      type="checkbox"
+                                      checked={aktif}
+                                      onChange={(e) => centangKomponen(t.id, e.target.checked)}
+                                      aria-label={`Centang ${labelBaris} ${t.nama}`}
+                                      className="cek-bahan"
+                                    />
+                                  </td>
+                                  <td>
+                                    <p className="font-semibold leading-snug">{t.nama}</p>
+                                    <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
+                                      {labelBaris} · {t.id}
+                                    </p>
+                                  </td>
+                                  <td className="angka text-right">Rp {angka(hpp)}</td>
+                                  <td className={`angka text-right ${stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
+                                    {angka(stok)} buah
+                                  </td>
+                                  <td className="text-right">
+                                    <Penghitung
+                                      label={`Butuh ${t.nama}`}
+                                      nilai={centangK[t.id] ?? ''}
+                                      onNilai={(v) => setCentangK((lama) => ({ ...lama, [t.id]: v }))}
+                                    />
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="flex justify-end">
+                        <button type="button" className="tombol tombol-utama" onClick={kunciPilihanK}>
+                          <Plus size={16} />
+                          Pilih {labelTingkatKomponen}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+                )}
+
+                {jenisTab !== 'setengah' && (
+                <div className="kaca-dalam flex flex-col gap-3 p-3">
+                  <div className="bagian-kepala">
+                    <div className="flex items-start gap-2.5">
+                      <span className="ikon-petak" aria-hidden>
                         <Boxes size={15} />
                       </span>
                       <div>
@@ -2142,113 +2249,6 @@ export default function Produksi() {
                           </div>
                         </>
                       )}
-                    </>
-                  )}
-                </div>
-                )}
-
-                {jenisTab !== 'setengah' && (
-                <div className="kaca-dalam flex flex-col gap-3 p-3">
-                  <div className="bagian-kepala">
-                    <div className="flex items-start gap-2.5">
-                      <span className="ikon-petak" aria-hidden>
-                        <Layers size={15} />
-                      </span>
-                      <div>
-                        <h3 className="bagian-judul">
-                          {jenisTab === 'setengah2'
-                            ? 'Pakai barang ½ jadi'
-                            : jenisTab === 'setengah3'
-                              ? 'Pakai barang ½ jadi 2'
-                              : 'Pakai barang ½ jadi 3 atau barang jadi beli'}
-                        </h3>
-                        <p className="bagian-sub">
-                          {jenisTab === 'setengah2'
-                            ? '½ jadi dibuat di tab Proses Barang 1, barang jadi beli dicatat di Input Barang Jadi. Yang stoknya sudah ada bisa masuk komposisi.'
-                            : jenisTab === 'setengah3'
-                              ? '½ jadi 2 dibuat di tab Proses Barang 2, barang jadi beli dicatat di Input Barang Jadi. Yang stoknya sudah ada bisa masuk komposisi.'
-                              : '½ jadi 3 dibuat di tab Proses Barang 3, barang jadi beli dicatat di Input Barang Jadi. Keduanya bisa langsung masuk bundel.'}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="chip chip-kaca">
-                      {kandidatKomponen.length} {labelTingkatKomponen}
-                    </span>
-                  </div>
-
-                  {kandidatKomponen.length === 0 ? (
-                    <p className="bantuan">
-                      {jenisTab === 'setengah2'
-                        ? daftarSetengah.length === 0 && daftarBeli.length === 0
-                          ? 'Belum ada barang ½ jadi atau barang jadi beli. Buat di Proses Barang 1 atau Input Barang Jadi.'
-                          : 'Template yang memakai template ini tidak ditampilkan, supaya komposisi tidak melingkar.'
-                        : jenisTab === 'setengah3'
-                          ? daftarSetengah2.length === 0 && daftarBeli.length === 0
-                            ? 'Belum ada barang ½ jadi 2 atau barang jadi beli. Buat di Proses Barang 2 atau Input Barang Jadi.'
-                            : 'Template yang memakai template ini tidak ditampilkan, supaya komposisi tidak melingkar.'
-                          : daftarSetengah3.length === 0 && daftarBeli.length === 0
-                            ? 'Belum ada barang ½ jadi 3 atau barang jadi beli. Buat di Proses Barang 3 atau Input Barang Jadi.'
-                            : 'Template yang memakai template ini tidak ditampilkan, supaya komposisi tidak melingkar.'}
-                    </p>
-                  ) : kandidatUrut.length === 0 ? (
-                    <p className="bantuan">Semua barang {labelTingkatKomponen} sudah masuk komposisi.</p>
-                  ) : (
-                    <>
-                      <div className="tabel-gulir">
-                        <table className="tabel">
-                          <thead>
-                            <tr>
-                              <th className="w-14">Pilih</th>
-                              <th>{labelTingkatKomponen} di gudang</th>
-                              <th className="w-32 text-right">HPP 1 buah (Rp)</th>
-                              <th className="w-24 text-right">Stok</th>
-                              <th className="w-44 text-right">Butuh untuk 1 produk</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {kandidatUrut.map(({ t, hpp, stok }) => {
-                              const aktif = t.id in centangK
-                              const labelBaris = t.dibeli ? 'barang jadi beli' : labelTingkatKomponen
-                              return (
-                                <tr key={t.id} className={aktif ? 'baris-ubah' : undefined}>
-                                  <td>
-                                    <input
-                                      type="checkbox"
-                                      checked={aktif}
-                                      onChange={(e) => centangKomponen(t.id, e.target.checked)}
-                                      aria-label={`Centang ${labelBaris} ${t.nama}`}
-                                      className="cek-bahan"
-                                    />
-                                  </td>
-                                  <td>
-                                    <p className="font-semibold leading-snug">{t.nama}</p>
-                                    <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
-                                      {labelBaris} · {t.id}
-                                    </p>
-                                  </td>
-                                  <td className="angka text-right">Rp {angka(hpp)}</td>
-                                  <td className={`angka text-right ${stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
-                                    {angka(stok)} buah
-                                  </td>
-                                  <td className="text-right">
-                                    <Penghitung
-                                      label={`Butuh ${t.nama}`}
-                                      nilai={centangK[t.id] ?? ''}
-                                      onNilai={(v) => setCentangK((lama) => ({ ...lama, [t.id]: v }))}
-                                    />
-                                  </td>
-                                </tr>
-                              )
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                      <div className="flex justify-end">
-                        <button type="button" className="tombol tombol-utama" onClick={kunciPilihanK}>
-                          <Plus size={16} />
-                          Pilih {labelTingkatKomponen}
-                        </button>
-                      </div>
                     </>
                   )}
                 </div>
@@ -2657,12 +2657,12 @@ export default function Produksi() {
                         {barisCatat.length > 1 && (
                           <button
                             type="button"
-                            className="tautan-ikon tautan-bahaya"
+                            className="tautan-ikon tautan-bahaya hapus-baris-catat"
                             onClick={() => hapusBarisCatat(b.kunci)}
                             title={`Hapus baris ${i + 1}`}
+                            aria-label={`Hapus baris ${i + 1}`}
                           >
-                            <Trash2 size={14} />
-                            Hapus baris
+                            <Trash2 size={14} aria-hidden />
                           </button>
                         )}
                       </div>
