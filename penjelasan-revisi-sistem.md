@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan 24 poin revisi dari klien di berkas `system tambahan.docx` dengan bahasa sederhana dan analogi sehari-hari. Tujuannya supaya poin-poin itu mudah dipahami, dipelajari, dan jadi bahan diskusi sebelum dikerjakan.
 
-Catatan penomoran: di dokumen asli poin pertama tidak diberi nomor, lalu sisanya diberi nomor 2 sampai 24. Di sini semua poin saya nomori urut 1 sampai 24. Poin 1 sampai 5 sudah dibuat di aplikasi, sisanya masih dibahas.
+Catatan penomoran: di dokumen asli poin pertama tidak diberi nomor, lalu sisanya diberi nomor 2 sampai 24. Di sini semua poin saya nomori urut 1 sampai 24. Poin 1 sampai 8 sudah ada di aplikasi, poin 9 baru sebagian, dan poin 10 sampai 24 masih dibahas. Bagian Status pada poin 1 sampai 9 sudah dicek ke aplikasi versi sekarang, jadi bisa dipakai saat bicara dengan klien.
 
 Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagian Status bisa juga berisi pertanyaan diskusi.
 
@@ -14,7 +14,7 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Analogi.** Seperti membeli kue kaleng. Satu kaleng isi 150 keping, tapi satu pesanan cuma butuh 30 keping. Aplikasi mencatat kalengnya utuh, lalu memotong pemakaian sesuai keperluan tanpa salah hitung.
 
-**Status.** Sudah ada, yaitu fitur pecahan kemasan. Pertanyaan diskusi: ukuran kemasan per bahan cukup satu pakem, atau boleh beda di tiap pembelian?
+**Status.** Sudah ada. Tiap barang di Input Bahan Barang dan Input Bahan Packing punya kolom **Cara pakai** dengan pilihan *Dihitung per produk* atau *Dihitung per kemasan*, ditambah **Isi per satuan**, mis. 1 dus = 150 pcs. Kalau satu bahan punya ukuran lain, isi di **Potongan lain (kalau ada)**, mis. 1 triplek juga jadi 5 bagian. Saat menyusun komposisi di menu Produksi, ukuran yang dipakai tinggal dipilih. Satu bahan boleh punya beberapa ukuran sekaligus.
 
 ## 2. Kolom pencarian bahan
 
@@ -24,7 +24,7 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Analogi.** Seperti mencari chat di WhatsApp. Ketik beberapa huruf, yang cocok langsung muncul.
 
-**Status.** Sudah ada.
+**Status.** Sudah ada. Kotak **Cari bahan** ada di atas daftar Input Bahan Barang, dan **Cari bahan packing** di Input Bahan Packing. Pencarian mulai menyaring setelah dua huruf dan mencocokkan nama atau kode; sebelum itu daftar tampil utuh. Total aset di bawah tabel ikut daftar yang sedang tampil.
 
 ## 3. Riwayat bahan dipindah atau disembunyikan
 
@@ -34,7 +34,7 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Analogi.** Seperti lemari pajangan dan gudang. Barang yang sering dilihat ada di depan, arsip riwayat disimpan di belakang dan dibuka hanya saat perlu.
 
-**Status.** Sudah ada. Pertanyaan diskusi: tempat riwayat sekarang sudah pas, atau mau dipindah lagi?
+**Status.** Sudah ada. Tabel daftar bahan hanya memuat kategori, kode, nama, harga, kuantitas, nilai, satuan, cara pakai, dan isi per satuan. Tidak ada riwayat mutasi yang menumpuk di baris daftar. Kalau satu bahan punya lebih dari satu kedatangan, barisnya bisa diklik untuk membuka sisa per kedatangan, dan lapisan yang sudah habis tidak ditampilkan. Riwayat harian barang jadi dan ½ jadi ada di Produksi → Stok barang; return dan rejeck punya menu sendiri.
 
 ## 4. Urut abjad kategori lalu nama barang
 
@@ -44,7 +44,7 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Analogi.** Seperti daftar isi kamus. Huruf pertama dulu, baru huruf kedua.
 
-**Status.** Sudah ada.
+**Status.** Sudah ada. Saat dibuka, daftar urut nama A-Z. Klik judul **Kategori** untuk mengurutkan kategori A-Z lalu nama barang di dalam kategori itu; klik lagi untuk membalik arah. Klik judul kolom lain mengurutkan menurut kolom itu, dan tombol No. mengembalikan urutan awal.
 
 ## 5. Satu jenis barang cukup satu entri
 
@@ -54,7 +54,7 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Analogi.** Seperti satu orang satu KTP. Orang yang sama bisa jadi guru di sekolah dan pelatih di lapangan, tapi kartu identitasnya cuma satu.
 
-**Status.** Sudah ada. Catatan untuk diskusi: keputusan ini menyentuh poin 11 dan 13, karena komposisi dan pemakaian packing nantinya merujuk ke satu daftar barang yang sama.
+**Status.** Sudah ada, lewat centang penggunaan. Barang didaftarkan sekali di Input Bahan Barang, lalu di formnya dicentang mau dipakai di mana: **Proses Barang 1**, **Proses Barang 2**, **Proses Barang 3**, atau **Template Packing**. Jadi kardus yang dipakai sebagai bahan sekaligus packing cukup satu entri dengan dua centang, tidak perlu didaftarkan ulang di Input Bahan Packing. Input Bahan Packing tetap ada untuk barang yang sejak awal hanya dipakai sebagai packing dan dihitung per paket, mis. dus atau lakban.
 
 ## 6. Total nominal rupiah di tiap daftar
 
@@ -64,7 +64,7 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Analogi.** Seperti struk belanja. Di baris paling bawah ada total yang harus dibayar. Di aplikasi ini total itu berarti nilai aset yang tersimpan di gudang hari ini.
 
-**Status.** Belum ada. Pertanyaan diskusi: total dihitung dari harga beli terakhir, atau dari rata-rata harga semua lapisan stok?
+**Status.** Sudah ada. Total nilai rupiah ada di kaki tabel: **Total aset bahan** di Input Bahan Barang dan **Total aset packing** di Input Bahan Packing. Di Produksi → Stok barang ada **Total nilai** dengan pilihan dasar **modal** (HPP) atau **jual**. Bahan dan packing dihitung dari harga yang berlaku dikali sisa; barang jadi dan ½ jadi dari HPP atau harga jual dikali stok. Semua total mengikuti daftar yang sedang tampil, jadi ikut menyaring saat kotak cari dipakai.
 
 ## 7. Laporan pembelian per periode
 
@@ -74,7 +74,7 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Analogi.** Seperti buku kas pengeluaran belanja. Akhir minggu atau akhir bulan kamu tahu persis belanja bahan berapa, tanpa menjumlah manual.
 
-**Status.** Belum ada. Data dasarnya sudah tersimpan sebagai catatan stok masuk dengan harga, tinggal dibuatkan layar laporannya.
+**Status.** Sudah ada. Menu **Laporan Pembelian**. Rentangnya **7 hari terakhir**, **Bulan ini**, atau **Rentang sendiri**; kelompoknya **Per hari**, **Per minggu** (mulai Senin), atau **Per bulan**. Tiap baris memuat jenis, kategori, jumlah, dan nominal, ditambah kartu **Total pembelian**. Nominal memakai harga beli saat barang masuk, jadi laporan lama tidak bergeser ketika harga naik. Batasnya: laporan ini baru mencakup bahan dan packing, pembelian barang jadi belum masuk.
 
 ## 8. Template barang setengah jadi
 
@@ -84,7 +84,7 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Analogi.** Seperti adonan dasar kue. Adonan bukan tepung mentah, tapi juga belum kue jadi. Sekali bikin adonan, bisa dipakai untuk banyak jenis kue.
 
-**Status.** Belum ada. Ini penambahan arsitektur, jadi urutan pengerjaannya perlu dibahas dulu.
+**Status.** Sudah ada, tiga tingkat. Tab **Proses Barang 1** membuat ½ jadi, **Proses Barang 2** mengolahnya menjadi ½ jadi 2, **Proses Barang 3** menjadi ½ jadi 3, lalu **Template Barang** menyelesaikannya jadi barang jadi. Tiap tingkat punya komposisi sendiri dan HPP berlapis, sedangkan stok ½ jadi dihitung dari produksi dikurangi kiriman dan pemakaian. ½ jadi wajib lewat tingkat berikutnya sebelum jadi produk; sistem menolak kalau tingkatnya dilewati.
 
 ## 9. Input barang sekaligus ala nota
 
@@ -94,7 +94,13 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Analogi.** Seperti kasir di toko. Satu nota memuat belasan barang, kasir tidak membuat struk baru untuk tiap barang.
 
-**Status.** Belum ada. Sekarang input stok masih satu barang satu form. Pertanyaan diskusi: impor Excel benar-benar dibutuhkan, atau tempel teks dari Excel sudah cukup?
+**Status.** Sebagian ada.
+
+- **Produksi → Catat produksi** sudah bergaya nota: satu baris satu produk, tombol **Tambah baris**, total gabungan di bawah form, dan pesan galat yang menyebut nomor barisnya.
+- **Input Barang Jadi** sudah bergaya nota untuk pembelian: satu nota bisa memuat beberapa barang, dan nama atau varian yang sama menambah stok barang itu.
+- **Belum ada:** barang masuk bahan dan packing masih satu form satu barang lewat **Tambah stok**, dan belum ada impor atau tempel dari Excel.
+
+Satu hal yang perlu diketahui: tiap baris di Catat produksi tersimpan sebagai catatan produksi sendiri, bukan satu nota bernomor. Tiga barang dalam satu kali simpan tampil sebagai tiga entri di Riwayat produksi.
 
 ## 10. Tambah stok barang jadi tanpa produksi
 
@@ -250,15 +256,15 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 | Nomor | Inti singkat | Status |
 |-------|--------------|--------|
-| 1 | Hitungan bahan per kemasan | Sudah ada |
-| 2 | Kolom pencarian bahan | Sudah ada |
-| 3 | Riwayat dipindah atau disembunyikan | Sudah ada |
-| 4 | Urut abjad kategori lalu nama | Sudah ada |
-| 5 | Satu barang cukup satu entri | Sudah ada |
-| 6 | Total nilai aset di tiap daftar | Belum ada |
-| 7 | Laporan pembelian per periode | Belum ada |
-| 8 | Template barang setengah jadi | Belum ada |
-| 9 | Input banyak barang sekaligus ala nota | Belum ada |
+| 1 | Hitungan bahan per kemasan | Sudah ada, ukuran bisa lebih dari satu |
+| 2 | Kolom pencarian bahan | Sudah ada, bahan dan packing |
+| 3 | Riwayat dipindah atau disembunyikan | Sudah ada, rincian kedatangan terlipat |
+| 4 | Urut abjad kategori lalu nama | Sudah ada, kategori lewat klik judul |
+| 5 | Satu barang cukup satu entri | Sudah ada, lewat centang penggunaan |
+| 6 | Total nilai aset di tiap daftar | Sudah ada, bahan, packing, stok barang |
+| 7 | Laporan pembelian per periode | Sudah ada, bahan dan packing |
+| 8 | Template barang setengah jadi | Sudah ada, tiga tingkat |
+| 9 | Input banyak barang sekaligus ala nota | Sebagian, produksi dan barang jadi beli |
 | 10 | Tambah stok barang jadi langsung | Belum ada |
 | 11 | Komposisi dari mana saja | Belum ada, perlu keputusan |
 | 12 | Stock opname dengan nilai rupiah | Belum ada |
