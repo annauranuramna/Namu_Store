@@ -118,11 +118,16 @@ Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan bara
 
 **Kata klien.** "Harus bisa menambahkan komposisi produk dari mana saja. Contoh: dari bahan bisa, dari bahan setengah jadi bisa, dari bahan packing bisa, dari stok barang bisa."
 
-**Maksudnya.** Saat menyusun resep, semua jenis barang boleh masuk ke komposisi, tidak terbatas bahan mentah.
+**Maksudnya.** Saat menyusun resep, barang yang boleh masuk mengikuti tingkatnya:
 
-**Analogi.** Seperti resep masakan rumahan. Boleh pakai bahan mentah, boleh pakai bumbu jadi, boleh juga pakai sisa masakan kemarin.
+- **Proses Barang 1:** bahan dan bahan packing saja.
+- **Proses Barang 2:** bahan, bahan packing, dan hasil Proses Barang 1.
+- **Proses Barang 3:** bahan, bahan packing, hasil Proses Barang 1, hasil Proses Barang 2, dan stok barang, baik barang jadi yang dibeli maupun stok dari catatan produksi. Tingkat ini dibuat lentur karena dipakai untuk menyusun bundel.
+- **Template Barang:** hasil Proses Barang 3 dan barang jadi yang dibeli.
 
-**Status.** Belum ada. Sekarang resep hanya menerima bahan barang, bahan packing terpisah di template paket. Pertanyaan diskusi: ini beririsan dengan poin 5. Kalau semua barang jadi satu daftar, komposisi campur jadi lebih mudah. Mau tetap pisah atau satukan?
+**Analogi.** Seperti dapur yang boleh memakai bahan mentah, lauk setengah matang, atau lauk yang sudah matang, asal tidak ada bahan yang masuk dua kali ke dirinya sendiri.
+
+**Status.** Sebagian. Bahan bisa dipakai di Proses Barang 2 dan 3 selama ditandai di Input Bahan; hasil P1 masuk ke P2; hasil P2 dan barang jadi beli masuk ke P3; hasil P3 dan barang jadi beli masuk ke Template Barang. Yang belum: Proses Barang 3 belum bisa mengambil hasil P1 langsung karena database mewajibkan lewat P2, dan Template Barang belum bisa memakai barang jadi hasil produksi sendiri, baru barang jadi beli.
 
 ## 12. Penyesuaian stok untuk stock opname
 
