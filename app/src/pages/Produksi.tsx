@@ -111,7 +111,7 @@ type StokHarian = {
   dikirim: number
   terpakai: number
 }
-type Pesan = { nada: 'ok' | 'salah'; teks: string }
+type Pesan = { nada: 'ok' | 'salah' | 'awas'; teks: string }
 
 /** Satu baris form Catat produksi. `kunci` hanya untuk React, bukan data yang disimpan. */
 type BarisCatat = {
@@ -426,6 +426,9 @@ export default function Produksi() {
   const [semuaPecahan, setSemuaPecahan] = useState<Pecahan[]>([])
   const [semuaPecahanP, setSemuaPecahanP] = useState<PecahanPacking[]>([])
   const [susun, setSusun] = useState<Susun[]>([])
+  // Bahan packing yang sudah dipakai di Format Paket. Dipakai hanya untuk mengingatkan supaya
+  // satu packing tidak terpotong stok dan biayanya dua kali.
+  const [packingFormat, setPackingFormat] = useState<Set<string>>(new Set())
 
   // Catat produksi bisa menampung beberapa baris sekaligus: satu baris satu template. Baris
   // kosong diabaikan, jadi operator boleh menambah baris lalu baru memilih template.
@@ -445,7 +448,7 @@ export default function Produksi() {
         ? supabase.from('bahan').select('*')
         : supabase.from('bahan').select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan')
     ).order('nama', { ascending: true })
-    const [hBahan, hPacking, hTemplate, hIsi, hRiwayat, hStok, hStokHari, hPecahan, hPecahanP] =
+    const [hBahan, hPacking, hTemplate, hIsi, hRiwayat, hStok, hStokHari, hPecahan, hPecahanP, hFormat] =
       await Promise.all([
       kueriBahan,
       supabase
@@ -471,6 +474,7 @@ export default function Produksi() {
         .order('tanggal', { ascending: false }),
       supabase.from('bahan_pecahan').select('id,bahan_id,jumlah_bagian'),
       supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
+      supabase.from('template_packing_bagian').select('packing_id'),
     ])
     setMemuat(false)
     for (const h of [hBahan, hTemplate, hIsi, hRiwayat, hStok, hStokHari]) {
@@ -514,6 +518,15 @@ export default function Produksi() {
             cara_hitung: String(p.cara_hitung ?? 'paket'),
             paket_per_kemasan: Number(p.paket_per_kemasan ?? 0),
           })),
+    )
+    // Tabel bagian paket belum tentu ada kalau migrasinya belum dipasang. Yang hilang hanya
+    // peringatan pemakaian ganda; komposisi tetap bisa disusun.
+    setPackingFormat(
+      hFormat.error
+        ? new Set<string>()
+        : new Set(
+            (hFormat.data ?? []).map((b: Record<string, unknown>) => String(b.packing_id ?? '')),
+          ),
     )
     setDaftar(
       (hTemplate.data ?? []).map((t: Record<string, unknown>) => ({
@@ -1261,7 +1274,22 @@ export default function Produksi() {
     setCentangP({})
     setCentangPPer({})
     setKategoriP('')
-    setPesan({ nada: 'ok', teks: `${baru.length} bahan packing masuk komposisi. Pilih kategori lain kalau masih ada.` })
+    // Packing yang sama dipakai di resep dan di Format Paket akan memotong stok dua kali waktu
+    // kirim, dan biayanya ikut terhitung dua kali. Tidak diblokir karena kadang packing memang
+    // disiapkan di produksi lalu di kirim cuma dilabeli; pemakainya yang diberi tahu.
+    const ganda = baru
+      .filter((s) => s.packing_id && packingFormat.has(s.packing_id))
+      .map((s) => petaPacking.get(s.packing_id)?.nama ?? 'bahan packing')
+    setPesan(
+      ganda.length
+        ? {
+            nada: 'awas',
+            teks:
+              `${baru.length} bahan packing masuk komposisi. ${ganda.join(', ')} juga dipakai di Format Paket, ` +
+              'jadi stok dan biayanya nanti terpotong dua kali. Kalau barangnya sudah dipaket di sini, keluarkan packing itu dari Format Paket.',
+          }
+        : { nada: 'ok', teks: `${baru.length} bahan packing masuk komposisi. Pilih kategori lain kalau masih ada.` },
+    )
   }
 
   function ubahSusun(id: string, perubahan: Partial<Susun>) {
@@ -1889,7 +1917,10 @@ export default function Produksi() {
       </div>
 
       {pesan && (
-        <p role="alert" className={`pesan ${pesan.nada === 'ok' ? 'pesan-ok' : 'pesan-salah'}`}>
+        <p
+          role="alert"
+          className={`pesan ${pesan.nada === 'ok' ? 'pesan-ok' : pesan.nada === 'awas' ? 'pesan-awas' : 'pesan-salah'}`}
+        >
           {pesan.nada === 'ok' ? (
             <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
           ) : (

@@ -32,7 +32,7 @@ type Bagian = {
 }
 type Pecahan = { id: string; packing_id: string; jumlah_bagian: number }
 type Susun = { kunci: string; bahan_id: string; packing_id: string; jumlah: number; teks: string; kali: string; per: number }
-type Pesan = { nada: 'ok' | 'salah'; teks: string }
+type Pesan = { nada: 'ok' | 'salah' | 'awas'; teks: string }
 
 const KOSONG = { nama: '', muat: '' }
 
@@ -86,6 +86,8 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
   const [centangPer, setCentangPer] = useState<Record<string, number>>({})
   const [semuaPecahan, setSemuaPecahan] = useState<Pecahan[]>([])
   const [susun, setSusun] = useState<Susun[]>([])
+  // Bahan packing yang sudah dipakai resep produksi, supaya pemakaian ganda bisa diingatkan.
+  const [packingResep, setPackingResep] = useState<Set<string>>(new Set())
   const [ubahId, setUbahId] = useState<string | null>(null)
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
@@ -102,7 +104,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
         ? supabase.from('template_packing_bagian').select('*')
         : supabase.from('template_packing_bagian').select('id,paket_id,packing_id,jumlah,urutan,per_kemasan')
     ).order('urutan', { ascending: true })
-    const [hPacking, hBahan, hPaket, hBagian, hKirim, hPecahan] = await Promise.all([
+    const [hPacking, hBahan, hPaket, hBagian, hKirim, hPecahan, hResep] = await Promise.all([
       supabase
         .from('packing')
         .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan')
@@ -113,6 +115,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
       kueriBagian,
       supabase.from('pengiriman_barang').select('paket_id'),
       supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
+      supabase.from('template_bahan').select('packing_id'),
     ])
     setMemuat(false)
     const galat = hPacking.error ?? (DEMO ? hBahan.error : null) ?? hPaket.error ?? hBagian.error ?? hKirim.error
@@ -185,6 +188,17 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
             packing_id: String(p.packing_id),
             jumlah_bagian: Number(p.jumlah_bagian ?? 0),
           })),
+    )
+    // Tabel resep belum tentu bisa dibaca kalau migrasinya belum terpasang. Yang hilang hanya
+    // peringatan pemakaian ganda, bekal tetap bisa disusun.
+    setPackingResep(
+      hResep.error
+        ? new Set<string>()
+        : new Set(
+            (hResep.data ?? [])
+              .map((b: Record<string, unknown>) => String(b.packing_id ?? ''))
+              .filter(Boolean),
+          ),
     )
     const hitung: Record<string, number> = {}
     for (const b of hKirim.data ?? []) {
@@ -388,7 +402,22 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
     setKaliCentang({})
     setCentangPer({})
     setKategori('')
-    setPesan({ nada: 'ok', teks: `${baru.length} bekal masuk daftar. Pilih kategori lain kalau masih ada.` })
+    // Bekal yang sama sudah dipakai resep produksi berarti stoknya terpotong dua kali waktu
+    // kirim. Tidak diblokir karena barang yang sudah dipaket di proses bisa jadi memang cuma
+    // perlu dilabeli; pemakainya yang diberi tahu supaya bisa mengeluarkannya sendiri.
+    const ganda = baru
+      .filter((s) => s.packing_id && packingResep.has(s.packing_id))
+      .map((s) => petaPacking.get(s.kunci)?.nama ?? 'bahan packing')
+    setPesan(
+      ganda.length
+        ? {
+            nada: 'awas',
+            teks:
+              `${baru.length} bekal masuk daftar. ${ganda.join(', ')} juga dipakai di resep produksi, ` +
+              'jadi stoknya terpotong dua kali. Kalau barangnya sudah dipaket waktu produksi, bekal ini tidak perlu dimasukkan lagi.',
+          }
+        : { nada: 'ok', teks: `${baru.length} bekal masuk daftar. Pilih kategori lain kalau masih ada.` },
+    )
   }
 
   // Sama seperti saat mencentang bekal, angka yang diketik ulang ikut dibulatkan: tanpa ini
@@ -972,7 +1001,10 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
         </form>
 
         {pesan && (
-          <p role="alert" className={`pesan ${pesan.nada === 'ok' ? 'pesan-ok' : 'pesan-salah'}`}>
+          <p
+            role="alert"
+            className={`pesan ${pesan.nada === 'ok' ? 'pesan-ok' : pesan.nada === 'awas' ? 'pesan-awas' : 'pesan-salah'}`}
+          >
             {pesan.nada === 'ok' ? (
               <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
             ) : (

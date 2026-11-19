@@ -648,6 +648,12 @@ select.isian {
   color: color-mix(in oklab, var(--color-keluar) 82%, black);
 }
 
+.pesan-awas {
+  background: color-mix(in oklab, var(--color-selisih) 9%, white);
+  border: 1px solid color-mix(in oklab, var(--color-selisih) 20%, white);
+  color: color-mix(in oklab, var(--color-selisih) 88%, black);
+}
+
 /* ---------- Cangkang ---------- */
 
 .app-shell {
