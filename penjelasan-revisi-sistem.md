@@ -40,11 +40,11 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Kata klien.** "Semua daftar kategorinya harus sesuai abjad, dan nama barang harus sesuai abjad. Jadi yang sesuai abjad kategori terlebih dahulu, baru nama barang."
 
-**Maksudnya.** Kategori diurut A sampai Z, lalu di dalam satu kategori nama barang juga diurut A sampai Z.
+**Maksudnya.** Daftar bisa diurutkan A sampai Z, termasuk kategori dulu lalu nama barang di dalam kategori itu.
 
 **Analogi.** Seperti daftar isi kamus. Huruf pertama dulu, baru huruf kedua.
 
-**Status.** Sudah ada. Saat dibuka, daftar urut nama A-Z. Klik judul **Kategori** untuk mengurutkan kategori A-Z lalu nama barang di dalam kategori itu; klik lagi untuk membalik arah. Klik judul kolom lain mengurutkan menurut kolom itu, dan tombol No. mengembalikan urutan awal.
+**Status.** Sudah ada. Setiap tabel diurutkan dari judul kolomnya sendiri: tekan sekali untuk urut naik, tekan lagi untuk membalik arah, dan tombol **No.** mengembalikan urutan awal. Daftar bahan dibuka dengan urutan nama A-Z; tekan judul **Kategori** untuk urut kategori A-Z lalu nama barang di dalam kategori itu. Judul kolom lain, mis. kode, harga, kuantitas, atau nilai, juga bisa dipakai mengurutkan tabelnya masing-masing.
 
 ## 5. Satu jenis barang cukup satu entri
 
@@ -110,7 +110,9 @@ Satu hal yang perlu diketahui: tiap baris di Catat produksi tersimpan sebagai ca
 
 **Analogi.** Seperti toko yang kadang kulakan barang jadi dari tempat lain lalu dijual lagi. Barang masuk tanpa harus bikin sendiri.
 
-**Status.** Sudah ada. Menu **Daftar Bahan → Input Barang Jadi** mencatat pembelian barang jadi: nama, varian, satuan, jumlah, harga beli, dan harga jual. Beberapa barang bisa diisi dalam satu kali simpan. Stoknya bertambah tanpa catatan produksi, dan di tab **Produksi → Stok barang** barang ini tampil di tabel sendiri, terpisah dari hasil produksi.
+**Status.** Sudah ada. Menu **Daftar Bahan → Input Barang Jadi** mencatat barang jadi yang dibeli: nama barang, varian, satuan, jumlah masuk, harga beli (HPP), harga jual, dan tanggal pembelian. Tombol **Tambah barang** memuat beberapa barang dalam satu kali simpan, dan nama atau varian yang sama menambah stok barang itu. Di atas daftar ada ringkasan modal stok, nilai jual stok, dan perkiraan untung; tombol **Lihat riwayat** membuka daftar pembelian per tanggal beserta HPP dan totalnya. Barang yang sudah ada bisa diperbaiki lewat tombol **Ubah**.
+
+Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan barangnya tidak punya komposisi. Barang jadi beli bisa dipakai sebagai komponen di **Proses Barang 2**, **Proses Barang 3**, dan **Template Barang**, tetapi tidak di **Proses Barang 1**; barangnya juga bisa dikirim lewat **Data Pengiriman** seperti barang jadi lain. Di **Produksi → Stok barang**, barang ini punya tabel sendiri, **Stok barang jadi dibeli**, terpisah dari tabel hasil produksi. Yang belum ada: pembelian barang jadi belum ikut dihitung di **Laporan Pembelian**.
 
 ## 11. Komposisi boleh dari mana saja
 
