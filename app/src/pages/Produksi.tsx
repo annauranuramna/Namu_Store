@@ -423,6 +423,8 @@ export default function Produksi() {
   const [centangPPer, setCentangPPer] = useState<Record<string, number>>({})
   // Centang barang ½ jadi di pemilih komponen, terpisah dari centang bahan.
   const [centangK, setCentangK] = useState<Record<string, string>>({})
+  // Ketikan di kotak cari daftar komponen. Daftar P1/P2 bisa panjang, jadi dicari dulu baru dicentang.
+  const [cariKomponen, setCariKomponen] = useState('')
   const [semuaPecahan, setSemuaPecahan] = useState<Pecahan[]>([])
   const [semuaPecahanP, setSemuaPecahanP] = useState<PecahanPacking[]>([])
   const [susun, setSusun] = useState<Susun[]>([])
@@ -1055,6 +1057,14 @@ export default function Produksi() {
     [kandidatKomponen, sudahSusun, hppTerakhir, petaStokJadi, isiUrut, petaBahan],
   )
 
+  // Kotak cari hanya menyaring yang belum masuk komposisi, jadi barang yang sudah dipilih
+  // tetap tidak muncul lagi walau namanya cocok.
+  const kandidatCari = useMemo(() => {
+    const cari = cariKomponen.trim().toLowerCase()
+    if (!cari) return kandidatUrut
+    return kandidatUrut.filter(({ t }) => t.nama.toLowerCase().includes(cari))
+  }, [kandidatUrut, cariKomponen])
+
   const posisiSusun = useMemo(() => new Map(susun.map((s, i) => [susunKunci(s), i])), [susun])
   // Nama baris komposisi: komponen ½ jadi dari daftar template, packing dari Input Bahan
   // Packing, bahan dari Daftar Bahan.
@@ -1310,6 +1320,7 @@ export default function Produksi() {
     setCentangP({})
     setCentangPPer({})
     setCentangK({})
+    setCariKomponen('')
     setSusun([])
   }
 
@@ -1324,6 +1335,9 @@ export default function Produksi() {
         setPesan({ nada: 'salah', teks: 'Komposisi yang belum disimpan dibatalkan karena pindah tab.' })
       }
     }
+    // Kotak cari ikut dikosongkan: daftar di tab lain berisi barang yang berbeda, jadi
+    // ketikan tab sebelumnya justru menyembunyikan semua pilihan.
+    if (t !== tab) setCariKomponen('')
     setTab(t)
   }
 
@@ -2201,6 +2215,40 @@ export default function Produksi() {
                     <p className="bantuan">Semua barang {labelTingkatKomponen} sudah masuk komposisi.</p>
                   ) : (
                     <>
+                      <div className="flex flex-wrap items-end gap-2.5">
+                        <label className="ruas w-64 max-w-full">
+                          <span className="label">Cari barang {labelTingkatKomponen}</span>
+                          <div className="relative">
+                            <Search
+                              size={15}
+                              aria-hidden
+                              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--tinta-samar)]"
+                            />
+                            <input
+                              value={cariKomponen}
+                              onChange={(e) => setCariKomponen(e.target.value)}
+                              autoComplete="off"
+                              spellCheck={false}
+                              placeholder="Mis. Body"
+                              aria-label={`Cari barang ${labelTingkatKomponen}`}
+                              className="isian isian-ikon"
+                            />
+                          </div>
+                        </label>
+                        <p className="bantuan min-w-40 flex-1 leading-relaxed">
+                          {cariKomponen.trim()
+                            ? `${kandidatCari.length} dari ${kandidatUrut.length} barang cocok dengan “${cariKomponen.trim()}”.`
+                            : `${kandidatUrut.length} barang belum masuk komposisi.`}
+                        </p>
+                      </div>
+
+                      {kandidatCari.length === 0 ? (
+                        <p className="bantuan">
+                          Tidak ada barang {labelTingkatKomponen} bernama “{cariKomponen.trim()}”. Coba kata lain,
+                          atau kosongkan kotak cari.
+                        </p>
+                      ) : (
+                      <>
                       <div className="tabel-gulir">
                         <table className="tabel">
                           <thead>
@@ -2213,7 +2261,7 @@ export default function Produksi() {
                             </tr>
                           </thead>
                           <tbody>
-                            {kandidatUrut.map(({ t, hpp, stok }) => {
+                            {kandidatCari.map(({ t, hpp, stok }) => {
                               const aktif = t.id in centangK
                               const labelBaris = t.dibeli ? 'barang jadi beli' : labelTingkatKomponen
                               return (
@@ -2256,6 +2304,8 @@ export default function Produksi() {
                           Pilih {labelTingkatKomponen}
                         </button>
                       </div>
+                      </>
+                      )}
                     </>
                   )}
                 </div>
