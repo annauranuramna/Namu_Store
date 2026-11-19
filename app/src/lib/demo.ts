@@ -2818,11 +2818,50 @@ export function buatKlienDemo() {
     return salin(tpl)
   }
 
+  function simpanBarangBeliBanyak(args: Record<string, any>) {
+    const baris = args.p_baris
+    const tanggal = String(args.p_tanggal ?? '').trim()
+    if (!tanggal) throw buatGalat('Tanggal pembeliannya belum diisi.')
+    if (!Array.isArray(baris) || baris.length === 0) throw buatGalat('Tulis minimal satu barang di nota.')
+    const templateSebelum = template.map(salin)
+    const produksiSebelum = produksi.map(salin)
+    const hasil: Baris[] = []
+    try {
+      for (let i = 0; i < baris.length; i++) {
+        const isi = baris[i]
+        if (!isi || typeof isi !== 'object' || Array.isArray(isi)) throw buatGalat(`Baris ${i + 1} tidak terbaca.`)
+        try {
+          hasil.push(simpanBarangBeli({
+            p_nama: isi.nama,
+            p_varian: isi.varian,
+            p_satuan: isi.satuan,
+            p_harga_jual: isi.harga_jual,
+            p_jumlah: isi.jumlah,
+            p_harga: isi.harga,
+            p_tanggal: tanggal,
+          }))
+        } catch (e) {
+          throw buatGalat(`Baris ${i + 1}: ${String((e as { message?: string })?.message ?? e)}`)
+        }
+      }
+    } catch (e) {
+      template.splice(0, template.length, ...templateSebelum)
+      produksi.splice(0, produksi.length, ...produksiSebelum)
+      throw e
+    }
+    return hasil.map(salin)
+  }
+
   function jalankanRpc(nama: string, args: Record<string, any>): Hasil {
     try {
       if (nama === 'klaim_akun') return { data: null, error: null }
       if (nama === 'simpan_barang_beli') {
         const hasil = simpanBarangBeli(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'simpan_barang_beli_banyak') {
+        const hasil = simpanBarangBeliBanyak(args)
         simpanDemo()
         return { data: hasil, error: null }
       }

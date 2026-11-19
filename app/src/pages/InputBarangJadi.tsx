@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CheckCircle2, CircleAlert, History, Loader2, Pencil, ShoppingBag, X } from 'lucide-react'
+import { CheckCircle2, CircleAlert, History, Loader2, Pencil, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import { urutkan, useUrut, type KolomUrut } from '../lib/urut'
@@ -37,6 +37,16 @@ type Baris = Barang & {
 
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
 
+type BarisForm = {
+  kunci: number
+  nama: string
+  varian: string
+  jumlah: string
+  satuan: string
+  harga: string
+  harga_jual: string
+}
+
 const SATUAN_UMUM = ['pcs', 'pasang', 'set', 'lusin', 'dus', 'kodi']
 
 function hariIni() {
@@ -44,8 +54,12 @@ function hariIni() {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 }
 
+function kosongBaris(kunci: number): BarisForm {
+  return { kunci, nama: '', varian: '', jumlah: '', satuan: 'pcs', harga: '', harga_jual: '' }
+}
+
 function kosongForm() {
-  return { tanggal: hariIni(), nama: '', varian: '', jumlah: '', satuan: 'pcs', harga: '', harga_jual: '' }
+  return { tanggal: hariIni(), ...kosongBaris(0) }
 }
 
 function labelBarang(b: Pick<Barang, 'nama_barang' | 'varian'>) {
@@ -88,16 +102,25 @@ export default function InputBarangJadi() {
   const [daftar, setDaftar] = useState<Barang[]>([])
   const [stok, setStok] = useState<Map<string, Stok>>(new Map())
   const [masuk, setMasuk] = useState<Masuk[]>([])
-  const [form, setForm] = useState(kosongForm)
+  const [tanggal, setTanggal] = useState(hariIni)
+  const [barisForm, setBarisForm] = useState<BarisForm[]>(() => [kosongBaris(1)])
   const [ubahId, setUbahId] = useState<string | null>(null)
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
   const [lihatRiwayat, setLihatRiwayat] = useState(false)
   const inputNama = useRef<HTMLInputElement>(null)
+  const kunciBaris = useRef(1)
   const muatTerakhir = useRef(0)
   const urutBarang = useUrut('nama')
   const urutRiwayat = useUrut('tanggal', -1)
+  const form = { ...barisForm[0], tanggal }
+
+  function setForm(pembaruan: (lama: typeof form) => typeof form) {
+    const baru = pembaruan(form)
+    setTanggal(baru.tanggal)
+    setBarisForm((lama) => [{ ...lama[0], ...baru, kunci: lama[0].kunci }])
+  }
 
   const muat = useCallback(async () => {
     // Muat awal bisa selesai sesudah muat setelah simpan. Hasil yang sudah usang dibuang
@@ -243,32 +266,99 @@ export default function InputBarangJadi() {
     }
   }, [baris])
 
-  function ganti(nama: keyof ReturnType<typeof kosongForm>, nilai: string) {
-    setForm((lama) => ({ ...lama, [nama]: nilai }))
+  function ubahBaris(kunci: number, nama: Exclude<keyof BarisForm, 'kunci'>, nilai: string) {
+    setBarisForm((lama) => lama.map((baris) => (baris.kunci === kunci ? { ...baris, [nama]: nilai } : baris)))
+  }
+
+  function tambahBaris() {
+    const kunci = ++kunciBaris.current
+    setBarisForm((lama) => [...lama, kosongBaris(kunci)])
+  }
+
+  function hapusBaris(kunci: number) {
+    setBarisForm((lama) => (lama.length > 1 ? lama.filter((baris) => baris.kunci !== kunci) : lama))
+  }
+
+  function resetForm() {
+    setBarisForm([kosongBaris(++kunciBaris.current)])
+  }
+
+  function ganti(nama: Exclude<keyof BarisForm, 'kunci'>, nilai: string) {
+    ubahBaris(form.kunci, nama, nilai)
   }
 
   function mulaiUbah(b: Baris) {
     setUbahId(b.id)
-    setForm({
-      tanggal: hariIni(),
+    setTanggal(hariIni())
+    setBarisForm([{
+      kunci: ++kunciBaris.current,
       nama: b.nama_barang,
       varian: b.varian,
       jumlah: '',
       satuan: b.satuan,
       harga: b.hpp !== null ? angka(b.hpp) : '',
       harga_jual: angka(b.harga_jual),
-    })
+    }])
     setPesan(null)
     inputNama.current?.focus()
   }
 
   function batalUbah() {
     setUbahId(null)
-    setForm(kosongForm())
+    resetForm()
     setPesan(null)
   }
 
   async function simpan(e: React.FormEvent) {
+    e.preventDefault()
+    if (sibuk) return
+    if (ubahId) return simpanUbah(e)
+    const salah = (teks: string) => setPesan({ nada: 'salah', teks })
+    if (!tanggal) return salah('Tanggal belinya belum diisi.')
+    const siap = barisForm.map((baris, urutan) => {
+      const nama = baris.nama.trim()
+      const varian = baris.varian.trim()
+      const satuan = baris.satuan.trim().toLowerCase()
+      const jumlah = numerik(baris.jumlah)
+      const harga = numerik(baris.harga)
+      const hargaJual = numerik(baris.harga_jual)
+      return { urutan, nama, varian, satuan, jumlah, harga, hargaJual }
+    })
+    const pernah = new Set<string>()
+    for (const baris of siap) {
+      const awal = `Baris ${baris.urutan + 1}: `
+      if (!baris.nama) return salah(awal + 'nama barangnya belum diisi.')
+      if (!baris.satuan) return salah(awal + 'satuan barangnya belum diisi.')
+      if (!(baris.jumlah > 0) || !Number.isInteger(baris.jumlah)) {
+        return salah(awal + 'jumlah masuk harus bilangan bulat lebih dari nol.')
+      }
+      if (Number.isNaN(baris.harga) || baris.harga < 0) return salah(awal + 'harga beli harus diisi angka dan tidak minus.')
+      if (Number.isNaN(baris.hargaJual) || baris.hargaJual < 0) return salah(awal + 'harga jual harus diisi angka dan tidak minus.')
+      const kunci = labelBarang({ nama_barang: baris.nama, varian: baris.varian }).toLocaleLowerCase('id-ID')
+      if (pernah.has(kunci)) return salah(awal + 'barang ini sudah ada di baris lain.')
+      pernah.add(kunci)
+    }
+    setSibuk(true)
+    setPesan(null)
+    const { error } = await supabase.rpc('simpan_barang_beli_banyak', {
+      p_tanggal: tanggal,
+      p_baris: siap.map((baris) => ({
+        nama: baris.nama,
+        varian: baris.varian,
+        satuan: baris.satuan,
+        jumlah: baris.jumlah,
+        harga: baris.harga,
+        harga_jual: baris.hargaJual,
+      })),
+    })
+    setSibuk(false)
+    if (error) return salah(`Nota gagal disimpan: ${pesanGalat(error)}`)
+    resetForm()
+    if (!(await muat())) return
+    setPesan({ nada: 'ok', teks: `${siap.length} barang dari nota tanggal ${tanggalTampil(tanggal)} sudah masuk stok.` })
+  }
+
+  async function simpanUbah(e: React.FormEvent) {
     e.preventDefault()
     if (sibuk) return
     const salah = (teks: string) => setPesan({ nada: 'salah', teks })
@@ -339,7 +429,7 @@ export default function InputBarangJadi() {
               <p className="bagian-sub">
                 {kunciUbah
                   ? 'Isi jumlah kalau ada pembelian baru. Biarkan kosong kalau hanya mengubah data barang.'
-                  : 'Barang baru langsung masuk stok. Nama dan varian yang sama menambah stok barang itu.'}
+                  : 'Satu nota bisa memuat beberapa barang. Nama dan varian yang sama menambah stok barang itu.'}
               </p>
             </div>
           </div>
@@ -352,7 +442,7 @@ export default function InputBarangJadi() {
             <input
               type="date"
               value={form.tanggal}
-              onChange={(e) => ganti('tanggal', e.target.value)}
+              onChange={(e) => setTanggal(e.target.value)}
               aria-label="Tanggal beli"
               className="isian"
             />
@@ -432,7 +522,100 @@ export default function InputBarangJadi() {
               className="isian angka text-right"
             />
           </label>
+          {!kunciUbah && barisForm.slice(1).map((baris, urutan) => (
+            <fieldset key={baris.kunci} className="grid gap-3.5 border-t border-[var(--garis)] pt-3.5 sm:col-span-12 sm:grid-cols-12">
+              <legend className="sr-only">Barang {urutan + 2}</legend>
+              <div className="flex items-center justify-between sm:col-span-12">
+                <p className="label">Barang {urutan + 2}</p>
+                <button
+                  type="button"
+                  onClick={() => hapusBaris(baris.kunci)}
+                  disabled={sibuk}
+                  className="tombol tombol-halus"
+                  aria-label={`Hapus barang ${urutan + 2}`}
+                >
+                  <Trash2 size={14} />
+                  Hapus
+                </button>
+              </div>
+              <label className="ruas sm:col-span-5">
+                <span className="label">Nama barang</span>
+                <input
+                  value={baris.nama}
+                  onChange={(e) => ubahBaris(baris.kunci, 'nama', e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Mis. Dasi sekolah merah"
+                  aria-label={`Nama barang ${urutan + 2}`}
+                  className="isian"
+                />
+              </label>
+              <label className="ruas sm:col-span-4">
+                <span className="label">Varian (boleh kosong)</span>
+                <input
+                  value={baris.varian}
+                  onChange={(e) => ubahBaris(baris.kunci, 'varian', e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Mis. ukuran M"
+                  aria-label={`Varian barang ${urutan + 2}`}
+                  className="isian"
+                />
+              </label>
+              <label className="ruas sm:col-span-3">
+                <span className="label">Jumlah</span>
+                <input
+                  value={baris.jumlah}
+                  onChange={(e) => ubahBaris(baris.kunci, 'jumlah', e.target.value)}
+                  inputMode="numeric"
+                  placeholder="Mis. 24"
+                  aria-label={`Jumlah barang ${urutan + 2}`}
+                  className="isian angka text-right"
+                />
+              </label>
+              <label className="ruas sm:col-span-3">
+                <span className="label">Satuan</span>
+                <input
+                  value={baris.satuan}
+                  onChange={(e) => ubahBaris(baris.kunci, 'satuan', e.target.value)}
+                  list="satuan-barang-beli"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-label={`Satuan barang ${urutan + 2}`}
+                  className="isian"
+                />
+              </label>
+              <label className="ruas sm:col-span-4">
+                <span className="label">Harga beli / HPP (Rp)</span>
+                <input
+                  value={baris.harga}
+                  onChange={(e) => ubahBaris(baris.kunci, 'harga', e.target.value)}
+                  inputMode="decimal"
+                  placeholder="Per satuan"
+                  aria-label={`Harga beli barang ${urutan + 2}`}
+                  className="isian angka text-right"
+                />
+              </label>
+              <label className="ruas sm:col-span-5">
+                <span className="label">Harga jual (Rp)</span>
+                <input
+                  value={baris.harga_jual}
+                  onChange={(e) => ubahBaris(baris.kunci, 'harga_jual', e.target.value)}
+                  inputMode="decimal"
+                  placeholder="Per satuan"
+                  aria-label={`Harga jual barang ${urutan + 2}`}
+                  className="isian angka text-right"
+                />
+              </label>
+            </fieldset>
+          ))}
           <div className="flex flex-wrap items-center justify-end gap-2.5 sm:col-span-12">
+            {!kunciUbah && (
+              <button type="button" onClick={tambahBaris} disabled={sibuk} className="tombol tombol-halus">
+                <Plus size={15} />
+                Tambah barang
+              </button>
+            )}
             {kunciUbah && (
               <button type="button" onClick={batalUbah} disabled={sibuk} className="tombol tombol-halus">
                 <X size={15} />
