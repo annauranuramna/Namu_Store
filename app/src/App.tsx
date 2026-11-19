@@ -12,6 +12,7 @@ import {
   LogIn,
   LogOut,
   PackagePlus,
+  PackageMinus,
   PackageX,
   RefreshCw,
   RotateCcw,
@@ -32,10 +33,11 @@ import DataRejeck from './pages/DataRejeck'
 import DataReturn from './pages/DataReturn'
 import LaporanOmset from './pages/LaporanOmset'
 import LaporanPembelian from './pages/LaporanPembelian'
+import LaporanKeluar from './pages/LaporanKeluar'
 import Produksi from './pages/Produksi'
 
 type Profil = { nama: string; peran: 'admin' | 'staff'; aktif: boolean }
-type Tab = 'bahan' | 'produksi' | 'pengiriman' | 'return' | 'laporan' | 'laporan-beli' | 'rejeck'
+type Tab = 'bahan' | 'produksi' | 'pengiriman' | 'return' | 'laporan' | 'laporan-beli' | 'keluar' | 'rejeck'
 
 const SESI_DEMO = {
   user: { id: 'demo-admin', email: 'demo@namustore.local' },
@@ -50,6 +52,7 @@ const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'return', label: 'Data Return', sub: 'Return, rugi, berhasil', ikon: Undo2 },
   { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, untung', ikon: Calculator },
   { id: 'laporan-beli', label: 'Laporan Pembelian', sub: 'Barang masuk & nominal', ikon: PackagePlus },
+  { id: 'keluar', label: 'Barang Keluar', sub: 'Semua stok yang berkurang', ikon: PackageMinus },
   { id: 'rejeck', label: 'Data Rejeck Bahan', sub: 'Cacat, rusak, rugi', ikon: PackageX },
 ]
 
@@ -88,6 +91,12 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
     judul: 'Laporan Pembelian',
     teks:
       'Lihat semua barang yang masuk dari Tambah Stok: jumlah dan nominalnya per hari, per minggu, atau per bulan.',
+  },
+  keluar: {
+    eyebrow: 'Stok berkurang',
+    judul: 'Barang Keluar',
+    teks:
+      'Satu daftar semua barang yang keluar dari gudang: kiriman barang jadi, bahan dan packing untuk produksi, barang ½ jadi, dan bahan rejeck. Pilih periodenya, lalu kelompokkan per hari, minggu, atau bulan.',
   },
   rejeck: {
     eyebrow: 'Bahan cacat',
@@ -720,6 +729,7 @@ export default function App() {
           {tab === 'return' && <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} />}
           {tab === 'laporan' && <LaporanOmset />}
           {tab === 'laporan-beli' && <LaporanPembelian />}
+          {tab === 'keluar' && <LaporanKeluar />}
           {tab === 'rejeck' && <DataRejeck />}
         </div>
       </main>
