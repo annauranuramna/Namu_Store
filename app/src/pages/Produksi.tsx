@@ -19,7 +19,7 @@ import { supabase } from '../lib/supabase'
 import { angka, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import { DEMO } from '../lib/mode'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
-import { useUrut, urutkan } from '../lib/urut'
+import { useUrut, urutkan, type Urut } from '../lib/urut'
 
 type Bahan = {
   id: string
@@ -220,6 +220,153 @@ function labelJenis(jenis: string) {
       : jenis === 'setengah3'
         ? '½ jadi 3'
         : 'barang jadi'
+}
+
+type RingkasanStok = {
+  template_id: string
+  nama: string
+  jenis: string
+  hpp: number
+  jual: number
+  dibeli: boolean
+  stok: number
+  terpakai: number
+}
+
+/** Nilai satu baris stok: dasar modal (HPP) atau harga jual, dikali stok sekarang. */
+function nilaiStok(r: RingkasanStok, dasar: 'modal' | 'jual') {
+  return (dasar === 'modal' ? r.hpp : r.jual) * r.stok
+}
+
+/** Dua tabel stok memakai kolom yang sama, jadi pengurutannya ditulis sekali di sini. */
+function urutRingkasanStok(daftar: RingkasanStok[], urut: Urut, dasar: 'modal' | 'jual') {
+  return urutkan(daftar, urut, {
+    nama: (r) => r.nama,
+    hpp: [(r) => r.hpp, (r) => r.nama],
+    jual: [(r) => r.jual, (r) => r.nama],
+    stok: [(r) => r.stok, (r) => r.nama],
+    nilai: [(r) => nilaiStok(r, dasar), (r) => r.nama],
+  })
+}
+
+/**
+ * Satu tabel stok: hasil produksi sendiri atau barang jadi yang dibeli. Keduanya memakai
+ * kolom yang sama supaya angkanya bisa dibandingkan langsung.
+ */
+function TabelStok({
+  judul,
+  sub,
+  baris,
+  urut,
+  totalNilai,
+  dasarNilai,
+  tampilJenis = false,
+  kosong,
+}: {
+  judul: string
+  sub: string
+  baris: RingkasanStok[]
+  urut: ReturnType<typeof useUrut>
+  totalNilai: number
+  dasarNilai: 'modal' | 'jual'
+  tampilJenis?: boolean
+  kosong: string
+}) {
+  return (
+    <div className="kaca-dalam flex flex-col gap-3 p-3">
+      <div className="bagian-kepala">
+        <div className="flex items-start gap-2.5">
+          <span className="ikon-petak" aria-hidden>
+            <Boxes size={15} />
+          </span>
+          <div>
+            <h3 className="bagian-judul">{judul}</h3>
+            <p className="bagian-sub">{sub}</p>
+          </div>
+        </div>
+        <span className="chip chip-kaca">{baris.length} produk</span>
+      </div>
+
+      {baris.length === 0 ? (
+        <p className="bantuan">{kosong}</p>
+      ) : (
+        <div className="tabel-gulir">
+          <table className="tabel">
+            <thead>
+              <tr>
+                <th className="w-10">
+                  <UrutNo onKlik={urut.urutAwal} />
+                </th>
+                <th aria-sort={urut.ariaUrut('nama')}>
+                  <UrutJudul label="Produk" kunci="nama" urut={urut.urut} onKlik={urut.klikUrut} />
+                </th>
+                <th className="w-36 text-right" aria-sort={urut.ariaUrut('hpp')}>
+                  <UrutJudul label="HPP per barang" kunci="hpp" urut={urut.urut} onKlik={urut.klikUrut} />
+                </th>
+                <th className="w-36 text-right" aria-sort={urut.ariaUrut('jual')}>
+                  <UrutJudul label="Harga jual" kunci="jual" urut={urut.urut} onKlik={urut.klikUrut} />
+                </th>
+                <th className="w-32 text-right" aria-sort={urut.ariaUrut('stok')}>
+                  <UrutJudul label="Stok saat ini" kunci="stok" urut={urut.urut} onKlik={urut.klikUrut} />
+                </th>
+                <th className="w-36 text-right sel-nilai" aria-sort={urut.ariaUrut('nilai')}>
+                  <UrutJudul label="Nilai (Rp)" kunci="nilai" urut={urut.urut} onKlik={urut.klikUrut} />
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {baris.map((r, i) => (
+                <tr key={r.template_id}>
+                  <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
+                  <td className="font-semibold leading-snug">
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {r.nama}
+                      {tampilJenis && r.jenis !== 'jadi' && (
+                        <span className="chip chip-kaca">{labelJenis(r.jenis)}</span>
+                      )}
+                    </span>
+                  </td>
+                  <td className="angka text-right">Rp {angka(r.hpp)}</td>
+                  <td className="angka text-right">
+                    {r.jual > 0 ? (
+                      `Rp ${angka(r.jual)}`
+                    ) : (
+                      <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum diisi</span>
+                    )}
+                  </td>
+                  <td
+                    className={`angka text-right font-semibold ${r.stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}
+                  >
+                    <p>{angka(r.stok)}</p>
+                    {r.terpakai > 0 && (
+                      <p className="text-[0.7rem] font-normal text-[var(--tinta-samar)]">
+                        {angka(r.terpakai)} terpakai
+                      </p>
+                    )}
+                  </td>
+                  <td className="angka text-right sel-nilai">
+                    {dasarNilai === 'jual' && r.jual <= 0 ? (
+                      <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum diisi</span>
+                    ) : (
+                      `Rp ${angka(nilaiStok(r, dasarNilai))}`
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={5} className="text-right">
+                  Total nilai {dasarNilai === 'modal' ? 'modal' : 'jual'}
+                </td>
+                <td className="angka text-right sel-nilai">Rp {angka(totalNilai)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export default function Produksi() {
@@ -719,27 +866,48 @@ export default function Produksi() {
       })
   }, [stokJadiSaring, cariStok, hppTerakhir, petaTemplate, isi, petaBahan])
 
-  // Klik judul kolom mengurutkan ulang ringkasan; No. mengembalikan nama A-Z.
-  const urutRingkasan = useUrut('nama')
-  const ringkasanUrut = useMemo(
-    () =>
-      urutkan(ringkasanBarang, urutRingkasan.urut, {
-        nama: (r) => r.nama,
-        hpp: [(r) => r.hpp, (r) => r.nama],
-        jual: [(r) => r.jual, (r) => r.nama],
-        stok: [(r) => r.stok, (r) => r.nama],
-        nilai: [(r) => (dasarNilai === 'modal' ? r.hpp : r.jual) * r.stok, (r) => r.nama],
-      }),
-    [ringkasanBarang, urutRingkasan.urut, dasarNilai],
+  // Tab stok memisahkan barang buatan sendiri dan barang jadi yang dibeli, karena asal
+  // stoknya berbeda walau kolom tabelnya sama.
+  const ringkasanProduksi = useMemo(() => ringkasanBarang.filter((r) => !r.dibeli), [ringkasanBarang])
+  const ringkasanBeli = useMemo(() => ringkasanBarang.filter((r) => r.dibeli), [ringkasanBarang])
+
+  // Klik judul kolom mengurutkan tabelnya sendiri; No. mengembalikan nama A-Z.
+  const urutProduksi = useUrut('nama')
+  const urutBeli = useUrut('nama')
+  const produksiUrut = useMemo(
+    () => urutRingkasanStok(ringkasanProduksi, urutProduksi.urut, dasarNilai),
+    [ringkasanProduksi, urutProduksi.urut, dasarNilai],
+  )
+  const beliUrut = useMemo(
+    () => urutRingkasanStok(ringkasanBeli, urutBeli.urut, dasarNilai),
+    [ringkasanBeli, urutBeli.urut, dasarNilai],
   )
 
-  // Total nilai aset barang jadi ikut daftar yang tampil: kalau kotak cari terisi,
-  // hanya produk yang cocok yang dihitung.
+  // Total nilai tiap tabel ikut daftar yang tampil: kalau kotak cari terisi, hanya
+  // produk yang cocok yang dihitung.
   const totalNilaiStok = useMemo(
-    () =>
-      ringkasanUrut.reduce((a, r) => a + (dasarNilai === 'modal' ? r.hpp : r.jual) * r.stok, 0),
-    [ringkasanUrut, dasarNilai],
+    () => produksiUrut.reduce((a, r) => a + nilaiStok(r, dasarNilai), 0),
+    [produksiUrut, dasarNilai],
   )
+  const totalNilaiBeli = useMemo(
+    () => beliUrut.reduce((a, r) => a + nilaiStok(r, dasarNilai), 0),
+    [beliUrut, dasarNilai],
+  )
+
+  const kosongProduksi = cariStok.trim()
+    ? `Tidak ada produk bernama “${cariStok.trim()}”.`
+    : saringStok === 'setengah'
+      ? 'Belum ada barang ½ jadi.'
+      : saringStok === 'setengah2'
+        ? 'Belum ada barang ½ jadi 2.'
+        : saringStok === 'setengah3'
+          ? 'Belum ada barang ½ jadi 3.'
+          : 'Belum ada barang jadi hasil produksi.'
+  const kosongBeli = cariStok.trim()
+    ? `Tidak ada barang beli bernama “${cariStok.trim()}”.`
+    : saringStok === 'jadi' || saringStok === 'semua'
+      ? 'Belum ada barang jadi yang dibeli. Catat barangnya di Input Barang Jadi.'
+      : 'Tidak ada barang beli pada saringan ini.'
 
   // ---------- wizard template ----------
 
@@ -3068,8 +3236,9 @@ export default function Produksi() {
                 <h2 className="bagian-judul">Stok barang</h2>
                 <p className="bagian-sub">
                   Angka di sini tidak ditulis tangan: stok = total yang diproduksi ditambah barang masuk
-                  dikurangi total yang dikirim, dan untuk ½ jadi dikurangi lagi yang sudah terpakai. Tabel
-                  di bawah membaca keluar-masuk per hari.
+                  dikurangi total yang dikirim, dan untuk ½ jadi dikurangi lagi yang sudah terpakai. Stok
+                  dipisah dua tabel, hasil produksi sendiri dan barang jadi yang dibeli, lalu ditutup tabel
+                  keluar-masuk per hari.
                 </p>
               </div>
             </div>
@@ -3144,6 +3313,18 @@ export default function Produksi() {
                     ½ jadi 3
                   </button>
                 </div>
+                <div className="segmen" role="group" aria-label="Dasar nilai stok">
+                  <button
+                    type="button"
+                    onClick={() => setDasarNilai('modal')}
+                    aria-pressed={dasarNilai === 'modal'}
+                  >
+                    Nilai modal
+                  </button>
+                  <button type="button" onClick={() => setDasarNilai('jual')} aria-pressed={dasarNilai === 'jual'}>
+                    Nilai jual
+                  </button>
+                </div>
                 {rentangStok === 'sendiri' && (
                   <>
                     <label className="ruas w-40">
@@ -3189,160 +3370,36 @@ export default function Produksi() {
                 </label>
               </div>
 
-              <div className="kaca-dalam flex flex-col gap-3 p-3">
-                <div className="bagian-kepala">
-                  <div className="flex items-start gap-2.5">
-                    <span className="ikon-petak" aria-hidden>
-                      <Boxes size={15} />
-                    </span>
-                    <div>
-                      <h3 className="bagian-judul">Ringkasan per barang</h3>
-                      <p className="bagian-sub">Harga satuan dan stok sekarang, bukan dikali jumlah yang dikirim.</p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <div className="segmen" role="group" aria-label="Dasar nilai stok">
-                      <button
-                        type="button"
-                        onClick={() => setDasarNilai('modal')}
-                        aria-pressed={dasarNilai === 'modal'}
-                      >
-                        Nilai modal
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDasarNilai('jual')}
-                        aria-pressed={dasarNilai === 'jual'}
-                      >
-                        Nilai jual
-                      </button>
-                    </div>
-                    <span className="chip chip-kaca">{ringkasanBarang.length} produk</span>
-                  </div>
-                </div>
-
-                {ringkasanBarang.length === 0 ? (
-                  <p className="bantuan">
-                    {cariStok.trim()
-                      ? `Tidak ada produk bernama “${cariStok.trim()}”.`
-                      : saringStok === 'setengah'
-                        ? 'Belum ada barang ½ jadi.'
-                        : saringStok === 'setengah2'
-                          ? 'Belum ada barang ½ jadi 2.'
-                          : saringStok === 'setengah3'
-                            ? 'Belum ada barang ½ jadi 3.'
-                            : 'Tidak ada barang jadi.'}
-                  </p>
-                ) : (
-                  <div className="tabel-gulir">
-                    <table className="tabel">
-                      <thead>
-                        <tr>
-                          <th className="w-10">
-                            <UrutNo onKlik={urutRingkasan.urutAwal} />
-                          </th>
-                          <th aria-sort={urutRingkasan.ariaUrut('nama')}>
-                            <UrutJudul
-                              label="Produk"
-                              kunci="nama"
-                              urut={urutRingkasan.urut}
-                              onKlik={urutRingkasan.klikUrut}
-                            />
-                          </th>
-                          <th className="w-36 text-right" aria-sort={urutRingkasan.ariaUrut('hpp')}>
-                            <UrutJudul
-                              label="HPP per barang"
-                              kunci="hpp"
-                              urut={urutRingkasan.urut}
-                              onKlik={urutRingkasan.klikUrut}
-                            />
-                          </th>
-                          <th className="w-36 text-right" aria-sort={urutRingkasan.ariaUrut('jual')}>
-                            <UrutJudul
-                              label="Harga jual"
-                              kunci="jual"
-                              urut={urutRingkasan.urut}
-                              onKlik={urutRingkasan.klikUrut}
-                            />
-                          </th>
-                          <th className="w-32 text-right" aria-sort={urutRingkasan.ariaUrut('stok')}>
-                            <UrutJudul
-                              label="Stok saat ini"
-                              kunci="stok"
-                              urut={urutRingkasan.urut}
-                              onKlik={urutRingkasan.klikUrut}
-                            />
-                          </th>
-                          <th className="w-36 text-right sel-nilai" aria-sort={urutRingkasan.ariaUrut('nilai')}>
-                            <UrutJudul
-                              label="Nilai (Rp)"
-                              kunci="nilai"
-                              urut={urutRingkasan.urut}
-                              onKlik={urutRingkasan.klikUrut}
-                            />
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ringkasanUrut.map((r, i) => (
-                          <tr key={r.template_id}>
-                            <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
-                            <td className="font-semibold leading-snug">
-                              <span className="inline-flex flex-wrap items-center gap-1.5">
-                                {r.nama}
-                                {r.dibeli && <span className="chip chip-kaca">beli</span>}
-                                {r.jenis !== 'jadi' && <span className="chip chip-kaca">{labelJenis(r.jenis)}</span>}
-                              </span>
-                            </td>
-                            <td className="angka text-right">Rp {angka(r.hpp)}</td>
-                            <td className="angka text-right">
-                              {r.jual > 0 ? (
-                                `Rp ${angka(r.jual)}`
-                              ) : (
-                                <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum diisi</span>
-                              )}
-                            </td>
-                            <td
-                              className={`angka text-right font-semibold ${r.stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}
-                            >
-                              <p>{angka(r.stok)}</p>
-                              {r.terpakai > 0 && (
-                                <p className="text-[0.7rem] font-normal text-[var(--tinta-samar)]">
-                                  {angka(r.terpakai)} terpakai
-                                </p>
-                              )}
-                            </td>
-                            <td className="angka text-right sel-nilai">
-                              {dasarNilai === 'jual' && r.jual <= 0 ? (
-                                <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum diisi</span>
-                              ) : (
-                                `Rp ${angka((dasarNilai === 'modal' ? r.hpp : r.jual) * r.stok)}`
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                      <tfoot>
-                        <tr>
-                          <td colSpan={5} className="text-right">
-                            Total nilai {dasarNilai === 'modal' ? 'modal' : 'jual'}
-                          </td>
-                          <td className="angka text-right sel-nilai">Rp {angka(totalNilaiStok)}</td>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                )}
-
-                <p className="bantuan">
-                  HPP per barang diambil dari produksi terakhir, atau dari harga beli terakhir untuk barang jadi
-                  beli. Kalau belum pernah diproduksi, dipakai perkiraan dari resep. Stok saat ini = total
-                  diproduksi + barang masuk − total dikirim; untuk ½ jadi dikurangi lagi yang sudah terpakai di
-                  komposisi barang lain. Nilai = dasar yang dipilih kali stok, dan totalnya ikut daftar yang
-                  sedang tampil: kalau kotak cari terisi, hanya produk yang cocok yang dihitung.
-                </p>
+              <div className="flex flex-col gap-3">
+                <TabelStok
+                  judul="Stok hasil produksi"
+                  sub="Barang buatan sendiri dari Catat produksi, termasuk yang masih ½ jadi."
+                  baris={produksiUrut}
+                  urut={urutProduksi}
+                  totalNilai={totalNilaiStok}
+                  dasarNilai={dasarNilai}
+                  tampilJenis
+                  kosong={kosongProduksi}
+                />
+                <TabelStok
+                  judul="Stok barang jadi dibeli"
+                  sub="Barang dari produsen lain yang masuk lewat Input Barang Jadi, bukan hasil produksi."
+                  baris={beliUrut}
+                  urut={urutBeli}
+                  totalNilai={totalNilaiBeli}
+                  dasarNilai={dasarNilai}
+                  kosong={kosongBeli}
+                />
               </div>
 
+              <p className="bantuan">
+                Tabel hasil produksi memuat barang buatan sendiri, tabel barang beli memuat barang dari produsen
+                lain. HPP per barang diambil dari produksi terakhir, atau dari harga beli terakhir untuk barang
+                jadi beli. Kalau belum pernah diproduksi, dipakai perkiraan dari resep. Stok saat ini = total
+                diproduksi + barang masuk dikurangi total dikirim; untuk ½ jadi dikurangi lagi yang sudah
+                terpakai di komposisi barang lain. Nilai = dasar yang dipilih kali stok, dan totalnya ikut daftar
+                yang sedang tampil: kalau kotak cari terisi, hanya produk yang cocok yang dihitung.
+              </p>
               <div className="bagian-kepala">
                 <div className="flex items-start gap-2.5">
                   <span className="ikon-petak" aria-hidden>
