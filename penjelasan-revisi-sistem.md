@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan 24 poin revisi dari klien di berkas `system tambahan.docx` dengan bahasa sederhana dan analogi sehari-hari. Tujuannya supaya poin-poin itu mudah dipahami, dipelajari, dan jadi bahan diskusi sebelum dikerjakan.
 
-Catatan penomoran: di dokumen asli poin pertama tidak diberi nomor, lalu sisanya diberi nomor 2 sampai 24. Di sini semua poin saya nomori urut 1 sampai 24. Poin 1 sampai 8 sudah ada di aplikasi, poin 9 baru sebagian, dan poin 10 sampai 24 masih dibahas. Bagian Status pada poin 1 sampai 9 sudah dicek ke aplikasi versi sekarang, jadi bisa dipakai saat bicara dengan klien.
+Catatan penomoran: di dokumen asli poin pertama tidak diberi nomor, lalu sisanya diberi nomor 2 sampai 24. Di sini semua poin saya nomori urut 1 sampai 24. Poin 1 sampai 8 dan poin 10 sudah ada di aplikasi, poin 9 baru sebagian, dan poin 11 sampai 24 masih dibahas. Bagian Status pada poin 1 sampai 9 sudah dicek ke aplikasi versi sekarang, jadi bisa dipakai saat bicara dengan klien.
 
 Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagian Status bisa juga berisi pertanyaan diskusi.
 
@@ -90,27 +90,27 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Kata klien.** "Catatan produksi input barang atau bahan harus sekalian, jangan satu-satu. Kalau bisa langsung oleh format Microsoft Excel. Contoh: hari ini datang stiker BCA 10, BRI 10, BNI 10, di input barang dibuat satu nota. Barang masuk bahan, barang masuk packing, barang masuk barang jadi. Tanggal, nama barang, jumlah, harga, dan seterusnya, lalu langsung simpan."
 
-**Maksudnya.** Satu form berisi banyak baris barang sekaligus, seperti nota pembelian. Satu kali simpan untuk semua baris. Kalau memungkinkan, bisa tempel atau impor dari Excel.
+**Maksudnya.** Satu form bisa diisi lebih dari satu barang sekaligus, lalu disimpan sekali. Tidak perlu menyimpan satu barang per form.
 
-**Analogi.** Seperti kasir di toko. Satu nota memuat belasan barang, kasir tidak membuat struk baru untuk tiap barang.
+**Analogi.** Seperti daftar belanja. Satu lembar berisi beberapa barang, bukan satu lembar untuk tiap barang.
 
 **Status.** Sebagian ada.
 
-- **Produksi → Catat produksi** sudah bergaya nota: satu baris satu produk, tombol **Tambah baris**, total gabungan di bawah form, dan pesan galat yang menyebut nomor barisnya.
-- **Input Barang Jadi** sudah bergaya nota untuk pembelian: satu nota bisa memuat beberapa barang, dan nama atau varian yang sama menambah stok barang itu.
-- **Belum ada:** barang masuk bahan dan packing masih satu form satu barang lewat **Tambah stok**, dan belum ada impor atau tempel dari Excel.
+- **Produksi → Catat produksi:** tombol **Tambah baris** membuat satu baris untuk tiap produk, lalu semuanya disimpan sekali tekan. Validasi dan pesan galatnya menyebut nomor barisnya.
+- **Input Barang Jadi:** tombol **Tambah barang** memuat beberapa barang dalam satu kali simpan. Nama dan varian yang sama menambah stok barang itu.
+- **Belum ada:** barang masuk bahan dan packing masih satu barang satu form lewat **Tambah stok**.
 
-Satu hal yang perlu diketahui: tiap baris di Catat produksi tersimpan sebagai catatan produksi sendiri, bukan satu nota bernomor. Tiga barang dalam satu kali simpan tampil sebagai tiga entri di Riwayat produksi.
+Satu hal yang perlu diketahui: tiap baris di Catat produksi tersimpan sebagai catatan produksi sendiri. Tiga barang dalam satu kali simpan tampil sebagai tiga entri di Riwayat produksi.
 
 ## 10. Tambah stok barang jadi tanpa produksi
 
 **Kata klien.** "Harus bisa menambahkan barang baru di stok barang tanpa harus catat produksi."
 
-**Maksudnya.** Stok barang jadi bisa bertambah lewat catatan masuk langsung, tanpa melewati catatan produksi.
+**Maksudnya.** Ada dua sumber stok barang jadi. Yang pertama barang yang dibuat sendiri lewat produksi, misalnya celengan dari bahan sampai jadi. Yang kedua barang jadi yang dibeli dari produsen lain, misalnya seragam sekolah, topi, dan dasi. Barang yang dibeli itu tidak melewati produksi, jadi harus bisa masuk stok lewat catatan pembelian saja.
 
 **Analogi.** Seperti toko yang kadang kulakan barang jadi dari tempat lain lalu dijual lagi. Barang masuk tanpa harus bikin sendiri.
 
-**Status.** Belum ada. Sekarang barang jadi hanya bertambah lewat produksi.
+**Status.** Sudah ada. Menu **Daftar Bahan → Input Barang Jadi** mencatat pembelian barang jadi: nama, varian, satuan, jumlah, harga beli, dan harga jual. Beberapa barang bisa diisi dalam satu kali simpan. Stoknya bertambah tanpa catatan produksi, dan di tab **Produksi → Stok barang** barang ini tampil di tabel sendiri, terpisah dari hasil produksi.
 
 ## 11. Komposisi boleh dari mana saja
 
@@ -264,8 +264,8 @@ Satu hal yang perlu diketahui: tiap baris di Catat produksi tersimpan sebagai ca
 | 6 | Total nilai aset di tiap daftar | Sudah ada, bahan, packing, stok barang |
 | 7 | Laporan pembelian per periode | Sudah ada, bahan dan packing |
 | 8 | Template barang setengah jadi | Sudah ada, tiga tingkat |
-| 9 | Input banyak barang sekaligus ala nota | Sebagian, produksi dan barang jadi beli |
-| 10 | Tambah stok barang jadi langsung | Belum ada |
+| 9 | Input banyak barang sekaligus | Sebagian, produksi dan barang jadi beli |
+| 10 | Tambah stok barang jadi langsung | Sudah ada, lewat Input Barang Jadi |
 | 11 | Komposisi dari mana saja | Belum ada, perlu keputusan |
 | 12 | Stock opname dengan nilai rupiah | Belum ada |
 | 13 | Pengeluaran alat packing plus laporan | Belum ada, perlu keputusan |
