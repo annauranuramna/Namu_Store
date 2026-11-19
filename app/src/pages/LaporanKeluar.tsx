@@ -108,7 +108,7 @@ export default function LaporanKeluar() {
           supabase.from('pengiriman').select('id,tanggal'),
           supabase
             .from('pengiriman_barang')
-            .select('pengiriman_id,template_id,template_nama,jumlah,paket_id,jumlah_paket,hpp_total'),
+            .select('pengiriman_id,template_id,template_nama,jumlah,paket_id,jumlah_paket,hpp_buah,hpp_total'),
           supabase.from('produksi').select('id,tanggal'),
           supabase.from('produksi_bahan').select('produksi_id,bahan_id,bahan_nama,bahan_satuan,terpakai,biaya'),
           supabase
@@ -164,34 +164,58 @@ export default function LaporanKeluar() {
         const tanggal = tanggalKirim.get(String(b.pengiriman_id ?? ''))
         if (!tanggal) continue
         const idTemplate = String(b.template_id ?? '')
+        const jumlah = Number(b.jumlah ?? 0)
+        const totalBaris = Number(b.hpp_total ?? 0)
+        // hpp_total = harga pokok barang + bekal packing. Harga pokoknya dipisah supaya
+        // packing tidak terhitung dua kali (sekali di sini, sekali di baris packing).
+        const pokok = bulatUang(Number(b.hpp_buah ?? 0) * jumlah)
+        const pokokAman = totalBaris > 0 ? Math.min(pokok, totalBaris) : 0
+        const bekal = totalBaris > 0 ? bulatUang(totalBaris - pokokAman) : 0
         daftar.push({
           jenis: 'Barang jadi',
           idBarang: idTemplate,
           nama: String(b.template_nama ?? '') || namaTemplate.get(idTemplate) || '(barang sudah dihapus)',
           satuan: '',
           tanggal,
-          jumlah: Number(b.jumlah ?? 0),
-          nilai: Number(b.hpp_total ?? 0),
+          jumlah,
+          nilai: pokokAman,
         })
 
-        // Packing yang ikut keluar saat paket itu dikirim.
+        // Packing yang ikut keluar saat paket itu dikirim. Jumlahnya dari Format Paket,
+        // nilainya dibagi dari biaya bekal yang dibekukan saat kiriman dicatat, jadi totalnya
+        // tetap sama dengan HPP kiriman walau harga packing sudah berubah.
         const paketId = b.paket_id ? String(b.paket_id) : ''
         const jumlahPaket = Number(b.jumlah_paket ?? 0)
         if (!paketId || jumlahPaket <= 0) continue
-        for (const isi of bagianPaket.get(paketId) ?? []) {
-          const info = infoPacking.get(isi.packing_id)
-          const pakai = isi.jumlah * jumlahPaket
-          if (pakai <= 0) continue
+        const isiPaket = (bagianPaket.get(paketId) ?? [])
+          .map((isi) => {
+            const info = infoPacking.get(isi.packing_id)
+            const pakai = isi.jumlah * jumlahPaket
+            return { isi, info, pakai, bobot: pakai * (info?.harga ?? 0) }
+          })
+          .filter((x) => x.pakai > 0)
+        if (!isiPaket.length) continue
+        const totalBobot = isiPaket.reduce((a, x) => a + x.bobot, 0)
+        let sisaBekal = bekal
+        isiPaket.forEach((x, i) => {
+          // Baris terakhir menampung pembulatan supaya jumlah nilainya pas dengan bekal.
+          const bagian =
+            i === isiPaket.length - 1
+              ? sisaBekal
+              : totalBobot > 0
+                ? Math.round((bekal * x.bobot) / totalBobot)
+                : Math.round(bekal / isiPaket.length)
+          sisaBekal = bulatUang(sisaBekal - bagian)
           daftar.push({
             jenis: 'Packing',
-            idBarang: isi.packing_id,
-            nama: info?.nama ?? '(packing sudah dihapus)',
-            satuan: info?.satuan ?? '',
+            idBarang: x.isi.packing_id,
+            nama: x.info?.nama ?? '(packing sudah dihapus)',
+            satuan: x.info?.satuan ?? '',
             tanggal,
-            jumlah: pakai,
-            nilai: bulatUang(pakai * (info?.harga ?? 0)),
+            jumlah: x.pakai,
+            nilai: bagian,
           })
-        }
+        })
       }
 
       // Bahan dan packing yang dipakai produksi, angkanya dibekukan saat produksi dicatat.
@@ -419,8 +443,9 @@ export default function LaporanKeluar() {
             <div>
               <h2 className="bagian-judul">Rincian barang keluar</h2>
               <p className="bagian-sub">
-                Satu baris per barang. Bahan dan packing memakai harga saat dipakai, jadi tidak ikut berubah kalau
-                harganya naik belakangan. Packing yang keluar saat kirim dihitung dari Format Paket.
+                Satu baris per barang. Bahan dan packing produksi memakai harga saat dipakai, jadi tidak ikut berubah
+                kalau harganya naik belakangan. Packing kiriman memakai biaya bekal yang sudah dibekukan di catatan
+                kirim, dan jumlahnya mengikuti Format Paket.
               </p>
             </div>
           </div>
