@@ -111,6 +111,15 @@ type StokHarian = {
   dikirim: number
   terpakai: number
 }
+/** Satu catatan stock opname dari tabel penyesuaian_stok_barang. */
+type RiwayatSo = {
+  id: string
+  tanggal: string
+  template_id: string
+  jumlah: number
+  harga: number
+  nilai: number
+}
 type Pesan = { nada: 'ok' | 'salah' | 'awas'; teks: string }
 
 /** Satu baris form Catat produksi. `kunci` hanya untuk React, bukan data yang disimpan. */
@@ -387,6 +396,14 @@ export default function Produksi() {
   const [cariStok, setCariStok] = useState('')
   // Dasar hitung kolom Nilai di ringkasan stok: modal (HPP) atau harga jual.
   const [dasarNilai, setDasarNilai] = useState<'modal' | 'jual'>('modal')
+  // Form penyesuaian stok (stock opname) di tab stok.
+  const [soBarang, setSoBarang] = useState('')
+  const [soJumlah, setSoJumlah] = useState('')
+  const [soHarga, setSoHarga] = useState('')
+  const [soTanggal, setSoTanggal] = useState(hariIni())
+  const [soSibuk, setSoSibuk] = useState(false)
+  const [soPesan, setSoPesan] = useState<Pesan | null>(null)
+  const [riwayatSo, setRiwayatSo] = useState<RiwayatSo[]>([])
   // Jenis template mengikuti tab wizard: Proses Barang 1..3 menulis ½ jadi 1..3, Template
   // Barang menulis barang jadi. Tidak ada pilihan Jenis bebas.
   const jenisTab =
@@ -619,6 +636,24 @@ export default function Produksi() {
         terpakai: Number(s.terpakai ?? 0),
       })),
     )
+    // Tabel penyesuaian belum tentu ada kalau migrasi 0038 belum dipasang. Yang hilang hanya
+    // riwayat SO di bawah form; sisa halaman tetap terbuka.
+    const hSo = await supabase
+      .from('penyesuaian_stok_barang')
+      .select('id,tanggal,template_id,jumlah,harga,nilai')
+      .order('tanggal', { ascending: false })
+    setRiwayatSo(
+      hSo.error
+        ? []
+        : (hSo.data ?? []).map((r: Record<string, unknown>) => ({
+            id: String(r.id),
+            tanggal: String(r.tanggal ?? ''),
+            template_id: String(r.template_id ?? ''),
+            jumlah: Number(r.jumlah ?? 0),
+            harga: Number(r.harga ?? 0),
+            nilai: Number(r.nilai ?? 0),
+          })),
+    )
     return true
   }, [])
 
@@ -644,6 +679,14 @@ export default function Produksi() {
     }
     return [tanggalHilang(6), hariIni()]
   }, [rentangStok, dariStok, sampaiStok])
+
+  // Riwayat SO mengikuti periode tabel stok, dan total nominalnya jadi angka yang dicocokkan
+  // dengan selisih stok di gudang.
+  const riwayatSoTampil = useMemo(
+    () => riwayatSo.filter((r) => r.tanggal >= batasStok[0] && r.tanggal <= batasStok[1]),
+    [riwayatSo, batasStok],
+  )
+  const totalSo = useMemo(() => riwayatSoTampil.reduce((a, r) => a + r.nilai, 0), [riwayatSoTampil])
 
   const barisStok = useMemo(() => {
     const cari = cariStok.trim().toLowerCase()
@@ -1022,7 +1065,7 @@ export default function Produksi() {
       jenisTab === 'setengah2'
         ? [...daftarSetengah, ...daftarBeli]
         : jenisTab === 'setengah3'
-          ? [...daftarSetengah2, ...daftarBeli]
+          ? [...daftarSetengah2, ...daftarBeli, ...daftarJadi]
           : jenisTab === 'jadi'
             ? [...daftarSetengah3, ...daftarBeli]
             : []
@@ -1834,6 +1877,47 @@ export default function Produksi() {
             ? 'Stok bahan dan packing sudah dipotong.'
             : 'Stok bahan sudah dipotong.'
     setPesan({ nada: 'ok', teks: `${ringkas.join(' ')} ${teksPotong}` })
+  }
+
+  async function simpanSo(e: React.FormEvent) {
+    e.preventDefault()
+    if (soSibuk) return
+    const barang = petaStokJadi.get(soBarang)
+    if (!barang) return setSoPesan({ nada: 'salah', teks: 'Pilih dulu barangnya.' })
+
+    const jml = numerik(soJumlah)
+    if (!Number.isInteger(jml) || jml === 0) {
+      return setSoPesan({
+        nada: 'salah',
+        teks: 'Jumlah harus angka utuh dan bukan nol. Positif menambah, negatif mengurangi.',
+      })
+    }
+    const hrg = soHarga.trim() ? numerik(soHarga) : 0
+    if (!Number.isFinite(hrg) || hrg < 0) {
+      return setSoPesan({ nada: 'salah', teks: 'Harga per satuan harus angka dan tidak minus.' })
+    }
+
+    setSoSibuk(true)
+    setSoPesan(null)
+    const { error } = await supabase.rpc('tambah_stok_barang_jadi', {
+      p_id: soBarang,
+      p_jumlah: jml,
+      p_harga: hrg,
+      p_tanggal: soTanggal || hariIni(),
+    })
+    if (error) {
+      setSoSibuk(false)
+      return setSoPesan({ nada: 'salah', teks: `Penyesuaian gagal: ${pesanGalat(error)}` })
+    }
+
+    const terisi = await muat()
+    setSoSibuk(false)
+    setSoJumlah('')
+    if (!terisi) return
+    setSoPesan({
+      nada: 'ok',
+      teks: `${barang.template_nama}: stok ${angka(barang.stok)} → ${angka(barang.stok + jml)}. SO ${angka(jml)} × Rp ${angka(hrg)} = Rp ${angka(jml * hrg)} tercatat ${tanggalTampil(soTanggal || hariIni())}.`,
+    })
   }
 
   async function bukaDetail(p: Catatan) {
@@ -3450,6 +3534,129 @@ export default function Produksi() {
                   </div>
                 </label>
               </div>
+
+              {/* Stock opname: satu form kecil, barangnya dipilih dari stok yang sedang tampil. */}
+              <form className="kaca-dalam grid gap-3 p-3 sm:grid-cols-12" onSubmit={simpanSo}>
+                <div className="sm:col-span-12">
+                  <h3 className="bagian-judul">Penyesuaian stok (SO)</h3>
+                  <p className="bagian-sub">
+                    Tambah atau kurangi stok barang jadi dan ½ jadi. Jumlah positif menambah, negatif
+                    mengurangi. Harga per satuan dan nominalnya dicatat pada tanggal SO.
+                  </p>
+                </div>
+                <label className="ruas sm:col-span-4">
+                  <span className="label">Barang</span>
+                  <select
+                    value={soBarang}
+                    onChange={(e) => {
+                      setSoBarang(e.target.value)
+                      setSoPesan(null)
+                    }}
+                    aria-label="Barang yang disesuaikan"
+                    className="isian"
+                  >
+                    <option value="">Pilih barang…</option>
+                    {stokJadiSaring.map((s) => (
+                      <option key={s.template_id} value={s.template_id}>
+                        {s.template_nama} — stok {angka(s.stok)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="ruas sm:col-span-2">
+                  <span className="label">Jumlah (+/−)</span>
+                  <input
+                    value={soJumlah}
+                    onChange={(e) => setSoJumlah(e.target.value)}
+                    inputMode="numeric"
+                    placeholder="Mis. -3"
+                    aria-label="Jumlah penyesuaian"
+                    className="isian angka text-right"
+                  />
+                </label>
+                <label className="ruas sm:col-span-2">
+                  <span className="label">Harga per satuan (Rp)</span>
+                  <input
+                    value={soHarga}
+                    onChange={(e) => setSoHarga(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="0"
+                    aria-label="Harga per satuan penyesuaian"
+                    className="isian angka text-right"
+                  />
+                </label>
+                <label className="ruas sm:col-span-2">
+                  <span className="label">Tanggal SO</span>
+                  <input
+                    type="date"
+                    value={soTanggal}
+                    onChange={(e) => setSoTanggal(e.target.value)}
+                    aria-label="Tanggal stock opname"
+                    className="isian"
+                  />
+                </label>
+                <div className="flex items-end sm:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={soSibuk || !soBarang}
+                    className="tombol tombol-utama w-full justify-center"
+                  >
+                    {soSibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                    {soSibuk ? 'Menyimpan…' : 'Catat SO'}
+                  </button>
+                </div>
+                {soPesan && (
+                  <p
+                    role="alert"
+                    className={`pesan sm:col-span-12 ${soPesan.nada === 'ok' ? 'pesan-ok' : 'pesan-salah'}`}
+                  >
+                    {soPesan.nada === 'ok' ? (
+                      <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
+                    ) : (
+                      <CircleAlert size={15} className="mt-0.5 shrink-0" />
+                    )}
+                    {soPesan.teks}
+                  </p>
+                )}
+                {riwayatSoTampil.length > 0 && (
+                  <div className="tabel-gulir sm:col-span-12">
+                    <table className="tabel">
+                      <thead>
+                        <tr>
+                          <th className="w-32">Tanggal</th>
+                          <th>Barang</th>
+                          <th className="w-28 text-right">Jumlah</th>
+                          <th className="w-32 text-right">Harga/satuan</th>
+                          <th className="w-32 text-right">Nominal SO</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {riwayatSoTampil.map((r) => (
+                          <tr key={r.id}>
+                            <td className="whitespace-nowrap">{hariTanggal(r.tanggal)}</td>
+                            <td className="font-semibold">
+                              {petaStokJadi.get(r.template_id)?.template_nama ?? 'Barang'}
+                            </td>
+                            <td className="angka text-right">
+                              {r.jumlah > 0 ? `+${angka(r.jumlah)}` : angka(r.jumlah)}
+                            </td>
+                            <td className="angka text-right">Rp {angka(r.harga)}</td>
+                            <td className="angka text-right">Rp {angka(r.nilai)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td colSpan={4} className="text-right">
+                            Total nominal SO periode ini
+                          </td>
+                          <td className="angka text-right">Rp {angka(totalSo)}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </form>
 
               <div className="flex flex-col gap-3">
                 <TabelStok

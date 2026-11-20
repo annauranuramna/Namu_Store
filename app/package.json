@@ -1,7 +1,7 @@
 {
   "name": "namu-store-app",
   "productName": "Namu Store",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "description": "Aplikasi gudang Namu Store",
   "author": "Namu Store",
   "private": true,
