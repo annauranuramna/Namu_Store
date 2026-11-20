@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Boxes, Check, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, CornerDownRight, Layers, Loader2, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import { angka, angkaSaja, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import TambahStok from '../components/TambahStok'
 import PotonganKemasan from '../components/PotonganKemasan'
 import SaranSatuan from '../components/SaranSatuan'
@@ -872,7 +872,7 @@ export default function InputBahanPacking() {
             <span className="label">Kuantitas</span>
             <input
               value={form.kuantitas}
-              onChange={(e) => ganti('kuantitas', e.target.value)}
+              onChange={(e) => ganti('kuantitas', angkaSaja(e.target.value))}
               inputMode="decimal"
               placeholder="0"
               aria-label="Kuantitas bahan packing"

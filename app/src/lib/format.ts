@@ -21,6 +21,18 @@ export function numerik(teks: string) {
   return Number.isFinite(n) ? n : Number.NaN
 }
 
+// Kotak angka hanya menerima digit dan satu pemisah desimal (koma atau titik), paling banyak
+// tiga angka di belakangnya — sama dengan batas tampilan. Huruf langsung dibuang saat diketik,
+// jadi salah ketik terlihat saat itu juga, bukan baru ketahuan setelah menekan Simpan.
+export function angkaSaja(teks: string) {
+  const bersih = String(teks ?? '').replace(/[^\d.,]/g, '')
+  const posisi = bersih.search(/[.,]/)
+  if (posisi < 0) return bersih
+  const depan = bersih.slice(0, posisi)
+  const belakang = bersih.slice(posisi + 1).replace(/[.,]/g, '').slice(0, 3)
+  return `${depan}${bersih[posisi]}${belakang}`
+}
+
 // Database menolak menghapus data yang masih dipakai (kode 23503), tapi kalimatnya bahasa
 // Inggris dan menyebut nama tabel. Operator cukup tahu datanya masih terpakai di mana.
 export function galatHapus(
