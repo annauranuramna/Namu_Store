@@ -27,6 +27,7 @@ supabase/snapshots/
 
 # Hasil pemetaan kode graphify
 graphify-out/
+graphify-out-dotnet/
 
 # Cadangan data demo lokal
 cadangan-demo/
