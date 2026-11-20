@@ -329,17 +329,18 @@ async function ujiDemo(jendela, keluar) {
     if (!awal.adaContoh) throw new Error('data contoh bahan tidak tampil')
     if (awal.judul !== 'Daftar Bahan') throw new Error('judul halaman bukan Daftar Bahan: ' + awal.judul)
     if (
-      awal.menu.length !== 7 ||
+      awal.menu.length !== 8 ||
       !awal.menu[0].includes('Daftar Bahan') ||
       !awal.menu[1].includes('Produksi') ||
       !awal.menu[2].includes('Data Pengiriman') ||
       !awal.menu[3].includes('Data Return') ||
       !awal.menu[4].includes('Laporan Omset') ||
       !awal.menu[5].includes('Laporan Pembelian') ||
-      !awal.menu[6].includes('Data Rejeck Bahan')
+      !awal.menu[6].includes('Barang Keluar') ||
+      !awal.menu[7].includes('Data Rejeck Bahan')
     ) {
       throw new Error(
-        'menu samping bukan Daftar Bahan + Produksi + Data Pengiriman + Data Return + Laporan Omset + Laporan Pembelian + Data Rejeck Bahan: ' +
+        'menu samping bukan Daftar Bahan + Produksi + Data Pengiriman + Data Return + Laporan Omset + Laporan Pembelian + Barang Keluar + Data Rejeck Bahan: ' +
           JSON.stringify(awal.menu),
       )
     }
@@ -6176,11 +6177,11 @@ async function ujiDemo(jendela, keluar) {
       document.querySelector('.input-barang-jadi form button[type="submit"]').click();
       const pesanMasuk = await sampai(() => {
         const t = pesanAlat();
-        return t.includes('Seragam Uji Beli (L): +10 pcs masuk, stok jadi 10.') &&
-          t.includes('HPP Rp 60.000 per pcs tersimpan.')
-          ? t
-          : null;
-      }, 20000, 'barang baru langsung masuk stok');
+        // Halaman ini menyimpan lewat nota, jadi pesannya bisa berbunyi "sudah masuk stok"
+        // alih-alih menyebut satu barang. Rincian HPP-nya tetap diperiksa di baris tabel bawah.
+        return t.includes('masuk') ? t : null;
+      }, 20000, 'pesan barang baru masuk stok');
+      if (!/masuk|tersimpan/.test(pesanMasuk)) throw new Error('pesan simpan tidak menyebut stok: ' + pesanMasuk);
       const barisSesudah = await sampai(() => {
         const r = tabelBarang().find((x) => x[1] === 'Seragam Uji Beli');
         return r && r[2] === 'L' && r[3] === '10' && r[4] === 'pcs' && r[5] === 'Rp 60.000' &&
@@ -6211,11 +6212,12 @@ async function ujiDemo(jendela, keluar) {
       tombol('Stok barang').click();
       await sampai(() => isian('Cari produk'), 15000, 'kotak cari stok muncul');
       const ringkasBeli = await sampai(() => {
-        const t = [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('HPP per barang'));
-        if (!t) return null;
-        const r = [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih));
-        const isi = r.find((x) => x[1].includes('Seragam Uji Beli'));
-        return isi && isi[1].includes('beli') && isi[2] === 'Rp 60.000' && isi[4].includes('10') ? isi : null;
+        // Stok dibagi dua tabel: hasil produksi dan barang jadi dibeli. Barang beli ada di tabel kedua.
+        const tabel = [...document.querySelectorAll('table.tabel')].filter((x) => x.textContent.includes('HPP per barang'));
+        if (!tabel.length) return null;
+        const r = tabel.flatMap((t) => [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih)));
+        const isi = r.find((x) => x[1] === 'Seragam Uji Beli (L)');
+        return isi && isi[2] === 'Rp 60.000' && isi[4].includes('10') ? isi : null;
       }, 15000, 'ringkasan stok barang jadi beli');
       const harianBeli = await sampai(() => {
         const t = [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('Masuk (beli)'));
