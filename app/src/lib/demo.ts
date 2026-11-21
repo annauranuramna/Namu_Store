@@ -93,6 +93,8 @@ type SimpananDemo = {
   pengiriman_barang?: Baris[]
   return_barang?: Baris[]
   return_bagian?: Baris[]
+  // Catatan stock opname (migrasi 0038). Simpanan lama belum punya kuncinya.
+  penyesuaian_stok_barang?: Baris[]
 }
 
 function bacaSimpananDemo(): SimpananDemo | null {
@@ -584,6 +586,9 @@ export function buatKlienDemo() {
   // Barang yang balik dari pembeli + tindakan per bahan.
   const returnBarang: Baris[] = []
   const returnBagian: Baris[] = []
+  // Catatan stock opname barang jadi dan ½ jadi: jumlah bertanda plus nominalnya, sama
+  // seperti tabel penyesuaian_stok_barang di database.
+  const penyesuaianStok: Baris[] = []
 
   // Stok disimpan sebagai lapisan: setiap kedatangan barang jadi satu lapisan dengan harganya
   // sendiri. Kuantitas dan harga di `bahan`/`packing` hanya angka yang dibaca layar — isinya
@@ -709,6 +714,9 @@ export function buatKlienDemo() {
     if (Array.isArray(simpanan.return_bagian)) {
       returnBagian.splice(0, returnBagian.length, ...simpanan.return_bagian)
     }
+    if (Array.isArray(simpanan.penyesuaian_stok_barang)) {
+      penyesuaianStok.splice(0, penyesuaianStok.length, ...simpanan.penyesuaian_stok_barang)
+    }
   }
 
   // Simpanan lama belum mengenal lapisan. Stok yang ada dijadikan satu lapisan di harga yang
@@ -786,6 +794,7 @@ export function buatKlienDemo() {
         pengiriman_barang: pengirimanBarang,
         return_barang: returnBarang,
         return_bagian: returnBagian,
+        penyesuaian_stok_barang: penyesuaianStok,
       }
       localStorage.setItem(KUNCI_DEMO, JSON.stringify(data))
     } catch {}
@@ -813,6 +822,7 @@ export function buatKlienDemo() {
     if (nama === 'pengiriman_barang') return pengirimanBarang
     if (nama === 'return_barang') return returnBarang
     if (nama === 'return_bagian') return returnBagian
+    if (nama === 'penyesuaian_stok_barang') return penyesuaianStok
     if (nama === 'profil') return profil
     return null
   }
@@ -1471,6 +1481,15 @@ export function buatKlienDemo() {
       .reduce((a, s) => a + Number(s.terpakai ?? 0), 0)
   }
 
+  // Penyesuaian stock opname: positif menambah stok, negatif mengurangi. Sama seperti
+  // view v_barang_jadi di migrasi 0038, angkanya dijumlahkan dari catatannya, bukan
+  // ditulis ke stok.
+  function jumlahPenyesuaian(templateId: string) {
+    return penyesuaianStok
+      .filter((n) => String(n.template_id) === templateId)
+      .reduce((a, n) => a + Number(n.jumlah ?? 0), 0)
+  }
+
   function barangJadi(): Baris[] {
     return template.map((t) => {
       const total = jumlahProduksi(String(t.id))
@@ -1478,13 +1497,15 @@ export function buatKlienDemo() {
       const diproduksi = total - masuk
       const dikirim = jumlahKirim(String(t.id))
       const terpakai = jumlahTerpakai(String(t.id))
+      const penyesuaian = jumlahPenyesuaian(String(t.id))
       return {
         template_id: t.id,
         template_nama: t.nama,
         diproduksi,
         dikirim,
-        stok: bulat(total - dikirim - terpakai),
+        stok: bulat(total - dikirim - terpakai + penyesuaian),
         terpakai,
+        penyesuaian,
         jenis:
           String(t.jenis) === 'setengah' || String(t.jenis) === 'setengah2' || String(t.jenis) === 'setengah3'
             ? String(t.jenis)
@@ -1513,6 +1534,7 @@ export function buatKlienDemo() {
           masuk: 0,
           dikirim: 0,
           terpakai: 0,
+          penyesuaian: 0,
         }
         peta.set(kunci, row)
       }
@@ -1538,6 +1560,10 @@ export function buatKlienDemo() {
       if (!p) continue
       const row = ambil(String(p.tanggal), String(s.komponen_id))
       if (row) row.terpakai = Number(row.terpakai) + Number(s.terpakai ?? 0)
+    }
+    for (const n of penyesuaianStok) {
+      const row = ambil(String(n.tanggal), String(n.template_id))
+      if (row) row.penyesuaian = Number(row.penyesuaian) + Number(n.jumlah ?? 0)
     }
     return [...peta.values()]
   }
@@ -2186,7 +2212,10 @@ export function buatKlienDemo() {
       if (!(mentah > 0)) throw buatGalat(`Komponen "${k.nama}": tulis dulu kebutuhannya untuk 1 produk.`)
       const perlu = bulat(mentah * jumlah)
       const sisa =
-        jumlahProduksi(String(k.id)) - jumlahKirim(String(k.id)) - jumlahTerpakai(String(k.id))
+        jumlahProduksi(String(k.id)) -
+        jumlahKirim(String(k.id)) -
+        jumlahTerpakai(String(k.id)) +
+        jumlahPenyesuaian(String(k.id))
       if (sisa < perlu) {
         kurang.push(
           `${k.nama}: perlu ${angkaId(perlu)} buah, sisa ${angkaId(sisa)} buah, ` +
@@ -2852,6 +2881,49 @@ export function buatKlienDemo() {
     return hasil.map(salin)
   }
 
+  // Tiruan tambah_stok_barang_jadi() di migrasi 0038: penyesuaian hanya dicatat, stok tidak
+  // ditimpa. Angka stok yang dibaca layar ikut berubah karena v_barang_jadi menjumlahkannya.
+  function tambahStokBarangJadi(args: Record<string, any>) {
+    const ketik = Number(args.p_jumlah ?? Number.NaN)
+    if (!Number.isFinite(ketik) || !Number.isInteger(ketik)) {
+      throw buatGalat('Jumlah penyesuaian harus angka utuh.')
+    }
+    if (ketik === 0) throw buatGalat('Jumlah penyesuaian tidak boleh nol.')
+    const harga = Number(args.p_harga ?? 0)
+    if (!Number.isFinite(harga) || harga < 0) {
+      throw buatGalat('Harga per satuan tidak boleh minus.')
+    }
+
+    const tpl = template.find((t) => String(t.id) === String(args.p_id ?? ''))
+    if (!tpl) throw buatGalat('Barang itu tidak ditemukan di daftar barang jadi.')
+
+    const stok = Number(
+      barangJadi().find((b) => String(b.template_id) === String(tpl.id))?.stok ?? 0,
+    )
+    if (stok + ketik < 0) {
+      throw buatGalat(
+        `Stok "${String(tpl.nama)}" tinggal ${angkaId(stok)}, penyesuaian ${angkaId(ketik)} ` +
+          'akan membuatnya minus.',
+      )
+    }
+
+    const hargaBulat = uang(harga)
+    const row: Baris = {
+      id: idBaru('psb'),
+      pemilik: 'demo-admin',
+      template_id: tpl.id,
+      tanggal: String(args.p_tanggal ?? '').trim() || hariIni(),
+      jumlah: ketik,
+      harga: hargaBulat,
+      nilai: uang(ketik * hargaBulat),
+      catatan: String(args.p_catatan ?? '').trim(),
+      pencatat_id: 'demo-admin',
+      dibuat_pada: new Date().toISOString(),
+    }
+    penyesuaianStok.push(row)
+    return salin(row)
+  }
+
   function jalankanRpc(nama: string, args: Record<string, any>): Hasil {
     try {
       if (nama === 'klaim_akun') return { data: null, error: null }
@@ -2924,6 +2996,11 @@ export function buatKlienDemo() {
         hapusReturn(args)
         simpanDemo()
         return { data: null, error: null }
+      }
+      if (nama === 'tambah_stok_barang_jadi') {
+        const hasil = tambahStokBarangJadi(args)
+        simpanDemo()
+        return { data: hasil, error: null }
       }
       return { data: null, error: { message: `Fungsi ${nama} tidak tersedia di mode demo.` } }
     } catch (e) {

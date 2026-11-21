@@ -1,0 +1,241 @@
+# Audit Sistem Namu Store
+
+**Tanggal:** 21 November 2026
+**Versi kode yang diaudit:** 0.3.9 (migrasi terakhir `0038_penyesuaian_stok_barang_jadi.sql`)
+**Sifat tugas:** audit + analisa + perbaikan bug. Tidak menambah fitur poin 13–24.
+**Rujukan:** `penjelasan-revisi-sistem.md` (24 poin klien), `CATATAN-PROYEK.md`, `HANDOFF.md`, `AGENTS.md`.
+
+---
+
+## 1. Cara audit ini dikerjakan
+
+1. Membaca dokumen acuan: `penjelasan-revisi-sistem.md` (24 poin), `CATATAN-PROYEK.md`, `HANDOFF.md`, `AGENTS.md`.
+2. Membaca kode alur utama sampai ke handler dan pemanggilan RPC-nya:
+   `App.tsx`, `pages/Produksi.tsx` (3.811 baris), `pages/DataPengiriman.tsx`, `pages/DataReturn.tsx`,
+   `pages/DataRejeck.tsx`, `pages/InputBarangJadi.tsx`, `pages/LaporanOmset.tsx`,
+   `pages/LaporanPembelian.tsx`, `pages/LaporanKeluar.tsx`, `components/TambahStok.tsx`,
+   `lib/hpp.ts`, `lib/format.ts`, `lib/urut.ts`, `lib/mode.ts`, `lib/supabase.ts`,
+   `lib/demo.ts` (3.437 baris), dan migrasi `0034` + `0038`.
+3. Mencocokkan setiap tombol/aksi UI dengan satu jalur data: RPC database **dan** tiruannya di emulator demo.
+4. Menjalankan pemeriksaan yang tersedia untuk perubahan yang dibuat (lihat §5).
+
+Yang **tidak** dikerjakan pada audit ini: klik manual seluruh layar, smoke Electron penuh, dan uji ke Supabase produksi.
+Batas itu ditulis di §7 supaya tidak ada klaim berlebih.
+
+---
+
+## 2. Peta aplikasi: menu, tombol, dan alur data
+
+Satu alur besar: **barang masuk → diolah bertingkat → jadi barang → dikirim → return/rejeck**.
+Semua angka stok diturunkan dari catatan, tidak ada kolom stok yang diketik operator.
+
+### 2.1 Kerangka (`App.tsx`)
+
+| Bagian | Tombol / aksi | Yang terjadi |
+|---|---|---|
+| Layar masuk | **Masuk** | `auth.signInWithPassword`, lalu baca `profil`. |
+| | **Buat akun** | `auth.signUp`; akun tanpa sesi diminta konfirmasi email. |
+| | **Daftarkan akun** | RPC `klaim_akun` (kode pemilik = admin pertama, selain itu staff menunggu). |
+| | **Periksa lagi** | Baca ulang `profil` saat akun belum aktif. |
+| | **Coba demo tanpa akun** | `mulaiDemo()`, sesi palsu `demo-admin`, data lokal. |
+| Menu samping | 8 tombol halaman | Urutan: Daftar Bahan, Produksi, Data Pengiriman, Data Return, Laporan Omset, Laporan Pembelian, Barang Keluar, Data Rejeck Bahan. |
+| Banner demo | **Reset data**, **Keluar demo** | Hapus `namu-demo-v2` + `window.namuDemo.reset()`, atau kembali ke layar masuk. |
+| Kaki menu | **Keluar** | `auth.signOut`. |
+| Pengaman | `pakaiHariIni()` | Tanggal kepala halaman berganti tiap 60 detik. |
+
+### 2.2 Daftar Bahan (`DaftarBahan.tsx` + 3 halaman)
+
+Tiga tab, satu buku besar per jenis: **Input Bahan Barang**, **Input Bahan Packing**, **Input Barang Jadi**.
+
+- **Input Bahan Barang / Packing**: tambah & ubah barang, kategori, cara pakai (*per produk* / *per kemasan*),
+  isi per kemasan, potongan lain, centang penggunaan (P1/P2/P3/Template Packing), kotak cari (mulai 2 huruf),
+  urut klik-judul + tombol **No.**, total aset di kaki tabel, tombol **Tambah stok** (komponen `TambahStok`).
+- **Tambah stok**: cari barang → jumlah datang → harga beli → tanggal. RPC `tambah_stok_bahan` / `tambah_stok_packing`
+  membuat **lapisan** baru (HPP per kedatangan). Stok lama tidak berubah harga.
+- **Input Barang Jadi**: nota banyak baris (`simpan_barang_beli_banyak`), ubah barang (`simpan_barang_beli`),
+  ringkasan modal/nilai jual/untung, riwayat pembelian per tanggal.
+
+### 2.3 Produksi (`Produksi.tsx`) — enam tab
+
+| Tab | Jenis template | Isi yang boleh | Aksi utama |
+|---|---|---|---|
+| Proses Barang 1 | `setengah` | bahan (+ packing menurut migrasi 0034) | buat/ubah/hapus template, susun komposisi |
+| Proses Barang 2 | `setengah2` | bahan, packing, hasil P1 | idem |
+| Proses Barang 3 | `setengah3` | bahan, packing, hasil P2, barang jadi beli | idem |
+| Template Barang | `jadi` | hasil P3, barang jadi beli | idem |
+| Catat produksi | — | satu baris per produk, **Tambah baris**, simpan sekali | RPC `catat_produksi` per baris |
+| Stok barang | — | segmen Semua/jadi/½ jadi, dasar nilai modal/jual, cari, **Penyesuaian stok (SO)**, riwayat harian | RPC `tambah_stok_barang_jadi` |
+
+Rincian yang diverifikasi di kode:
+
+- HPP di layar dan HPP yang disimpan memakai jalur berbeda yang sengaja dibuat sama hasilnya:
+  `biayaDari()` (pecahan asli) untuk tampilan, `perluDari()` + pembulatan 3 desimal untuk yang disimpan.
+- Pratinjau Catat produksi menghitung `perlu`, `sisa`, `kurang` per baris, dan tombol **Simpan catatan** mati
+  kalau ada baris yang kurang stok, jumlah bukan bilangan bulat, atau harga jual tidak sah.
+- Kalau satu baris gagal di tengah simpan, baris yang sudah masuk dilepas dari form supaya tidak tersimpan dua kali.
+- Pindah tab wizard membatalkan draf dengan pesan (jenis template mengikuti tab).
+- Penjaga siklus ada di UI (`kandidatKomponen` menyaring `ubahT` + turunannya) dan di database.
+
+### 2.4 Data Pengiriman (`DataPengiriman.tsx` + `FormatPaket.tsx`)
+
+- **Template Paket**: nama + muat (berapa barang per paket) + bagian packing. Dipakai menghitung bekal kirim.
+- **Daftar Kirim**: kalender 7 hari, **Tambah baris**, **Tambah varian**, **Salin paket**, **Buang**,
+  isi jumlah + paket + pembeli + sisa paket kedua (demo), **Simpan**, **Hapus** (dua kali tekan),
+  tombol **Return** melompat ke Data Return dengan kiriman terpilih.
+- RPC: `catat_pengiriman`, `ubah_pengiriman`, `hapus_pengiriman`. Isi paket dikirim sebagai muatan per baris;
+  `pembeli` + `template` unik per hari (dicek di UI dan database).
+- Bekal packing dibekukan di `pengiriman_barang.hpp_total` saat kirim (`fun.isi_hpp_kirim`).
+
+### 2.5 Data Return (`DataReturn.tsx`) dan Data Rejeck (`DataRejeck.tsx`)
+
+- **Return**: pilih kiriman → jumlah kembali → komposisi produk digelar sampai ke bahan (½ jadi ditelusuri
+  berlapis, maksimal 10 tingkat) → tiap bahan diberi tindakan **stok / buang / perbaiki** → RPC `catat_return`.
+  Hapus return: `hapus_return` (stok dan rugi rejeck dikembalikan).
+- **Rejeck**: hanya bahan. Bisa per satuan beli atau per biji (butuh takaran `isi_per_kemasan`,
+  bisa disimpan permanen atau "pakai sekali ini saja"). RPC `catat_rejeck`, `ubah_rejeck`, `hapus_rejeck`.
+
+### 2.6 Tiga laporan
+
+- **Laporan Omset**: kiriman per hari → omset (harga jual × jumlah), HPP beku dari baris kirim, untung.
+  Tanda `*` kalau ada produk yang harga jualnya belum diisi.
+- **Laporan Pembelian**: `lapisan_bahan` + `lapisan_packing` per periode, kelompok hari/minggu (mulai Senin)/bulan.
+- **Barang Keluar**: satu daftar semua stok yang berkurang dari kiriman, produksi (bahan/packing/½ jadi),
+  dan rejeck. Nilai bekal packing dibagi proporsional dari `hpp_total` yang dibekukan.
+
+### 2.7 Stock opname (poin 12) — batas yang benar-benar terpasang
+
+- Tabel `penyesuaian_stok_barang` (0038): `jumlah` bertanda, `harga`, `nilai = jumlah × harga`, tanggal, pencatat.
+- RPC `tambah_stok_barang_jadi`: menolak jumlah 0, harga minus, barang yang bukan milik akun, dan penyesuaian
+  yang membuat stok minus. Tidak menimpa stok — `v_barang_jadi` yang menjumlahkan.
+- UI: form di tab **Stok barang** + tabel riwayat SO per periode + total nominal SO.
+- Emulator demo: **sebelum audit ini tidak ada sama sekali** (lihat B1).
+
+---
+
+## 3. Aturan hitung yang dibaca dari kode (jangan diubah tanpa keputusan)
+
+1. Stok barang jadi = produksi (`sumber='buat'`) + masuk (`sumber='beli'`) − kirim − terpakai ½ jadi + penyesuaian SO.
+2. Stok bahan/packing = jumlah lapisan tersisa; pemakaian memotong lapisan tertua lebih dulu.
+3. HPP bertingkat: HPP ½ jadi dari produksi terakhirnya; kalau belum pernah, dari perkiraan resep; ada penjaga siklus.
+4. Bekal packing dibekukan saat kirim, bukan dihitung dengan harga hari ini.
+5. SO tidak menimpa stok; ia baris catatan dengan nominal rupiah.
+
+---
+
+## 4. Temuan bug
+
+Tingkat: **T** = tinggi (fitur tidak bisa dipakai), **S** = sedang (angka/laporan bisa salah atau fitur setengah jalan), **R** = rendah (kenyamanan/penjagaan).
+
+| # | Tingkat | Temuan | Bukti | Status |
+|---|---|---|---|---|
+| B1 | **T** | Di mode demo, tombol **Catat SO** selalu gagal: emulator tidak punya fungsi `tambah_stok_barang_jadi`, tabel `penyesuaian_stok_barang` tidak terdaftar, dan `v_barang_jadi`/`v_stok_harian` demo tidak menghitung penyesuaian. Artinya poin 12 tidak bisa dipakai atau diuji di exe demo. | `app/src/lib/demo.ts` — `jalankanRpc`, `tabelData`, `simpanDemo`, `barangJadi`, `stokHarian` | **DIPERBAIKI** |
+| B2 | S | Tab **Stok barang → Keluar-masuk barang per hari** tidak memilih kolom `penyesuaian` dari `v_stok_harian`. Hari yang hanya punya SO tampil sebagai baris penuh tanda `—`, dan total periode tidak memuat SO. | `0038` (view punya kolom `penyesuaian`), `Produksi.tsx:110` (`type StokHarian`), `Produksi.tsx:491` (select tanpa `penyesuaian`) | Belum — lihat §6.1 |
+| B3 | S | Proses Barang 1 tidak menampilkan pemilih **bahan packing** di wizard, padahal migrasi 0034 menyatakan P1 = bahan + packing, dan pesan validasi P1 sendiri berbunyi “Centang bahan atau packing”. Akibatnya ½ jadi yang sudah termasuk dus/lakban tidak bisa disusun. | `Produksi.tsx:2398` (`jenisTab !== 'setengah' && …`), `0034` baris 5, `CATATAN-PROYEK.md` §3.2 | Belum — perlu keputusan |
+| B4 | S | Omset di **Laporan Omset** memakai `template.harga_jual` **saat ini**, bukan harga saat barang dikirim. Menaikkan harga jual hari ini ikut mengubah omset dan untung periode lama, sedangkan HPP-nya tetap beku. | `LaporanOmset.tsx:85`; `0017` tabel `pengiriman_barang` tidak punya kolom `harga_jual` | Belum — butuh migrasi |
+| B5 | S | **Barang Keluar** tidak memuat penyesuaian SO sama sekali (hanya kiriman, produksi, rejeck), padahal `CATATAN-PROYEK.md` §3.7 mengklaim “penyesuaian SO negatif” ikut. Laporan keluar jadi tidak menangkap SO minus maupun plus. | `LaporanKeluar.tsx:160` dst. (tidak ada `penyesuaian_stok_barang`) | Belum — lihat §6.2 |
+| B6 | R | Riwayat SO hanya bisa ditambah. Tidak ada tombol ubah/hapus di UI, padahal tabel dan policy-nya mengizinkan keduanya. Salah input SO = stok dan nominal permanen. | `Produksi.tsx` (hanya `simpanSo`), `0038` (policy update/delete ada) | Belum — lihat §6.3 |
+| B7 | R | Form SO tidak mengirim `p_catatan` walau RPC menerimanya, jadi kolom catatan SO tidak pernah terisi. | `Produksi.tsx` `simpanSo` vs `0038` parameter `p_catatan` | Belum |
+| B8 | R | **Laporan Pembelian** baru memuat bahan dan packing; pembelian barang jadi belum masuk (batas ini sudah tertulis di dokumen, bukan regresi). Setelah poin 12, pembelian barang jadi makin sering dipakai, jadi selisih ini makin terasa. | `LaporanPembelian.tsx` (hanya `lapisan_bahan`/`lapisan_packing`) | Sesuai dokumen, perlu keputusan |
+
+### Catatan pola (akar masalahnya)
+
+Emulator mode demo adalah **implementasi kedua** dari seluruh RPC database. Setiap fitur baru wajib ditulis dua kali:
+sekali di migrasi, sekali di `demo.ts`. Poin 12 membuktikan risikonya: migrasi 0038 selesai, UI selesai,
+tapi jalur demo ketinggalan sehingga fiturnya mati di tempat yang justru dipakai untuk menguji.
+
+---
+
+## 5. Perbaikan yang dilakukan (B1)
+
+Semua perubahan ada di `app/src/lib/demo.ts`:
+
+1. Tabel `penyesuaian_stok_barang` didaftarkan di `tabelData()` dan di `SimpananDemo`.
+2. Catatan SO disimpan & dipulihkan lewat `localStorage` (`simpanDemo` + blok pemulihan), jadi tidak hilang saat aplikasi ditutup.
+3. `barangJadi()` menjumlahkan penyesuaian ke `stok` dan menyertakan kolom `penyesuaian`, sama seperti `v_barang_jadi` 0038.
+4. `stokHarian()` memuat baris penyesuaian pada tanggalnya.
+5. Pemeriksaan stok di `catatProduksi()` ikut menghitung penyesuaian, supaya stok hasil SO bisa dipakai dan SO minus tidak bisa “dilewati” dengan memproduksi.
+6. RPC `tambah_stok_barang_jadi` ditiru: tolak jumlah bukan bilangan bulat, jumlah 0, harga minus, barang tidak ada, dan penyesuaian yang membuat stok minus; simpan `nilai = jumlah × harga`.
+
+**Bukti (probe sementara, 11 pemeriksaan, semua LULUS, lalu berkas probe dihapus):**
+
+```
+LULUS ada barang dengan stok > 2 — Celengan Kaleng=53
+LULUS SO minus diterima
+LULUS stok berkurang 2 — 53 -> 51
+LULUS kolom penyesuaian terisi — -2
+LULUS catatan SO tersimpan dengan nominal — nilai -2000
+LULUS v_stok_harian memuat penyesuaian — [["2026-11-21",-2], …]
+LULUS SO nol ditolak — Jumlah penyesuaian tidak boleh nol.
+LULUS SO sampai minus ditolak — Stok "Celengan Kaleng" tinggal 51, …
+LULUS SO pecahan ditolak — Jumlah penyesuaian harus angka utuh.
+LULUS SO plus diterima
+LULUS stok naik 4 dari angka terakhir — 55
+```
+
+Pemeriksaan lain yang dijalankan:
+
+| Perintah | Hasil |
+|---|---|
+| `npx tsc --noEmit` (dari `app/`) | Lulus, tanpa keluaran galat |
+| `node scripts/cek-seed-demo.mjs` | `SEMUA LULUS` (seed demo tidak berubah; SO mulai dari kosong) |
+
+---
+
+## 6. Rekomendasi lanjutan (belum dikerjakan, urut manfaat)
+
+### 6.1 B2 — tampilkan SO di tabel harian
+
+`v_stok_harian` sudah punya `penyesuaian`; yang kurang hanya pemakaiannya di layar. Menambah satu kolom **SO**
+mengharuskan smoke Electron ikut diperbarui, karena smoke mengunci daftar kolom:
+`electron/main.cjs:2772` (`'No.|Tanggal|Produk|Masuk (beli)|Diproduksi|Dikirim|Terpakai'`).
+Kerjakan bersama, jangan setengah: kolom baru + total + ekspektasi smoke + indeks sel yang dipakai assert lain.
+
+### 6.2 B5 — SO masuk ke Barang Keluar
+
+SO minus adalah stok keluar dan SO plus adalah stok masuk. Tambahkan jenis `Penyesuaian SO` di
+`LaporanKeluar.tsx` (nilai dari kolom `nilai`, jumlah bertanda), lalu sebutkan di sub-judul halaman.
+Ini juga yang membuat klaim `CATATAN-PROYEK.md` §3.7 jadi benar.
+
+### 6.3 B6/B7 — SO bisa dikoreksi
+
+Tombol hapus (dan ubah) pada baris riwayat SO memakai policy yang sudah ada di `0038`; tambahkan `p_catatan`
+di form. Tanpa ini, salah input SO hanya bisa diperbaiki lewat SQL manual.
+
+### 6.4 B3 — bahan packing di Proses Barang 1
+
+Putuskan dulu: P1 boleh packing (migrasi 0034 + `CATATAN-PROYEK`) atau tidak (semangat `HANDOFF.md` §0).
+Kalau boleh, cukup buka blok packing untuk `jenisTab === 'setengah'`; kalau tidak, perbaiki pesan validasi
+dan dokumen supaya tidak menjanjikan yang tidak ada.
+
+### 6.5 B4 — bekukan harga jual saat kirim
+
+Butuh migrasi: kolom `harga_jual` di `pengiriman_barang`, diisi RPC kirim dari `template.harga_jual` saat itu,
+lalu `LaporanOmset` membaca kolom itu. Ini menyentuh laporan uang, jadi harus dengan persetujuan pemilik.
+
+### 6.6 Poin 13–24
+
+Belum ada yang dikerjakan pada audit ini. Urutan yang paling murah dan tidak menyentuh rumus:
+
+| Poin | Isi | Catatan dari audit |
+|---|---|---|
+| 22 | Tombol refresh | Paling kecil; cukup muat ulang data per halaman tanpa mengubah perhitungan. |
+| 16 | Pengingat stok kurang | Perlu kolom batas minimal per barang (bahan, packing, ½ jadi, barang jadi). |
+| 20 | Rejeck semua jenis | `catat_rejeck` sekarang hanya `bahan_id`; ½ jadi/barang jadi butuh RPC dan tabel baru. |
+| 13 | Pengeluaran alat packing | Menunggu keputusan: template paket dibuang atau berdampingan. |
+| 18/19 | Return dipecah & masuk stok jadi | Menyentuh `catat_return` + tabel return; jangan dikerjakan bersamaan dengan perubahan rumus. |
+| 21/24 | Ekspor Excel & cetak | Belum ada infrastruktur cetak/ekspor sama sekali. |
+| 9, 14, 15 | Nota input/kirim, sisa stok saat input | Perluasan UI; pola cari + sisa stok sudah ada di `TambahStok` dan pembuat komposisi, tinggal ditiru. |
+| 23 | Pisah HPP bahan vs packing, laba kotor/bersih | Perlu definisi pemilik dulu; angkanya sudah tersedia (`hpp_buah` vs `total`). |
+
+---
+
+## 7. Batas audit (yang belum diverifikasi)
+
+1. **Smoke Electron** (`node scripts/uji-desktop.mjs --demo`) tidak dijalankan pada audit ini. Perubahan B1 ada di
+   emulator yang dipakai smoke, jadi smoke tetap perlu dijalankan sebelum build demo berikutnya.
+2. **Supabase produksi** tidak disentuh. Migrasi 0033–0038 tetap seperti sebelumnya.
+3. **Klik manual seluruh layar** tidak dilakukan; audit ini berbasis pembacaan kode, bukan pengamatan visual.
+4. Layar yang dibaca lebih dalam: Produksi, Data Pengiriman (bagian simpan), Data Return (bagian simpan),
+   Data Rejeck (bagian simpan), Input Barang Jadi (bagian simpan), tiga laporan, Tambah Stok, emulator demo.
+   Layar yang dibaca lebih ringkas: `FormatPaket`, `InputBahanBarang`, `InputBahanPacking` (bagian form & tabel).
+   Temuan tambahan di tiga layar itu masih mungkin ada.
