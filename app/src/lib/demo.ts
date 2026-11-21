@@ -2924,6 +2924,70 @@ export function buatKlienDemo() {
     return salin(row)
   }
 
+  // Tiruan ubah_penyesuaian_stok_barang() di migrasi 0039: angka baru menggantikan angka
+  // lama, dan stok hasil akhirnya tidak boleh minus.
+  function ubahStokBarangJadi(args: Record<string, any>) {
+    const i = penyesuaianStok.findIndex((n) => String(n.id) === String(args.p_id ?? ''))
+    if (i < 0) throw buatGalat('Catatan penyesuaian tidak ditemukan.')
+    const lama = penyesuaianStok[i]
+
+    const ketik = Number(args.p_jumlah ?? Number.NaN)
+    if (!Number.isFinite(ketik) || !Number.isInteger(ketik)) {
+      throw buatGalat('Jumlah penyesuaian harus angka utuh.')
+    }
+    if (ketik === 0) throw buatGalat('Jumlah penyesuaian tidak boleh nol.')
+    const harga = Number(args.p_harga ?? 0)
+    if (!Number.isFinite(harga) || harga < 0) {
+      throw buatGalat('Harga per satuan tidak boleh minus.')
+    }
+
+    const tpl = template.find((t) => String(t.id) === String(lama.template_id))
+    if (!tpl) throw buatGalat('Barang itu tidak ditemukan di daftar barang jadi.')
+
+    const stok = Number(
+      barangJadi().find((b) => String(b.template_id) === String(tpl.id))?.stok ?? 0,
+    )
+    if (stok - Number(lama.jumlah ?? 0) + ketik < 0) {
+      throw buatGalat(
+        `Stok "${String(tpl.nama)}" tinggal ${angkaId(stok)}, perubahan ini akan membuatnya minus.`,
+      )
+    }
+
+    const hargaBulat = uang(harga)
+    const row: Baris = {
+      ...lama,
+      tanggal: String(args.p_tanggal ?? '').trim() || String(lama.tanggal ?? hariIni()),
+      jumlah: ketik,
+      harga: hargaBulat,
+      nilai: uang(ketik * hargaBulat),
+      catatan: String(args.p_catatan ?? '').trim(),
+    }
+    penyesuaianStok[i] = row
+    return salin(row)
+  }
+
+  // Tiruan hapus_penyesuaian_stok_barang() di migrasi 0039: menghapus SO mengembalikan
+  // stok ke angka sebelum SO itu dicatat.
+  function hapusStokBarangJadi(args: Record<string, any>) {
+    const i = penyesuaianStok.findIndex((n) => String(n.id) === String(args.p_id ?? ''))
+    if (i < 0) throw buatGalat('Catatan penyesuaian tidak ditemukan.')
+    const lama = penyesuaianStok[i]
+    const tpl = template.find((t) => String(t.id) === String(lama.template_id))
+    if (!tpl) throw buatGalat('Barang itu tidak ditemukan di daftar barang jadi.')
+
+    const stok = Number(
+      barangJadi().find((b) => String(b.template_id) === String(tpl.id))?.stok ?? 0,
+    )
+    if (stok - Number(lama.jumlah ?? 0) < 0) {
+      throw buatGalat(
+        `Stok "${String(tpl.nama)}" tinggal ${angkaId(stok)}, menghapus penyesuaian ` +
+          `${angkaId(Number(lama.jumlah ?? 0))} akan membuatnya minus.`,
+      )
+    }
+
+    penyesuaianStok.splice(i, 1)
+  }
+
   function jalankanRpc(nama: string, args: Record<string, any>): Hasil {
     try {
       if (nama === 'klaim_akun') return { data: null, error: null }
@@ -3001,6 +3065,16 @@ export function buatKlienDemo() {
         const hasil = tambahStokBarangJadi(args)
         simpanDemo()
         return { data: hasil, error: null }
+      }
+      if (nama === 'ubah_penyesuaian_stok_barang') {
+        const hasil = ubahStokBarangJadi(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'hapus_penyesuaian_stok_barang') {
+        hapusStokBarangJadi(args)
+        simpanDemo()
+        return { data: null, error: null }
       }
       return { data: null, error: { message: `Fungsi ${nama} tidak tersedia di mode demo.` } }
     } catch (e) {

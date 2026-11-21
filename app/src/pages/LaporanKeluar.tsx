@@ -8,7 +8,7 @@ import { useUrut, urutkan } from '../lib/urut'
 
 type Rentang = '7hari' | 'bulan' | 'sendiri'
 type Kelompok = 'hari' | 'minggu' | 'bulan'
-type Jenis = 'Barang jadi' | 'Bahan' | 'Packing' | 'Barang ½ jadi' | 'Rejeck'
+type Jenis = 'Barang jadi' | 'Bahan' | 'Packing' | 'Barang ½ jadi' | 'Penyesuaian SO' | 'Rejeck'
 
 // Satu catatan keluar yang sudah punya tanggal. Semua sumber disamakan bentuknya di sini,
 // jadi tabel di bawah tinggal membacanya.
@@ -35,7 +35,7 @@ type BarisLaporan = {
 }
 
 const NAMA_BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-const URUTAN_JENIS: Jenis[] = ['Barang jadi', 'Bahan', 'Packing', 'Barang ½ jadi', 'Rejeck']
+const URUTAN_JENIS: Jenis[] = ['Barang jadi', 'Bahan', 'Packing', 'Barang ½ jadi', 'Penyesuaian SO', 'Rejeck']
 
 function hariIni() {
   const d = new Date()
@@ -103,7 +103,7 @@ export default function LaporanKeluar() {
   useEffect(() => {
     let hidup = true
     void (async () => {
-      const [hKirim, hBarang, hProduk, hBahan, hPackingProd, hSetengah, hRejeck, hBagian, hPacking, hTemplate] =
+      const [hKirim, hBarang, hProduk, hBahan, hPackingProd, hSetengah, hRejeck, hBagian, hPacking, hTemplate, hSo] =
         await Promise.all([
           supabase.from('pengiriman').select('id,tanggal'),
           supabase
@@ -120,6 +120,9 @@ export default function LaporanKeluar() {
           supabase.from('template_packing_bagian').select('paket_id,packing_id,jumlah'),
           supabase.from('packing').select('id,nama,satuan,harga'),
           supabase.from('template').select('id,nama'),
+          // Tabel ini baru ada sesudah migrasi 0038; kalau belum terpasang, halaman tetap terbuka
+          // dan yang hilang hanya baris penyesuaian.
+          supabase.from('penyesuaian_stok_barang').select('tanggal,template_id,jumlah,nilai'),
         ])
       if (!hidup) return
       setMemuat(false)
@@ -260,6 +263,21 @@ export default function LaporanKeluar() {
         })
       }
 
+      // Stock opname: jumlah bertanda, jadi SO minus terbaca sebagai barang keluar dan SO plus
+      // sebagai penambah. Nilainya nominal rupiah yang dicatat saat SO.
+      for (const n of hSo.error ? [] : (hSo.data ?? [])) {
+        const idTemplate = String(n.template_id ?? '')
+        daftar.push({
+          jenis: 'Penyesuaian SO',
+          idBarang: idTemplate,
+          nama: namaTemplate.get(idTemplate) ?? '(barang sudah dihapus)',
+          satuan: '',
+          tanggal: String(n.tanggal ?? ''),
+          jumlah: Number(n.jumlah ?? 0),
+          nilai: Number(n.nilai ?? 0),
+        })
+      }
+
       // Bahan yang cacat atau dibuang.
       for (const r of hRejeck.data ?? []) {
         daftar.push({
@@ -348,7 +366,8 @@ export default function LaporanKeluar() {
               <h2 className="bagian-judul">Barang keluar</h2>
               <p className="bagian-sub">
                 Semua stok yang berkurang dalam satu daftar: barang jadi yang dikirim, bahan dan packing yang
-                dipakai produksi, barang ½ jadi, dan bahan rejeck. Pilih periodenya, lalu kelompokkan per hari,
+                dipakai produksi, barang ½ jadi, bahan rejeck, dan penyesuaian SO (stock opname). Angka SO
+                bertanda: minus mengurangi stok, plus menambah. Pilih periodenya, lalu kelompokkan per hari,
                 minggu, atau bulan.
               </p>
             </div>
@@ -408,7 +427,7 @@ export default function LaporanKeluar() {
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Nilai barang keluar</p>
             <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp {angka(totalNilai)}</p>
-            <p className="bantuan mt-0.5">harga pokok bahan, packing, dan HPP kiriman</p>
+            <p className="bantuan mt-0.5">harga pokok bahan, packing, HPP kiriman, dan nominal SO</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Catatan</p>

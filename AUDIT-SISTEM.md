@@ -132,9 +132,9 @@ Tingkat: **T** = tinggi (fitur tidak bisa dipakai), **S** = sedang (angka/lapora
 | B2 | S | Tab **Stok barang → Keluar-masuk barang per hari** tidak memilih kolom `penyesuaian` dari `v_stok_harian`. Hari yang hanya punya SO tampil sebagai baris penuh tanda `—`, dan total periode tidak memuat SO. | `0038` (view punya kolom `penyesuaian`), `Produksi.tsx` (`type StokHarian`, select `v_stok_harian`) | **DIPERBAIKI** |
 | B3 | S | Proses Barang 1 tidak menampilkan pemilih **bahan packing** di wizard, padahal migrasi 0034 menyatakan P1 = bahan + packing, dan pesan validasi P1 sendiri berbunyi “Centang bahan atau packing”. Akibatnya ½ jadi yang sudah termasuk dus/lakban tidak bisa disusun. | `Produksi.tsx:2398` (`jenisTab !== 'setengah' && …`), `0034` baris 5, `CATATAN-PROYEK.md` §3.2 | Belum — perlu keputusan |
 | B4 | S | Omset di **Laporan Omset** memakai `template.harga_jual` **saat ini**, bukan harga saat barang dikirim. Menaikkan harga jual hari ini ikut mengubah omset dan untung periode lama, sedangkan HPP-nya tetap beku. | `LaporanOmset.tsx:85`; `0017` tabel `pengiriman_barang` tidak punya kolom `harga_jual` | Belum — butuh migrasi |
-| B5 | S | **Barang Keluar** tidak memuat penyesuaian SO sama sekali (hanya kiriman, produksi, rejeck), padahal `CATATAN-PROYEK.md` §3.7 mengklaim “penyesuaian SO negatif” ikut. Laporan keluar jadi tidak menangkap SO minus maupun plus. | `LaporanKeluar.tsx:160` dst. (tidak ada `penyesuaian_stok_barang`) | Belum — lihat §6.2 |
-| B6 | R | Riwayat SO hanya bisa ditambah. Tidak ada tombol ubah/hapus di UI, padahal tabel dan policy-nya mengizinkan keduanya. Salah input SO = stok dan nominal permanen. | `Produksi.tsx` (hanya `simpanSo`), `0038` (policy update/delete ada) | Belum — lihat §6.3 |
-| B7 | R | Form SO tidak mengirim `p_catatan` walau RPC menerimanya, jadi kolom catatan SO tidak pernah terisi. | `Produksi.tsx` `simpanSo` vs `0038` parameter `p_catatan` | Belum |
+| B5 | S | **Barang Keluar** tidak memuat penyesuaian SO sama sekali (hanya kiriman, produksi, rejeck), padahal `CATATAN-PROYEK.md` §3.7 mengklaim “penyesuaian SO negatif” ikut. Laporan keluar jadi tidak menangkap SO minus maupun plus. | `LaporanKeluar.tsx:160` dst. (tidak ada `penyesuaian_stok_barang`) | **DIPERBAIKI** |
+| B6 | R | Riwayat SO hanya bisa ditambah. Tidak ada tombol ubah/hapus di UI, padahal tabel dan policy-nya mengizinkan keduanya. Salah input SO = stok dan nominal permanen. | `Produksi.tsx` (hanya `simpanSo`), `0038` (policy update/delete ada) | **DIPERBAIKI** |
+| B7 | R | Form SO tidak mengirim `p_catatan` walau RPC menerimanya, jadi kolom catatan SO tidak pernah terisi. | `Produksi.tsx` `simpanSo` vs `0038` parameter `p_catatan` | **DIPERBAIKI** |
 | B8 | R | **Laporan Pembelian** baru memuat bahan dan packing; pembelian barang jadi belum masuk (batas ini sudah tertulis di dokumen, bukan regresi). Setelah poin 12, pembelian barang jadi makin sering dipakai, jadi selisih ini makin terasa. | `LaporanPembelian.tsx` (hanya `lapisan_bahan`/`lapisan_packing`) | Sesuai dokumen, perlu keputusan |
 
 ### Catatan pola (akar masalahnya)
@@ -145,7 +145,7 @@ tapi jalur demo ketinggalan sehingga fiturnya mati di tempat yang justru dipakai
 
 ---
 
-## 5. Perbaikan yang dilakukan (B1)
+## 5. Perbaikan yang dilakukan
 
 Semua perubahan ada di `app/src/lib/demo.ts`:
 
@@ -180,6 +180,46 @@ Pemeriksaan lain yang dijalankan:
 | `node scripts/cek-seed-demo.mjs` | `SEMUA LULUS` (seed demo tidak berubah; SO mulai dari kosong) |
 | `npm run build:demo` lalu `node scripts/uji-desktop.mjs --demo` (dari `app/`) | Lulus, exit 0. Smoke membaca header tabel harian `No.|Tanggal|Produk|Masuk (beli)|Diproduksi|Dikirim|Terpakai|Penyesuaian SO`, kaki tabel 6 sel, dan baris ½ jadi 3 tetap 15 produksi / 6 terpakai / 0 SO |
 
+### 5.1 B5 — SO masuk Barang Keluar
+
+`LaporanKeluar.tsx` membaca `penyesuaian_stok_barang` (`tanggal,template_id,jumlah,nilai`) dan menambah jenis
+**Penyesuaian SO**: jumlah bertanda, nilai dari kolom `nilai`, nama dari daftar template. Jenis ini ikut chip
+hitungan, sub-judul, dan keterangan angka “Nilai barang keluar”. Kalau tabelnya belum ada (migrasi 0038 belum
+terpasang), hanya baris SO yang hilang; halaman tetap terbuka.
+
+### 5.2 B6/B7 — SO bisa dikoreksi
+
+- Migrasi `0039_ubah_hapus_penyesuaian_stok.sql`: `ubah_penyesuaian_stok_barang` dan
+  `hapus_penyesuaian_stok_barang`. Keduanya menghitung stok setelah koreksi (`stok − angka lama + angka baru`)
+  dan menolak kalau hasilnya minus; pemilik baris atau admin saja yang boleh.
+- Form SO mengirim `p_catatan` dan punya kolom **Catatan (opsional)**. Riwayat SO menampilkan catatannya.
+- Tiap baris riwayat punya **Ubah** (mengisi form, barang dikunci karena RPC hanya mengganti jumlah/harga/
+  tanggal/catatan) dan **Hapus** dua klik, mengikuti pola hapus kirim di Data Pengiriman.
+- Emulator demo meniru kedua RPC (`ubahStokBarangJadi`, `hapusStokBarangJadi`) dengan penjagaan stok minus yang sama.
+
+**Bukti probe sementara (18 pemeriksaan, semua LULUS, lalu berkas probe dihapus):**
+
+```
+LULUS SO plus 10 membuat stok 10
+LULUS ubah 10 menjadi 4 membuat stok 4
+LULUS jumlah, harga, dan catatan ikut berubah — {"jumlah":4,"harga":"1000.00","catatan":"koreksi"}
+LULUS ubah ke -1 ditolak karena stok jadi minus
+LULUS ubah ke 0 ditolak
+LULUS hapus SO 4 mengembalikan stok ke 0
+LULUS dua SO plus membuat stok 10
+LULUS hapus SO 4 menyisakan stok 6
+LULUS hapus SO sampai minus ditolak — Stok tinggal 1, menghapus penyesuaian 6 akan membuatnya minus.
+LULUS demo: tambah SO 2 diterima
+LULUS demo: ubah 2 menjadi 5 menaikkan stok 3
+LULUS demo: catatan koreksi tersimpan
+LULUS demo: ubah sampai minus ditolak
+LULUS demo: hapus SO mengembalikan stok awal
+LULUS demo: riwayat SO kosong lagi
+```
+
+Perintah lain: `npm run uji:lokal` 86/86 lulus (migrasi 0039 ikut terpasang), `npm run uji:galat` 25/25 lulus,
+`npx tsc --noEmit` bersih, `node scripts/cek-seed-demo.mjs` `SEMUA LULUS`.
+
 ---
 
 ## 6. Rekomendasi lanjutan (belum dikerjakan, urut manfaat)
@@ -191,16 +231,16 @@ assert smoke lain tidak bergeser. Angkanya bertanda (`+4`, `−2`) dan kolom tot
 kolom ini juga bisa diurutkan seperti kolom lain. Select `v_stok_harian` sekarang memuat `penyesuaian`, dan
 ekspektasi daftar kolom di `electron/main.cjs:2772` ikut diperbarui.
 
-### 6.2 B5 — SO masuk ke Barang Keluar
+### 6.2 B5 — SO masuk ke Barang Keluar (sudah dikerjakan)
 
-SO minus adalah stok keluar dan SO plus adalah stok masuk. Tambahkan jenis `Penyesuaian SO` di
-`LaporanKeluar.tsx` (nilai dari kolom `nilai`, jumlah bertanda), lalu sebutkan di sub-judul halaman.
-Ini juga yang membuat klaim `CATATAN-PROYEK.md` §3.7 jadi benar.
+SO minus adalah stok keluar dan SO plus adalah stok masuk. Jenis `Penyesuaian SO` sudah ada di
+`LaporanKeluar.tsx` dengan nilai dari kolom `nilai` dan jumlah bertanda, jadi klaim `CATATAN-PROYEK.md` §3.7
+sekarang benar. Rinciannya di §5.1.
 
-### 6.3 B6/B7 — SO bisa dikoreksi
+### 6.3 B6/B7 — SO bisa dikoreksi (sudah dikerjakan)
 
-Tombol hapus (dan ubah) pada baris riwayat SO memakai policy yang sudah ada di `0038`; tambahkan `p_catatan`
-di form. Tanpa ini, salah input SO hanya bisa diperbaiki lewat SQL manual.
+Riwayat SO punya tombol **Ubah** dan **Hapus** lewat RPC baru di migrasi `0039`, dan form mengirim `p_catatan`.
+Keduanya menolak koreksi yang membuat stok minus. Rinciannya di §5.2.
 
 ### 6.4 B3 — bahan packing di Proses Barang 1
 
@@ -232,9 +272,10 @@ Belum ada yang dikerjakan pada audit ini. Urutan yang paling murah dan tidak men
 
 ## 7. Batas audit (yang belum diverifikasi)
 
-1. **Smoke Electron** (`node scripts/uji-desktop.mjs --demo`) tidak dijalankan pada audit ini. Perubahan B1 ada di
-   emulator yang dipakai smoke, jadi smoke tetap perlu dijalankan sebelum build demo berikutnya.
-2. **Supabase produksi** tidak disentuh. Migrasi 0033–0038 tetap seperti sebelumnya.
+1. **Smoke Electron** (`node scripts/uji-desktop.mjs --demo`) dijalankan sesudah B2 dan sesudah B5–B7, exit 0.
+   Smoke memeriksa tabel harian stok; layar Barang Keluar dan tombol Ubah/Hapus SO belum diklik manual.
+2. **Supabase produksi** tidak disentuh. Migrasi 0033–0038 tetap seperti sebelumnya; `0039` baru ada di repo
+   dan belum diterapkan ke produksi.
 3. **Klik manual seluruh layar** tidak dilakukan; audit ini berbasis pembacaan kode, bukan pengamatan visual.
 4. Layar yang dibaca lebih dalam: Produksi, Data Pengiriman (bagian simpan), Data Return (bagian simpan),
    Data Rejeck (bagian simpan), Input Barang Jadi (bagian simpan), tiga laporan, Tambah Stok, emulator demo.

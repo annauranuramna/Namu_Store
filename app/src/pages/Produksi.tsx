@@ -120,6 +120,7 @@ type RiwayatSo = {
   jumlah: number
   harga: number
   nilai: number
+  catatan: string
 }
 type Pesan = { nada: 'ok' | 'salah' | 'awas'; teks: string }
 
@@ -402,6 +403,10 @@ export default function Produksi() {
   const [soJumlah, setSoJumlah] = useState('')
   const [soHarga, setSoHarga] = useState('')
   const [soTanggal, setSoTanggal] = useState(hariIni())
+  const [soCatatan, setSoCatatan] = useState('')
+  // Id catatan yang sedang dikoreksi lewat form, dan id yang menunggu klik Hapus kedua.
+  const [soUbah, setSoUbah] = useState<string | null>(null)
+  const [soHapus, setSoHapus] = useState<string | null>(null)
   const [soSibuk, setSoSibuk] = useState(false)
   const [soPesan, setSoPesan] = useState<Pesan | null>(null)
   const [riwayatSo, setRiwayatSo] = useState<RiwayatSo[]>([])
@@ -642,7 +647,7 @@ export default function Produksi() {
     // riwayat SO di bawah form; sisa halaman tetap terbuka.
     const hSo = await supabase
       .from('penyesuaian_stok_barang')
-      .select('id,tanggal,template_id,jumlah,harga,nilai')
+      .select('id,tanggal,template_id,jumlah,harga,nilai,catatan')
       .order('tanggal', { ascending: false })
     setRiwayatSo(
       hSo.error
@@ -654,6 +659,7 @@ export default function Produksi() {
             jumlah: Number(r.jumlah ?? 0),
             harga: Number(r.harga ?? 0),
             nilai: Number(r.nilai ?? 0),
+            catatan: String(r.catatan ?? ''),
           })),
     )
     return true
@@ -1901,27 +1907,109 @@ export default function Produksi() {
       return setSoPesan({ nada: 'salah', teks: 'Harga per satuan harus angka dan tidak minus.' })
     }
 
+    const lama = soUbah ? riwayatSo.find((r) => r.id === soUbah) : undefined
+    const tanggal = soTanggal || hariIni()
     setSoSibuk(true)
     setSoPesan(null)
-    const { error } = await supabase.rpc('tambah_stok_barang_jadi', {
-      p_id: soBarang,
-      p_jumlah: jml,
-      p_harga: hrg,
-      p_tanggal: soTanggal || hariIni(),
-    })
+    const { error } = soUbah
+      ? await supabase.rpc('ubah_penyesuaian_stok_barang', {
+          p_id: soUbah,
+          p_jumlah: jml,
+          p_harga: hrg,
+          p_tanggal: tanggal,
+          p_catatan: soCatatan.trim(),
+        })
+      : await supabase.rpc('tambah_stok_barang_jadi', {
+          p_id: soBarang,
+          p_jumlah: jml,
+          p_harga: hrg,
+          p_tanggal: tanggal,
+          p_catatan: soCatatan.trim(),
+        })
     if (error) {
       setSoSibuk(false)
       return setSoPesan({ nada: 'salah', teks: `Penyesuaian gagal: ${pesanGalat(error)}` })
     }
 
+    // Saat mengoreksi, stok bergeser sebesar selisih angka baru dan lama, bukan angka barunya.
+    const stokAwal = barang.stok
+    const selisih = lama ? jml - lama.jumlah : jml
     const terisi = await muat()
     setSoSibuk(false)
     setSoJumlah('')
+    setSoCatatan('')
+    setSoUbah(null)
     if (!terisi) return
     setSoPesan({
       nada: 'ok',
-      teks: `${barang.template_nama}: stok ${angka(barang.stok)} → ${angka(barang.stok + jml)}. SO ${angka(jml)} × Rp ${angka(hrg)} = Rp ${angka(jml * hrg)} tercatat ${tanggalTampil(soTanggal || hariIni())}.`,
+      teks: `${barang.template_nama}: stok ${angka(stokAwal)} → ${angka(stokAwal + selisih)}. SO ${angka(jml)} × Rp ${angka(hrg)} = Rp ${angka(jml * hrg)} ${lama ? `diperbaiki, tanggal ${tanggalTampil(tanggal)}` : `tercatat ${tanggalTampil(tanggal)}`}.`,
     })
+  }
+
+  // Barang dikunci saat mengoreksi: RPC ubah hanya mengganti jumlah, harga, tanggal, dan catatan
+  // pada catatan yang sama. Kalau barangnya salah, hapus catatannya lalu buat SO baru.
+  function ubahSo(r: RiwayatSo) {
+    setSoUbah(r.id)
+    setSoHapus(null)
+    setSoBarang(r.template_id)
+    setSoJumlah(String(r.jumlah))
+    setSoHarga(String(r.harga))
+    setSoTanggal(r.tanggal)
+    setSoCatatan(r.catatan)
+    setSoPesan(null)
+  }
+
+  function batalSo() {
+    setSoUbah(null)
+    setSoHapus(null)
+    setSoJumlah('')
+    setSoHarga('')
+    setSoCatatan('')
+    setSoTanggal(hariIni())
+    setSoPesan(null)
+  }
+
+  async function hapusSo(r: RiwayatSo) {
+    if (soSibuk) return
+    const nama = petaStokJadi.get(r.template_id)?.template_nama ?? 'barang'
+    if (soHapus !== r.id) {
+      setSoHapus(r.id)
+      return setSoPesan({
+        nada: 'salah',
+        teks: `Tekan Hapus sekali lagi untuk membuang SO ${nama} ${hariTanggal(r.tanggal)} sebesar ${r.jumlah > 0 ? '+' : ''}${angka(r.jumlah)}.`,
+      })
+    }
+
+    const stokAwal = petaStokJadi.get(r.template_id)?.stok ?? 0
+    setSoSibuk(true)
+    setSoPesan(null)
+    const { error } = await supabase.rpc('hapus_penyesuaian_stok_barang', { p_id: r.id })
+    if (error) {
+      setSoSibuk(false)
+      setSoHapus(null)
+      return setSoPesan({ nada: 'salah', teks: `Hapus SO gagal: ${pesanGalat(error)}` })
+    }
+
+    const terisi = await muat()
+    setSoSibuk(false)
+    setSoHapus(null)
+    if (soUbah === r.id) {
+      setSoUbah(null)
+      setSoJumlah('')
+      setSoHarga('')
+      setSoCatatan('')
+    }
+    setSoPesan(
+      terisi
+        ? {
+            nada: 'ok',
+            teks: `SO ${nama} ${hariTanggal(r.tanggal)} dihapus. Stok ${angka(stokAwal)} → ${angka(stokAwal - r.jumlah)}.`,
+          }
+        : {
+            nada: 'salah',
+            teks: 'SO terhapus, tapi daftar stok belum berhasil dimuat ulang. Buka menu lain lalu kembali ke Produksi.',
+          },
+    )
   }
 
   async function bukaDetail(p: Catatan) {
@@ -3545,7 +3633,8 @@ export default function Produksi() {
                   <h3 className="bagian-judul">Penyesuaian stok (SO)</h3>
                   <p className="bagian-sub">
                     Tambah atau kurangi stok barang jadi dan ½ jadi. Jumlah positif menambah, negatif
-                    mengurangi. Harga per satuan dan nominalnya dicatat pada tanggal SO.
+                    mengurangi. Harga per satuan dan nominalnya dicatat pada tanggal SO. Catatan yang keliru
+                    bisa diubah atau dihapus dari riwayat di bawah form.
                   </p>
                 </div>
                 <label className="ruas sm:col-span-4">
@@ -3558,6 +3647,7 @@ export default function Produksi() {
                     }}
                     aria-label="Barang yang disesuaikan"
                     className="isian"
+                    disabled={Boolean(soUbah)}
                   >
                     <option value="">Pilih barang…</option>
                     {stokJadiSaring.map((s) => (
@@ -3599,15 +3689,36 @@ export default function Produksi() {
                     className="isian"
                   />
                 </label>
-                <div className="flex items-end sm:col-span-2">
+                <label className="ruas sm:col-span-8">
+                  <span className="label">Catatan (opsional)</span>
+                  <input
+                    value={soCatatan}
+                    onChange={(e) => setSoCatatan(e.target.value)}
+                    placeholder="Mis. hitung ulang rak A"
+                    aria-label="Catatan penyesuaian"
+                    className="isian"
+                  />
+                </label>
+                <div className="flex items-end gap-2 sm:col-span-4">
                   <button
                     type="submit"
                     disabled={soSibuk || !soBarang}
-                    className="tombol tombol-utama w-full justify-center"
+                    className="tombol tombol-utama flex-1 justify-center"
                   >
                     {soSibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                    {soSibuk ? 'Menyimpan…' : 'Catat SO'}
+                    {soSibuk ? 'Menyimpan…' : soUbah ? 'Simpan koreksi' : 'Catat SO'}
                   </button>
+                  {soUbah && (
+                    <button
+                      type="button"
+                      onClick={batalSo}
+                      disabled={soSibuk}
+                      className="tombol tombol-halus"
+                    >
+                      <X size={16} />
+                      Batal
+                    </button>
+                  )}
                 </div>
                 {soPesan && (
                   <p
@@ -3632,6 +3743,8 @@ export default function Produksi() {
                           <th className="w-28 text-right">Jumlah</th>
                           <th className="w-32 text-right">Harga/satuan</th>
                           <th className="w-32 text-right">Nominal SO</th>
+                          <th className="w-48">Catatan</th>
+                          <th className="w-40 text-right">Aksi</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -3646,6 +3759,55 @@ export default function Produksi() {
                             </td>
                             <td className="angka text-right">Rp {angka(r.harga)}</td>
                             <td className="angka text-right">Rp {angka(r.nilai)}</td>
+                            <td className="max-w-48 truncate" title={r.catatan}>
+                              {r.catatan || '—'}
+                            </td>
+                            <td>
+                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                {soHapus === r.id ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => void hapusSo(r)}
+                                      disabled={soSibuk}
+                                      className="tombol tombol-bahaya tombol-kecil"
+                                    >
+                                      <Trash2 size={13} />
+                                      Hapus
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSoHapus(null)}
+                                      disabled={soSibuk}
+                                      className="tombol tombol-batal tombol-kecil"
+                                    >
+                                      Batal
+                                    </button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => ubahSo(r)}
+                                      disabled={soSibuk}
+                                      className="tombol tombol-halus tombol-kecil"
+                                    >
+                                      <Pencil size={13} />
+                                      Ubah
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void hapusSo(r)}
+                                      disabled={soSibuk}
+                                      className="tombol tombol-halus tombol-kecil"
+                                    >
+                                      <Trash2 size={13} />
+                                      Hapus
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -3655,6 +3817,8 @@ export default function Produksi() {
                             Total nominal SO periode ini
                           </td>
                           <td className="angka text-right">Rp {angka(totalSo)}</td>
+                          <td></td>
+                          <td></td>
                         </tr>
                       </tfoot>
                     </table>
