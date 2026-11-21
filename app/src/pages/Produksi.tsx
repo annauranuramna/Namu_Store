@@ -101,7 +101,7 @@ type StokJadi = {
   terpakai: number
   jenis: string
 }
-/** Baris v_stok_harian: produksi, barang masuk, kiriman, dan pemakaian ½ jadi pada satu tanggal. */
+/** Baris v_stok_harian: produksi, barang masuk, kiriman, pemakaian ½ jadi, dan SO pada satu tanggal. */
 type StokHarian = {
   tanggal: string
   template_id: string
@@ -110,6 +110,7 @@ type StokHarian = {
   masuk: number
   dikirim: number
   terpakai: number
+  penyesuaian: number
 }
 /** Satu catatan stock opname dari tabel penyesuaian_stok_barang. */
 type RiwayatSo = {
@@ -489,7 +490,7 @@ export default function Produksi() {
         .order('template_nama', { ascending: true }),
       supabase
         .from('v_stok_harian')
-        .select('tanggal,template_id,template_nama,diproduksi,masuk,dikirim,terpakai')
+        .select('tanggal,template_id,template_nama,diproduksi,masuk,dikirim,terpakai,penyesuaian')
         .order('tanggal', { ascending: false }),
       supabase.from('bahan_pecahan').select('id,bahan_id,jumlah_bagian'),
       supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
@@ -634,6 +635,7 @@ export default function Produksi() {
         masuk: Number(s.masuk ?? 0),
         dikirim: Number(s.dikirim ?? 0),
         terpakai: Number(s.terpakai ?? 0),
+        penyesuaian: Number(s.penyesuaian ?? 0),
       })),
     )
     // Tabel penyesuaian belum tentu ada kalau migrasi 0038 belum dipasang. Yang hilang hanya
@@ -711,8 +713,9 @@ export default function Produksi() {
           masuk: a.masuk + s.masuk,
           kirim: a.kirim + s.dikirim,
           terpakai: a.terpakai + s.terpakai,
+          penyesuaian: a.penyesuaian + s.penyesuaian,
         }),
-        { produksi: 0, masuk: 0, kirim: 0, terpakai: 0 },
+        { produksi: 0, masuk: 0, kirim: 0, terpakai: 0, penyesuaian: 0 },
       ),
     [barisStok],
   )
@@ -728,6 +731,7 @@ export default function Produksi() {
         masuk: [(s) => s.masuk, (s) => s.template_nama],
         kirim: [(s) => s.dikirim, (s) => s.template_nama],
         terpakai: [(s) => s.terpakai, (s) => s.template_nama],
+        penyesuaian: [(s) => s.penyesuaian, (s) => s.template_nama],
       }),
     [barisStok, urutStok.urut],
   )
@@ -3684,8 +3688,8 @@ export default function Produksi() {
                 Tabel hasil produksi memuat barang buatan sendiri, tabel barang beli memuat barang dari produsen
                 lain. HPP per barang diambil dari produksi terakhir, atau dari harga beli terakhir untuk barang
                 jadi beli. Kalau belum pernah diproduksi, dipakai perkiraan dari resep. Stok saat ini = total
-                diproduksi + barang masuk dikurangi total dikirim; untuk ½ jadi dikurangi lagi yang sudah
-                terpakai di komposisi barang lain. Nilai = dasar yang dipilih kali stok, dan totalnya ikut daftar
+                diproduksi + barang masuk + penyesuaian SO dikurangi total dikirim; untuk ½ jadi dikurangi lagi
+                yang sudah terpakai di komposisi barang lain. Nilai = dasar yang dipilih kali stok, dan totalnya ikut daftar
                 yang sedang tampil: kalau kotak cari terisi, hanya produk yang cocok yang dihitung.
               </p>
               <div className="bagian-kepala">
@@ -3754,6 +3758,14 @@ export default function Produksi() {
                             onKlik={urutStok.klikUrut}
                           />
                         </th>
+                        <th className="w-32 text-right" aria-sort={urutStok.ariaUrut('penyesuaian')}>
+                          <UrutJudul
+                            label="Penyesuaian SO"
+                            kunci="penyesuaian"
+                            urut={urutStok.urut}
+                            onKlik={urutStok.klikUrut}
+                          />
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3774,6 +3786,9 @@ export default function Produksi() {
                           <td className="angka text-right">{s.diproduksi > 0 ? angka(s.diproduksi) : '—'}</td>
                           <td className="angka text-right">{s.dikirim > 0 ? angka(s.dikirim) : '—'}</td>
                           <td className="angka text-right">{s.terpakai > 0 ? angka(s.terpakai) : '—'}</td>
+                          <td className="angka text-right">
+                            {s.penyesuaian !== 0 ? `${s.penyesuaian > 0 ? '+' : ''}${angka(s.penyesuaian)}` : '—'}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -3784,6 +3799,9 @@ export default function Produksi() {
                         <td className="angka text-right">{angka(totalStok.produksi)}</td>
                         <td className="angka text-right">{angka(totalStok.kirim)}</td>
                         <td className="angka text-right">{angka(totalStok.terpakai)}</td>
+                        <td className="angka text-right">
+                          {`${totalStok.penyesuaian > 0 ? '+' : ''}${angka(totalStok.penyesuaian)}`}
+                        </td>
                       </tr>
                     </tfoot>
                   </table>

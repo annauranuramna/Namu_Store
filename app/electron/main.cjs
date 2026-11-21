@@ -2769,7 +2769,7 @@ async function ujiDemo(jendela, keluar) {
     })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.slice(-400) }))`)
     console.log('SMOKE_DEMO_STOK_JADI ' + JSON.stringify(stokJadi))
     if (!stokJadi.ok) throw new Error('baca stok barang jadi gagal: ' + stokJadi.pesan + ' ' + stokJadi.potongan)
-    if (stokJadi.kolom.join('|') !== 'No.|Tanggal|Produk|Masuk (beli)|Diproduksi|Dikirim|Terpakai')
+    if (stokJadi.kolom.join('|') !== 'No.|Tanggal|Produk|Masuk (beli)|Diproduksi|Dikirim|Terpakai|Penyesuaian SO')
       throw new Error('kolom stock barang salah: ' + stokJadi.kolom.join('|'))
     if (stokJadi.kaki[0] !== 'Total periode ini')
       throw new Error('baris total periode tidak ada: ' + JSON.stringify(stokJadi.kaki))
@@ -5743,12 +5743,14 @@ async function ujiDemo(jendela, keluar) {
         const bodi = baris.find((x) => x[2].includes('Bodi Siap 3 Uji'));
         return (
           bodi &&
-          kaki.length === 5 &&
+          kaki.length === 6 &&
           bodi[4] === '15' &&
           bodi[5] === '—' &&
           bodi[6] === '6' &&
+          bodi[7] === '—' &&
           kaki[2] === '15' &&
-          kaki[4] === '6'
+          kaki[4] === '6' &&
+          kaki[5] === '0'
         )
           ? { bodi, kaki }
           : null;

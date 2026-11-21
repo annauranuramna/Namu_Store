@@ -129,7 +129,7 @@ Tingkat: **T** = tinggi (fitur tidak bisa dipakai), **S** = sedang (angka/lapora
 | # | Tingkat | Temuan | Bukti | Status |
 |---|---|---|---|---|
 | B1 | **T** | Di mode demo, tombol **Catat SO** selalu gagal: emulator tidak punya fungsi `tambah_stok_barang_jadi`, tabel `penyesuaian_stok_barang` tidak terdaftar, dan `v_barang_jadi`/`v_stok_harian` demo tidak menghitung penyesuaian. Artinya poin 12 tidak bisa dipakai atau diuji di exe demo. | `app/src/lib/demo.ts` — `jalankanRpc`, `tabelData`, `simpanDemo`, `barangJadi`, `stokHarian` | **DIPERBAIKI** |
-| B2 | S | Tab **Stok barang → Keluar-masuk barang per hari** tidak memilih kolom `penyesuaian` dari `v_stok_harian`. Hari yang hanya punya SO tampil sebagai baris penuh tanda `—`, dan total periode tidak memuat SO. | `0038` (view punya kolom `penyesuaian`), `Produksi.tsx:110` (`type StokHarian`), `Produksi.tsx:491` (select tanpa `penyesuaian`) | Belum — lihat §6.1 |
+| B2 | S | Tab **Stok barang → Keluar-masuk barang per hari** tidak memilih kolom `penyesuaian` dari `v_stok_harian`. Hari yang hanya punya SO tampil sebagai baris penuh tanda `—`, dan total periode tidak memuat SO. | `0038` (view punya kolom `penyesuaian`), `Produksi.tsx` (`type StokHarian`, select `v_stok_harian`) | **DIPERBAIKI** |
 | B3 | S | Proses Barang 1 tidak menampilkan pemilih **bahan packing** di wizard, padahal migrasi 0034 menyatakan P1 = bahan + packing, dan pesan validasi P1 sendiri berbunyi “Centang bahan atau packing”. Akibatnya ½ jadi yang sudah termasuk dus/lakban tidak bisa disusun. | `Produksi.tsx:2398` (`jenisTab !== 'setengah' && …`), `0034` baris 5, `CATATAN-PROYEK.md` §3.2 | Belum — perlu keputusan |
 | B4 | S | Omset di **Laporan Omset** memakai `template.harga_jual` **saat ini**, bukan harga saat barang dikirim. Menaikkan harga jual hari ini ikut mengubah omset dan untung periode lama, sedangkan HPP-nya tetap beku. | `LaporanOmset.tsx:85`; `0017` tabel `pengiriman_barang` tidak punya kolom `harga_jual` | Belum — butuh migrasi |
 | B5 | S | **Barang Keluar** tidak memuat penyesuaian SO sama sekali (hanya kiriman, produksi, rejeck), padahal `CATATAN-PROYEK.md` §3.7 mengklaim “penyesuaian SO negatif” ikut. Laporan keluar jadi tidak menangkap SO minus maupun plus. | `LaporanKeluar.tsx:160` dst. (tidak ada `penyesuaian_stok_barang`) | Belum — lihat §6.2 |
@@ -178,17 +178,18 @@ Pemeriksaan lain yang dijalankan:
 |---|---|
 | `npx tsc --noEmit` (dari `app/`) | Lulus, tanpa keluaran galat |
 | `node scripts/cek-seed-demo.mjs` | `SEMUA LULUS` (seed demo tidak berubah; SO mulai dari kosong) |
+| `npm run build:demo` lalu `node scripts/uji-desktop.mjs --demo` (dari `app/`) | Lulus, exit 0. Smoke membaca header tabel harian `No.|Tanggal|Produk|Masuk (beli)|Diproduksi|Dikirim|Terpakai|Penyesuaian SO`, kaki tabel 6 sel, dan baris ½ jadi 3 tetap 15 produksi / 6 terpakai / 0 SO |
 
 ---
 
 ## 6. Rekomendasi lanjutan (belum dikerjakan, urut manfaat)
 
-### 6.1 B2 — tampilkan SO di tabel harian
+### 6.1 B2 — tampilkan SO di tabel harian (sudah dikerjakan)
 
-`v_stok_harian` sudah punya `penyesuaian`; yang kurang hanya pemakaiannya di layar. Menambah satu kolom **SO**
-mengharuskan smoke Electron ikut diperbarui, karena smoke mengunci daftar kolom:
-`electron/main.cjs:2772` (`'No.|Tanggal|Produk|Masuk (beli)|Diproduksi|Dikirim|Terpakai'`).
-Kerjakan bersama, jangan setengah: kolom baru + total + ekspektasi smoke + indeks sel yang dipakai assert lain.
+Kolom **Penyesuaian SO** ditambahkan di ujung tabel harian (sesudah Terpakai) supaya indeks sel yang dipakai
+assert smoke lain tidak bergeser. Angkanya bertanda (`+4`, `−2`) dan kolom total periode ikut menjumlahkannya;
+kolom ini juga bisa diurutkan seperti kolom lain. Select `v_stok_harian` sekarang memuat `penyesuaian`, dan
+ekspektasi daftar kolom di `electron/main.cjs:2772` ikut diperbarui.
 
 ### 6.2 B5 — SO masuk ke Barang Keluar
 
