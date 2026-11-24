@@ -2,6 +2,7 @@
 
 **Dibuat:** 2026-11-17 17:40 (WIB)
 **Sumber:** sesi Qoder `0f5a4637-6091-47b2-af40-a85828786e28`, workspace `F:\Tools\Namu Store`
+**Catatan (24 Nov 2026):** folder proyek sekarang `F:\Tools\Namu Store 1`. Path di bawah sudah disesuaikan; path di baris ini adalah lokasi folder saat sesi itu berjalan.
 **Sebab berhenti:** kuota token Qoder habis — `inference.remoteChat.stream failed (403)` pada 2026-11-17 16:40:16, tepat saat memverifikasi langkah F smoke test (tugas #34). Bukan error kode.
 
 ---
@@ -214,7 +215,7 @@ Perbaiki satu blok, jalankan ulang, lalu lanjut ke kegagalan berikutnya — `fon
 ## 5. Langkah lanjutan (urut)
 
 ```powershell
-cd 'F:\Tools\Namu Store\app'
+cd 'F:\Tools\Namu Store 1\app'
 ```
 
 1. ~~Perbaiki `..\supabase\tests\fondo.sql` sampai `npm run uji:lokal` hijau~~ — **sudah selesai 17 Nov, 78/78** (§4).
@@ -237,7 +238,7 @@ cd 'F:\Tools\Namu Store\app'
    `app/rilis-demo-baru3/Namu-Store-Demo.exe` — pertahankan `contoh-data.flag`, `boot.log`, dan folder `data/`.
 5. **Smoke di exe:**
    ```powershell
-   node scripts/uji-desktop.mjs --demo --exe "F:\Tools\Namu Store\app\rilis-demo-baru3\Namu-Store-Demo.exe"
+   node scripts/uji-desktop.mjs --demo --exe "F:\Tools\Namu Store 1\app\rilis-demo-baru3\Namu-Store-Demo.exe"
    ```
 6. **Tangkapan layar + laporan Delivery Gate PASS/FAIL** (wajib, lihat §7).
 7. **Perbarui memory** `C:\Users\nizer\.qoder\projects\F--Tools-Namu-Store\memory\rilis-state-pending.md`.
@@ -280,7 +281,7 @@ Sumber: `F:\Tools\Namu Store\agents.md`.
 ## 8. Catatan lingkungan & jebakan
 
 - Node `v26.13.1`, npm `11.20.0`. `git` **tidak ada di PATH** meski repo punya `.git`; jangan andalkan `git status`.
-- Supabase remote butuh `SUPABASE_PROJECT_REF` + `SUPABASE_ACCESS_TOKEN` di `F:\Tools\Namu Store\.env`; terapkan migrasi dengan `node --env-file=../.env scripts/api-sql.mjs ..\supabase\migrations\0033_....sql`.
+- Supabase remote butuh `SUPABASE_PROJECT_REF` + `SUPABASE_ACCESS_TOKEN` di `F:\Tools\Namu Store 1\.env`; terapkan migrasi dengan `node --env-file=../.env scripts/api-sql.mjs ..\supabase\migrations\0033_....sql`.
 - **Migrasi 0033 BELUM diterapkan ke Supabase produksi** (dicek 17 Nov 18:12 lewat Management API). Bukti: `template_jenis_check` di produksi masih `CHECK (jenis = ANY (ARRAY['jadi','setengah']))`, fungsi `jaga_komposisi_template` tidak ada, dan trigger `template_bahan_jaga_komponen` masih menunjuk `jaga_komponen_setengah` (versi 0032). Tabel `produksi_setengah` dan index `template_bahan_komponen_unik` sudah ada → artinya produksi berhenti di **0032**.
   Akibatnya: build demo (emulator) bisa membuat `setengah2`, tetapi aplikasi mode Supabase **akan gagal** menyimpan template Proses Barang 2. Terapkan dengan `node --env-file=../.env scripts/api-sql.mjs ..\supabase\migrations\0033_proses_barang_dua_tingkat.sql` — **minta izin pemilik dulu**, ini database produksi.
 - Smoke non-demo (login Supabase) gagal 400 karena kredensial lingkungan — bukan regresi kode. Jangan buang waktu di situ.
@@ -291,7 +292,7 @@ Sumber: `F:\Tools\Namu Store\agents.md`.
 
 ## 9. Prompt siap tempel untuk AI berikutnya
 
-> Lanjutkan pekerjaan di `F:\Tools\Namu Store`. Baca `HANDOFF.md` di root repo sampai habis, lalu `agents.md`, `DESIGN.md`, dan `skills/antislop/SKILL.md`.
+> Lanjutkan pekerjaan di `F:\Tools\Namu Store 1`. Baca `HANDOFF.md` di root repo sampai habis, lalu `agents.md`, `DESIGN.md`, dan `skills/antislop/SKILL.md`.
 >
 > Konteks: **ini poin 8 dari 24 poin revisi klien** (`penjelasan-revisi-sistem.md`) — bukan akhir proyek. Poin 8 sendiri sudah diperluas dengan instruksi pemilik produk (lihat HANDOFF §0): bahan → Proses Barang 1 → Proses Barang 2 (boleh bahan + hasil P1) → Template Barang (hanya hasil P2). Fitur ini sudah selesai di source (`0033_proses_barang_dua_tingkat.sql`, `demo.ts`, `Produksi.tsx`, `main.cjs`). `tsc`, `uji:galat`, `cek-seed-demo`, dan `build:demo` hijau. Blocker saat ini: `npm run uji:lokal` gagal karena `supabase/tests/fondo.sql` masih membuat template `jadi` berisi bahan langsung, ditolak trigger `jaga_komposisi_template` (titik pertama baris 1152; daftar lengkap di HANDOFF §4).
 >

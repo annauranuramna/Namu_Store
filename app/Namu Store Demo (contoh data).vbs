@@ -4,5 +4,5 @@
 Set sh = CreateObject("WScript.Shell")
 Set env = sh.Environment("PROCESS")
 env("NAMI_DEMO_GUDANG") = "1"
-sh.CurrentDirectory = "F:\Tools\Namu Store\app\rilis-demo-baru3"
-sh.Run """F:\Tools\Namu Store\app\rilis-demo-baru3\Namu-Store-Demo.exe""", 1, False
+sh.CurrentDirectory = "F:\Tools\Namu Store 1\app\rilis-demo-baru3"
+sh.Run """F:\Tools\Namu Store 1\app\rilis-demo-baru3\Namu-Store-Demo.exe""", 1, False

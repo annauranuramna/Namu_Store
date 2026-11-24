@@ -119,7 +119,7 @@ Ini bagian paling sensitif. Pesan pemilik produk: "hal-hal yang berhubungan deng
 ## 5. Struktur berkas penting
 
 ```
-F:\Tools\Namu Store
+F:\Tools\Namu Store 1
 ├─ app/                     aplikasi Electron + React
 │  ├─ src/App.tsx           login, klaim akun, kerangka menu, mode demo
 │  ├─ src/pages/            8 halaman: DaftarBahan, Produksi, DataPengiriman,
@@ -168,7 +168,7 @@ node scripts/uji-desktop.mjs --demo   # smoke Electron untuk build demo
 
 Catatan lingkungan:
 
-- Kredensial ada di `F:\Tools\Namu Store\.env` (jangan di-commit): `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `DEMO_EMAIL`, `DEMO_PASSWORD`.
+- Kredensial ada di `F:\Tools\Namu Store 1\.env` (jangan di-commit): `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `DEMO_EMAIL`, `DEMO_PASSWORD`.
 - `npm run db:migrate` tidak jalan di mesin ini (tidak ada variabel `SUPABASE_DB_*`). Jalur resmi: `node --env-file=../.env scripts/api-sql.mjs <berkas.sql>` — dan itu menulis ke **produksi**, jadi minta izin pemilik dulu.
 - Build bisa gagal EBUSY/EPERM kalau editor memegang `default_app.asar`; kalau begitu arahkan output ke luar workspace lalu salin hasilnya.
 - Smoke mode rilis butuh login Supabase dan akan berhenti di layar masuk kalau `DEMO_PASSWORD` di `.env` tidak cocok. Smoke mode demo tidak butuh kredensial.
