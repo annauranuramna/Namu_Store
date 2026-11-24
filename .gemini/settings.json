@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Users/Administrator/.local/bin/graphify.EXE hook-guard gemini"
+            "command": "C:/Users/nizer/.local/bin/graphify.EXE hook-guard gemini"
           }
         ]
       }
