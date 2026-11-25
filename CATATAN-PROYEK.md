@@ -64,7 +64,7 @@ Enam tab, urutannya: **Proses Barang 1, Proses Barang 2, Proses Barang 3, Templa
 |---|---|---|
 | Proses Barang 1 | `setengah` | bahan dan packing saja |
 | Proses Barang 2 | `setengah2` | bahan, packing, hasil P1 |
-| Proses Barang 3 | `setengah3` | bahan, packing, hasil P1/P2, barang jadi beli |
+| Proses Barang 3 | `setengah3` | bahan, packing, hasil P2, barang jadi beli |
 | Template Barang | `jadi` | bahan, packing, hasil P3, dan barang jadi beli |
 
 Aturan ini **ditegakkan di database**, bukan hanya di layar: trigger menolak komposisi yang melompati tingkat, dan menolak barang yang masih dipakai dipindah jenisnya. Jangan melonggarkan trigger untuk membuat uji lama lulus.
@@ -199,7 +199,7 @@ Catatan lingkungan:
 | 8 | Template barang setengah jadi | Selesai, tiga tingkat |
 | 9 | Input banyak barang ala nota | Selesai di empat menu input; Tambah stok masih satu barang |
 | 10 | Tambah stok barang jadi tanpa produksi | Selesai |
-| 11 | Komposisi boleh dari mana saja | Sebagian: Template Barang sudah boleh bahan langsung (`0040`); P3 belum boleh mengambil hasil P1 langsung |
+| 11 | Komposisi boleh dari mana saja | **Selesai**: tiap tingkat punya sumber sendiri, Template Barang boleh bahan langsung (`0040`) |
 | 12 | Stock opname dengan nominal rupiah | **Selesai** (`0038`–`0042`: form SO, nominal per tanggal, riwayat, ubah/hapus, gerbang stok) |
 | 13 | Pengeluaran alat packing + laporan | Belum, perlu keputusan klien |
 | 14 | Daftar kirim ala nota + cetak | Sebagian |

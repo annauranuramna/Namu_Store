@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan 24 poin revisi dari klien di berkas `system tambahan.docx` dengan bahasa sederhana dan analogi sehari-hari. Tujuannya supaya poin-poin itu mudah dipahami, dipelajari, dan jadi bahan diskusi sebelum dikerjakan.
 
-Catatan penomoran: di dokumen asli poin pertama tidak diberi nomor, lalu sisanya diberi nomor 2 sampai 24. Di sini semua poin saya nomori urut 1 sampai 24. Status di bawah dicek ke kode dan database per 25 November 2026: poin 1–8, 10, dan 12 sudah ada; poin 9, 11, 15, 18, dan 23 baru sebagian; sisanya belum atau masih menunggu keputusan klien. Jadi dokumen ini bisa langsung dipakai saat bicara dengan klien.
+Catatan penomoran: di dokumen asli poin pertama tidak diberi nomor, lalu sisanya diberi nomor 2 sampai 24. Di sini semua poin saya nomori urut 1 sampai 24. Status di bawah dicek ke kode dan database per 25 November 2026: poin 1–12 sudah ada; poin 15, 18, dan 23 baru sebagian; sisanya belum atau masih menunggu keputusan klien. Jadi dokumen ini bisa langsung dipakai saat bicara dengan klien.
 
 Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagian Status bisa juga berisi pertanyaan diskusi.
 
@@ -124,12 +124,14 @@ Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan bara
 
 - **Proses Barang 1:** bahan dan bahan packing saja.
 - **Proses Barang 2:** bahan, bahan packing, dan hasil Proses Barang 1.
-- **Proses Barang 3:** bahan, bahan packing, hasil Proses Barang 1, hasil Proses Barang 2, dan stok barang, baik barang jadi yang dibeli maupun stok dari catatan produksi. Tingkat ini dibuat lentur karena dipakai untuk menyusun bundel.
-- **Template Barang:** hasil Proses Barang 3, barang jadi yang dibeli, dan (sejak migrasi `0040`) bahan serta bahan packing langsung.
+- **Proses Barang 3:** bahan, bahan packing, hasil Proses Barang 2, dan barang jadi yang dibeli. Tingkat ini dibuat lentur karena dipakai untuk menyusun bundel.
+- **Template Barang:** bahan, bahan packing (sejak migrasi `0040`), hasil Proses Barang 3, dan barang jadi yang dibeli.
 
 **Analogi.** Seperti dapur yang boleh memakai bahan mentah, lauk setengah matang, atau lauk yang sudah matang, asal tidak ada bahan yang masuk dua kali ke dirinya sendiri.
 
-**Status.** Sebagian. Bahan bisa dipakai di Proses Barang 2 dan 3 selama ditandai di Input Bahan; hasil P1 masuk ke P2; hasil P2 dan barang jadi beli masuk ke P3; hasil P3 dan barang jadi beli masuk ke Template Barang. Sejak migrasi `0040`, Template Barang juga boleh memakai bahan dan bahan packing langsung, sehingga satu resep bisa berisi bahan mentah sekaligus hasil P3. Yang belum: Proses Barang 3 belum bisa mengambil hasil P1 langsung karena database mewajibkan lewat P2, dan Template Barang belum bisa memakai barang jadi hasil produksi sendiri, baru barang jadi beli.
+**Status.** Sudah ada. Setiap tingkat punya daftar sumber sendiri: Proses Barang 1 memakai bahan dan packing, Proses Barang 2 menambah hasil Proses Barang 1, Proses Barang 3 menambah hasil Proses Barang 2, dan Template Barang memakai hasil Proses Barang 3. Barang jadi yang dibeli boleh dipakai mulai Proses Barang 2 sampai Template Barang karena rantainya berhenti di situ. Sejak migrasi `0040`, Template Barang juga boleh memakai bahan dan bahan packing langsung, sehingga satu resep bisa berisi bahan mentah sekaligus hasil Proses Barang 3.
+
+Rantainya tetap satu arah. Tingkat yang lebih tinggi tidak boleh dipakai di tingkat yang lebih rendah, dan barang jadi hasil produksi sendiri adalah hasil akhir, bukan komponen. Aturan ini ditegakkan trigger database, bukan hanya di layar, supaya komposisi tidak pernah melingkar dan HPP bertingkat tetap bisa dihitung.
 
 ## 12. Penyesuaian stok untuk stock opname
 
@@ -275,7 +277,7 @@ Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan bara
 | 8 | Template barang setengah jadi | Sudah ada, tiga tingkat |
 | 9 | Input banyak barang sekaligus | Sudah ada, empat menu input barang |
 | 10 | Tambah stok barang jadi langsung | Sudah ada, lewat Input Barang Jadi |
-| 11 | Komposisi dari mana saja | Sebagian, Template Barang sudah boleh bahan langsung |
+| 11 | Komposisi dari mana saja | Sudah ada, tiap tingkat punya sumber sendiri |
 | 12 | Stock opname dengan nilai rupiah | Sudah ada, SO plus/minus, riwayat, ubah/hapus |
 | 13 | Pengeluaran alat packing plus laporan | Belum ada, perlu keputusan |
 | 14 | Daftar kirim ala nota plus cetak | Sebagian ada |
