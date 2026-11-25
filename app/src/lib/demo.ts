@@ -1886,7 +1886,13 @@ export function buatKlienDemo() {
     // tetap hanya boleh keluar sebanyak yang benar-benar sudah dibuat.
     const saring = hari ? (b: Baris) => String(b.pengiriman_id) === String(hari.id) : undefined
     for (const [templateId, jumlah] of total) {
-      const sisa = jumlahProduksi(templateId) - jumlahKirim(templateId, saring)
+      // Sama seperti fun.jaga_stok_jadi dan fun.periksa_barang_kirim: yang boleh dikirim adalah
+      // produksi - kiriman lain - pemakaian ½ jadi + penyesuaian SO.
+      const sisa =
+        jumlahProduksi(templateId) -
+        jumlahKirim(templateId, saring) -
+        jumlahTerpakai(templateId) +
+        jumlahPenyesuaian(templateId)
       if (jumlah > sisa) {
         const nama = String(template.find((t) => String(t.id) === templateId)?.nama ?? '')
         throw buatGalat(

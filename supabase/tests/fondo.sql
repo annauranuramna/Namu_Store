@@ -4489,6 +4489,120 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 88. cek stok saat kirim ikut menghitung penyesuaian SO ===
+
+do $$
+declare
+  v_stok_minus int := -1;
+  v_stok_plus int := -1;
+  v_kop uuid;
+  tolak_trigger boolean := false;
+  tolak_rpc boolean := false;
+  msg text := '';
+begin
+  insert into public.template (id, nama, jenis) values
+    ('00000000-0000-4000-8000-0000000001a1', 'Uji SO Kirim Minus', 'jadi'),
+    ('00000000-0000-4000-8000-0000000001a2', 'Uji SO Kirim Plus', 'jadi');
+
+  insert into public.produksi (template_id, template_nama, jumlah) values
+    ('00000000-0000-4000-8000-0000000001a1', 'Uji SO Kirim Minus', 8),
+    ('00000000-0000-4000-8000-0000000001a2', 'Uji SO Kirim Plus', 8);
+
+  -- Catatan 8, hitung fisik 3: SO -5.
+  perform public.tambah_stok_barang_jadi('00000000-0000-4000-8000-0000000001a1', -5, 1000,
+                                         current_date, 'hitung ulang');
+  select stok into v_stok_minus from public.v_barang_jadi
+   where template_id = '00000000-0000-4000-8000-0000000001a1';
+
+  insert into public.pengiriman (tanggal) values (current_date + 1) returning id into v_kop;
+
+  -- Kirim sebesar angka produksi (8) harus ditolak: stok nyata tinggal 3.
+  begin
+    insert into public.pengiriman_barang (pengiriman_id, template_id, template_nama, jumlah)
+    values (v_kop, '00000000-0000-4000-8000-0000000001a1', 'Uji SO Kirim Minus', 8);
+    msg := msg || 'trigger lolos; ';
+  exception when raise_exception then
+    tolak_trigger := sqlerrm like '%tinggal 3%';
+    if not tolak_trigger then msg := msg || 'trigger: ' || sqlerrm || '; '; end if;
+  end;
+
+  -- Jalur RPC periksa_barang_kirim juga harus menolak angka yang sama.
+  insert into public.template_packing (id, nama, muat) values
+    ('00000000-0000-4000-8000-0000000001a5', 'Paket Uji SO', 50);
+  begin
+    perform public.catat_pengiriman(
+      current_date + 2,
+      '[{"template_id":"00000000-0000-4000-8000-0000000001a1","jumlah":8,"pembeli":"uji",
+         "paket_id":"00000000-0000-4000-8000-0000000001a5","jumlah_paket":1}]'::jsonb);
+    msg := msg || 'RPC lolos; ';
+  exception when raise_exception then
+    tolak_rpc := sqlerrm like '%tinggal 3%';
+    if not tolak_rpc then msg := msg || 'RPC: ' || sqlerrm || '; '; end if;
+  end;
+
+  -- SO plus menambah stok: 8 + 2 = 10, jadi kirim 10 harus diterima.
+  perform public.tambah_stok_barang_jadi('00000000-0000-4000-8000-0000000001a2', 2, 1000,
+                                         current_date, 'tambah');
+  insert into public.pengiriman_barang (pengiriman_id, template_id, template_nama, jumlah)
+  values (v_kop, '00000000-0000-4000-8000-0000000001a2', 'Uji SO Kirim Plus', 10);
+  select stok into v_stok_plus from public.v_barang_jadi
+   where template_id = '00000000-0000-4000-8000-0000000001a2';
+
+  insert into uji (nama, lulus, catatan)
+  values ('88. cek stok saat kirim ikut menghitung penyesuaian SO (minus ditolak, plus dipakai)',
+          v_stok_minus = 3 and tolak_trigger and tolak_rpc and v_stok_plus = 0,
+          'stok setelah SO -5=' || v_stok_minus || ', tolak trigger=' || tolak_trigger
+          || ', tolak RPC=' || tolak_rpc || ', stok setelah kirim 10=' || v_stok_plus || ' ' || msg);
+exception when others then
+  insert into uji (nama, lulus, catatan)
+  values ('88. cek stok saat kirim ikut menghitung penyesuaian SO (minus ditolak, plus dipakai)',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 89. pemakaian barang ½ jadi ikut menghitung penyesuaian SO ===
+
+do $$
+declare
+  v_stok int := -1;
+  tolak boolean := false;
+  msg text := '';
+begin
+  insert into public.template (id, nama, jenis) values
+    ('00000000-0000-4000-8000-0000000001a3', 'Uji SO Setengah', 'setengah3'),
+    ('00000000-0000-4000-8000-0000000001a4', 'Uji SO Produk', 'jadi');
+
+  insert into public.produksi (template_id, template_nama, jumlah)
+  values ('00000000-0000-4000-8000-0000000001a3', 'Uji SO Setengah', 8);
+
+  -- Stok ½ jadi 8, hitung fisik 3.
+  perform public.tambah_stok_barang_jadi('00000000-0000-4000-8000-0000000001a3', -5, 1000,
+                                         current_date, 'hitung ulang');
+
+  insert into public.template_bahan (template_id, komponen_id, jumlah, urutan)
+  values ('00000000-0000-4000-8000-0000000001a4',
+          '00000000-0000-4000-8000-0000000001a3', 5, 1);
+
+  begin
+    perform public.catat_produksi('00000000-0000-4000-8000-0000000001a4', 1);
+    msg := msg || 'produksi lolos; ';
+  exception when raise_exception then
+    tolak := sqlerrm like '%Uji SO Setengah: perlu 5 buah, sisa 3 buah%';
+    if not tolak then msg := msg || sqlerrm || '; '; end if;
+  end;
+
+  select stok into v_stok from public.v_barang_jadi
+   where template_id = '00000000-0000-4000-8000-0000000001a3';
+
+  insert into uji (nama, lulus, catatan)
+  values ('89. pemakaian barang ½ jadi ikut menghitung penyesuaian SO',
+          v_stok = 3 and tolak,
+          'stok ½ jadi=' || v_stok || ', tolak produksi=' || tolak || ' ' || msg);
+exception when others then
+  insert into uji (nama, lulus, catatan)
+  values ('89. pemakaian barang ½ jadi ikut menghitung penyesuaian SO',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
 -- Urutannya penting: baris kirim lebih dulu, supaya pemicu pengembalian stok packing masih
 -- menemukan bahan packing-nya, dan format paket lebih dulu dari daftar packingnya sendiri.
@@ -4497,6 +4611,7 @@ delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.pengiriman_barang;
 delete from public.pengiriman;
+delete from public.penyesuaian_stok_barang;
 delete from public.template_packing_bagian;
 delete from public.template_packing;
 -- Produksi dulu, lalu komposisi, baru template dan packing: semuanya masih menunjuk satu sama
