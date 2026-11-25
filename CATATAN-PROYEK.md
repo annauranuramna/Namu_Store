@@ -141,7 +141,7 @@ F:\Tools\Namu Store 1
 └─ penjelasan-revisi-sistem.md  24 poin klien + status
 ```
 
-Catatan: migrasi yang terpasang di Supabase produksi sampai **0040** (25 Nov 2026). Migrasi **0039** (`ubah_hapus_penyesuaian_stok.sql`) belum diterapkan ke produksi. Setiap migrasi yang diterapkan dicatat di tabel `public.migrasi`.
+Catatan: seluruh migrasi **0001–0040** sudah terpasang di Supabase produksi (25 Nov 2026: 0039 lalu 0040). Tidak ada migrasi yang tertunda. Setiap migrasi yang diterapkan dicatat di tabel `public.migrasi`.
 
 ---
 
