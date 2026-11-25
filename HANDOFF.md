@@ -33,6 +33,8 @@ Artinya **bukan** sekadar menambah satu jenis barang, tapi mengunci aliran antar
 
 **Dikonfirmasi pemilik produk (17 Nov 2026):** Template Barang **selalu** harus lewat Proses Barang 2 — termasuk produk yang sama sekali tidak memakai P1. Contoh: gantungan kunci dari kayu + stiker, tanpa komponen setengah jadi, tetap wajib punya template `setengah2` dulu. P2 karena itu berfungsi sebagai **gerbang wajib** sebelum barang bisa jadi.
 
+**Diperbarui 25 Nov 2026 (permintaan pemilik produk):** Template Barang kini boleh memakai **bahan langsung dari Input Bahan Barang** dan bahan packing, sama seperti Proses Barang 3. Komponen ½ jadinya tetap hanya hasil Proses Barang 3 atau barang jadi beli, dan gerbang P1 → P2 → P3 tidak berubah. Penegaknya `supabase/migrations/0040_template_barang_bahan.sql` dan `app/src/lib/demo.ts`; uji matriks tingkat ada di `supabase/tests/fondo.sql` nomor 79.
+
 Konsekuensi yang sudah benar di UI: saat tab Template Barang belum punya kandidat, form menampilkan "Belum ada barang ½ jadi 2. Buat dulu di tab Proses Barang 2." (`Produksi.tsx` baris 1488–1491 dan 2408–2410). Jangan ubah teks itu menjadi pemilih kosong.
 
 Aturan ini sudah ditegakkan di database, bukan cuma di UI. Buktinya di `0033_proses_barang_dua_tingkat.sql`:

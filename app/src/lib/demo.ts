@@ -501,7 +501,7 @@ export function buatKlienDemo() {
   // kecuali bahan yang punya beberapa ukuran potongan: template menyimpan pilihannya di
   // per_kemasan (5 = seperlima lembar per produk, sama dengan 0,2 lembar seperti sebelumnya).
   // harga_jual = harga jual 1 pcs yang sudah diketahui pemilik, dipakai lagi di Catat produksi.
-  // jenis bertingkat: 'jadi' (produk siap kirim, hanya merakit ½ jadi 3), 'setengah3' (Proses
+  // jenis bertingkat: 'jadi' (produk siap kirim: ½ jadi 3, bahan, packing, barang jadi beli), 'setengah3' (Proses
   // Barang 3: bahan/packing + ½ jadi 2), 'setengah2' (Proses Barang 2: bahan/packing + ½ jadi),
   // atau 'setengah' (Proses Barang 1: bahan/packing saja).
   const template: Baris[] = [
@@ -1239,12 +1239,6 @@ export function buatKlienDemo() {
         throw buatGalat('Template ini masih dipakai sebagai komponen ½ jadi di template lain, jadi jenisnya tidak bisa diubah.')
       }
       const isiSendiri = templateBahan.filter((m) => String(m.template_id) === String(sendiri.id))
-      const adaBahanLangsung = isiSendiri.some(
-        (m) => String(m.bahan_id ?? '') !== '' || String(m.packing_id ?? '') !== '',
-      )
-      if (jenis === 'jadi' && adaBahanLangsung) {
-        throw buatGalat('Template barang jadi cuma boleh memakai barang Proses Barang 3, jadi komposisinya tidak boleh berisi bahan langsung.')
-      }
       if (jenis === 'setengah' && isiSendiri.some((m) => String(m.komponen_id ?? '') !== '')) {
         throw buatGalat('Template Proses Barang 1 hanya boleh berisi bahan dan packing, tidak boleh memakai barang ½ jadi.')
       }
@@ -1348,15 +1342,8 @@ export function buatKlienDemo() {
       throw buatGalat('Ukuran potongan yang dipilih tidak sah.', '23514')
     }
 
-    // Sama seperti pemicu jaga_komposisi_template di database: template barang jadi hanya
-    // merakit hasil Proses Barang 3.
-    if (jenisInduk === 'jadi' && bahanId !== null) {
-      throw buatGalat('Template barang jadi cuma boleh memakai barang Proses Barang 3, bukan bahan langsung.')
-    }
-    if (jenisInduk === 'jadi' && packingId !== null) {
-      throw buatGalat('Template barang jadi cuma boleh memakai barang Proses Barang 3, bukan bahan packing langsung.')
-    }
-
+    // Sama seperti pemicu jaga_komposisi_template di database: template barang jadi boleh
+    // memakai bahan dan packing langsung, sama seperti Proses Barang 3.
     if (bahanId !== null) {
       if (!b) throw buatGalat('Bahan tidak ditemukan.', '23503')
       if (utuh === null && String(b?.cara_hitung) !== 'kemasan') {
@@ -1388,9 +1375,9 @@ export function buatKlienDemo() {
       if (utuh === null) {
         throw buatGalat('Tulis dulu kebutuhan komponen ini untuk 1 produk.', '23514')
       }
-      // Kecocokan diperiksa per tingkat: P1 hanya bahan/packing, P2 hanya hasil P1, P3 hanya
-      // hasil P2, barang jadi hanya hasil P3. Barang jadi buatan sendiri tidak boleh menjadi
-      // komponen, tetapi barang jadi yang dibeli boleh karena rantainya berhenti di situ.
+      // Kecocokan komponen diperiksa per tingkat: P1 hanya bahan/packing, P2 hanya hasil P1,
+      // P3 hanya hasil P2, barang jadi hanya hasil P3. Barang jadi buatan sendiri tidak boleh
+      // menjadi komponen, tetapi barang jadi yang dibeli boleh karena rantainya berhenti di situ.
       const jenisKomponen = String(k?.jenis ?? '')
       const dibeliKomponen = k?.dibeli === true
       if (jenisKomponen === 'jadi' && !dibeliKomponen) {

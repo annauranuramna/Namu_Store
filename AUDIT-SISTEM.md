@@ -62,7 +62,7 @@ Tiga tab, satu buku besar per jenis: **Input Bahan Barang**, **Input Bahan Packi
 | Proses Barang 1 | `setengah` | bahan (+ packing menurut migrasi 0034) | buat/ubah/hapus template, susun komposisi |
 | Proses Barang 2 | `setengah2` | bahan, packing, hasil P1 | idem |
 | Proses Barang 3 | `setengah3` | bahan, packing, hasil P2, barang jadi beli | idem |
-| Template Barang | `jadi` | hasil P3, barang jadi beli | idem |
+| Template Barang | `jadi` | bahan, packing, hasil P3, barang jadi beli | idem |
 | Catat produksi | — | satu baris per produk, **Tambah baris**, simpan sekali | RPC `catat_produksi` per baris |
 | Stok barang | — | segmen Semua/jadi/½ jadi, dasar nilai modal/jual, cari, **Penyesuaian stok (SO)**, riwayat harian | RPC `tambah_stok_barang_jadi` |
 

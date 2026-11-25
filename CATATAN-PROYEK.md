@@ -63,7 +63,7 @@ Enam tab, urutannya: **Proses Barang 1, Proses Barang 2, Proses Barang 3, Templa
 | Proses Barang 1 | `setengah` | bahan dan packing saja |
 | Proses Barang 2 | `setengah2` | bahan, packing, hasil P1 |
 | Proses Barang 3 | `setengah3` | bahan, packing, hasil P1/P2, barang jadi beli |
-| Template Barang | `jadi` | hasil P3 dan barang jadi beli |
+| Template Barang | `jadi` | bahan, packing, hasil P3, dan barang jadi beli |
 
 Aturan ini **ditegakkan di database**, bukan hanya di layar: trigger menolak komposisi yang melompati tingkat, dan menolak barang yang masih dipakai dipindah jenisnya. Jangan melonggarkan trigger untuk membuat uji lama lulus.
 

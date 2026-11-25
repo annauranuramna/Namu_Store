@@ -4044,7 +4044,7 @@ exception when others then
   values ('78. pecahan kemasan: ukuran potongan lebih dari satu, beku di template, sekamar', false, 'galat: ' || sqlerrm);
 end $$;
 
--- === 79. matriks tingkat: P1/P2/P3 hanya memakai hasil tingkat sebelumnya ===
+-- === 79. matriks tingkat: bahan dan packing boleh langsung di semua tingkat ===
 
 do $$
 declare
@@ -4053,8 +4053,8 @@ declare
   tolak_p2 boolean := false;
   tolak_p3_p1 boolean := false;
   tolak_jadi_p2 boolean := false;
-  tolak_jadi_bahan boolean := false;
-  tolak_jadi_packing boolean := false;
+  terima_jadi_bahan boolean := false;
+  terima_jadi_packing boolean := false;
   tolak_p3_jadi boolean := false;
   msg text := '';
 begin
@@ -4111,19 +4111,17 @@ begin
   begin
     insert into public.template_bahan (template_id, bahan_id, jumlah)
     values ('00000000-0000-4000-8000-0000000000e5', '00000000-0000-4000-8000-0000000000e7', 1);
-    msg := msg || 'barang jadi terima bahan; ';
+    terima_jadi_bahan := true;
   exception when raise_exception then
-    tolak_jadi_bahan := sqlerrm like '%bahan langsung%';
-    if not tolak_jadi_bahan then msg := msg || 'jadi<-bahan: ' || sqlerrm || '; '; end if;
+    msg := msg || 'jadi<-bahan ditolak: ' || sqlerrm || '; ';
   end;
 
   begin
     insert into public.template_bahan (template_id, packing_id, jumlah)
     values ('00000000-0000-4000-8000-0000000000e5', '00000000-0000-4000-8000-0000000000e8', 1);
-    msg := msg || 'barang jadi terima packing; ';
+    terima_jadi_packing := true;
   exception when raise_exception then
-    tolak_jadi_packing := sqlerrm like '%packing langsung%';
-    if not tolak_jadi_packing then msg := msg || 'jadi<-packing: ' || sqlerrm || '; '; end if;
+    msg := msg || 'jadi<-packing ditolak: ' || sqlerrm || '; ';
   end;
 
   begin
@@ -4135,7 +4133,8 @@ begin
     if not tolak_p3_jadi then msg := msg || 'P3<-jadi: ' || sqlerrm || '; '; end if;
   end;
 
-  -- Yang memang boleh: P2 memakai P1, P3 memakai P2, barang jadi memakai P3.
+  -- Yang memang boleh: P2 memakai P1, P3 memakai P2, barang jadi memakai P3, dan bahan
+  -- atau packing langsung boleh dipakai di tingkat mana pun.
   insert into public.template_bahan (template_id, komponen_id, jumlah) values
     ('00000000-0000-4000-8000-0000000000e3', '00000000-0000-4000-8000-0000000000e2', 1),
     ('00000000-0000-4000-8000-0000000000e4', '00000000-0000-4000-8000-0000000000e3', 1),
@@ -4147,12 +4146,12 @@ begin
                          '00000000-0000-4000-8000-0000000000e5');
 
   insert into uji (nama, lulus, catatan)
-  values ('79. matriks tingkat: P2 hanya P1, P3 hanya P2, barang jadi hanya P3',
-          tolak_p1 and tolak_p2 and tolak_p3_p1 and tolak_jadi_p2 and tolak_jadi_bahan
-          and tolak_jadi_packing and tolak_p3_jadi and n = 3,
+  values ('79. matriks tingkat: P2 hanya P1, P3 hanya P2, barang jadi hanya P3, bahan dan packing boleh langsung',
+          tolak_p1 and tolak_p2 and tolak_p3_p1 and tolak_jadi_p2 and terima_jadi_bahan
+          and terima_jadi_packing and tolak_p3_jadi and n = 5,
           'tolak P1<-komponen=' || tolak_p1 || ', P2<-P2=' || tolak_p2
           || ', P3<-P1=' || tolak_p3_p1 || ', jadi<-P2=' || tolak_jadi_p2
-          || ', jadi<-bahan=' || tolak_jadi_bahan || ', jadi<-packing=' || tolak_jadi_packing
+          || ', jadi<-bahan=' || terima_jadi_bahan || ', jadi<-packing=' || terima_jadi_packing
           || ', P3<-jadi=' || tolak_p3_jadi || ', baris sah=' || n || ' ' || msg);
 end $$;
 

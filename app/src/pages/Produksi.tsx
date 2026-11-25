@@ -1409,7 +1409,7 @@ export default function Produksi() {
               ? 'Belum ada komposisi. Centang bahan, packing, atau ½ jadi, lalu tekan Pilih.'
               : jenisTab === 'setengah3'
                 ? 'Belum ada komposisi. Centang bahan, packing, atau ½ jadi 2, lalu tekan Pilih.'
-                : 'Belum ada komposisi. Centang ½ jadi 3, lalu tekan Pilih.',
+                : 'Belum ada komposisi. Centang bahan, packing, atau ½ jadi 3, lalu tekan Pilih.',
       })
     }
     if (!susunSah) {
@@ -2142,7 +2142,7 @@ export default function Produksi() {
                         ? 'Tulis nama barang ½ jadi 2 dulu, lalu centang bahan, packing, dan ½ jadi dari Proses Barang 1 yang dipakai untuk membuat 1 buah.'
                         : jenisTab === 'setengah3'
                           ? 'Tulis nama barang ½ jadi 3 dulu, lalu centang bahan, packing, dan ½ jadi 2 dari Proses Barang 2 yang dipakai untuk membuat 1 buah.'
-                          : 'Tulis nama barang jadinya dulu, lalu centang ½ jadi 3 dari Proses Barang 3 yang dipakai untuk membuat 1 barang.'}
+                          : 'Tulis nama barang jadinya dulu, lalu centang bahan, packing, ½ jadi 3 dari Proses Barang 3, atau barang jadi beli yang dipakai untuk membuat 1 barang.'}
                   </p>
                 </div>
               </div>
@@ -2182,7 +2182,6 @@ export default function Produksi() {
                   </label>
                 </div>
 
-                {jenisTab !== 'jadi' && (
                 <div className="kaca-dalam flex flex-col gap-3 p-3">
                   <div className="grid items-end gap-3.5 sm:grid-cols-12">
                     <label className="ruas sm:col-span-4">
@@ -2342,7 +2341,6 @@ export default function Produksi() {
                     </>
                   )}
                 </div>
-                )}
 
                 {jenisTab !== 'setengah' && (
                 <div className="kaca-dalam flex flex-col gap-3 p-3">
@@ -2698,7 +2696,7 @@ export default function Produksi() {
                           ? 'Belum ada komposisi. Centang bahan, packing, atau ½ jadi di atas, lalu tekan Pilih untuk menguncinya ke sini.'
                           : jenisTab === 'setengah3'
                             ? 'Belum ada komposisi. Centang bahan, packing, atau ½ jadi 2 di atas, lalu tekan Pilih untuk menguncinya ke sini.'
-                            : 'Belum ada komposisi. Centang ½ jadi 3 di atas, lalu tekan Pilih untuk menguncinya ke sini.'}
+                            : 'Belum ada komposisi. Centang bahan, packing, atau ½ jadi 3 di atas, lalu tekan Pilih untuk menguncinya ke sini.'}
                     </p>
                   ) : (
                     <div className="tabel-gulir">
@@ -2891,7 +2889,7 @@ export default function Produksi() {
                             ? 'Centang minimal satu bahan, packing, atau ½ jadi, lalu tekan Pilih.'
                             : jenisTab === 'setengah3'
                               ? 'Centang minimal satu bahan, packing, atau ½ jadi 2, lalu tekan Pilih.'
-                              : 'Centang minimal satu ½ jadi 3, lalu tekan Pilih.'
+                              : 'Centang minimal satu bahan, packing, atau ½ jadi 3, lalu tekan Pilih.'
                         : !susunSah
                           ? 'Jumlah pemakaian tiap komposisi harus lebih dari nol.'
                           : `Siap dibuat: ${teksSusun}, HPP 1 produk Rp ${angka(hppSiap)}.`}
