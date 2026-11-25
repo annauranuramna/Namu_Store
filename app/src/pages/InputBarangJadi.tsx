@@ -58,6 +58,12 @@ function kosongBaris(kunci: number): BarisForm {
   return { kunci, nama: '', varian: '', jumlah: '', satuan: 'pcs', harga: '', harga_jual: '' }
 }
 
+// Baris dianggap terisi kalau salah satu isian barangnya diketik. Satuan tidak dihitung karena
+// sudah terisi "pcs" sejak baris dibuat.
+function barisTerisi(b: BarisForm) {
+  return [b.nama, b.varian, b.jumlah, b.harga, b.harga_jual].some((v) => v.trim() !== '')
+}
+
 function kosongForm() {
   return { tanggal: hariIni(), ...kosongBaris(0) }
 }
@@ -315,7 +321,15 @@ export default function InputBarangJadi() {
     if (ubahId) return simpanUbah(e)
     const salah = (teks: string) => setPesan({ nada: 'salah', teks })
     if (!tanggal) return salah('Tanggal belinya belum diisi.')
-    const siap = barisForm.map((baris, urutan) => {
+    // Baris yang belum diisi sama sekali dilewati, misalnya Tambah baris ditekan lalu berubah
+    // pikiran. Baris yang terisi sebagian tetap diperiksa seperti biasa.
+    const isi = barisForm
+      .map((baris, urutan) => ({ baris, urutan }))
+      .filter(({ baris }) => barisTerisi(baris))
+    if (!isi.length) {
+      return salah('Isi nama barangnya dulu, atau tekan Tambah baris untuk menyiapkan beberapa barang.')
+    }
+    const siap = isi.map(({ baris, urutan }) => {
       const nama = baris.nama.trim()
       const varian = baris.varian.trim()
       const satuan = baris.satuan.trim().toLowerCase()
@@ -415,6 +429,7 @@ export default function InputBarangJadi() {
   }
 
   const kunciUbah = ubahId !== null
+  const jumlahSimpan = barisForm.filter(barisTerisi).length
 
   return (
     <div className="input-barang-jadi flex flex-col gap-4 sm:gap-5">
@@ -429,7 +444,7 @@ export default function InputBarangJadi() {
               <p className="bagian-sub">
                 {kunciUbah
                   ? 'Isi jumlah kalau ada pembelian baru. Biarkan kosong kalau hanya mengubah data barang.'
-                  : 'Satu nota bisa memuat beberapa barang. Nama dan varian yang sama menambah stok barang itu.'}
+                  : 'Satu nota bisa memuat beberapa barang. Nama dan varian yang sama menambah stok barang itu. Baris yang masih kosong dilewati saat Simpan.'}
               </p>
             </div>
           </div>
@@ -613,7 +628,7 @@ export default function InputBarangJadi() {
             {!kunciUbah && (
               <button type="button" onClick={tambahBaris} disabled={sibuk} className="tombol tombol-halus">
                 <Plus size={15} />
-                Tambah barang
+                Tambah baris
               </button>
             )}
             {kunciUbah && (
@@ -624,7 +639,7 @@ export default function InputBarangJadi() {
             )}
             <button type="submit" disabled={sibuk} className="tombol tombol-utama">
               {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-              {sibuk ? 'Menyimpan…' : 'Simpan'}
+              {sibuk ? 'Menyimpan…' : jumlahSimpan > 1 ? `Simpan ${jumlahSimpan} barang` : 'Simpan'}
             </button>
           </div>
         </form>

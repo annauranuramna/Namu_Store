@@ -97,7 +97,7 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 **Status.** Sudah ada di empat menu input barang.
 
 - **Produksi → Catat produksi:** tombol **Tambah baris** membuat satu baris untuk tiap produk, lalu semuanya disimpan sekali tekan. Validasi dan pesan galatnya menyebut nomor barisnya.
-- **Input Barang Jadi:** tombol **Tambah barang** memuat beberapa barang dalam satu kali simpan. Nama dan varian yang sama menambah stok barang itu.
+- **Input Barang Jadi:** tombol **Tambah baris** menambah baris barang yang tetap bisa diperbaiki sebelum disimpan. Tombol Simpan berubah jadi **Simpan N barang** dan menulis semua baris dalam satu transaksi. Nama dan varian yang sama menambah stok barang itu, dan baris yang masih kosong dilewati.
 - **Input Bahan Barang dan Input Bahan Packing:** tombol **Tambah baris** menyiapkan barang satu per satu ke daftar **Menunggu disimpan** di bawah form. Kategori, satuan, cara pakai, dan penggunaan yang sudah dipilih ikut terbawa ke baris berikutnya, sedangkan nama, kode, harga, dan kuantitas dikosongkan. Tombol Simpan menulis semua baris sekaligus dan berubah jadi **Simpan N barang**.
 
 Satu hal yang perlu diketahui: tiap baris tetap tersimpan sebagai catatan sendiri. Tiga barang dalam satu kali simpan tampil sebagai tiga entri di daftar, dan di Catat produksi juga tiga entri di Riwayat produksi. Kalau satu baris ditolak penyimpanan, barang yang sudah masuk tetap tercatat dan baris yang belum tersimpan tetap ada di daftar menunggu supaya bisa diperbaiki lalu disimpan lagi.
