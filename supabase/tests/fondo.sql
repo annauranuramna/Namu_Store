@@ -4603,6 +4603,46 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 90. jalur kirim dan SO mengunci baris template sebelum membaca stok ===
+-- PGlite hanya satu koneksi, jadi kontensi dua transaksi tidak bisa dijalankan di sini.
+-- Yang dijaga: setiap fungsi benar-benar menulis kunci baris template pada jalur bacanya.
+
+do $$
+declare
+  v_salah text := '';
+begin
+  if pg_get_functiondef('fun.jaga_stok_jadi()'::regprocedure)
+     not like '%where t.id = new.template_id%for update%' then
+    v_salah := v_salah || 'trigger kirim; ';
+  end if;
+
+  if pg_get_functiondef('fun.periksa_barang_kirim(jsonb, uuid)'::regprocedure)
+     not like '%where t.id in (select (kv.key)::uuid from jsonb_each_text(v_total) as kv)%for update%' then
+    v_salah := v_salah || 'periksa_barang_kirim; ';
+  end if;
+
+  if pg_get_functiondef('public.tambah_stok_barang_jadi(uuid, integer, numeric, date, text)'::regprocedure)
+     not like '%where t.id = p_id%for update%' then
+    v_salah := v_salah || 'tambah SO; ';
+  end if;
+
+  if pg_get_functiondef('public.ubah_penyesuaian_stok_barang(uuid, integer, numeric, date, text)'::regprocedure)
+     not like '%perform 1 from public.template t where t.id = v_lama.template_id for update%' then
+    v_salah := v_salah || 'ubah SO; ';
+  end if;
+
+  if pg_get_functiondef('public.hapus_penyesuaian_stok_barang(uuid)'::regprocedure)
+     not like '%perform 1 from public.template t where t.id = v_lama.template_id for update%' then
+    v_salah := v_salah || 'hapus SO; ';
+  end if;
+
+  insert into uji (nama, lulus, catatan)
+  values ('90. jalur kirim dan SO mengunci baris template sebelum membaca stok',
+          v_salah = '',
+          case when v_salah = '' then 'kelima fungsi memakai for update'
+               else 'belum mengunci: ' || v_salah end);
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
 -- Urutannya penting: baris kirim lebih dulu, supaya pemicu pengembalian stok packing masih
 -- menemukan bahan packing-nya, dan format paket lebih dulu dari daftar packingnya sendiri.

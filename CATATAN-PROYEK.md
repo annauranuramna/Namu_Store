@@ -141,7 +141,7 @@ F:\Tools\Namu Store 1
 └─ penjelasan-revisi-sistem.md  24 poin klien + status
 ```
 
-Catatan: seluruh migrasi **0001–0041** sudah terpasang di Supabase produksi (25 Nov 2026: 0039, 0040, lalu 0041). Tidak ada migrasi yang tertunda. Setiap migrasi yang diterapkan dicatat di tabel `public.migrasi`. Migrasi 0041 membuat cek stok saat kirim dan pemakaian barang ½ jadi ikut menghitung penyesuaian SO.
+Catatan: seluruh migrasi **0001–0041** sudah terpasang di Supabase produksi (25 Nov 2026: 0039, 0040, lalu 0041). Setiap migrasi yang diterapkan dicatat di tabel `public.migrasi`. Migrasi 0041 membuat cek stok saat kirim dan pemakaian barang ½ jadi ikut menghitung penyesuaian SO. Migrasi **0042** (kunci baris template di jalur kirim dan SO) sudah dibuat dan lulus uji lokal, tetapi belum diterapkan ke produksi.
 
 ---
 
