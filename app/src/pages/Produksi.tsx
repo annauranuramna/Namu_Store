@@ -1067,15 +1067,16 @@ export default function Produksi() {
 
   // Template yang boleh dijadikan komponen mengikuti tingkat tab: Proses Barang 2 memakai
   // ½ jadi, Proses Barang 3 memakai ½ jadi 2, Template Barang memakai ½ jadi 3. Barang jadi
-  // yang dibeli boleh masuk mulai Proses Barang 2 karena rantainya berhenti di situ. Diri
-  // sendiri dan template yang (bertingkat) memakai template ini tidak ditampilkan, supaya
-  // komposisi tidak pernah melingkar.
+  // yang dibeli boleh masuk mulai Proses Barang 2 karena rantainya berhenti di situ. Barang
+  // jadi hasil produksi sendiri tidak ditampilkan karena trigger database menolaknya: ia
+  // hasil akhir, bukan komponen. Diri sendiri dan template yang (bertingkat) memakai
+  // template ini juga tidak ditampilkan, supaya komposisi tidak pernah melingkar.
   const kandidatKomponen = useMemo(() => {
     const asal =
       jenisTab === 'setengah2'
         ? [...daftarSetengah, ...daftarBeli]
         : jenisTab === 'setengah3'
-          ? [...daftarSetengah2, ...daftarBeli, ...daftarJadi]
+          ? [...daftarSetengah2, ...daftarBeli]
           : jenisTab === 'jadi'
             ? [...daftarSetengah3, ...daftarBeli]
             : []
@@ -2485,7 +2486,6 @@ export default function Produksi() {
                 </div>
                 )}
 
-                {jenisTab !== 'setengah' && (
                 <div className="kaca-dalam flex flex-col gap-3 p-3">
                   <div className="bagian-kepala">
                     <div className="flex items-start gap-2.5">
@@ -2675,7 +2675,6 @@ export default function Produksi() {
                     </>
                   )}
                 </div>
-                )}
 
                 <div className="flex flex-col gap-3">
                   <div className="bagian-kepala">

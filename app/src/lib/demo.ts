@@ -1381,7 +1381,7 @@ export function buatKlienDemo() {
       const jenisKomponen = String(k?.jenis ?? '')
       const dibeliKomponen = k?.dibeli === true
       if (jenisKomponen === 'jadi' && !dibeliKomponen) {
-        throw buatGalat(`Hanya barang ½ jadi yang boleh menjadi komponen. "${k?.nama}" adalah barang jadi.`)
+        throw buatGalat(`Hanya barang ½ jadi yang boleh menjadi komponen, "${k?.nama}" adalah barang jadi.`)
       }
       if (dibeliKomponen) {
         if (jenisInduk === 'setengah') {
@@ -1402,8 +1402,15 @@ export function buatKlienDemo() {
           throw buatGalat('Template Proses Barang 1 hanya boleh berisi bahan dan packing, tidak boleh memakai barang ½ jadi.')
         }
         if (wajib && jenisKomponen !== wajib) {
-          const label = wajib === 'setengah' ? 'Proses Barang 1' : wajib === 'setengah2' ? 'Proses Barang 2' : 'Proses Barang 3'
-          throw buatGalat(`Template ini hanya boleh memakai hasil ${label}. "${k?.nama}" tidak cocok di template ini.`)
+          // Kalimatnya disamakan dengan fun.jaga_komposisi_template() supaya pesan di demo dan
+          // di aplikasi asli tidak berbeda.
+          const induk =
+            jenisInduk === 'setengah2'
+              ? 'Proses Barang 2 hanya boleh memakai hasil Proses Barang 1.'
+              : jenisInduk === 'setengah3'
+                ? 'Proses Barang 3 hanya boleh memakai hasil Proses Barang 2.'
+                : 'Template barang jadi hanya boleh memakai hasil Proses Barang 3.'
+          throw buatGalat(`${induk} "${k?.nama}" tidak cocok di template ini.`)
         }
       }
       if (komponenId === templateId) {
