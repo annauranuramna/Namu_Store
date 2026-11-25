@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan 24 poin revisi dari klien di berkas `system tambahan.docx` dengan bahasa sederhana dan analogi sehari-hari. Tujuannya supaya poin-poin itu mudah dipahami, dipelajari, dan jadi bahan diskusi sebelum dikerjakan.
 
-Catatan penomoran: di dokumen asli poin pertama tidak diberi nomor, lalu sisanya diberi nomor 2 sampai 24. Di sini semua poin saya nomori urut 1 sampai 24. Poin 1 sampai 8 dan poin 10 sudah ada di aplikasi, poin 9 baru sebagian, dan poin 11 sampai 24 masih dibahas. Bagian Status pada poin 1 sampai 9 sudah dicek ke aplikasi versi sekarang, jadi bisa dipakai saat bicara dengan klien.
+Catatan penomoran: di dokumen asli poin pertama tidak diberi nomor, lalu sisanya diberi nomor 2 sampai 24. Di sini semua poin saya nomori urut 1 sampai 24. Status di bawah dicek ke kode dan database per 25 November 2026: poin 1–8, 10, dan 12 sudah ada; poin 9, 11, 15, 18, dan 23 baru sebagian; sisanya belum atau masih menunggu keputusan klien. Jadi dokumen ini bisa langsung dipakai saat bicara dengan klien.
 
 Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagian Status bisa juga berisi pertanyaan diskusi.
 
@@ -123,11 +123,11 @@ Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan bara
 - **Proses Barang 1:** bahan dan bahan packing saja.
 - **Proses Barang 2:** bahan, bahan packing, dan hasil Proses Barang 1.
 - **Proses Barang 3:** bahan, bahan packing, hasil Proses Barang 1, hasil Proses Barang 2, dan stok barang, baik barang jadi yang dibeli maupun stok dari catatan produksi. Tingkat ini dibuat lentur karena dipakai untuk menyusun bundel.
-- **Template Barang:** hasil Proses Barang 3 dan barang jadi yang dibeli.
+- **Template Barang:** hasil Proses Barang 3, barang jadi yang dibeli, dan (sejak migrasi `0040`) bahan serta bahan packing langsung.
 
 **Analogi.** Seperti dapur yang boleh memakai bahan mentah, lauk setengah matang, atau lauk yang sudah matang, asal tidak ada bahan yang masuk dua kali ke dirinya sendiri.
 
-**Status.** Sebagian. Bahan bisa dipakai di Proses Barang 2 dan 3 selama ditandai di Input Bahan; hasil P1 masuk ke P2; hasil P2 dan barang jadi beli masuk ke P3; hasil P3 dan barang jadi beli masuk ke Template Barang. Yang belum: Proses Barang 3 belum bisa mengambil hasil P1 langsung karena database mewajibkan lewat P2, dan Template Barang belum bisa memakai barang jadi hasil produksi sendiri, baru barang jadi beli.
+**Status.** Sebagian. Bahan bisa dipakai di Proses Barang 2 dan 3 selama ditandai di Input Bahan; hasil P1 masuk ke P2; hasil P2 dan barang jadi beli masuk ke P3; hasil P3 dan barang jadi beli masuk ke Template Barang. Sejak migrasi `0040`, Template Barang juga boleh memakai bahan dan bahan packing langsung, sehingga satu resep bisa berisi bahan mentah sekaligus hasil P3. Yang belum: Proses Barang 3 belum bisa mengambil hasil P1 langsung karena database mewajibkan lewat P2, dan Template Barang belum bisa memakai barang jadi hasil produksi sendiri, baru barang jadi beli.
 
 ## 12. Penyesuaian stok untuk stock opname
 
@@ -137,7 +137,7 @@ Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan bara
 
 **Analogi.** Seperti hitung fisik kas di akhir hari. Kalau uang di laci lebih banyak dari catatan, ada selisih lebih. Kalau kurang, ada selisih kurang. Keduanya dicatat dan dihitung nilainya.
 
-**Status.** Belum ada. Pertanyaan diskusi: SO dibuat per barang saja, atau satu form SO untuk banyak barang sekaligus?
+**Status.** Sudah ada. Form **Penyesuaian stok** di Produksi → Stok barang: pilih barang jadi atau ½ jadi, isi jumlah (positif menambah, negatif mengurangi) dan harga per satuan. Nominal SO = jumlah × harga, tersimpan per tanggal, dan stok langsung menyesuaikan tanpa menimpa catatan lama. Riwayat SO punya pilihan periode dan total nominal, serta tombol **Ubah** dan **Hapus** untuk SO yang salah input. SO ikut dihitung saat cek stok kirim dan pemakaian barang ½ jadi, ikut tampil di **Barang Keluar**, dan ikut tercadang otomatis. Batasnya: satu form untuk satu barang; SO banyak barang sekaligus belum ada.
 
 ## 13. Pengeluaran alat packing menggantikan template paket
 
@@ -167,7 +167,7 @@ Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan bara
 
 **Analogi.** Seperti label sisa di rak toko. Sebelum mengambil, kamu lihat dulu masih ada berapa.
 
-**Status.** Sebagian ada. Polanya sudah dipakai di pembuat komposisi, tinggal ditiru di form lain.
+**Status.** Sebagian ada. Polanya sudah dipakai di pembuat komposisi (sisa bahan tampil saat dipilih), tinggal ditiru di form kirim. Yang sudah berjalan: kiriman yang melebihi sisa stok sekarang ditolak dengan pesan (migrasi `0041`), jadi stok tidak bisa jadi minus. Yang belum: sisa stok belum tampil di daftar pilihan produk saat mengisi kiriman.
 
 ## 16. Pengingat stok kurang
 
@@ -197,7 +197,7 @@ Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan bara
 
 **Analogi.** Seperti memilah cucian kotor. Dari sepuluh baju, dua sobek dibuang, delapan masih bagus dilipat masuk lemari.
 
-**Status.** Belum ada. Sekarang satu barang return hanya satu tindakan untuk seluruh jumlahnya.
+**Status.** Sebagian ada. Tiap bahan hasil return sekarang punya pilihan tindakan sendiri: **simpan stok**, **buang**, atau **perbaiki**. Yang dibuang otomatis tercatat di Data Rejeck Bahan beserta nilai ruginya. Yang belum: satu bahan belum bisa dipecah jumlahnya ke beberapa tindakan dalam satu catatan. Untuk kasus 10 barang dengan 2 dibuang dan 8 masuk stok, catat sebagai dua kali return.
 
 ## 19. Return masuk ke stok jadi atau setengah jadi
 
@@ -207,7 +207,7 @@ Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan bara
 
 **Analogi.** Seperti barang retur di toko elektronik. Yang masih bagus dijual lagi, yang rusak dibongkar dan bagiannya dipakai lagi.
 
-**Status.** Belum ada. Terkait poin 8 karena barang setengah jadi belum ada.
+**Status.** Belum ada. Barang setengah jadi sudah ada (poin 8), tetapi return masih mengembalikan **bahan**: tindakan *simpan stok* menambah stok bahan, *buang* masuk Data Rejeck Bahan, dan *perbaiki* menunggu perbaikan. Return belum bisa diarahkan ke stok barang jadi atau stok ½ jadi.
 
 ## 20. Rijek dari semua jenis barang
 
@@ -273,14 +273,14 @@ Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan bara
 | 8 | Template barang setengah jadi | Sudah ada, tiga tingkat |
 | 9 | Input banyak barang sekaligus | Sebagian, produksi dan barang jadi beli |
 | 10 | Tambah stok barang jadi langsung | Sudah ada, lewat Input Barang Jadi |
-| 11 | Komposisi dari mana saja | Belum ada, perlu keputusan |
-| 12 | Stock opname dengan nilai rupiah | Belum ada |
+| 11 | Komposisi dari mana saja | Sebagian, Template Barang sudah boleh bahan langsung |
+| 12 | Stock opname dengan nilai rupiah | Sudah ada, SO plus/minus, riwayat, ubah/hapus |
 | 13 | Pengeluaran alat packing plus laporan | Belum ada, perlu keputusan |
 | 14 | Daftar kirim ala nota plus cetak | Sebagian ada |
 | 15 | Info sisa stok saat input keluar | Sebagian ada |
 | 16 | Pengingat stok kurang | Belum ada |
 | 17 | Posisi menu return | Pertanyaan klien, perlu diskusi |
-| 18 | Return dipecah beberapa tindakan | Belum ada |
+| 18 | Return dipecah beberapa tindakan | Sebagian, tindakan per bahan sudah ada |
 | 19 | Return masuk stok jadi atau setengah jadi | Belum ada |
 | 20 | Rijek dari semua jenis barang | Belum ada |
 | 21 | Laporan gabungan plus ekspor Excel | Belum ada |
