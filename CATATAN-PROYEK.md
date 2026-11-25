@@ -132,7 +132,7 @@ F:\Tools\Namu Store 1
 │  ├─ scripts/              uji-lokal, uji-galat, uji-desktop, cek-seed-demo, api-sql
 │  ├─ rilis/                installer NSIS (diabaikan git)
 │  └─ rilis-demo-baru3/     exe demo portable aktif (diabaikan git)
-├─ supabase/migrations/     0001–0040, skema + trigger + RPC
+├─ supabase/migrations/     0001–0041, skema + trigger + RPC
 ├─ supabase/tests/fondo.sql uji database (dijalankan lewat uji:lokal)
 ├─ AGENTS.md                aturan kerja AI
 ├─ DESIGN.md                arah desain
@@ -141,7 +141,7 @@ F:\Tools\Namu Store 1
 └─ penjelasan-revisi-sistem.md  24 poin klien + status
 ```
 
-Catatan: seluruh migrasi **0001–0040** sudah terpasang di Supabase produksi (25 Nov 2026: 0039 lalu 0040). Tidak ada migrasi yang tertunda. Setiap migrasi yang diterapkan dicatat di tabel `public.migrasi`.
+Catatan: seluruh migrasi **0001–0041** sudah terpasang di Supabase produksi (25 Nov 2026: 0039, 0040, lalu 0041). Tidak ada migrasi yang tertunda. Setiap migrasi yang diterapkan dicatat di tabel `public.migrasi`. Migrasi 0041 membuat cek stok saat kirim dan pemakaian barang ½ jadi ikut menghitung penyesuaian SO.
 
 ---
 
