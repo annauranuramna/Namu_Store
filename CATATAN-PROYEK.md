@@ -132,7 +132,7 @@ F:\Tools\Namu Store 1
 │  ├─ scripts/              uji-lokal, uji-galat, uji-desktop, cek-seed-demo, api-sql
 │  ├─ rilis/                installer NSIS (diabaikan git)
 │  └─ rilis-demo-baru3/     exe demo portable aktif (diabaikan git)
-├─ supabase/migrations/     0001–0038, skema + trigger + RPC
+├─ supabase/migrations/     0001–0040, skema + trigger + RPC
 ├─ supabase/tests/fondo.sql uji database (dijalankan lewat uji:lokal)
 ├─ AGENTS.md                aturan kerja AI
 ├─ DESIGN.md                arah desain
@@ -141,7 +141,7 @@ F:\Tools\Namu Store 1
 └─ penjelasan-revisi-sistem.md  24 poin klien + status
 ```
 
-Catatan: migrasi terakhir yang terpasang di Supabase produksi adalah **0038**. Setiap migrasi yang diterapkan dicatat di tabel `public.migrasi`.
+Catatan: migrasi yang terpasang di Supabase produksi sampai **0040** (25 Nov 2026). Migrasi **0039** (`ubah_hapus_penyesuaian_stok.sql`) belum diterapkan ke produksi. Setiap migrasi yang diterapkan dicatat di tabel `public.migrasi`.
 
 ---
 
