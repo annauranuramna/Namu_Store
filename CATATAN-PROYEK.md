@@ -160,7 +160,7 @@ npm run app:bangun-demo-portabel           # exe demo portable (bukan installer)
 Verifikasi:
 
 ```bash
-npm run uji:lokal          # migrasi + logika database di PGlite (86 uji)
+npm run uji:lokal          # migrasi + logika database di PGlite (87 uji)
 npm run uji:galat          # pesan galat (25 uji)
 node scripts/cek-seed-demo.mjs        # konsistensi seed demo
 node scripts/uji-desktop.mjs --demo   # smoke Electron untuk build demo

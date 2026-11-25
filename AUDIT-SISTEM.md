@@ -217,7 +217,7 @@ LULUS demo: hapus SO mengembalikan stok awal
 LULUS demo: riwayat SO kosong lagi
 ```
 
-Perintah lain: `npm run uji:lokal` 86/86 lulus (migrasi 0039 ikut terpasang), `npm run uji:galat` 25/25 lulus,
+Perintah lain: `npm run uji:lokal` 87/87 lulus (migrasi 0040 ikut terpasang), `npm run uji:galat` 25/25 lulus,
 `npx tsc --noEmit` bersih, `node scripts/cek-seed-demo.mjs` `SEMUA LULUS`.
 
 ---

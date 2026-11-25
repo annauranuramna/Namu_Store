@@ -4434,6 +4434,61 @@ begin
      ditolak and not exists(select 1 from public.template where nama = 'Barang gagal atomik'));
 end $$;
 
+-- === 87. template barang berisi bahan langsung bisa diproduksi, HPP ikut menghitung ===
+
+do $$
+declare
+  v public.produksi;
+  v_jenis text := '';
+  hpp_resep numeric := -1;
+  sisa numeric := -1;
+  n_rinci int := -1;
+  n_terpakai numeric := -1;
+  n_biaya numeric := -1;
+  n_setengah int := -1;
+begin
+  insert into public.bahan (id, kategori, nama, kode, harga, kuantitas, satuan, cara_hitung, produk_per_kemasan)
+  values ('00000000-0000-4000-8000-0000000000c4', 'Cetak', 'Bahan Uji Jadi Langsung', 'BHN-UJI-87', 2500, 20, 'lembar', 'piece', 0);
+
+  insert into public.template (id, nama, jenis)
+  values ('00000000-0000-4000-8000-0000000000c5', 'Uji Jadi Bahan Langsung', 'jadi');
+
+  -- Bahan langsung dari Input Bahan Barang, tanpa satu pun komponen ½ jadi.
+  insert into public.template_bahan (template_id, bahan_id, jumlah, urutan)
+  values ('00000000-0000-4000-8000-0000000000c5', '00000000-0000-4000-8000-0000000000c4', 3, 1);
+
+  select jenis into v_jenis from public.template where id = '00000000-0000-4000-8000-0000000000c5';
+  select fun.hpp_komponen('00000000-0000-4000-8000-0000000000c5', 10) into hpp_resep;
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  v := public.catat_produksi('00000000-0000-4000-8000-0000000000c5', 4);
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  select kuantitas into sisa from public.bahan where id = '00000000-0000-4000-8000-0000000000c4';
+  select count(*), coalesce(max(terpakai), 0), coalesce(max(biaya), 0)
+    into n_rinci, n_terpakai, n_biaya
+    from public.produksi_bahan where produksi_id = v.id;
+  select count(*) into n_setengah from public.produksi_setengah where produksi_id = v.id;
+
+  insert into uji (nama, lulus, catatan)
+  values ('87. template barang berisi bahan langsung bisa diproduksi dan HPP ikut menghitung bahan itu',
+          v_jenis = 'jadi' and hpp_resep = 7500
+          and v.hpp_total = 30000 and v.hpp_buah = 7500
+          and sisa = 8 and n_rinci = 1 and n_terpakai = 12 and n_biaya = 30000 and n_setengah = 0,
+          'jenis=' || v_jenis || ', HPP resep=' || hpp_resep
+          || ', produksi total=' || v.hpp_total || ' per buah=' || v.hpp_buah
+          || ', sisa bahan=' || sisa || ', rinci=' || n_rinci
+          || ' terpakai=' || n_terpakai || ' biaya=' || n_biaya || ', komponen=' || n_setengah);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('87. template barang berisi bahan langsung bisa diproduksi dan HPP ikut menghitung bahan itu',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
 -- Urutannya penting: baris kirim lebih dulu, supaya pemicu pengembalian stok packing masih
 -- menemukan bahan packing-nya, dan format paket lebih dulu dari daftar packingnya sendiri.

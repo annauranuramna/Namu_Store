@@ -6261,6 +6261,143 @@ async function ujiDemo(jendela, keluar) {
     if (jadiBeli.lebar.bocor)
       throw new Error('tab Input Barang Jadi bocor ke samping: ' + JSON.stringify(jadiBeli.lebar))
 
+    // ---- Template Barang: pemilih bahan langsung dipakai, template itu diproduksi ----
+    const jadiBahan = await jendela.webContents.executeJavaScript(`(async () => {
+      ${alat}
+      const alert = () => {
+        const a = document.querySelector('[role="alert"]');
+        return a ? a.innerText.replace(/\\s+/g, ' ').trim() : '';
+      };
+      const chip = () => [...document.querySelectorAll('.chip')].map(bersih);
+      const komposisi = () => tabelIsi('Biaya 1 produk');
+      const tabProduksi = (label) => [...document.querySelectorAll('button[aria-pressed]')].find((b) => bersih(b).includes(label));
+      const baca = () => {
+        const s = JSON.parse(localStorage.getItem('namu-demo-v2') || '{}');
+        const bahan = (s.bahan || []).find((x) => x.kode === 'BHN-CTK-01') || {};
+        const catatan = (s.produksi || []).filter((p) => p.template_nama === 'Cetak Jadi Smoke');
+        const prd = catatan.length ? catatan[catatan.length - 1] : null;
+        const rinci = (s.produksi_bahan || []).filter((r) => prd && r.produksi_id === prd.id);
+        return {
+          stok: Number(bahan.kuantitas ?? -1),
+          rinci: rinci.map((r) => [r.terpakai, r.biaya].join('~')),
+          template: (s.template || []).find((t) => t.nama === 'Cetak Jadi Smoke') || null,
+          produksi: catatan.map((p) => [p.jumlah, p.hpp_buah, p.hpp_total].join('~')),
+        };
+      };
+
+      tombol('Produksi').click();
+      const tabTemplate = await sampai(() => tabProduksi('Template Barang'), 20000, 'tab Template Barang muncul');
+      tabTemplate.click();
+      const kategori = await sampai(() => pilih('Kategori bahan template'), 20000, 'pemilih bahan Template Barang muncul');
+      setNilai(kategori, 'Cetak');
+      const cek = await sampai(() => isian('Centang bahan BHN-CTK-01'), 15000, 'bahan Cetak muncul di pemilih Template Barang');
+      if (!cek.checked) cek.click();
+      await sampai(() => {
+        const el = isian('Centang bahan BHN-CTK-01');
+        return el && el.checked && el.closest('tr') && el.closest('tr').classList.contains('baris-ubah') ? true : null;
+      }, 15000, 'bahan Cetak tercentang dan barisnya aktif');
+      const kategoriTerpilih = await sampai(() => {
+        const s = pilih('Kategori bahan template');
+        return s && s.value === 'Cetak' ? s.value : null;
+      }, 15000, 'kategori Cetak terpilih');
+      const hargaTeks = [...isian('Centang bahan BHN-CTK-01').closest('tr').children].map(bersih)[2];
+      const hargaSatuan = Number(hargaTeks.replace(/[^0-9]/g, ''));
+      const biayaProduk = hargaSatuan * 2;
+      const rupiah = (n) => 'Rp ' + n.toLocaleString('id-ID');
+      const isianButuh = await sampai(() => {
+        const el = isian('Butuh 1 produk BHN-CTK-01');
+        return el && !el.disabled ? el : null;
+      }, 15000, 'isian butuh bahan terbuka');
+      setNilai(isianButuh, '2');
+      await sampai(() => (isian('Butuh 1 produk BHN-CTK-01').value === '2' ? true : null), 15000, 'butuh dua lembar tersimpan');
+      const klikPilihBahan = await sampai(() => tombol('Pilih Bahan'), 15000, 'tombol Pilih Bahan muncul');
+      klikPilihBahan.click();
+      let baris = null;
+      try {
+        baris = await sampai(() => {
+          const r = komposisi().find((t) => t.includes('BHN-CTK-01'));
+          return r && r.includes(' | 2 | — | ' + rupiah(hargaSatuan) + ' | ' + rupiah(biayaProduk) + ' | ') ? r : null;
+        }, 15000, 'bahan langsung masuk komposisi Template Barang');
+      } catch {
+        const cekK = isian('Centang bahan BHN-CTK-01');
+        const butuhK = isian('Butuh 1 produk BHN-CTK-01');
+        throw new Error('pemilih bahan tidak menambah baris: ' + JSON.stringify({
+          alert: alert(),
+          tombolPilih: [...document.querySelectorAll('button')].filter((b) => bersih(b).includes('Pilih Bahan')).length,
+          cek: cekK ? [cekK.checked, cekK.disabled] : null,
+          butuh: butuhK ? [butuhK.value, butuhK.disabled] : null,
+          kategori: (pilih('Kategori bahan template') || {}).value,
+          komposisi: komposisi(),
+          potongan: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 700),
+        }));
+      }
+      const chipBahan = await sampai(() => {
+        const c = chip().find((t) => t.indexOf('HPP 1 produk Rp') === 0);
+        return c === 'HPP 1 produk ' + rupiah(biayaProduk) ? c : null;
+      }, 15000, 'HPP komposisi menghitung bahan langsung');
+
+      setNilai(isian('Nama template'), 'Cetak Jadi Smoke');
+      const simpan = await sampai(() => {
+        const b = tombol('Buat Template Barang');
+        return b && !b.disabled ? b : null;
+      }, 15000, 'tombol Buat Template Barang aktif dari pemilih bahan');
+      simpan.click();
+      const dibuat = await sampai(() => {
+        const a = alert();
+        return a.includes('Cetak Jadi Smoke') && a.includes('dibuat dengan 1 bahan') && a.includes('HPP 1 produk ' + rupiah(biayaProduk)) ? a : null;
+      }, 20000, 'template barang berisi bahan tersimpan');
+      const diDaftar = await sampai(() => {
+        const b = document.querySelector('button[aria-label="Ubah Cetak Jadi Smoke"]');
+        return b ? bersih(b.closest('tr')) : null;
+      }, 15000, 'template baru muncul di daftar Template Barang');
+
+      tabProduksi('Catat produksi').click();
+      const tpl = await sampai(() => pilih('Template produksi'), 20000, 'form catat produksi terbuka');
+      const opsi = [...tpl.options].find((o) => o.textContent.trim() === 'Cetak Jadi Smoke');
+      if (!opsi) throw new Error('template bahan langsung tidak ada di pilihan produksi');
+      setNilai(tpl, opsi.value);
+      setNilai(isian('Jumlah produk'), '10');
+      const chipCatat = await sampai(() => {
+        const c = chip();
+        return c.includes('HPP 1 produk ' + rupiah(biayaProduk)) && c.includes('Total HPP ' + rupiah(biayaProduk * 10)) ? c : null;
+      }, 15000, 'pratinjau HPP produksi menghitung bahan langsung');
+      const sebelum = baca();
+      const tombolSimpan = await sampai(() => {
+        const b = tombol('Simpan catatan');
+        return b && !b.disabled ? b : null;
+      }, 15000, 'tombol Simpan catatan aktif untuk template bahan langsung');
+      tombolSimpan.click();
+      const tercatat = await sampai(() => (alert().includes('Cetak Jadi Smoke 10 barang tercatat') ? alert() : null), 25000, 'produksi template bahan langsung tersimpan');
+      const sesudah = baca();
+
+      return { ok: true, kategori: kategoriTerpilih, hargaSatuan, biayaProduk, baris, chipBahan, dibuat, diDaftar, chipCatat, sebelum, tercatat, sesudah };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e), potongan: document.body.innerText.replace(/\\s+/g, ' ').slice(-600) }))`)
+    console.log('SMOKE_DEMO_TEMPLATE_BAHAN ' + JSON.stringify(jadiBahan))
+    if (!jadiBahan.ok) throw new Error('template barang dengan bahan langsung gagal: ' + jadiBahan.pesan + ' ' + (jadiBahan.potongan || ''))
+    const rp = (n) => 'Rp ' + new Intl.NumberFormat('id-ID').format(n)
+    if (jadiBahan.kategori !== 'Cetak') throw new Error('kategori pemilih bahan tidak terpilih: ' + jadiBahan.kategori)
+    if (!(jadiBahan.hargaSatuan > 0) || jadiBahan.biayaProduk !== jadiBahan.hargaSatuan * 2)
+      throw new Error('harga bahan di pemilih tidak terbaca: ' + JSON.stringify({ harga: jadiBahan.hargaSatuan, biaya: jadiBahan.biayaProduk }))
+    if (!jadiBahan.baris.includes(' | 2 | — | ' + rp(jadiBahan.hargaSatuan) + ' | ' + rp(jadiBahan.biayaProduk) + ' | '))
+      throw new Error('baris bahan langsung di komposisi Template Barang salah: ' + jadiBahan.baris)
+    if (jadiBahan.chipBahan !== 'HPP 1 produk ' + rp(jadiBahan.biayaProduk))
+      throw new Error('HPP komposisi Template Barang tidak menghitung bahan: ' + jadiBahan.chipBahan)
+    if (!jadiBahan.diDaftar.includes(rp(jadiBahan.biayaProduk)))
+      throw new Error('template bahan langsung tidak tampil dengan HPP-nya: ' + jadiBahan.diDaftar)
+    if (jadiBahan.sebelum.template?.jenis !== 'jadi')
+      throw new Error('template dari tab Template Barang tidak tersimpan sebagai barang jadi: ' + JSON.stringify(jadiBahan.sebelum.template))
+    if (!jadiBahan.chipCatat.includes('HPP 1 produk ' + rp(jadiBahan.biayaProduk)) || !jadiBahan.chipCatat.includes('Total HPP ' + rp(jadiBahan.biayaProduk * 10)))
+      throw new Error('pratinjau produksi tidak menghitung bahan langsung: ' + jadiBahan.chipCatat.join(' / '))
+    const [jmlHasil, hppBuah, hppTotal] = jadiBahan.sesudah.produksi.join('~').split('~').map(Number)
+    if (jmlHasil !== 10 || !(hppBuah > 0) || hppTotal !== hppBuah * 10)
+      throw new Error('catatan produksi template bahan langsung salah: ' + jadiBahan.sesudah.produksi.join('|'))
+    if (!jadiBahan.tercatat.includes('HPP 1 produk ' + rp(hppBuah)) || !jadiBahan.tercatat.includes('total ' + rp(hppTotal)) || !jadiBahan.tercatat.includes('Stok bahan sudah dipotong'))
+      throw new Error('pesan produksi template bahan langsung salah: ' + jadiBahan.tercatat)
+    if (jadiBahan.sesudah.stok !== jadiBahan.sebelum.stok - 20)
+      throw new Error('stok bahan langsung tidak terpotong 20: ' + jadiBahan.sebelum.stok + ' -> ' + jadiBahan.sesudah.stok)
+    if (jadiBahan.sebelum.rinci.length !== 0 || jadiBahan.sesudah.rinci.join('|') !== '20~' + hppTotal)
+      throw new Error('rincian produksi bahan langsung salah: ' + jadiBahan.sebelum.rinci.join('|') + ' -> ' + jadiBahan.sesudah.rinci.join('|'))
+
     await tunggu(900)
     await geserBingkai(jendela)
     const gambarReset = await jendela.webContents.capturePage()
