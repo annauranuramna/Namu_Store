@@ -56,8 +56,12 @@ const TABEL = [
   'template_bahan',
   'template_packing',
   'template_packing_bagian',
+  'penyesuaian_stok_barang',
+  // Rincian produksi menyusul induknya supaya pemulihan tidak menabrak foreign key.
   'produksi',
   'produksi_bahan',
+  'produksi_packing',
+  'produksi_setengah',
   'rejeck_bahan',
   'pengiriman',
   'pengiriman_barang',
