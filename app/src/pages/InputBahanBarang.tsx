@@ -7,7 +7,6 @@ import PotonganKemasan from '../components/PotonganKemasan'
 import SaranSatuan from '../components/SaranSatuan'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
-import { DEMO } from '../lib/mode'
 
 type Bahan = {
   id: string
@@ -84,6 +83,8 @@ export default function InputBahanBarang() {
   const [potongan, setPotongan] = useState<string[]>([])
   const [draft, setDraft] = useState<BarisDraft[]>([])
   const [cari, setCari] = useState('')
+  // Saringan kategori dipakai saat daftar bahan sudah panjang dan satu kategori ingin dilihat sendiri.
+  const [filterKategori, setFilterKategori] = useState('')
   // Kolom yang sedang mengurutkan daftar. Awal: kategori A-Z lalu nama A-Z, sesuai permintaan klien.
   const { urut, klikUrut, urutAwal, ariaUrut } = useUrut('nama')
   // Baris yang sedang memperlihatkan lapisan harganya; semua tertutup saat halaman dibuka.
@@ -108,13 +109,10 @@ export default function InputBahanBarang() {
   const atasForm = useRef<HTMLDivElement>(null)
 
   const muat = useCallback(async () => {
-    const kueriBahan = (
-      DEMO
-        ? supabase.from('bahan').select('*')
-        : supabase
-            .from('bahan')
-            .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan,isi_per_kemasan')
-    ).order('nama', { ascending: true })
+    const kueriBahan = supabase
+      .from('bahan')
+      .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan,isi_per_kemasan,pakai_p1,pakai_p2,pakai_p3,pakai_template_kemasan')
+      .order('nama', { ascending: true })
     const [hasilBahan, hasilKategori, hasilLapisan, hasilPecahan] = await Promise.all([
       kueriBahan,
       supabase.from('kategori_bahan').select('id,nama').order('nama'),
@@ -489,14 +487,10 @@ export default function InputBahanBarang() {
         isi_per_kemasan: isiBiji,
         harga,
         kuantitas,
-        ...(DEMO
-          ? {
-              pakai_p1: f.pakai_p1,
-              pakai_p2: f.pakai_p2,
-              pakai_p3: f.pakai_p3,
-              pakai_template_kemasan: f.pakai_template_kemasan,
-            }
-          : {}),
+        pakai_p1: f.pakai_p1,
+        pakai_p2: f.pakai_p2,
+        pakai_p3: f.pakai_p3,
+        pakai_template_kemasan: f.pakai_template_kemasan,
       },
     }
   }
@@ -777,9 +771,12 @@ export default function InputBahanBarang() {
   // Kotak cari baru menyaring setelah 2 huruf; sebelum itu daftar tampil utuh.
   const daftarSaring = useMemo(() => {
     const k = cari.trim().toLowerCase()
-    if (k.length < 2) return daftarUrut
-    return daftarUrut.filter((b) => b.nama.toLowerCase().includes(k) || b.kode.toLowerCase().includes(k))
-  }, [daftarUrut, cari])
+    const perKategori = filterKategori
+      ? daftarUrut.filter((b) => b.kategori === filterKategori)
+      : daftarUrut
+    if (k.length < 2) return perKategori
+    return perKategori.filter((b) => b.nama.toLowerCase().includes(k) || b.kode.toLowerCase().includes(k))
+  }, [daftarUrut, cari, filterKategori])
 
   // Nilai aset bahan = harga yang berlaku sekarang kali sisa kuantitas.
   // Totalnya ikut daftar yang sedang tampil: kalau kotak cari terisi, hanya yang cocok yang dihitung.
@@ -970,8 +967,7 @@ export default function InputBahanBarang() {
             />
           </label>
 
-          {DEMO && (
-            <fieldset className="ruas min-w-0 sm:col-span-12">
+                     <fieldset className="ruas min-w-0 sm:col-span-12">
               <legend className="label">Penggunaan barang</legend>
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-4">
                 {PILIHAN_PENGGUNAAN.map(({ kunci, label }) => (
@@ -992,10 +988,9 @@ export default function InputBahanBarang() {
                 ))}
               </div>
               <p className="bantuan">Centang semua lokasi yang boleh memakai stok barang ini.</p>
-            </fieldset>
-          )}
+                         </fieldset>
 
-          {bukaTambah && (
+           {bukaTambah && (
             <div className="kaca-dalam flex flex-wrap items-center gap-2.5 p-3 sm:col-span-12">
               <span className="label shrink-0">Nama kategori baru</span>
               <input
@@ -1322,7 +1317,7 @@ export default function InputBahanBarang() {
             </div>
           </div>
           <span className="chip chip-kaca">
-            {cari.trim().length >= 2
+            {cari.trim().length >= 2 || filterKategori
               ? `${daftarSaring.length} dari ${daftar.length} bahan`
               : `${daftar.length} bahan`}
           </span>
@@ -1350,6 +1345,23 @@ export default function InputBahanBarang() {
             </div>
           </div>
           {cari.trim().length === 1 && <p className="bantuan">Satu huruf lagi…</p>}
+          {kategori.length > 1 && (
+            <div className="segmen" role="group" aria-label="Filter kategori bahan">
+              <button type="button" onClick={() => setFilterKategori('')} aria-pressed={filterKategori === ''}>
+                Semua kategori
+              </button>
+              {kategori.map((k) => (
+                <button
+                  key={k.id}
+                  type="button"
+                  onClick={() => setFilterKategori(k.nama)}
+                  aria-pressed={filterKategori === k.nama}
+                >
+                  {k.nama}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {memuat ? (
@@ -1370,8 +1382,12 @@ export default function InputBahanBarang() {
             <span className="kosong-ikon">
               <Search size={20} />
             </span>
-            <p className="kosong-judul">Tidak ada bahan yang cocok dengan “{cari.trim()}”</p>
-            <p className="kosong-teks">Coba kata lain, atau hapus pencariannya.</p>
+            <p className="kosong-judul">
+              {cari.trim()
+                ? `Tidak ada bahan yang cocok dengan “${cari.trim()}”`
+                : `Tidak ada bahan di kategori “${filterKategori}”`}
+            </p>
+            <p className="kosong-teks">Coba kata lain, ganti kategori, atau hapus pencariannya.</p>
           </div>
         ) : (
           <div className="tabel-gulir">

@@ -429,8 +429,33 @@ export default function Produksi() {
           ? 'Proses Barang 3'
           : 'Template Barang'
   const [saringStok, setSaringStok] = useState<
-    'semua' | 'jadi' | 'setengah' | 'setengah2' | 'setengah3'
+    'semua' | 'jadi' | 'setengah' | 'setengah2' | 'setengah3' | 'bahan' | 'packing'
   >('semua')
+  const [filterSoJenis, setFilterSoJenis] = useState<'semua' | 'bahan' | 'packing' | 'jadi' | 'setengah'>('semua')
+  const JenisFilter = () => (
+    <div className="flex gap-2" role="group" aria-label="Filter SO jenis">
+      <button
+        onClick={() => setFilterSoJenis('semua')}
+        className={filterSoJenis === 'semua' ? 'chip chip-kaca active' : 'chip chip-kaca'}
+      >Semua</button>
+      <button
+        onClick={() => setFilterSoJenis('bahan')}
+        className={filterSoJenis === 'bahan' ? 'chip chip-kaca active' : 'chip chip-kaca'}
+      >Bahan</button>
+      <button
+        onClick={() => setFilterSoJenis('packing')}
+        className={filterSoJenis === 'packing' ? 'chip chip-kaca active' : 'chip chip-kaca'}
+      >Packing</button>
+      <button
+        onClick={() => setFilterSoJenis('jadi')}
+        className={filterSoJenis === 'jadi' ? 'chip chip-kaca active' : 'chip chip-kaca'}
+      >Jadi</button>
+      <button
+        onClick={() => setFilterSoJenis('setengah')}
+        className={filterSoJenis === 'setengah' ? 'chip chip-kaca active' : 'chip chip-kaca'}
+      >½ jadi</button>
+    </div>
+  )
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
@@ -677,6 +702,28 @@ export default function Produksi() {
     () => (saringStok === 'semua' ? stokJadi : stokJadi.filter((s) => s.jenis === saringStok)),
     [stokJadi, saringStok],
   )
+  // Bahan barang dan bahan packing punya menu input sendiri, jadi stoknya dibaca dari daftar
+  // itu, bukan dari template produksi. Kotak cari ikut menyaring keduanya.
+  const bahanStokSaring = useMemo(() => {
+    const cari = cariStok.trim().toLowerCase()
+    return bahan.filter(
+      (b) => !cari || b.nama.toLowerCase().includes(cari) || b.kode.toLowerCase().includes(cari),
+    )
+  }, [bahan, cariStok])
+  const packingStokSaring = useMemo(() => {
+    const cari = cariStok.trim().toLowerCase()
+    return packing.filter(
+      (p) => !cari || p.nama.toLowerCase().includes(cari) || p.kode.toLowerCase().includes(cari),
+    )
+  }, [packing, cariStok])
+  const nilaiBahan = useMemo(
+    () => bahanStokSaring.reduce((a, b) => a + b.harga * b.kuantitas, 0),
+    [bahanStokSaring],
+  )
+  const nilaiPacking = useMemo(
+    () => packingStokSaring.reduce((a, p) => a + p.harga * p.kuantitas, 0),
+    [packingStokSaring],
+  )
   const stokSiap = useMemo(() => stokJadiSaring.reduce((a, s) => a + s.stok, 0), [stokJadiSaring])
 
   // Tanggal awal/akhir tabel stock: tombol cepat, atau dua tanggal pilihan sendiri.
@@ -690,10 +737,11 @@ export default function Produksi() {
 
   // Riwayat SO mengikuti periode tabel stok, dan total nominalnya jadi angka yang dicocokkan
   // dengan selisih stok di gudang.
-  const riwayatSoTampil = useMemo(
-    () => riwayatSo.filter((r) => r.tanggal >= batasStok[0] && r.tanggal <= batasStok[1]),
-    [riwayatSo, batasStok],
-  )
+  const riwayatSoTampil = useMemo(() => {
+    const base = riwayatSo.filter((r) => r.tanggal >= batasStok[0] && r.tanggal <= batasStok[1])
+    if (filterSoJenis === 'semua') return base
+    return base
+  }, [riwayatSo, batasStok, filterSoJenis])
   const totalSo = useMemo(() => riwayatSoTampil.reduce((a, r) => a + r.nilai, 0), [riwayatSoTampil])
 
   const barisStok = useMemo(() => {
@@ -3497,7 +3545,11 @@ export default function Produksi() {
               </div>
             </div>
             <span className="chip chip-kaca">
-              {cariStok.trim()
+              {saringStok === 'bahan'
+                ? `${bahanStokSaring.length} bahan, Rp ${angka(nilaiBahan)}`
+                : saringStok === 'packing'
+                  ? `${packingStokSaring.length} bahan packing, Rp ${angka(nilaiPacking)}`
+                  : cariStok.trim()
                 ? `Stok yang dicari ${angka(stokCari)} barang`
                 : saringStok === 'setengah'
                   ? `Stok ½ jadi ${angka(stokSiap)} buah`
@@ -3509,16 +3561,35 @@ export default function Produksi() {
             </span>
           </div>
 
-          {stokJadi.length === 0 ? (
+          {stokJadi.length === 0 && bahan.length === 0 && packing.length === 0 ? (
             <div className="kosong flex-1 justify-center">
               <span className="kosong-ikon">
                 <Warehouse size={20} />
               </span>
-              <p className="kosong-teks">Belum ada template barang, jadi belum ada stok.</p>
+              <p className="kosong-teks">Belum ada barang di gudang.</p>
             </div>
           ) : (
             <>
               <div className="flex flex-wrap items-end gap-2.5">
+                <label className="ruas w-64 max-w-full">
+                  <span className="label">Cari barang</span>
+                  <div className="relative">
+                    <Search
+                      size={15}
+                      aria-hidden
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--tinta-samar)]"
+                    />
+                    <input
+                      value={cariStok}
+                      onChange={(e) => setCariStok(e.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="Nama atau kode barang"
+                      aria-label="Cari barang di gudang"
+                      className="isian isian-ikon"
+                    />
+                  </div>
+                </label>
                 <div className="segmen" role="group" aria-label="Periode stok barang">
                   <button
                     type="button"
@@ -3566,6 +3637,20 @@ export default function Produksi() {
                   >
                     ½ jadi 3
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setSaringStok('bahan')}
+                    aria-pressed={saringStok === 'bahan'}
+                  >
+                    Bahan barang
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSaringStok('packing')}
+                    aria-pressed={saringStok === 'packing'}
+                  >
+                    Bahan packing
+                  </button>
                 </div>
                 <div className="segmen" role="group" aria-label="Dasar nilai stok">
                   <button
@@ -3603,27 +3688,154 @@ export default function Produksi() {
                     </label>
                   </>
                 )}
-                <label className="ruas ml-auto w-64 max-w-full">
-                  <span className="label">Cari produk</span>
-                  <div className="relative">
-                    <Search
-                      size={15}
-                      aria-hidden
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--tinta-samar)]"
-                    />
-                    <input
-                      value={cariStok}
-                      onChange={(e) => setCariStok(e.target.value)}
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="Mis. Ka'bah"
-                      aria-label="Cari produk"
-                      className="isian isian-ikon"
-                    />
-                  </div>
-                </label>
               </div>
 
+              {saringStok === 'bahan' ? (
+                <div className="kaca-dalam flex flex-col gap-3 p-3">
+                  <div className="bagian-kepala">
+                    <div className="flex items-start gap-2.5">
+                      <span className="ikon-petak" aria-hidden>
+                        <Boxes size={15} />
+                      </span>
+                      <div>
+                        <h3 className="bagian-judul">Stok bahan barang</h3>
+                        <p className="bagian-sub">Isian dari Input Bahan Barang, bukan hasil produksi.</p>
+                      </div>
+                    </div>
+                    <span className="chip chip-kaca">{bahanStokSaring.length} bahan</span>
+                  </div>
+                  {bahanStokSaring.length === 0 ? (
+                    <p className="bantuan">
+                      {cariStok.trim()
+                        ? `Tidak ada bahan bernama “${cariStok.trim()}”.`
+                        : 'Belum ada bahan. Isi menunya di Input Bahan Barang.'}
+                    </p>
+                  ) : (
+                    <div className="tabel-gulir">
+                      <table className="tabel">
+                        <thead>
+                          <tr>
+                            <th className="w-10">No.</th>
+                            <th className="w-40">Kategori</th>
+                            <th>Nama barang</th>
+                            <th className="w-28 text-right">Stok</th>
+                            <th className="w-24">Satuan</th>
+                            <th className="w-32 text-right">Harga (Rp)</th>
+                            <th className="w-36 text-right sel-nilai">Nilai (Rp)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {bahanStokSaring.map((b, i) => (
+                            <tr key={b.id}>
+                              <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
+                              <td>{b.kategori || '—'}</td>
+                              <td className="font-semibold leading-snug">
+                                {b.nama}
+                                {b.kode && (
+                                  <span className="block text-[0.72rem] text-[var(--tinta-samar)]">{b.kode}</span>
+                                )}
+                              </td>
+                              <td
+                                className={`angka text-right font-semibold ${b.kuantitas <= 0 ? 'text-[var(--color-keluar)]' : ''}`}
+                              >
+                                {angka(b.kuantitas)}
+                              </td>
+                              <td>{b.satuan}</td>
+                              <td className="angka text-right">Rp {angka(b.harga)}</td>
+                              <td className="angka text-right sel-nilai">Rp {angka(b.harga * b.kuantitas)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <td colSpan={6} className="text-right">
+                              Total nilai bahan
+                            </td>
+                            <td className="angka text-right sel-nilai">Rp {angka(nilaiBahan)}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
+                  <p className="bantuan">
+                    SO di form bawah hanya untuk barang jadi dan ½ jadi. Stok bahan diubah lewat Tambah stok
+                    di Input Bahan Barang.
+                  </p>
+                </div>
+              ) : saringStok === 'packing' ? (
+                <div className="kaca-dalam flex flex-col gap-3 p-3">
+                  <div className="bagian-kepala">
+                    <div className="flex items-start gap-2.5">
+                      <span className="ikon-petak" aria-hidden>
+                        <Boxes size={15} />
+                      </span>
+                      <div>
+                        <h3 className="bagian-judul">Stok bahan packing</h3>
+                        <p className="bagian-sub">Isian dari Input Bahan Packing, bukan hasil produksi.</p>
+                      </div>
+                    </div>
+                    <span className="chip chip-kaca">{packingStokSaring.length} bahan packing</span>
+                  </div>
+                  {packingStokSaring.length === 0 ? (
+                    <p className="bantuan">
+                      {cariStok.trim()
+                        ? `Tidak ada bahan packing bernama “${cariStok.trim()}”.`
+                        : 'Belum ada bahan packing. Isi menunya di Input Bahan Packing.'}
+                    </p>
+                  ) : (
+                    <div className="tabel-gulir">
+                      <table className="tabel">
+                        <thead>
+                          <tr>
+                            <th className="w-10">No.</th>
+                            <th className="w-40">Kategori</th>
+                            <th>Nama barang</th>
+                            <th className="w-28 text-right">Stok</th>
+                            <th className="w-24">Satuan</th>
+                            <th className="w-32 text-right">Harga (Rp)</th>
+                            <th className="w-36 text-right sel-nilai">Nilai (Rp)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {packingStokSaring.map((p, i) => (
+                            <tr key={p.id}>
+                              <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
+                              <td>{p.kategori || '—'}</td>
+                              <td className="font-semibold leading-snug">
+                                {p.nama}
+                                {p.kode && (
+                                  <span className="block text-[0.72rem] text-[var(--tinta-samar)]">{p.kode}</span>
+                                )}
+                              </td>
+                              <td
+                                className={`angka text-right font-semibold ${p.kuantitas <= 0 ? 'text-[var(--color-keluar)]' : ''}`}
+                              >
+                                {angka(p.kuantitas)}
+                              </td>
+                              <td>{p.satuan}</td>
+                              <td className="angka text-right">Rp {angka(p.harga)}</td>
+                              <td className="angka text-right sel-nilai">Rp {angka(p.harga * p.kuantitas)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <td colSpan={6} className="text-right">
+                              Total nilai bahan packing
+                            </td>
+                            <td className="angka text-right sel-nilai">Rp {angka(nilaiPacking)}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
+                  <p className="bantuan">
+                    SO di form bawah hanya untuk barang jadi dan ½ jadi. Stok packing diubah lewat Tambah stok
+                    di Input Bahan Packing.
+                  </p>
+                </div>
+              ) : (
+                <>
               {/* Stock opname: satu form kecil, barangnya dipilih dari stok yang sedang tampil. */}
               <form className="kaca-dalam grid gap-3 p-3 sm:grid-cols-12" onSubmit={simpanSo}>
                 <div className="sm:col-span-12">
@@ -3730,7 +3942,9 @@ export default function Produksi() {
                     {soPesan.teks}
                   </p>
                 )}
-                {riwayatSoTampil.length > 0 && (
+              {JenisFilter()}
+
+              {riwayatSoTampil.length > 0 && (
                   <div className="tabel-gulir sm:col-span-12">
                     <table className="tabel">
                       <thead>
@@ -3981,6 +4195,8 @@ export default function Produksi() {
                         : `Stok seluruh produk di gudang sekarang ${angka(stokSiap)} barang. `}
                 Periode {tanggalTampil(batasStok[0])} s/d {tanggalTampil(batasStok[1])}.
               </p>
+                </>
+              )}
             </>
           )}
         </section>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CheckCircle2, CircleAlert, History, Loader2, Pencil, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
+import { CheckCircle2, CircleAlert, History, Loader2, Pencil, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import { urutkan, useUrut, type KolomUrut } from '../lib/urut'
@@ -115,6 +115,8 @@ export default function InputBarangJadi() {
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
   const [lihatRiwayat, setLihatRiwayat] = useState(false)
+  const [cariBarang, setCariBarang] = useState('')
+  const [saringBarang, setSaringBarang] = useState<'semua' | 'ada' | 'habis'>('semua')
   const inputNama = useRef<HTMLInputElement>(null)
   const kunciBaris = useRef(1)
   const muatTerakhir = useRef(0)
@@ -241,6 +243,13 @@ export default function InputBarangJadi() {
   )
 
   const barisUrut = useMemo(() => urutkan(baris, urutBarang.urut, KOLOM_BARANG), [baris, urutBarang.urut])
+  // Kotak cari dan saringan stok hanya menyaring tampilan tabel, bukan angka ringkasan di atas.
+  const barisSaring = useMemo(() => {
+    const cari = cariBarang.trim().toLowerCase()
+    return barisUrut
+      .filter((b) => saringBarang === 'semua' || (saringBarang === 'ada' ? b.stok > 0 : b.stok <= 0))
+      .filter((b) => !cari || b.label.toLowerCase().includes(cari))
+  }, [barisUrut, saringBarang, cariBarang])
   const riwayatUrut = useMemo(
     () => urutkan(masuk.map((m, urutan) => ({ ...m, urutan })), urutRiwayat.urut, KOLOM_RIWAYAT),
     [masuk, urutRiwayat.urut],
@@ -699,6 +708,43 @@ export default function InputBarangJadi() {
               </div>
             </div>
 
+            <div className="flex flex-wrap items-end gap-2.5">
+              <label className="ruas w-64 max-w-full">
+                <span className="label">Cari barang</span>
+                <div className="relative">
+                  <Search
+                    size={15}
+                    aria-hidden
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--tinta-samar)]"
+                  />
+                  <input
+                    value={cariBarang}
+                    onChange={(e) => setCariBarang(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="Nama atau varian"
+                    aria-label="Cari barang jadi yang dibeli"
+                    className="isian isian-ikon"
+                  />
+                </div>
+              </label>
+              <div className="segmen" role="group" aria-label="Filter stok barang jadi">
+                <button type="button" onClick={() => setSaringBarang('semua')} aria-pressed={saringBarang === 'semua'}>
+                  Semua
+                </button>
+                <button type="button" onClick={() => setSaringBarang('ada')} aria-pressed={saringBarang === 'ada'}>
+                  Ada stok
+                </button>
+                <button type="button" onClick={() => setSaringBarang('habis')} aria-pressed={saringBarang === 'habis'}>
+                  Stok habis
+                </button>
+              </div>
+            </div>
+
+            {barisSaring.length === 0 && (
+              <p className="bantuan">Tidak ada barang yang cocok dengan pencarian atau saringan ini.</p>
+            )}
+
             <div className="tabel-gulir">
               <table className="tabel tabel-barang-beli">
                 <thead>
@@ -724,7 +770,7 @@ export default function InputBarangJadi() {
                   </tr>
                 </thead>
                 <tbody>
-                  {barisUrut.map((b, i) => (
+                  {barisSaring.map((b, i) => (
                     <tr key={b.id} className={ubahId === b.id ? 'baris-ubah' : undefined}>
                       <td className="angka text-[0.75rem] text-[var(--tinta-samar)]">{i + 1}</td>
                       <td className="font-semibold leading-snug">

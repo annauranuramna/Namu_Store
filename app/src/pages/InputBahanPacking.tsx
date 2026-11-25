@@ -78,6 +78,8 @@ export default function InputBahanPacking() {
   const [potongan, setPotongan] = useState<string[]>([])
   const [draft, setDraft] = useState<BarisDraft[]>([])
   const [cari, setCari] = useState('')
+  // Saringan kategori dipakai saat daftar bahan packing sudah panjang.
+  const [filterKategori, setFilterKategori] = useState('')
   // Kolom yang sedang mengurutkan daftar. Awal: kategori A-Z lalu nama A-Z, sesuai permintaan klien.
   const { urut, klikUrut, urutAwal, ariaUrut } = useUrut('nama')
   // Baris yang sedang memperlihatkan lapisan harganya; semua tertutup saat halaman dibuka.
@@ -717,9 +719,12 @@ export default function InputBahanPacking() {
   // Kotak cari baru menyaring setelah 2 huruf; sebelum itu daftar tampil utuh.
   const daftarSaring = useMemo(() => {
     const k = cari.trim().toLowerCase()
-    if (k.length < 2) return daftarUrut
-    return daftarUrut.filter((p) => p.nama.toLowerCase().includes(k) || p.kode.toLowerCase().includes(k))
-  }, [daftarUrut, cari])
+    const perKategori = filterKategori
+      ? daftarUrut.filter((p) => p.kategori === filterKategori)
+      : daftarUrut
+    if (k.length < 2) return perKategori
+    return perKategori.filter((p) => p.nama.toLowerCase().includes(k) || p.kode.toLowerCase().includes(k))
+  }, [daftarUrut, cari, filterKategori])
 
   // Nilai aset packing = harga yang berlaku sekarang kali sisa kuantitas.
   // Totalnya ikut daftar yang sedang tampil: kalau kotak cari terisi, hanya yang cocok yang dihitung.
@@ -1237,7 +1242,7 @@ export default function InputBahanPacking() {
             </div>
           </div>
           <span className="chip chip-kaca">
-            {cari.trim().length >= 2
+            {cari.trim().length >= 2 || filterKategori
               ? `${daftarSaring.length} dari ${daftar.length} bahan packing`
               : `${daftar.length} bahan packing`}
           </span>
@@ -1265,6 +1270,23 @@ export default function InputBahanPacking() {
             </div>
           </div>
           {cari.trim().length === 1 && <p className="bantuan">Satu huruf lagi…</p>}
+          {kategori.length > 1 && (
+            <div className="segmen" role="group" aria-label="Filter kategori bahan packing">
+              <button type="button" onClick={() => setFilterKategori('')} aria-pressed={filterKategori === ''}>
+                Semua kategori
+              </button>
+              {kategori.map((k) => (
+                <button
+                  key={k.id}
+                  type="button"
+                  onClick={() => setFilterKategori(k.nama)}
+                  aria-pressed={filterKategori === k.nama}
+                >
+                  {k.nama}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {memuat ? (
@@ -1285,8 +1307,12 @@ export default function InputBahanPacking() {
             <span className="kosong-ikon">
               <Search size={20} />
             </span>
-            <p className="kosong-judul">Tidak ada bahan packing yang cocok dengan “{cari.trim()}”</p>
-            <p className="kosong-teks">Coba kata lain, atau hapus pencariannya.</p>
+            <p className="kosong-judul">
+              {cari.trim()
+                ? `Tidak ada bahan packing yang cocok dengan “${cari.trim()}”`
+                : `Tidak ada bahan packing di kategori “${filterKategori}”`}
+            </p>
+            <p className="kosong-teks">Coba kata lain, ganti kategori, atau hapus pencariannya.</p>
           </div>
         ) : (
           <div className="tabel-gulir">
