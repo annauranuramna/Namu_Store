@@ -94,13 +94,15 @@ Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagi
 
 **Analogi.** Seperti daftar belanja. Satu lembar berisi beberapa barang, bukan satu lembar untuk tiap barang.
 
-**Status.** Sebagian ada.
+**Status.** Sudah ada di empat menu input barang.
 
 - **Produksi → Catat produksi:** tombol **Tambah baris** membuat satu baris untuk tiap produk, lalu semuanya disimpan sekali tekan. Validasi dan pesan galatnya menyebut nomor barisnya.
 - **Input Barang Jadi:** tombol **Tambah barang** memuat beberapa barang dalam satu kali simpan. Nama dan varian yang sama menambah stok barang itu.
-- **Belum ada:** barang masuk bahan dan packing masih satu barang satu form lewat **Tambah stok**.
+- **Input Bahan Barang dan Input Bahan Packing:** tombol **Tambah baris** menyiapkan barang satu per satu ke daftar **Menunggu disimpan** di bawah form. Kategori, satuan, cara pakai, dan penggunaan yang sudah dipilih ikut terbawa ke baris berikutnya, sedangkan nama, kode, harga, dan kuantitas dikosongkan. Tombol Simpan menulis semua baris sekaligus dan berubah jadi **Simpan N barang**.
 
-Satu hal yang perlu diketahui: tiap baris di Catat produksi tersimpan sebagai catatan produksi sendiri. Tiga barang dalam satu kali simpan tampil sebagai tiga entri di Riwayat produksi.
+Satu hal yang perlu diketahui: tiap baris tetap tersimpan sebagai catatan sendiri. Tiga barang dalam satu kali simpan tampil sebagai tiga entri di daftar, dan di Catat produksi juga tiga entri di Riwayat produksi. Kalau satu baris ditolak penyimpanan, barang yang sudah masuk tetap tercatat dan baris yang belum tersimpan tetap ada di daftar menunggu supaya bisa diperbaiki lalu disimpan lagi.
+
+**Masih satu per satu:** **Tambah stok** (barang datang untuk barang yang sudah terdaftar) tetap menambah satu barang per simpan.
 
 ## 10. Tambah stok barang jadi tanpa produksi
 
@@ -271,7 +273,7 @@ Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan bara
 | 6 | Total nilai aset di tiap daftar | Sudah ada, bahan, packing, stok barang |
 | 7 | Laporan pembelian per periode | Sudah ada, bahan dan packing |
 | 8 | Template barang setengah jadi | Sudah ada, tiga tingkat |
-| 9 | Input banyak barang sekaligus | Sebagian, produksi dan barang jadi beli |
+| 9 | Input banyak barang sekaligus | Sudah ada, empat menu input barang |
 | 10 | Tambah stok barang jadi langsung | Sudah ada, lewat Input Barang Jadi |
 | 11 | Komposisi dari mana saja | Sebagian, Template Barang sudah boleh bahan langsung |
 | 12 | Stock opname dengan nilai rupiah | Sudah ada, SO plus/minus, riwayat, ubah/hapus |

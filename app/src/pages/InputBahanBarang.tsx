@@ -42,6 +42,11 @@ type Kategori = { id: string; nama: string }
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
 type Pecahan = { id: string; bahan_id: string; jumlah_bagian: number }
 
+// Barang yang sudah lolos pemeriksaan tapi belum ditulis ke database. Satu kali Simpan
+// menulis semua baris di sini, sama seperti satu nota berisi beberapa barang.
+type BarisDraft = { kunci: number; form: typeof KOSONG; potongan: string[] }
+type SiapBahan = { nama: string; harga: number; angkaPotongan: number[]; nilai: Record<string, unknown> }
+
 const KOSONG = {
   kategori: '',
   nama: '',
@@ -77,6 +82,7 @@ export default function InputBahanBarang() {
   const [semuaPecahan, setSemuaPecahan] = useState<Pecahan[]>([])
   const [pecahanAda, setPecahanAda] = useState(false)
   const [potongan, setPotongan] = useState<string[]>([])
+  const [draft, setDraft] = useState<BarisDraft[]>([])
   const [cari, setCari] = useState('')
   // Kolom yang sedang mengurutkan daftar. Awal: kategori A-Z lalu nama A-Z, sesuai permintaan klien.
   const { urut, klikUrut, urutAwal, ariaUrut } = useUrut('nama')
@@ -96,6 +102,7 @@ export default function InputBahanBarang() {
   // Harga satu lapisan disunting langsung di barisnya: hanya harga lapisan itu yang berubah.
   const [editLapis, setEditLapis] = useState<{ id: string; harga: string } | null>(null)
   const inputNama = useRef<HTMLInputElement>(null)
+  const kunciDraft = useRef(0)
   const inputKategori = useRef<HTMLInputElement>(null)
   const inputTakaran = useRef<HTMLInputElement>(null)
   const atasForm = useRef<HTMLDivElement>(null)
@@ -199,6 +206,12 @@ export default function InputBahanBarang() {
     setForm((lama) => ({ ...lama, [nama]: nilai }))
   }
 
+  // Baris dianggap terisi kalau salah satu isian barangnya sudah diketik. Kategori dan cara
+  // pakai saja tidak cukup, karena keduanya dibiarkan terpilih untuk baris berikutnya.
+  function formTerisi(f: typeof KOSONG) {
+    return [f.nama, f.kode, f.harga, f.kuantitas, f.satuan].some((v) => v.trim() !== '')
+  }
+
   function gantiPenggunaan(nama: 'pakai_p1' | 'pakai_p2' | 'pakai_p3' | 'pakai_template_kemasan', nilai: boolean) {
     setForm((lama) => ({ ...lama, [nama]: nilai }))
   }
@@ -261,6 +274,12 @@ export default function InputBahanBarang() {
   }
 
   function mulaiUbah(b: Bahan) {
+    if (draft.length) {
+      return setPesan({
+        nada: 'salah',
+        teks: `Ada ${draft.length} barang menunggu disimpan. Simpan atau hapus barisnya dulu sebelum mengubah bahan lain.`,
+      })
+    }
     setUbahId(b.id)
     setBukaTambah(false)
     setBukaStok(false)
@@ -416,128 +435,269 @@ export default function InputBahanBarang() {
     })
   }
 
+  // Satu baris diperiksa dengan aturan yang sama, dipakai saat baris masuk daftar tunggu
+  // maupun saat semua baris disimpan sekali tekan.
+  function siapkanBaris(f: typeof KOSONG, pot: string[]): SiapBahan | { teks: string } {
+    const kategoriPilih = f.kategori.trim()
+    const nama = f.nama.trim()
+    const kode = f.kode.trim()
+    const harga = f.harga.trim() ? numerik(f.harga) : 0
+    const kuantitas = f.kuantitas.trim() ? numerik(f.kuantitas) : 0
+    const satuan = f.satuan.trim()
+    const cara = f.cara_hitung === 'kemasan' ? 'kemasan' : 'piece'
+    const perKemasan =
+      cara === 'kemasan' ? (f.produk_per_kemasan.trim() ? numerik(f.produk_per_kemasan) : 0) : 0
+    // Takaran biji tidak diketik di form ini (diisi lewat menu Data Rejeck Bahan),
+    // tapi ikut dikirim supaya mengoreksi nama/harga bahan tidak menghapus takaran yang sudah ada.
+    const isiBiji = f.isi_per_kemasan.trim() ? numerik(f.isi_per_kemasan) : 0
+
+    if (!kategoriPilih) return { teks: 'Kategori belum dipilih.' }
+    if (!nama) return { teks: 'Nama barang belum diisi.' }
+    if (!kode) return { teks: 'Kode barang belum diisi.' }
+    if (Number.isNaN(harga) || harga < 0) return { teks: 'Harga harus angka dan tidak minus.' }
+    if (Number.isNaN(kuantitas) || kuantitas < 0) return { teks: 'Kuantitas harus angka dan tidak minus.' }
+    if (Number.isNaN(perKemasan) || perKemasan < 0) {
+      return { teks: 'Isian produk per kemasan harus angka dan tidak minus.' }
+    }
+    if (cara === 'kemasan' && perKemasan === 0) {
+      return { teks: 'Tulis dulu 1 kemasan bahan ini cukup untuk berapa produk, mis. 150.' }
+    }
+    const angkaPotongan = pot.map((p) => (p.trim() ? numerik(p) : Number.NaN))
+    for (const [i, n] of angkaPotongan.entries()) {
+      if (Number.isNaN(n) || !Number.isInteger(n) || n <= 0) {
+        return { teks: 'Ukuran potongan harus angka bulat lebih dari nol.' }
+      }
+      if (cara === 'kemasan' && n === perKemasan) {
+        return { teks: 'Ukuran potongan tidak boleh sama dengan ukuran utama.' }
+      }
+      if (angkaPotongan.indexOf(n) !== i) {
+        return { teks: 'Ada ukuran potongan yang ditulis dua kali.' }
+      }
+    }
+
+    return {
+      nama,
+      harga,
+      angkaPotongan,
+      nilai: {
+        kategori: kategoriPilih,
+        nama,
+        kode,
+        satuan,
+        cara_hitung: cara,
+        produk_per_kemasan: perKemasan,
+        isi_per_kemasan: isiBiji,
+        harga,
+        kuantitas,
+        ...(DEMO
+          ? {
+              pakai_p1: f.pakai_p1,
+              pakai_p2: f.pakai_p2,
+              pakai_p3: f.pakai_p3,
+              pakai_template_kemasan: f.pakai_template_kemasan,
+            }
+          : {}),
+      },
+    }
+  }
+
+  function tambahDraft() {
+    if (sibuk || ubahId) return
+    const hasil = siapkanBaris(form, potongan)
+    if ('teks' in hasil) return setPesan({ nada: 'salah', teks: hasil.teks })
+    const kode = form.kode.trim()
+    if (draft.some((d) => d.form.kode.trim().toLowerCase() === kode.toLowerCase())) {
+      return setPesan({ nada: 'salah', teks: `Kode “${kode}” sudah ada di daftar yang menunggu disimpan.` })
+    }
+    if (daftar.some((b) => b.kode.trim().toLowerCase() === kode.toLowerCase())) {
+      return setPesan({
+        nada: 'salah',
+        teks: `Kode “${kode}” sudah dipakai bahan lain. Pakai kode lain atau ubah yang lama.`,
+      })
+    }
+    setDraft((lama) => [...lama, { kunci: ++kunciDraft.current, form: { ...form }, potongan: [...potongan] }])
+    // Kategori, satuan, cara pakai, dan penggunaan dibiarkan terpilih karena satu kedatangan
+    // biasanya berisi barang sekelompok. Isian per barang yang dikosongkan.
+    setForm((lama) => ({
+      ...KOSONG,
+      kategori: lama.kategori,
+      satuan: lama.satuan,
+      cara_hitung: lama.cara_hitung,
+      pakai_p1: lama.pakai_p1,
+      pakai_p2: lama.pakai_p2,
+      pakai_p3: lama.pakai_p3,
+      pakai_template_kemasan: lama.pakai_template_kemasan,
+    }))
+    setPotongan([])
+    setPesan({
+      nada: 'ok',
+      teks: `“${hasil.nama}” masuk daftar. Isi barang berikutnya, atau tekan Simpan untuk menyimpan semuanya.`,
+    })
+    inputNama.current?.focus()
+  }
+
+  function hapusDraft(kunci: number) {
+    setDraft((lama) => lama.filter((d) => d.kunci !== kunci))
+  }
+
   async function simpan(e: React.FormEvent) {
     e.preventDefault()
     if (sibuk) return
-    const kategoriPilih = form.kategori.trim()
-    const nama = form.nama.trim()
-    const kode = form.kode.trim()
-    const harga = form.harga.trim() ? numerik(form.harga) : 0
-    const kuantitas = form.kuantitas.trim() ? numerik(form.kuantitas) : 0
-    const satuan = form.satuan.trim()
-    const cara = form.cara_hitung === 'kemasan' ? 'kemasan' : 'piece'
-    const perKemasan =
-      cara === 'kemasan' ? (form.produk_per_kemasan.trim() ? numerik(form.produk_per_kemasan) : 0) : 0
-    // Takaran biji tidak diketik di form ini (diisi lewat menu Data Rejeck Bahan),
-    // tapi ikut dikirim supaya mengoreksi nama/harga bahan tidak menghapus takaran yang sudah ada.
-    const isiBiji = form.isi_per_kemasan.trim() ? numerik(form.isi_per_kemasan) : 0
-
-    if (!kategoriPilih) return setPesan({ nada: 'salah', teks: 'Kategori belum dipilih.' })
-    if (!nama) return setPesan({ nada: 'salah', teks: 'Nama barang belum diisi.' })
-    if (!kode) return setPesan({ nada: 'salah', teks: 'Kode barang belum diisi.' })
-    if (Number.isNaN(harga) || harga < 0) return setPesan({ nada: 'salah', teks: 'Harga harus angka dan tidak minus.' })
-    if (Number.isNaN(kuantitas) || kuantitas < 0) {
-      return setPesan({ nada: 'salah', teks: 'Kuantitas harus angka dan tidak minus.' })
+    const baris = ubahId
+      ? [{ form, potongan }]
+      : [
+          ...draft.map((d) => ({ form: d.form, potongan: d.potongan })),
+          ...(formTerisi(form) ? [{ form, potongan }] : []),
+        ]
+    if (!baris.length) {
+      return setPesan({
+        nada: 'salah',
+        teks: 'Isi satu barang dulu, atau tekan Tambah baris untuk menyiapkan beberapa barang.',
+      })
     }
-    if (Number.isNaN(perKemasan) || perKemasan < 0) {
-      return setPesan({ nada: 'salah', teks: 'Isian produk per kemasan harus angka dan tidak minus.' })
-    }
-    if (cara === 'kemasan' && perKemasan === 0) {
-      return setPesan({ nada: 'salah', teks: 'Tulis dulu 1 kemasan bahan ini cukup untuk berapa produk, mis. 150.' })
-    }
-    const angkaPotongan = potongan.map((p) => (p.trim() ? numerik(p) : Number.NaN))
-    for (const [i, n] of angkaPotongan.entries()) {
-      if (Number.isNaN(n) || !Number.isInteger(n) || n <= 0) {
-        return setPesan({ nada: 'salah', teks: 'Ukuran potongan harus angka bulat lebih dari nol.' })
+    const siap: SiapBahan[] = []
+    const kodeDipakai = new Map<string, number>()
+    for (const [i, b] of baris.entries()) {
+      const hasil = siapkanBaris(b.form, b.potongan)
+      if ('teks' in hasil) {
+        return setPesan({
+          nada: 'salah',
+          teks: baris.length > 1 ? `Baris ${i + 1}: ${hasil.teks}` : hasil.teks,
+        })
       }
-      if (cara === 'kemasan' && n === perKemasan) {
-        return setPesan({ nada: 'salah', teks: 'Ukuran potongan tidak boleh sama dengan ukuran utama.' })
+      if (!ubahId) {
+        const kode = b.form.kode.trim()
+        const lain = kodeDipakai.get(kode.toLowerCase())
+        if (lain !== undefined) {
+          return setPesan({
+            nada: 'salah',
+            teks: `Baris ${i + 1}: kode “${kode}” sama dengan baris ${lain + 1}.`,
+          })
+        }
+        kodeDipakai.set(kode.toLowerCase(), i)
+        if (daftar.some((x) => x.kode.trim().toLowerCase() === kode.toLowerCase())) {
+          return setPesan({
+            nada: 'salah',
+            teks: `Kode “${kode}” sudah dipakai bahan lain. Pakai kode lain atau ubah yang lama.`,
+          })
+        }
       }
-      if (angkaPotongan.indexOf(n) !== i) {
-        return setPesan({ nada: 'salah', teks: 'Ada ukuran potongan yang ditulis dua kali.' })
-      }
+      siap.push(hasil)
     }
-
     setSibuk(true)
     setPesan(null)
-    const lama = ubahId ? daftar.find((x) => x.id === ubahId) : null
-    const nilai: Record<string, unknown> = {
-      kategori: kategoriPilih,
-      nama,
-      kode,
-      satuan,
-      cara_hitung: cara,
-      produk_per_kemasan: perKemasan,
-      isi_per_kemasan: isiBiji,
-      harga,
-      kuantitas,
-      ...(DEMO
-        ? {
-            pakai_p1: form.pakai_p1,
-            pakai_p2: form.pakai_p2,
-            pakai_p3: form.pakai_p3,
-            pakai_template_kemasan: form.pakai_template_kemasan,
-          }
-        : {}),
-    }
-    const { data, error } = ubahId
-      ? await supabase.from('bahan').update(nilai).eq('id', ubahId)
-      : await supabase.from('bahan').insert(nilai).select('id')
-    if (error) {
-      setSibuk(false)
-      if (error.code === '23505') {
-        setPesan({
-          nada: 'salah',
-          teks: `Kode “${kode}” sudah dipakai bahan lain. Pakai kode lain atau ubah yang lama.`,
-        })
-      } else setPesan({ nada: 'salah', teks: `Bahan gagal disimpan: ${pesanGalat(error)}` })
-      return
-    }
-    // Daftar potongan ditulis ulang utuh: hapus yang lama, sisipkan yang sekarang. Tabelnya
-    // belum tentu ada kalau migrasinya belum dipasang — form tetap jalan tanpa potongan.
-    let galatPecahan: unknown = null
-    if (pecahanAda) {
-      const idBaris = ubahId ?? String((data as Record<string, unknown>[] | null)?.[0]?.id ?? '')
-      if (idBaris) {
-        const { error: gagalHapus } = await supabase.from('bahan_pecahan').delete().eq('bahan_id', idBaris)
+
+    if (ubahId) {
+      const lama = daftar.find((x) => x.id === ubahId) ?? null
+      const { error } = await supabase.from('bahan').update(siap[0].nilai).eq('id', ubahId)
+      if (error) {
+        setSibuk(false)
+        if (error.code === '23505') {
+          setPesan({
+            nada: 'salah',
+            teks: `Kode “${String(siap[0].nilai.kode)}” sudah dipakai bahan lain. Pakai kode lain atau ubah yang lama.`,
+          })
+        } else setPesan({ nada: 'salah', teks: `Bahan gagal disimpan: ${pesanGalat(error)}` })
+        return
+      }
+      // Daftar potongan ditulis ulang utuh: hapus yang lama, sisipkan yang sekarang. Tabelnya
+      // belum tentu ada kalau migrasinya belum dipasang — form tetap jalan tanpa potongan.
+      let galatPecahan: unknown = null
+      if (pecahanAda) {
+        const { error: gagalHapus } = await supabase.from('bahan_pecahan').delete().eq('bahan_id', ubahId)
         if (gagalHapus) {
           galatPecahan = gagalHapus
-        } else if (angkaPotongan.length) {
+        } else if (siap[0].angkaPotongan.length) {
           const { error: gagalTambah } = await supabase
             .from('bahan_pecahan')
-            .insert(angkaPotongan.map((jumlah_bagian) => ({ bahan_id: idBaris, jumlah_bagian })))
+            .insert(siap[0].angkaPotongan.map((jumlah_bagian) => ({ bahan_id: ubahId, jumlah_bagian })))
           if (gagalTambah) galatPecahan = gagalTambah
         }
       }
+      // Angka stok yang diketik menggerakkan lapisannya lewat pemicu database. Sesudah itu
+      // harga tampil disamakan lagi dengan lapisan yang sedang dipakai.
+      const galatLapis = await selaraskanHarga(ubahId, siap[0].harga, !lama || siap[0].harga !== lama.harga)
+      setSibuk(false)
+      const kabar = `“${siap[0].nama}” sudah diperbarui.`
+      setUbahId(null)
+      setEditLapis(null)
+      setForm(KOSONG)
+      setPotongan([])
+      inputNama.current?.focus()
+      // Baca ulang dulu: kalau gagal, baris yang baru masuk tidak kelihatan di daftar dan klaim
+      // "masuk daftar" harus jujur soal itu.
+      if (!(await muat())) {
+        return setPesan({
+          nada: 'salah',
+          teks: `${kabar} Daftarnya belum berhasil dimuat ulang. Buka menu lain lalu kembali lagi ke Daftar Bahan.`,
+        })
+      }
+      if (galatPecahan) {
+        return setPesan({
+          nada: 'salah',
+          teks: `${kabar} Ukuran potongannya belum ikut tersimpan: ${pesanGalat(galatPecahan as never)}`,
+        })
+      }
+      if (galatLapis) {
+        return setPesan({
+          nada: 'salah',
+          teks: `${kabar} Harga lapisannya belum ikut tersimpan: ${pesanGalat(galatLapis)}`,
+        })
+      }
+      return setPesan({ nada: 'ok', teks: kabar })
     }
-    // Angka stok yang diketik menggerakkan lapisannya lewat pemicu database. Sesudah itu
-    // harga tampil disamakan lagi dengan lapisan yang sedang dipakai.
-    const galatLapis = ubahId ? await selaraskanHarga(ubahId, harga, !lama || harga !== lama.harga) : null
+
+    // Barang baru ditulis satu per satu. Kalau satu ditolak, yang sudah masuk tetap tercatat
+    // dan sisanya dikembalikan ke daftar tunggu supaya bisa diperbaiki lalu disimpan lagi.
+    let gagal: { urutan: number; nama: string; pesan: { message: string; code?: string } } | null = null
+    const potonganGagal: string[] = []
+    for (const [i, b] of siap.entries()) {
+      const { data, error } = await supabase.from('bahan').insert(b.nilai).select('id')
+      if (error) {
+        gagal = { urutan: i, nama: b.nama, pesan: error }
+        break
+      }
+      if (pecahanAda && b.angkaPotongan.length) {
+        const idBaris = String((data as Record<string, unknown>[] | null)?.[0]?.id ?? '')
+        if (idBaris) {
+          const { error: gagalPotong } = await supabase
+            .from('bahan_pecahan')
+            .insert(b.angkaPotongan.map((jumlah_bagian) => ({ bahan_id: idBaris, jumlah_bagian })))
+          if (gagalPotong) potonganGagal.push(b.nama)
+        }
+      }
+    }
     setSibuk(false)
-    const kabar = ubahId ? `“${nama}” sudah diperbarui.` : `“${nama}” masuk daftar bahan.`
-    setUbahId(null)
-    setEditLapis(null)
+    if (gagal) {
+      const sisa = baris
+        .slice(gagal.urutan)
+        .map((b) => ({ kunci: ++kunciDraft.current, form: b.form, potongan: b.potongan }))
+      setDraft(sisa)
+      setForm(KOSONG)
+      setPotongan([])
+      await muat()
+      const sudah = gagal.urutan ? `${gagal.urutan} barang sebelumnya sudah masuk. ` : ''
+      return setPesan({
+        nada: 'salah',
+        teks: `${sudah}Baris ${gagal.urutan + 1} (“${gagal.nama}”) gagal disimpan: ${pesanGalat(gagal.pesan)} ${sisa.length} barang masih di daftar.`,
+      })
+    }
+    const kabar =
+      siap.length === 1 ? `“${siap[0].nama}” masuk daftar bahan.` : `${siap.length} barang masuk daftar bahan.`
+    setDraft([])
     setForm(KOSONG)
     setPotongan([])
     inputNama.current?.focus()
-    // Baca ulang dulu: kalau gagal, baris yang baru masuk tidak kelihatan di daftar dan klaim
-    // "masuk daftar" harus jujur soal itu.
     if (!(await muat())) {
       return setPesan({
         nada: 'salah',
         teks: `${kabar} Daftarnya belum berhasil dimuat ulang. Buka menu lain lalu kembali lagi ke Daftar Bahan.`,
       })
     }
-    if (galatPecahan) {
+    if (potonganGagal.length) {
       return setPesan({
         nada: 'salah',
-        teks: `${kabar} Ukuran potongannya belum ikut tersimpan: ${pesanGalat(galatPecahan as never)}`,
-      })
-    }
-    if (galatLapis) {
-      return setPesan({
-        nada: 'salah',
-        teks: `${kabar} Harga lapisannya belum ikut tersimpan: ${pesanGalat(galatLapis)}`,
+        teks: `${kabar} Ukuran potongan untuk ${potonganGagal.join(', ')} belum ikut tersimpan.`,
       })
     }
     setPesan({ nada: 'ok', teks: kabar })
@@ -684,6 +844,7 @@ export default function InputBahanBarang() {
   }
 
   const belumKategori = kategori.length === 0
+  const jumlahSimpan = draft.length + (formTerisi(form) ? 1 : 0)
 
   // Kolom dibuka berurutan supaya tidak ada isian yang terlewat: kategori dulu, lalu nama,
   // kode, penggunaan, harga, kuantitas, satuan, dan cara pakai. Mode ubah membuka semua
@@ -726,7 +887,7 @@ export default function InputBahanBarang() {
               <p className="bagian-sub">
                 {ubahId
                   ? 'Perbaiki isinya lalu tekan Simpan perubahan. Tekan Batal kalau salah pilih.'
-                  : 'Pilih kategori, isi nama, kode, harga dan kuantitas, tentukan cara pakainya, lalu tekan Simpan.'}
+                  : 'Pilih kategori, isi nama, kode, harga dan kuantitas, tentukan cara pakainya, lalu tekan Simpan. Kalau hari ini ada beberapa barang, isi satu barang lalu tekan Tambah baris.'}
               </p>
             </div>
           </div>
@@ -1036,9 +1197,26 @@ export default function InputBahanBarang() {
                 Batal
               </button>
             )}
+            {!ubahId && (
+              <button
+                type="button"
+                onClick={tambahDraft}
+                className="tombol tombol-halus"
+                disabled={sibuk || belumKategori}
+              >
+                <Plus size={15} />
+                Tambah baris
+              </button>
+            )}
             <button type="submit" className="tombol tombol-utama" disabled={sibuk || belumKategori}>
               {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-              {sibuk ? 'Menyimpan…' : ubahId ? 'Simpan perubahan' : 'Simpan'}
+              {sibuk
+                ? 'Menyimpan…'
+                : ubahId
+                  ? 'Simpan perubahan'
+                  : jumlahSimpan > 1
+                    ? `Simpan ${jumlahSimpan} barang`
+                    : 'Simpan'}
             </button>
           </div>
           </fieldset>
@@ -1049,6 +1227,65 @@ export default function InputBahanBarang() {
             ? 'Belum ada kategori. Pilih “+ Tambah kategori” di atas untuk membuat yang pertama.'
             : 'Kategori dipilih dari daftar. Butuh kategori baru? Pilih “+ Tambah kategori” di urutan paling atas.'}
         </p>
+
+        {!ubahId && draft.length > 0 && (
+          <div className="kaca-dalam flex flex-col gap-3 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="bagian-judul text-[0.86rem]">Menunggu disimpan</p>
+                <p className="bantuan">
+                  Baris di bawah ikut tersimpan saat tombol Simpan ditekan. Isian di form ikut disimpan kalau
+                  ada yang diketik.
+                </p>
+              </div>
+              <span className="chip chip-kaca">{draft.length} barang</span>
+            </div>
+            <div className="tabel-gulir">
+              <table className="tabel">
+                <thead>
+                  <tr>
+                    <th className="w-10">No</th>
+                    <th>Nama</th>
+                    <th>Kategori</th>
+                    <th className="text-right">Jumlah</th>
+                    <th className="text-right">Harga</th>
+                    <th className="w-16">
+                      <span className="sr-only">Hapus</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {draft.map((d, i) => (
+                    <tr key={d.kunci}>
+                      <td className="angka">{i + 1}</td>
+                      <td>
+                        <p className="font-semibold leading-snug">{d.form.nama.trim()}</p>
+                        <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">{d.form.kode.trim()}</p>
+                      </td>
+                      <td>{d.form.kategori}</td>
+                      <td className="angka text-right">
+                        {angka(numerik(d.form.kuantitas))} {d.form.satuan.trim()}
+                      </td>
+                      <td className="angka text-right">Rp {angka(numerik(d.form.harga))}</td>
+                      <td className="text-right">
+                        <button
+                          type="button"
+                          onClick={() => hapusDraft(d.kunci)}
+                          disabled={sibuk}
+                          className="tautan-ikon"
+                          aria-label={`Hapus ${d.form.nama.trim()} dari daftar`}
+                          title="Hapus dari daftar"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         {pesan && (
           <p role="alert" className={`pesan ${pesan.nada === 'ok' ? 'pesan-ok' : 'pesan-salah'}`}>

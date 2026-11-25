@@ -51,7 +51,8 @@ Tempat semua barang didaftarkan **sekali saja**, baik itu bahan mentah, packing,
 - **Kategori** bisa ditambah dan dihapus. Nama barang, kode, harga, kuantitas, satuan.
 - **Cara pakai**: *Dihitung per produk* atau *Dihitung per kemasan*. Kalau per kemasan, isi **Isi per satuan** (mis. 1 dus = 150 pcs). **Potongan lain** dipakai kalau satu barang punya beberapa ukuran sekaligus (mis. 1 triplek jadi 5 bagian).
 - **Dipakai di**: centang Proses Barang 1/2/3 atau Template Packing. Satu barang cukup satu entri walau fungsinya di beberapa tempat.
-- **Tambah stok**: mencatat kedatangan bahan/packing sebagai lapisan stok ber-HPP sendiri.
+- **Tambah stok**: mencatat kedatangan bahan/packing sebagai lapisan stok ber-HPP sendiri. Satu barang per simpan.
+- **Tambah baris** (Input Bahan Barang dan Input Bahan Packing): menyiapkan beberapa barang ke daftar **Menunggu disimpan**, lalu semuanya ditulis sekali tekan. Kategori, satuan, cara pakai, dan penggunaan ikut terbawa ke baris berikutnya; kalau satu baris ditolak, yang sudah masuk tetap tercatat dan sisanya tetap di daftar.
 - **Input Barang Jadi**: mencatat barang jadi yang dibeli dari pemasok (tanpa produksi) — nama, varian, satuan, jumlah, harga beli, harga jual, tanggal. Satu kali simpan bisa banyak barang.
 - Kotak cari menyaring setelah dua huruf. Klik judul kolom untuk mengurutkan; tombol **No.** mengembalikan urutan awal. Total nilai aset tampil di kaki tabel dan ikut penyaringan.
 
@@ -196,7 +197,7 @@ Catatan lingkungan:
 | 6 | Total nominal rupiah tiap daftar | Selesai |
 | 7 | Laporan pembelian per periode | Selesai (bahan & packing) |
 | 8 | Template barang setengah jadi | Selesai, tiga tingkat |
-| 9 | Input banyak barang ala nota | Sebagian (produksi, barang jadi beli, barang beli dari nota) |
+| 9 | Input banyak barang ala nota | Selesai di empat menu input; Tambah stok masih satu barang |
 | 10 | Tambah stok barang jadi tanpa produksi | Selesai |
 | 11 | Komposisi boleh dari mana saja | Sebagian: Template Barang sudah boleh bahan langsung (`0040`); P3 belum boleh mengambil hasil P1 langsung |
 | 12 | Stock opname dengan nominal rupiah | **Selesai** (`0038`–`0042`: form SO, nominal per tanggal, riwayat, ubah/hapus, gerbang stok) |
