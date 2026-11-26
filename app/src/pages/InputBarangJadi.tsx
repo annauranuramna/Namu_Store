@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CheckCircle2, CircleAlert, History, Loader2, Pencil, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react'
+import { CheckCircle2, CircleAlert, History, Loader2, PackagePlus, Pencil, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import { urutkan, useUrut, type KolomUrut } from '../lib/urut'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
+import TambahStok from '../components/TambahStok'
 
 type Barang = {
   id: string
@@ -115,6 +116,7 @@ export default function InputBarangJadi() {
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
   const [lihatRiwayat, setLihatRiwayat] = useState(false)
+  const [bukaStok, setBukaStok] = useState(false)
   const [cariBarang, setCariBarang] = useState('')
   const [saringBarang, setSaringBarang] = useState<'semua' | 'ada' | 'habis'>('semua')
   const inputNama = useRef<HTMLInputElement>(null)
@@ -324,6 +326,14 @@ export default function InputBarangJadi() {
     setPesan(null)
   }
 
+  function bukaTambahStok() {
+    setBukaStok(true)
+  }
+
+  function tutupStok() {
+    setBukaStok(false)
+  }
+
   async function simpan(e: React.FormEvent) {
     e.preventDefault()
     if (sibuk) return
@@ -458,6 +468,16 @@ export default function InputBarangJadi() {
             </div>
           </div>
           <span className="chip chip-kaca">{daftar.length} barang</span>
+          <button
+            type="button"
+            onClick={() => (bukaStok ? tutupStok() : bukaTambahStok())}
+            aria-expanded={bukaStok}
+            aria-controls={bukaStok ? 'kotak-tambah-stok' : undefined}
+            className="tombol tombol-halus"
+          >
+            {bukaStok ? <X size={15} /> : <PackagePlus size={15} />}
+            {bukaStok ? 'Tutup tambah stok' : 'Tambah stok'}
+          </button>
         </div>
 
         <form className="grid items-end gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
@@ -662,6 +682,24 @@ export default function InputBarangJadi() {
             )}
             {pesan.teks}
           </p>
+        )}
+
+        {bukaStok && (
+          <div id="kotak-tambah-stok">
+            <TambahStok
+              jenis="jadi"
+              daftar={daftar.map((b) => ({
+                id: b.id,
+                nama: labelBarang(b),
+                kode: b.id,
+                satuan: b.satuan,
+                harga: beliTerakhir.get(b.id)?.harga ?? 0,
+                kuantitas: stok.get(b.id)?.stok ?? 0,
+              }))}
+              onTutup={tutupStok}
+              onSelesai={muat}
+            />
+          </div>
         )}
 
         {memuat ? (

@@ -13,7 +13,7 @@ export type BarisStok = {
 }
 
 type Props = {
-  jenis: 'bahan' | 'packing'
+  jenis: 'bahan' | 'packing' | 'jadi'
   daftar: BarisStok[]
   onTutup: () => void
   onSelesai: () => Promise<unknown> | unknown
@@ -94,10 +94,17 @@ export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props)
 
     setSibuk(true)
     setPesan(null)
-    const { data, error } = await supabase.rpc(
-      jenis === 'bahan' ? 'tambah_stok_bahan' : 'tambah_stok_packing',
-      { p_id: pilih.id, p_jumlah: jml, p_harga: hrg, p_tanggal: tanggal },
-    )
+    const rpcNama =
+      jenis === 'bahan'
+        ? 'tambah_stok_bahan'
+        : jenis === 'packing'
+          ? 'tambah_stok_packing'
+          : 'tambah_stok_barang_jadi'
+    const rpcArgs =
+      jenis === 'jadi'
+        ? { p_id: pilih.id, p_jumlah: jml, p_harga: hrg, p_tanggal: tanggal, p_catatan: '' }
+        : { p_id: pilih.id, p_jumlah: jml, p_harga: hrg, p_tanggal: tanggal }
+    const { data, error } = await supabase.rpc(rpcNama, rpcArgs)
     setSibuk(false)
     if (error) {
       return setPesan({ nada: 'salah', teks: `Stok gagal ditambah: ${pesanGalat(error)}` })
