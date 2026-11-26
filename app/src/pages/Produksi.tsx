@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import {
   Boxes,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CircleAlert,
   ClipboardList,
   Layers,
@@ -518,6 +520,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     { kunci: 0, template_id: '', tanggal: hariIni(), jumlah: '', harga_jual: '', catatan: '' },
   ])
   const kunciBarisCatat = useRef(0)
+  // Isi bahan tiap baris Catat produksi disembunyikan dulu, supaya form tetap pendek saat mencatat
+  // beberapa barang sekaligus. Yang dibaca tinggal ringkasan HPP, lalu tiap baris bisa dibuka sendiri.
+  const [isiTerbuka, setIsiTerbuka] = useState<Set<number>>(new Set())
   const [bukaRinci, setBukaRinci] = useState<string | null>(null)
   const [rinci, setRinci] = useState<Rinci[]>([])
   // Nomor permintaan rincian: yang dipakai hanya jawaban paling terakhir, supaya klik cepat
@@ -1782,6 +1787,21 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
 
   function hapusBarisCatat(kunci: number) {
     setBarisCatat((lama) => (lama.length > 1 ? lama.filter((b) => b.kunci !== kunci) : lama))
+    setIsiTerbuka((lama) => {
+      if (!lama.has(kunci)) return lama
+      const baru = new Set(lama)
+      baru.delete(kunci)
+      return baru
+    })
+  }
+
+  function bukaTutupIsi(kunci: number) {
+    setIsiTerbuka((lama) => {
+      const baru = new Set(lama)
+      if (baru.has(kunci)) baru.delete(kunci)
+      else baru.add(kunci)
+      return baru
+    })
   }
 
   // Hitungan satu baris Catat produksi. Rumusnya sama dengan catat_produksi: HPP dari komposisi
@@ -3453,8 +3473,26 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                   : `${p.kurang.length} bahan kurang, lengkapi dulu`}
                               </span>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => bukaTutupIsi(b.kunci)}
+                              aria-expanded={isiTerbuka.has(b.kunci)}
+                              aria-controls={`isi-bahan-${b.kunci}`}
+                              className="tautan tautan-netral ml-auto"
+                            >
+                              {isiTerbuka.has(b.kunci) ? (
+                                <ChevronUp size={14} aria-hidden />
+                              ) : (
+                                <ChevronDown size={14} aria-hidden />
+                              )}
+                              {isiTerbuka.has(b.kunci) ? 'Sembunyikan isi bahan' : 'Tampilkan isi bahan'}
+                            </button>
                           </div>
-                          <div className="tabel-gulir">
+                          <div
+                            className="tabel-gulir"
+                            id={`isi-bahan-${b.kunci}`}
+                            hidden={!isiTerbuka.has(b.kunci)}
+                          >
                             <table className="tabel">
                               <thead>
                                 <tr>

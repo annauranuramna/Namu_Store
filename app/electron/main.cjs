@@ -1087,11 +1087,32 @@ async function ujiDemo(jendela, keluar) {
         if (!o) throw new Error('template tidak ada di pilihan: ' + nama);
         setNilai(kotak, o.value);
         setNilai(isian('Jumlah produk'), '50');
+        // Isi bahan tertutup secara bawaan; dibuka supaya tabel pratinjau bisa dibaca uji ini.
+        const tutup = await sampai(
+          () => {
+            const tabel = [...document.querySelectorAll('table.tabel')].filter((t) =>
+              t.textContent.includes('Sisa di gudang'),
+            );
+            if (tabel.length && tabel.every((t) => t.getBoundingClientRect().height)) return true;
+            for (const b of [...document.querySelectorAll('button')]) {
+              if (bersih(b).includes('Tampilkan isi bahan')) b.click();
+            }
+            return null;
+          },
+          15000,
+          'isi bahan terbuka untuk ' + nama,
+        );
+        await sampai(
+          () => ![...document.querySelectorAll('button')].some((x) => bersih(x).includes('Tampilkan isi bahan')),
+          8000,
+          'isi bahan terbuka untuk ' + nama,
+        );
         return o;
       };
       const pratinjau = () => {
         const t = [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('Sisa di gudang'));
-        return t ? [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih).join(' | ')) : [];
+        if (!t || !t.getBoundingClientRect().height) return [];
+        return [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih).join(' | '));
       };
       const catat = async (nama) => {
         const b = await sampai(() => {
@@ -4222,11 +4243,32 @@ async function ujiDemo(jendela, keluar) {
         if (!o) throw new Error('template tidak ada di pilihan: ' + nama);
         setNilai(kotak, o.value);
         setNilai(isian('Jumlah produk'), '50');
+        // Isi bahan tertutup secara bawaan; dibuka supaya tabel pratinjau bisa dibaca uji ini.
+        const tutup = await sampai(
+          () => {
+            const tabel = [...document.querySelectorAll('table.tabel')].filter((t) =>
+              t.textContent.includes('Sisa di gudang'),
+            );
+            if (tabel.length && tabel.every((t) => t.getBoundingClientRect().height)) return true;
+            for (const b of [...document.querySelectorAll('button')]) {
+              if (bersih(b).includes('Tampilkan isi bahan')) b.click();
+            }
+            return null;
+          },
+          15000,
+          'isi bahan terbuka untuk ' + nama,
+        );
+        await sampai(
+          () => ![...document.querySelectorAll('button')].some((x) => bersih(x).includes('Tampilkan isi bahan')),
+          8000,
+          'isi bahan terbuka untuk ' + nama,
+        );
         return o;
       };
       const pratinjau = () => {
         const t = [...document.querySelectorAll('table.tabel')].find((x) => x.textContent.includes('Sisa di gudang'));
-        return t ? [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih).join(' | ')) : [];
+        if (!t || !t.getBoundingClientRect().height) return [];
+        return [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map(bersih).join(' | '));
       };
       const catat = async (nama) => {
         const b = await sampai(() => {
