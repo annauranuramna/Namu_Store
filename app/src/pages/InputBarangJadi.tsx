@@ -467,7 +467,6 @@ export default function InputBarangJadi() {
               </p>
             </div>
           </div>
-          <span className="chip chip-kaca">{daftar.length} barang</span>
           <button
             type="button"
             onClick={() => (bukaStok ? tutupStok() : bukaTambahStok())}
@@ -478,6 +477,7 @@ export default function InputBarangJadi() {
             {bukaStok ? <X size={15} /> : <PackagePlus size={15} />}
             {bukaStok ? 'Tutup tambah stok' : 'Tambah stok'}
           </button>
+          <span className="chip chip-kaca">{daftar.length} barang</span>
         </div>
 
         <form className="grid items-end gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
