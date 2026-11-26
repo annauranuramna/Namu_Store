@@ -16,6 +16,7 @@ import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import UrutJudul from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
+import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
 
 type Bahan = {
   id: string
@@ -68,7 +69,7 @@ function formKosong() {
 }
 type IsiForm = ReturnType<typeof formKosong>
 
-export default function DataRejeck() {
+export default function DataRejeck({ peran }: { peran: Peran }) {
   const [bahan, setBahan] = useState<Bahan[]>([])
   const [daftar, setDaftar] = useState<Catatan[]>([])
   const [form, setForm] = useState<IsiForm>(formKosong)
@@ -247,6 +248,7 @@ export default function DataRejeck() {
   }
 
   function mulaiUbah(r: Catatan) {
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setUbahId(r.id)
     setCariBahan(null)
     setKandidatBuka(false)
@@ -323,6 +325,7 @@ export default function DataRejeck() {
   async function simpanTakaran() {
     const id = pilih?.id ?? lama?.bahan_id
     if (!id || sibuk) return
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     const n = numerik(takaranBaru)
     if (!Number.isFinite(n) || n <= 0) {
       return setPesan({ nada: 'salah', teks: `Tulis dulu angkanya, mis. 1 ${satuan} isi 100 biji.` })
@@ -355,6 +358,7 @@ export default function DataRejeck() {
 
   async function hapus(r: Catatan) {
     if (sibuk) return
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.rpc('hapus_rejeck', { p_id: r.id })
@@ -742,7 +746,7 @@ export default function DataRejeck() {
                       <button
                         type="button"
                         onClick={() => mulaiUbah(r)}
-                        disabled={sibuk}
+                        disabled={sibuk || !izinMaster(peran)}
                         title="Ubah catatan ini"
                         aria-label={`Ubah catatan ${r.bahan_nama}`}
                         className="tautan-ikon"
@@ -754,7 +758,7 @@ export default function DataRejeck() {
                       <button
                         type="button"
                         onClick={() => void hapus(r)}
-                        disabled={sibuk}
+                        disabled={sibuk || !izinMaster(peran)}
                         title="Hapus catatan, stok kembali"
                         aria-label={`Hapus catatan ${r.bahan_nama}`}
                         className="tautan-ikon tautan-bahaya"

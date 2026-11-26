@@ -36,6 +36,7 @@ import {
   type PeranDemo,
 } from './lib/mode'
 import { jalankanCadangan } from './lib/cadangan'
+import type { Peran } from './lib/izin'
 import DaftarBahan from './pages/DaftarBahan'
 import DataPengiriman from './pages/DataPengiriman'
 import DataRejeck from './pages/DataRejeck'
@@ -623,6 +624,7 @@ export default function App() {
   }
 
   const admin = profil?.peran === 'admin'
+  const peranAktif: Peran = admin ? 'admin' : 'staff'
   const nama = profil?.nama || session.user.email || 'Namu'
   const inisial = nama
     .split(/\s+/)
@@ -768,15 +770,25 @@ export default function App() {
           </p>
         </header>
 
+        {!admin && (
+          <p className="bantuan flex items-start gap-1.5">
+            <ShieldCheck size={14} className="mt-0.5 shrink-0" />
+            Mengubah atau menghapus data tabel hanya bisa dilakukan akun master. Menambah catatan baru tetap
+            boleh; untuk koreksi, minta izin akun master dulu.
+          </p>
+        )}
+
         <div key={tab} className="halaman-masuk">
-          {tab === 'bahan' && <DaftarBahan />}
-          {tab === 'produksi' && <Produksi peran={admin ? 'admin' : 'staff'} />}
-          {tab === 'pengiriman' && <DataPengiriman bukaReturn={bukaReturn} />}
-          {tab === 'return' && <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} />}
+          {tab === 'bahan' && <DaftarBahan peran={peranAktif} />}
+          {tab === 'produksi' && <Produksi peran={peranAktif} />}
+          {tab === 'pengiriman' && <DataPengiriman bukaReturn={bukaReturn} peran={peranAktif} />}
+          {tab === 'return' && (
+            <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} peran={peranAktif} />
+          )}
           {tab === 'laporan' && <LaporanOmset />}
           {tab === 'laporan-beli' && <LaporanPembelian />}
           {tab === 'keluar' && <LaporanKeluar />}
-          {tab === 'rejeck' && <DataRejeck />}
+          {tab === 'rejeck' && <DataRejeck peran={peranAktif} />}
         </div>
       </main>
     </div>

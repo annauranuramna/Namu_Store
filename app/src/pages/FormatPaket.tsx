@@ -5,6 +5,7 @@ import { angka, galatHapus, numerik, pesanGalat } from '../lib/format'
 import { DEMO } from '../lib/mode'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
+import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
 
 type Packing = {
   id: string
@@ -74,7 +75,7 @@ function pecahBekal(jumlah: number, per: number) {
 }
 
 /** `setelahUbah` dipakai halaman Data Pengiriman supaya dropdown template di tab kirim ikut baru. */
-export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void }) {
+export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () => void; peran: Peran }) {
   const [packing, setPacking] = useState<Packing[]>([])
   const [paket, setPaket] = useState<Paket[]>([])
   const [bagian, setBagian] = useState<Bagian[]>([])
@@ -94,9 +95,9 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
   const [sibuk, setSibuk] = useState(false)
 
   const muat = useCallback(async () => {
-    const kueriBahan = (
-      DEMO ? supabase.from('bahan').select('*') : supabase.from('bahan').select('id')
-    )
+    const kueriBahan = supabase
+      .from('bahan')
+      .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,pakai_template_kemasan')
       .order('kategori', { ascending: true })
       .order('nama', { ascending: true })
     const kueriBagian = (
@@ -137,25 +138,23 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
         sumber: 'packing',
         pakai_template_kemasan: true,
       }))
-    const bahanBarang: Packing[] = DEMO
-      ? (hBahan.data ?? []).map((baris) => {
-          const b = baris as unknown as Record<string, unknown>
-          return {
-            id: String(b.id),
-            kategori: String(b.kategori ?? ''),
-            nama: String(b.nama ?? ''),
-            kode: String(b.kode ?? ''),
-            harga: Number(b.harga ?? 0),
-            kuantitas: Number(b.kuantitas ?? 0),
-            satuan: String(b.satuan ?? ''),
-            cara_hitung: String(b.cara_hitung ?? 'piece'),
-            paket_per_kemasan: 0,
-            kunci: buatKunciBekal('bahan', String(b.id)),
-            sumber: 'bahan',
-            pakai_template_kemasan: Boolean(b.pakai_template_kemasan),
-          }
-        })
-      : []
+    const bahanBarang: Packing[] = (hBahan.data ?? []).map((baris) => {
+      const b = baris as unknown as Record<string, unknown>
+      return {
+        id: String(b.id),
+        kategori: String(b.kategori ?? ''),
+        nama: String(b.nama ?? ''),
+        kode: String(b.kode ?? ''),
+        harga: Number(b.harga ?? 0),
+        kuantitas: Number(b.kuantitas ?? 0),
+        satuan: String(b.satuan ?? ''),
+        cara_hitung: String(b.cara_hitung ?? 'piece'),
+        paket_per_kemasan: 0,
+        kunci: buatKunciBekal('bahan', String(b.id)),
+        sumber: 'bahan',
+        pakai_template_kemasan: Boolean(b.pakai_template_kemasan),
+      }
+    })
     setPacking([...bahanPacking, ...bahanBarang])
     setPaket(
       (hPaket.data ?? []).map((p) => ({
@@ -463,6 +462,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
   }
 
   function mulaiUbah(p: Paket) {
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setUbahId(p.id)
     setPesan(null)
     setKategori('')
@@ -601,6 +601,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
 
   async function hapus(p: Paket) {
     if (sibuk) return
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     const dipakai = terpakai[p.id] ?? 0
     if (dipakai) {
       return setPesan({
@@ -1101,7 +1102,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                         <button
                           type="button"
                           onClick={() => mulaiUbah(p)}
-                          disabled={sibuk}
+                          disabled={sibuk || !izinMaster(peran)}
                           title="Ubah template paket ini"
                           aria-label={`Ubah ${p.nama}`}
                           className="tautan-ikon"
@@ -1113,7 +1114,7 @@ export default function FormatPaket({ setelahUbah }: { setelahUbah?: () => void 
                         <button
                           type="button"
                           onClick={() => void hapus(p)}
-                          disabled={sibuk}
+                          disabled={sibuk || !izinMaster(peran)}
                           title="Hapus template paket"
                           aria-label={`Hapus ${p.nama}`}
                           className="tautan-ikon tautan-bahaya"

@@ -16,6 +16,7 @@ import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
+import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
 
 // Satu baris kiriman = satu produk untuk satu pembeli pada satu hari. Return menempel di
 // sini, bukan di hari, jadi "berapa yang balik" selalu nyambung dengan barang yang benar.
@@ -147,9 +148,11 @@ type IsiForm = ReturnType<typeof formKosong>
 export default function DataReturn({
   kirimanAwal,
   kirimanSudahDipakai,
+  peran,
 }: {
   kirimanAwal: string | null
   kirimanSudahDipakai: () => void
+  peran: Peran
 }) {
   const [kiriman, setKiriman] = useState<Kiriman[]>([])
   const [isi, setIsi] = useState<Isi[]>([])
@@ -570,6 +573,7 @@ export default function DataReturn({
 
   async function hapus(r: Catatan) {
     if (sibuk) return
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.rpc('hapus_return', { p_id: r.id })
@@ -1168,7 +1172,7 @@ export default function DataReturn({
                       <button
                         type="button"
                         onClick={() => void hapus(r)}
-                        disabled={sibuk}
+                        disabled={sibuk || !izinMaster(peran)}
                         title="Hapus catatan return, stok dan rugi kembali"
                         aria-label={`Hapus return ${r.template_nama}`}
                         className="tautan-ikon tautan-bahaya"

@@ -3,6 +3,7 @@ import { CheckCircle2, CircleAlert, History, Loader2, PackagePlus, Pencil, Plus,
 import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import { urutkan, useUrut, type KolomUrut } from '../lib/urut'
+import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import TambahStok from '../components/TambahStok'
 
@@ -105,7 +106,7 @@ const KOLOM_RIWAYAT: KolomUrut<Masuk & { urutan: number }> = {
   catatan: [(m) => m.catatan, (m) => m.urutan],
 }
 
-export default function InputBarangJadi() {
+export default function InputBarangJadi({ peran }: { peran: Peran }) {
   const [daftar, setDaftar] = useState<Barang[]>([])
   const [stok, setStok] = useState<Map<string, Stok>>(new Map())
   const [masuk, setMasuk] = useState<Masuk[]>([])
@@ -305,6 +306,7 @@ export default function InputBarangJadi() {
   }
 
   function mulaiUbah(b: Baris) {
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setUbahId(b.id)
     setTanggal(hariIni())
     setBarisForm([{
@@ -395,6 +397,7 @@ export default function InputBarangJadi() {
     e.preventDefault()
     if (sibuk) return
     const salah = (teks: string) => setPesan({ nada: 'salah', teks })
+    if (!izinMaster(peran)) return salah(PESAN_IZIN_MASTER)
     const nama = form.nama.trim()
     const varian = form.varian.trim()
     const satuan = form.satuan.trim().toLowerCase()
@@ -481,6 +484,7 @@ export default function InputBarangJadi() {
         </div>
 
         <form className="grid items-end gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
+          <fieldset className="contents" disabled={bukaStok}>
           <label className="ruas sm:col-span-3">
             <span className="label">Tanggal beli</span>
             <input
@@ -671,6 +675,7 @@ export default function InputBarangJadi() {
               {sibuk ? 'Menyimpan…' : jumlahSimpan > 1 ? `Simpan ${jumlahSimpan} barang` : 'Simpan'}
             </button>
           </div>
+          </fieldset>
         </form>
 
         {pesan && (
@@ -853,6 +858,7 @@ export default function InputBarangJadi() {
                         <button
                           type="button"
                           onClick={() => mulaiUbah(b)}
+                          disabled={!izinMaster(peran)}
                           className="tombol tombol-halus"
                           aria-label={`Ubah ${b.label}`}
                         >

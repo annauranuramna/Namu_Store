@@ -19,6 +19,7 @@ import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
+import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
 import FormatPaket from './FormatPaket'
 
 type Produk = { id: string; nama: string; jual: number }
@@ -254,7 +255,7 @@ function CariProduk({
   )
 }
 
-export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string) => void }) {
+export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id: string) => void; peran: Peran }) {
   const [tab, setTab] = useState<'paket' | 'kirim'>('paket')
   const [produk, setProduk] = useState<Produk[]>([])
   const [format, setFormat] = useState<Format[]>([])
@@ -864,6 +865,9 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
   async function simpan(e: React.FormEvent) {
     e.preventDefault()
     if (sibuk) return
+    // Kirim yang sudah tercatat hanya boleh ditulis ulang oleh akun master. Staff tetap bisa
+    // mencatat kiriman hari baru lewat catat_pengiriman.
+    if (hariId && !izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     const hasil = periksa()
     if ('galat' in hasil) return setPesan({ nada: 'salah', teks: hasil.galat })
     const jumlahBarang = hasil.muatan.reduce((a, b) => a + b.jumlah, 0)
@@ -937,6 +941,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
 
   async function hapusHari() {
     if (sibuk || !hariId) return
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     if (hapusSiap !== hariId) {
       setHapusSiap(hariId)
       return setPesan({
@@ -979,7 +984,7 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
     return (
       <div className="flex flex-col gap-4 sm:gap-5">
         {beralih}
-        <FormatPaket setelahUbah={() => void muatFormat()} />
+        <FormatPaket setelahUbah={() => void muatFormat()} peran={peran} />
       </div>
     )
   }
@@ -1077,7 +1082,12 @@ export default function DataPengiriman({ bukaReturn }: { bukaReturn: (id: string
               </button>
             )}
             {hariId && (
-              <button type="button" onClick={() => void hapusHari()} disabled={sibuk} className="tombol tombol-halus">
+              <button
+                type="button"
+                onClick={() => void hapusHari()}
+                disabled={sibuk || !izinMaster(peran)}
+                className="tombol tombol-halus"
+              >
                 <Trash2 size={15} />
                 {hapusSiap === hariId
                   ? `Yakin? Hapus kirim ${tanggalPendek(pilihTanggal)}`

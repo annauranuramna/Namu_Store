@@ -24,6 +24,7 @@ import { angka, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/fo
 import { DEMO } from '../lib/mode'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan, type Urut } from '../lib/urut'
+import { izinMaster, PESAN_IZIN_MASTER } from '../lib/izin'
 
 type Bahan = {
   id: string
@@ -1670,6 +1671,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
 
   async function hapusTemplate(t: Template) {
     if (sibuk) return
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.from('template').delete().eq('id', t.id)
@@ -1752,6 +1754,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   // masih ditulis: seluruh angka yang belum disimpan hilang kalau itu dibiarkan.
   function bukaTemplateAman(t: Template) {
     if (t.id === ubahT) return
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     if (susun.length > 0) {
       setPesan({
         nada: 'salah',
@@ -2198,6 +2201,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   // Barang dikunci saat mengoreksi: RPC ubah hanya mengganti jumlah, harga, tanggal, dan catatan
   // pada catatan yang sama. Kalau barangnya salah, hapus catatannya lalu buat SO baru.
   function ubahSo(r: RiwayatSo) {
+    if (!izinMaster(peran)) return setSoPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setSoUbah(r.id)
     setSoHapus(null)
     setSoBarang(r.template_id)
@@ -2220,6 +2224,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
 
   async function hapusSo(r: RiwayatSo) {
     if (soSibuk) return
+    if (!izinMaster(peran)) return setSoPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     const nama = petaStokJadi.get(r.template_id)?.template_nama ?? 'barang'
     if (soHapus !== r.id) {
       setSoHapus(r.id)
@@ -3246,7 +3251,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               e.stopPropagation()
                               bukaTemplateAman(t)
                             }}
-                            disabled={sibuk}
+                            disabled={sibuk || !izinMaster(peran)}
                             title="Ubah nama template"
                             aria-label={`Ubah ${t.nama}`}
                             className="tautan-ikon"
@@ -3261,7 +3266,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               e.stopPropagation()
                               void hapusTemplate(t)
                             }}
-                            disabled={sibuk}
+                            disabled={sibuk || !izinMaster(peran)}
                             title="Hapus template"
                             aria-label={`Hapus ${t.nama}`}
                             className="tautan-ikon tautan-bahaya"

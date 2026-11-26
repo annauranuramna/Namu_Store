@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Boxes, Package, ShoppingBag } from 'lucide-react'
+import type { Peran } from '../lib/izin'
 import InputBahanBarang from './InputBahanBarang'
 import InputBahanPacking from './InputBahanPacking'
 import InputBarangJadi from './InputBarangJadi'
@@ -10,7 +11,7 @@ import InputBarangJadi from './InputBarangJadi'
  * tidak mungkin nyasar jadi komposisi produksi dan barang beli tidak tertukar dengan
  * hasil produksi sendiri.
  */
-export default function DaftarBahan() {
+export default function DaftarBahan({ peran }: { peran: Peran }) {
   const [tab, setTab] = useState<'barang' | 'packing' | 'jadi'>('barang')
 
   return (
@@ -27,7 +28,13 @@ export default function DaftarBahan() {
         </button>
       </div>
 
-      {tab === 'barang' ? <InputBahanBarang /> : tab === 'packing' ? <InputBahanPacking /> : <InputBarangJadi />}
+      {tab === 'barang' ? (
+        <InputBahanBarang peran={peran} />
+      ) : tab === 'packing' ? (
+        <InputBahanPacking peran={peran} />
+      ) : (
+        <InputBarangJadi peran={peran} />
+      )}
     </div>
   )
 }

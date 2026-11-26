@@ -7,6 +7,7 @@ import PotonganKemasan from '../components/PotonganKemasan'
 import SaranSatuan from '../components/SaranSatuan'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
+import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
 
 type Bahan = {
   id: string
@@ -74,7 +75,7 @@ const PILIHAN_PENGGUNAAN = [
 // Pilihan paling atas di dropdown kategori: bukan nama kategori sungguhan, cuma pemicu form tambah.
 const TAMBAH = '+tambah'
 
-export default function InputBahanBarang() {
+export default function InputBahanBarang({ peran }: { peran: Peran }) {
   const [daftar, setDaftar] = useState<Bahan[]>([])
   const [lapisan, setLapisan] = useState<Lapisan[]>([])
   const [kategori, setKategori] = useState<Kategori[]>([])
@@ -272,6 +273,7 @@ export default function InputBahanBarang() {
   }
 
   function mulaiUbah(b: Bahan) {
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     if (draft.length) {
       return setPesan({
         nada: 'salah',
@@ -392,6 +394,7 @@ export default function InputBahanBarang() {
   }
 
   function mulaiHargaLapisan(l: Lapisan) {
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setEditLapis({ id: l.id, harga: angka(l.harga) })
     setPesan(null)
   }
@@ -699,6 +702,7 @@ export default function InputBahanBarang() {
 
   async function hapus(b: Bahan) {
     if (sibuk) return
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.from('bahan').delete().eq('id', b.id)
@@ -808,6 +812,7 @@ export default function InputBahanBarang() {
   // barang, jadi menghapusnya akan membuat barang itu kehilangan pilihannya di dropdown.
   async function hapusKategori(k: Kategori) {
     if (sibuk) return
+    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     const dipakai = jumlahPakai.get(k.nama.trim().toLowerCase()) ?? 0
     if (dipakai > 0) {
       setKonfirmHapus(null)
@@ -1052,7 +1057,7 @@ export default function InputBahanBarang() {
                           <button
                             type="button"
                             onClick={() => void hapusKategori(k)}
-                            disabled={sibuk}
+                            disabled={sibuk || !izinMaster(peran)}
                             className="tombol tombol-bahaya tombol-kecil"
                           >
                             <Trash2 size={13} />
@@ -1490,7 +1495,7 @@ export default function InputBahanBarang() {
                           <button
                             type="button"
                             onClick={() => mulaiUbah(b)}
-                            disabled={sibuk || bukaStok}
+                            disabled={sibuk || bukaStok || !izinMaster(peran)}
                             title="Ubah bahan ini"
                             aria-label={`Ubah ${b.nama}`}
                             className="tautan-ikon"
@@ -1502,7 +1507,7 @@ export default function InputBahanBarang() {
                           <button
                             type="button"
                             onClick={() => void hapus(b)}
-                            disabled={sibuk || bukaStok}
+                            disabled={sibuk || bukaStok || !izinMaster(peran)}
                             title="Hapus bahan"
                             aria-label={`Hapus ${b.nama}`}
                             className="tautan-ikon tautan-bahaya"
@@ -1568,7 +1573,7 @@ export default function InputBahanBarang() {
                                   <button
                                     type="button"
                                     onClick={() => mulaiHargaLapisan(l)}
-                                    disabled={sibuk || bukaStok}
+                                    disabled={sibuk || bukaStok || !izinMaster(peran)}
                                     title="Ubah harga lapisan ini"
                                     aria-label={`Ubah harga lapisan ${tanggalTampil(l.tanggal)}`}
                                     className="tautan-ikon"

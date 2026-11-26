@@ -3140,11 +3140,13 @@ export function buatKlienDemo() {
         return { data: hasil, error: null }
       }
       if (nama === 'ubah_rejeck') {
+        if (!adminSekarang) throw buatGalat('Mengubah catatan rejeck hanya bisa dilakukan akun master.')
         const hasil = ubahRejeck(args)
         simpanDemo()
         return { data: hasil, error: null }
       }
       if (nama === 'hapus_rejeck') {
+        if (!adminSekarang) throw buatGalat('Menghapus catatan rejeck hanya bisa dilakukan akun master.')
         hapusRejeck(args)
         simpanDemo()
         return { data: null, error: null }
@@ -3155,11 +3157,13 @@ export function buatKlienDemo() {
         return { data: hasil, error: null }
       }
       if (nama === 'ubah_pengiriman') {
+        if (!adminSekarang) throw buatGalat('Mengubah catatan kirim hanya bisa dilakukan akun master.')
         const hasil = ubahPengiriman(args)
         simpanDemo()
         return { data: hasil, error: null }
       }
       if (nama === 'hapus_pengiriman') {
+        if (!adminSekarang) throw buatGalat('Menghapus catatan kirim hanya bisa dilakukan akun master.')
         hapusPengiriman(args)
         simpanDemo()
         return { data: null, error: null }
@@ -3170,6 +3174,7 @@ export function buatKlienDemo() {
         return { data: hasil, error: null }
       }
       if (nama === 'hapus_return') {
+        if (!adminSekarang) throw buatGalat('Menghapus catatan return hanya bisa dilakukan akun master.')
         hapusReturn(args)
         simpanDemo()
         return { data: null, error: null }
@@ -3335,6 +3340,8 @@ export function buatKlienDemo() {
       }
 
       if (this.operasi === 'ubah') {
+        // Semua tabel: baris yang sudah ada hanya boleh diubah akun master, tanpa terkecuali.
+        if (!adminSekarang) throw buatGalat('Mengubah data tabel hanya bisa dilakukan akun master.')
         const daftar = tabelData(this.tabel)
         if (!daftar) throw buatGalat(`Tabel ${this.tabel} tidak tersedia di mode demo.`)
         const target = daftar.filter((b) => this.filter.every((saring) => saring(b)))
@@ -3388,6 +3395,8 @@ export function buatKlienDemo() {
     }
 
     hapus(): Hasil {
+      // Semua tabel: menghapus baris lama juga butuh akun master.
+      if (!adminSekarang) throw buatGalat('Menghapus data tabel hanya bisa dilakukan akun master.')
       const daftar = tabelData(this.tabel)
       if (!daftar) throw buatGalat(`Tabel ${this.tabel} tidak tersedia di mode demo.`)
       const target = daftar.filter((b) => this.filter.every((saring) => saring(b)))
