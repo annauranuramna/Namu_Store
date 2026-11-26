@@ -4643,6 +4643,137 @@ begin
                else 'belum mengunci: ' || v_salah end);
 end $$;
 
+-- === 91. staff tidak bisa mengubah SO sendiri; izin diputuskan master ===
+-- Alur A: permintaan membawa nilai usulan, master yang mengeksekusi. Yang dijaga di sini:
+-- RPC ubah/hapus menolak staff, permintaan dobel ditolak, persetujuan mengubah SO, keputusan
+-- staff ditolak, dan persetujuan yang SO-nya sudah berubah ditolak otomatis.
+
+do $$
+declare
+  v_tpl uuid := '00000000-0000-4000-8000-0000000001a6';
+  v_tpl2 uuid := '00000000-0000-4000-8000-0000000001a7';
+  v_so uuid;
+  v_so2 uuid;
+  v_q uuid;
+  v_q2 uuid;
+  v_jumlah int := 0;
+  v_harga numeric := 0;
+  v_status text := '';
+  v_ubah_staff boolean := false;
+  v_dobel boolean := false;
+  v_putus_staff boolean := false;
+  v_setuju boolean := false;
+  v_basi boolean := false;
+  v_hapus boolean := false;
+  msg text := '';
+begin
+  insert into public.template (id, nama, jenis, pemilik) values
+    (v_tpl, 'Uji Izin SO', 'jadi', '00000000-0000-4000-8000-000000000032'),
+    (v_tpl2, 'Uji Izin SO Hapus', 'jadi', '00000000-0000-4000-8000-000000000032');
+  insert into public.produksi (template_id, template_nama, jumlah, pemilik) values
+    (v_tpl, 'Uji Izin SO', 10, '00000000-0000-4000-8000-000000000032'),
+    (v_tpl2, 'Uji Izin SO Hapus', 10, '00000000-0000-4000-8000-000000000032');
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+
+  -- SO baru tetap boleh dicatat staff: 10 + 2 = 12.
+  v_so := (public.tambah_stok_barang_jadi(v_tpl, 2, 1000, current_date, 'hitung awal')).id;
+  v_so2 := (public.tambah_stok_barang_jadi(v_tpl2, 1, 1000, current_date, 'hitung awal')).id;
+
+  -- Staff mengubah sendiri harus ditolak RPC, bukan hanya disembunyikan tombolnya.
+  begin
+    perform public.ubah_penyesuaian_stok_barang(v_so, 5, 1000, current_date, 'langsung');
+    msg := msg || 'ubah staff lolos; ';
+  exception when raise_exception then
+    v_ubah_staff := sqlerrm like '%hanya bisa dilakukan akun master%';
+    if not v_ubah_staff then msg := msg || 'ubah: ' || sqlerrm || '; '; end if;
+  end;
+
+  v_q := (public.minta_ubah_so(v_so, 'ubah', 5, 1200, current_date, 'hitung ulang',
+                               'salah hitung saat opname')).id;
+
+  begin
+    perform public.minta_ubah_so(v_so, 'ubah', 6, 1000, current_date, 'lagi', 'dobel');
+    msg := msg || 'permintaan dobel lolos; ';
+  exception when raise_exception then
+    v_dobel := sqlerrm like '%menunggu keputusan master%';
+    if not v_dobel then msg := msg || 'dobel: ' || sqlerrm || '; '; end if;
+  end;
+
+  -- Staff tidak boleh memutuskan permintaannya sendiri.
+  begin
+    perform public.putuskan_ubah_so(v_q, true);
+    msg := msg || 'staff memutuskan sendiri; ';
+  exception when raise_exception then
+    v_putus_staff := sqlerrm like '%Hanya akun master%';
+    if not v_putus_staff then msg := msg || 'putus: ' || sqlerrm || '; '; end if;
+  end;
+
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  set local role authenticated;
+
+  perform public.putuskan_ubah_so(v_q, true);
+
+  reset role;
+  select n.jumlah, n.harga into v_jumlah, v_harga
+    from public.penyesuaian_stok_barang n where n.id = v_so;
+  select q.status into v_status from public.permintaan_ubah_so q where q.id = v_q;
+  v_setuju := v_jumlah = 5 and v_harga = 1200 and v_status = 'disetujui';
+  if not v_setuju then
+    msg := msg || 'setuju: jumlah=' || v_jumlah || ' harga=' || v_harga
+           || ' status=' || v_status || '; ';
+  end if;
+
+  -- Permintaan hapus untuk uji keputusan basi: master mengoreksi SO lebih dulu,
+  -- baru persetujuannya diproses, jadi angkanya sudah tidak sama.
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  v_q2 := (public.minta_ubah_so(v_so, 'hapus', null, null, null, null, 'dobel catat')).id;
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  set local role authenticated;
+  perform public.ubah_penyesuaian_stok_barang(v_so, 6, 900, current_date, 'koreksi master');
+  perform public.putuskan_ubah_so(v_q2, true);
+  reset role;
+
+  select n.jumlah into v_jumlah from public.penyesuaian_stok_barang n where n.id = v_so;
+  select q.status into v_status from public.permintaan_ubah_so q where q.id = v_q2;
+  v_basi := v_status = 'ditolak' and v_jumlah = 6;
+  if not v_basi then
+    msg := msg || 'basi: status=' || v_status || ' jumlah=' || v_jumlah || '; ';
+  end if;
+
+  -- Jalur hapus: staff minta, master setuju, barisnya hilang.
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  set local role authenticated;
+  v_q := (public.minta_ubah_so(v_so2, 'hapus', null, null, null, null, 'dobel input')).id;
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  set local role authenticated;
+  perform public.putuskan_ubah_so(v_q, true);
+  reset role;
+  select count(*) into v_jumlah from public.penyesuaian_stok_barang n where n.id = v_so2;
+  v_hapus := v_jumlah = 0;
+  if not v_hapus then msg := msg || 'hapus: sisa=' || v_jumlah || '; '; end if;
+
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into uji (nama, lulus, catatan)
+  values ('91. staff minta izin, master yang mengubah atau menghapus SO',
+          v_ubah_staff and v_dobel and v_putus_staff and v_setuju and v_basi and v_hapus,
+          'tolak ubah staff=' || v_ubah_staff || ', tolak dobel=' || v_dobel
+          || ', tolak putus staff=' || v_putus_staff || ', setuju ubah=' || v_setuju
+          || ', tolak yang basi=' || v_basi || ', setuju hapus=' || v_hapus || ' ' || msg);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('91. staff minta izin, master yang mengubah atau menghapus SO',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
 -- Urutannya penting: baris kirim lebih dulu, supaya pemicu pengembalian stok packing masih
 -- menemukan bahan packing-nya, dan format paket lebih dulu dari daftar packingnya sendiri.

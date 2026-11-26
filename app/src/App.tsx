@@ -25,7 +25,16 @@ import {
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { gagalTersambung, pesanGalat } from './lib/format'
-import { DEMO, DEMO_BAWAAN, KUNCI_DEMO, keluarDemo, mulaiDemo } from './lib/mode'
+import {
+  aturPeranDemo,
+  DEMO,
+  DEMO_BAWAAN,
+  KUNCI_DEMO,
+  keluarDemo,
+  mulaiDemo,
+  peranDemo,
+  type PeranDemo,
+} from './lib/mode'
 import { jalankanCadangan } from './lib/cadangan'
 import DaftarBahan from './pages/DaftarBahan'
 import DataPengiriman from './pages/DataPengiriman'
@@ -39,8 +48,13 @@ import Produksi from './pages/Produksi'
 type Profil = { nama: string; peran: 'admin' | 'staff'; aktif: boolean }
 type Tab = 'bahan' | 'produksi' | 'pengiriman' | 'return' | 'laporan' | 'laporan-beli' | 'keluar' | 'rejeck'
 
+// Demo tidak punya login. Peran simulasi yang dipilih di bilah demo menentukan sesi tiruan,
+// supaya profil dan hak yang dibaca halaman ikut berganti.
 const SESI_DEMO = {
-  user: { id: 'demo-admin', email: 'demo@namustore.local' },
+  user: {
+    id: peranDemo() === 'staff' ? 'demo-staff' : 'demo-admin',
+    email: peranDemo() === 'staff' ? 'staf@namustore.local' : 'demo@namustore.local',
+  },
 } as unknown as Session
 
 const VERSI_APP = __VERSI_APP__
@@ -628,6 +642,12 @@ export default function App() {
     window.location.reload()
   }
 
+  function gantiPeranDemo(peran: PeranDemo) {
+    if (peranDemo() === peran) return
+    aturPeranDemo(peran)
+    window.location.reload()
+  }
+
   function keluarModeDemo() {
     keluarDemo()
     window.location.reload()
@@ -695,6 +715,32 @@ export default function App() {
               </p>
             </div>
             <div className="demo-banner-aksi">
+              <div className="flex items-center gap-1.5" role="group" aria-label="Peran simulasi demo">
+                <button
+                  type="button"
+                  onClick={() => gantiPeranDemo('admin')}
+                  aria-pressed={peranDemo() === 'admin'}
+                  className={
+                    peranDemo() === 'admin'
+                      ? 'tombol tombol-utama tombol-kecil'
+                      : 'tombol tombol-halus tombol-kecil'
+                  }
+                >
+                  Master
+                </button>
+                <button
+                  type="button"
+                  onClick={() => gantiPeranDemo('staff')}
+                  aria-pressed={peranDemo() === 'staff'}
+                  className={
+                    peranDemo() === 'staff'
+                      ? 'tombol tombol-utama tombol-kecil'
+                      : 'tombol tombol-halus tombol-kecil'
+                  }
+                >
+                  Staff
+                </button>
+              </div>
               <button
                 type="button"
                 className="tombol tombol-halus"
@@ -724,7 +770,7 @@ export default function App() {
 
         <div key={tab} className="halaman-masuk">
           {tab === 'bahan' && <DaftarBahan />}
-          {tab === 'produksi' && <Produksi />}
+          {tab === 'produksi' && <Produksi peran={admin ? 'admin' : 'staff'} />}
           {tab === 'pengiriman' && <DataPengiriman bukaReturn={bukaReturn} />}
           {tab === 'return' && <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} />}
           {tab === 'laporan' && <LaporanOmset />}

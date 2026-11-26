@@ -6,11 +6,13 @@ import {
   ClipboardList,
   Layers,
   Loader2,
+  Lock,
   Minus,
   Package,
   Pencil,
   Plus,
   Search,
+  ShieldCheck,
   Trash2,
   Warehouse,
   X,
@@ -121,6 +123,23 @@ type RiwayatSo = {
   harga: number
   nilai: number
   catatan: string
+}
+/** Satu permintaan izin ubah/hapus SO dari staff (migrasi 0044). */
+type PermintaanSo = {
+  id: string
+  so_id: string
+  pemohon_id: string
+  aksi: 'ubah' | 'hapus'
+  jumlah: number
+  harga: number
+  tanggal: string
+  catatan: string
+  lama_jumlah: number
+  lama_harga: number
+  alasan: string
+  status: string
+  catatan_keputusan: string
+  dibuat_pada: string
 }
 type Pesan = { nada: 'ok' | 'salah' | 'awas'; teks: string }
 
@@ -380,7 +399,7 @@ function TabelStok({
   )
 }
 
-export default function Produksi() {
+export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff' }) {
   // Urutan tab mengikuti alur produksi: bahan jadi ½ jadi (Proses Barang 1), ½ jadi dan
   // bahan jadi ½ jadi 2 (Proses Barang 2), ½ jadi 2 jadi ½ jadi 3 (Proses Barang 3), lalu
   // ½ jadi 3 dirakit menjadi barang siap kirim (Template Barang).
@@ -410,6 +429,19 @@ export default function Produksi() {
   const [soSibuk, setSoSibuk] = useState(false)
   const [soPesan, setSoPesan] = useState<Pesan | null>(null)
   const [riwayatSo, setRiwayatSo] = useState<RiwayatSo[]>([])
+  // Permintaan izin SO: staff mengirim usulan, master memutuskan (migrasi 0044).
+  const [permintaanSo, setPermintaanSo] = useState<PermintaanSo[]>([])
+  const [namaProfil, setNamaProfil] = useState<Map<string, string>>(new Map())
+  const [izinSo, setIzinSo] = useState<RiwayatSo | null>(null)
+  const [izinAksi, setIzinAksi] = useState<'ubah' | 'hapus'>('ubah')
+  const [izinJumlah, setIzinJumlah] = useState('')
+  const [izinHarga, setIzinHarga] = useState('')
+  const [izinTanggal, setIzinTanggal] = useState(hariIni())
+  const [izinCatatan, setIzinCatatan] = useState('')
+  const [izinAlasan, setIzinAlasan] = useState('')
+  const [izinSibuk, setIzinSibuk] = useState(false)
+  const [tolakId, setTolakId] = useState<string | null>(null)
+  const [tolakCatatan, setTolakCatatan] = useState('')
   // Jenis template mengikuti tab wizard: Proses Barang 1..3 menulis ½ jadi 1..3, Template
   // Barang menulis barang jadi. Tidak ada pilihan Jenis bebas.
   const jenisTab =
@@ -687,6 +719,39 @@ export default function Produksi() {
             catatan: String(r.catatan ?? ''),
           })),
     )
+    // Tabel permintaan izin belum tentu ada kalau migrasi 0044 belum dipasang.
+    const hIzin = await supabase
+      .from('permintaan_ubah_so')
+      .select(
+        'id,so_id,pemohon_id,aksi,jumlah,harga,tanggal,catatan,lama_jumlah,lama_harga,lama_tanggal,lama_catatan,alasan,status,catatan_keputusan,dibuat_pada',
+      )
+      .order('dibuat_pada', { ascending: false })
+    setPermintaanSo(
+      hIzin.error
+        ? []
+        : (hIzin.data ?? []).map((q: Record<string, unknown>) => ({
+            id: String(q.id),
+            so_id: String(q.so_id ?? ''),
+            pemohon_id: String(q.pemohon_id ?? ''),
+            aksi: (q.aksi === 'hapus' ? 'hapus' : 'ubah') as 'ubah' | 'hapus',
+            jumlah: Number(q.jumlah ?? 0),
+            harga: Number(q.harga ?? 0),
+            tanggal: String(q.tanggal ?? ''),
+            catatan: String(q.catatan ?? ''),
+            lama_jumlah: Number(q.lama_jumlah ?? 0),
+            lama_harga: Number(q.lama_harga ?? 0),
+            alasan: String(q.alasan ?? ''),
+            status: String(q.status ?? 'menunggu'),
+            catatan_keputusan: String(q.catatan_keputusan ?? ''),
+            dibuat_pada: String(q.dibuat_pada ?? ''),
+          })),
+    )
+    const hNama = await supabase.from('profil').select('id,nama')
+    setNamaProfil(
+      new Map(
+        (hNama.data ?? []).map((p: Record<string, unknown>) => [String(p.id), String(p.nama ?? '')]),
+      ),
+    )
     return true
   }, [])
 
@@ -743,6 +808,14 @@ export default function Produksi() {
     return base
   }, [riwayatSo, batasStok, filterSoJenis])
   const totalSo = useMemo(() => riwayatSoTampil.reduce((a, r) => a + r.nilai, 0), [riwayatSoTampil])
+  const permintaanMenunggu = useMemo(
+    () => permintaanSo.filter((q) => q.status === 'menunggu'),
+    [permintaanSo],
+  )
+  const petaIzin = useMemo(
+    () => new Map(permintaanMenunggu.map((q) => [q.so_id, q])),
+    [permintaanMenunggu],
+  )
 
   const barisStok = useMemo(() => {
     const cari = cariStok.trim().toLowerCase()
@@ -1992,6 +2065,113 @@ export default function Produksi() {
     setSoPesan({
       nada: 'ok',
       teks: `${barang.template_nama}: stok ${angka(stokAwal)} → ${angka(stokAwal + selisih)}. SO ${angka(jml)} × Rp ${angka(hrg)} = Rp ${angka(jml * hrg)} ${lama ? `diperbaiki, tanggal ${tanggalTampil(tanggal)}` : `tercatat ${tanggalTampil(tanggal)}`}.`,
+    })
+  }
+
+  const namaSo = (r: RiwayatSo) => petaStokJadi.get(r.template_id)?.template_nama ?? 'barang'
+
+  function mintaUbahSo(r: RiwayatSo) {
+    setIzinSo(r)
+    setIzinAksi('ubah')
+    setIzinJumlah(String(r.jumlah))
+    setIzinHarga(String(r.harga))
+    setIzinTanggal(r.tanggal)
+    setIzinCatatan(r.catatan)
+    setIzinAlasan('')
+    setSoHapus(null)
+    setSoPesan(null)
+  }
+
+  function mintaHapusSo(r: RiwayatSo) {
+    setIzinSo(r)
+    setIzinAksi('hapus')
+    setIzinAlasan('')
+    setSoHapus(null)
+    setSoPesan(null)
+  }
+
+  function batalIzin() {
+    setIzinSo(null)
+    setIzinAlasan('')
+    setSoPesan(null)
+  }
+
+  async function kirimIzinSo(e: React.FormEvent) {
+    e.preventDefault()
+    if (!izinSo || izinSibuk) return
+    if (!izinAlasan.trim()) {
+      return setSoPesan({ nada: 'salah', teks: 'Tulis dulu alasan permintaan izinnya.' })
+    }
+
+    let jml = 0
+    let hrg = 0
+    if (izinAksi === 'ubah') {
+      jml = numerik(izinJumlah)
+      if (!Number.isInteger(jml) || jml === 0) {
+        return setSoPesan({
+          nada: 'salah',
+          teks: 'Jumlah usulan harus angka utuh dan bukan nol. Positif menambah, negatif mengurangi.',
+        })
+      }
+      hrg = numerik(izinHarga)
+      if (!Number.isFinite(hrg) || hrg < 0) {
+        return setSoPesan({ nada: 'salah', teks: 'Harga usulan harus angka dan tidak minus.' })
+      }
+    }
+
+    setIzinSibuk(true)
+    setSoPesan(null)
+    const { error } = await supabase.rpc('minta_ubah_so', {
+      p_so_id: izinSo.id,
+      p_aksi: izinAksi,
+      p_jumlah: izinAksi === 'ubah' ? jml : null,
+      p_harga: izinAksi === 'ubah' ? hrg : null,
+      p_tanggal: izinAksi === 'ubah' ? izinTanggal : null,
+      p_catatan: izinAksi === 'ubah' ? izinCatatan.trim() : null,
+      p_alasan: izinAlasan.trim(),
+    })
+    setIzinSibuk(false)
+    if (error) {
+      return setSoPesan({ nada: 'salah', teks: `Permintaan izin gagal dikirim: ${pesanGalat(error)}` })
+    }
+    const terisi = await muat()
+    setIzinSo(null)
+    setIzinAlasan('')
+    setSoPesan({
+      nada: 'ok',
+      teks: terisi
+        ? `Permintaan izin untuk SO ${namaSo(izinSo)} terkirim. Master yang memutuskan.`
+        : 'Permintaan terkirim, tetapi daftar belum berhasil dimuat ulang. Muat ulang halaman ini.',
+    })
+  }
+
+  async function putuskanIzin(q: PermintaanSo, setuju: boolean) {
+    if (izinSibuk) return
+    setIzinSibuk(true)
+    setSoPesan(null)
+    const { data, error } = await supabase.rpc('putuskan_ubah_so', {
+      p_id: q.id,
+      p_setuju: setuju,
+      p_catatan: setuju ? '' : tolakCatatan.trim(),
+    })
+    if (error) {
+      setIzinSibuk(false)
+      return setSoPesan({ nada: 'salah', teks: `Keputusan gagal disimpan: ${pesanGalat(error)}` })
+    }
+    const soLama = riwayatSo.find((r) => r.id === q.so_id)
+    const hasil = (data ?? null) as { status?: string; catatan_keputusan?: string } | null
+    const nama = soLama ? namaSo(soLama) : 'barang'
+    const terisi = await muat()
+    setIzinSibuk(false)
+    setTolakId(null)
+    setTolakCatatan('')
+    setSoPesan({
+      nada: 'ok',
+      teks: !terisi
+        ? 'Keputusan tersimpan, tetapi daftar belum berhasil dimuat ulang. Muat ulang halaman ini.'
+        : hasil?.status === 'disetujui'
+          ? `Permintaan ${q.aksi === 'hapus' ? 'hapus' : 'ubah'} SO ${nama} disetujui dan sudah dicatat.`
+          : `Permintaan SO ${nama} ditolak${hasil?.catatan_keputusan ? `: ${hasil.catatan_keputusan}` : '.'}`,
     })
   }
 
@@ -3942,6 +4122,113 @@ export default function Produksi() {
                     {soPesan.teks}
                   </p>
                 )}
+              {peran === 'staff' && !izinSo && (
+                <p className="bantuan sm:col-span-12">
+                  Mengubah atau menghapus SO harus lewat izin master. Tekan Izin ubah atau Izin hapus di baris
+                  riwayat, lalu master memutuskan.
+                </p>
+              )}
+
+              {peran === 'admin' && permintaanMenunggu.length > 0 && (
+                <div className="kaca-dalam flex flex-col gap-3 p-3 sm:col-span-12">
+                  <div className="bagian-kepala">
+                    <div className="flex items-start gap-2.5">
+                      <span className="ikon-petak" aria-hidden>
+                        <ShieldCheck size={15} />
+                      </span>
+                      <div>
+                        <h3 className="bagian-judul">Permintaan izin SO</h3>
+                        <p className="bagian-sub">
+                          Staff tidak bisa mengubah atau menghapus SO sendiri. Periksa usulannya, lalu setujui
+                          atau tolak.
+                        </p>
+                      </div>
+                    </div>
+                    <span className="chip chip-kaca">{permintaanMenunggu.length} menunggu</span>
+                  </div>
+                  {permintaanMenunggu.map((q) => {
+                    const soLama = riwayatSo.find((r) => r.id === q.so_id)
+                    const namaBarang = soLama ? namaSo(soLama) : 'Barang'
+                    const pemohon = namaProfil.get(q.pemohon_id) || 'Staff'
+                    const jumlahLama = q.lama_jumlah > 0 ? `+${angka(q.lama_jumlah)}` : angka(q.lama_jumlah)
+                    const usul =
+                      q.aksi === 'ubah'
+                        ? `${q.jumlah > 0 ? '+' : ''}${angka(q.jumlah)} × Rp ${angka(q.harga)}`
+                        : 'menghapus catatan ini'
+                    return (
+                      <div
+                        key={q.id}
+                        className="flex flex-wrap items-start justify-between gap-2 rounded-[10px] border border-[var(--garis)] p-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">{namaBarang}</p>
+                          <p className="text-xs leading-relaxed text-[var(--tinta-lembut)]">
+                            {q.aksi === 'ubah'
+                              ? `Minta ubah dari ${jumlahLama} jadi ${usul}.`
+                              : 'Minta menghapus catatan SO ini.'}{' '}
+                            Diajukan {pemohon}.
+                          </p>
+                          <p className="text-xs leading-relaxed text-[var(--tinta-lembut)]">
+                            Alasan: {q.alasan}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {tolakId === q.id ? (
+                            <>
+                              <input
+                                value={tolakCatatan}
+                                onChange={(e) => setTolakCatatan(e.target.value)}
+                                placeholder="Alasan penolakan (opsional)"
+                                aria-label="Alasan penolakan permintaan SO"
+                                className="isian w-56"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => void putuskanIzin(q, false)}
+                                disabled={izinSibuk}
+                                className="tombol tombol-bahaya tombol-kecil"
+                              >
+                                <X size={13} /> Kirim tolak
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setTolakId(null)}
+                                disabled={izinSibuk}
+                                className="tombol tombol-batal tombol-kecil"
+                              >
+                                Batal
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void putuskanIzin(q, true)}
+                                disabled={izinSibuk}
+                                className="tombol tombol-utama tombol-kecil"
+                              >
+                                <CheckCircle2 size={13} /> Setujui
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTolakId(q.id)
+                                  setTolakCatatan('')
+                                }}
+                                disabled={izinSibuk}
+                                className="tombol tombol-halus tombol-kecil"
+                              >
+                                <X size={13} /> Tolak
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
               {JenisFilter()}
 
               {riwayatSoTampil.length > 0 && (
@@ -3975,7 +4262,30 @@ export default function Produksi() {
                             </td>
                             <td>
                               <div className="flex flex-wrap items-center justify-end gap-1.5">
-                                {soHapus === r.id ? (
+                                {peran === 'staff' ? (
+                                  petaIzin.has(r.id) ? (
+                                    <span className="chip chip-kaca">
+                                      <Lock size={12} /> Menunggu izin
+                                    </span>
+                                  ) : (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => mintaUbahSo(r)}
+                                        className="tombol tombol-halus tombol-kecil"
+                                      >
+                                        <Lock size={13} /> Izin ubah
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => mintaHapusSo(r)}
+                                        className="tombol tombol-halus tombol-kecil"
+                                      >
+                                        <Lock size={13} /> Izin hapus
+                                      </button>
+                                    </>
+                                  )
+                                ) : soHapus === r.id ? (
                                   <>
                                     <button
                                       type="button"
@@ -4036,6 +4346,93 @@ export default function Produksi() {
                   </div>
                 )}
               </form>
+
+              {peran === 'staff' && izinSo && (
+                <form className="kaca-dalam grid gap-3 p-3 sm:grid-cols-12" onSubmit={kirimIzinSo}>
+                  <div className="sm:col-span-12">
+                    <h3 className="bagian-judul">
+                      {izinAksi === 'ubah' ? 'Minta izin ubah SO' : 'Minta izin hapus SO'}
+                    </h3>
+                    <p className="bagian-sub">
+                      {namaSo(izinSo)} · {hariTanggal(izinSo.tanggal)} · SO{' '}
+                      {izinSo.jumlah > 0 ? `+${angka(izinSo.jumlah)}` : angka(izinSo.jumlah)} × Rp{' '}
+                      {angka(izinSo.harga)}. Master yang memutuskan; kalau disetujui, perubahannya langsung
+                      tercatat.
+                    </p>
+                  </div>
+                  {izinAksi === 'ubah' && (
+                    <>
+                      <label className="ruas sm:col-span-2">
+                        <span className="label">Jumlah usulan (+/−)</span>
+                        <input
+                          value={izinJumlah}
+                          onChange={(e) => setIzinJumlah(e.target.value)}
+                          inputMode="numeric"
+                          aria-label="Jumlah usulan"
+                          className="isian angka text-right"
+                        />
+                      </label>
+                      <label className="ruas sm:col-span-2">
+                        <span className="label">Harga usulan (Rp)</span>
+                        <input
+                          value={izinHarga}
+                          onChange={(e) => setIzinHarga(e.target.value)}
+                          inputMode="decimal"
+                          aria-label="Harga usulan"
+                          className="isian angka text-right"
+                        />
+                      </label>
+                      <label className="ruas sm:col-span-2">
+                        <span className="label">Tanggal usulan</span>
+                        <input
+                          type="date"
+                          value={izinTanggal}
+                          onChange={(e) => setIzinTanggal(e.target.value)}
+                          aria-label="Tanggal usulan"
+                          className="isian"
+                        />
+                      </label>
+                      <label className="ruas sm:col-span-6">
+                        <span className="label">Catatan usulan (opsional)</span>
+                        <input
+                          value={izinCatatan}
+                          onChange={(e) => setIzinCatatan(e.target.value)}
+                          aria-label="Catatan usulan"
+                          className="isian"
+                        />
+                      </label>
+                    </>
+                  )}
+                  <label className="ruas sm:col-span-8">
+                    <span className="label">Alasan permintaan</span>
+                    <input
+                      value={izinAlasan}
+                      onChange={(e) => setIzinAlasan(e.target.value)}
+                      placeholder="Mis. salah hitung saat opname"
+                      aria-label="Alasan permintaan izin"
+                      className="isian"
+                    />
+                  </label>
+                  <div className="flex items-end gap-2 sm:col-span-4">
+                    <button
+                      type="submit"
+                      disabled={izinSibuk}
+                      className="tombol tombol-utama flex-1 justify-center"
+                    >
+                      {izinSibuk ? <Loader2 size={16} className="animate-spin" /> : <Lock size={16} />}
+                      {izinSibuk ? 'Mengirim…' : 'Kirim permintaan'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={batalIzin}
+                      disabled={izinSibuk}
+                      className="tombol tombol-halus"
+                    >
+                      <X size={16} /> Batal
+                    </button>
+                  </div>
+                </form>
+              )}
 
               <div className="flex flex-col gap-3">
                 <TabelStok

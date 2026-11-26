@@ -5,7 +5,7 @@
  * Fixture uji otomatis dimuat lewat window.namuDemo.contoh.
  */
 
-import { DEMO_BAWAAN, KUNCI_DEMO } from './mode'
+import { DEMO_BAWAAN, KUNCI_DEMO, peranDemo } from './mode'
 
 type Baris = Record<string, any>
 type Galat = { message: string; code?: string } | null
@@ -95,6 +95,8 @@ type SimpananDemo = {
   return_bagian?: Baris[]
   // Catatan stock opname (migrasi 0038). Simpanan lama belum punya kuncinya.
   penyesuaian_stok_barang?: Baris[]
+  // Permintaan izin ubah/hapus SO (migrasi 0044). Simpanan lama belum punya kuncinya.
+  permintaan_ubah_so?: Baris[]
 }
 
 function bacaSimpananDemo(): SimpananDemo | null {
@@ -112,6 +114,9 @@ function bacaSimpananDemo(): SimpananDemo | null {
 
 export function buatKlienDemo() {
   let nomor = 1000
+  // Peran yang dipilih di bilah demo dipakai untuk meniru hak master dan staff.
+  const adminSekarang = peranDemo() === 'admin'
+  const uidSekarang = adminSekarang ? 'demo-admin' : 'demo-staff'
   const idBaru = (awalan: string) => `${awalan}-${++nomor}`
   const sekarang = Date.now()
   const hariLalu = (hari: number) => {
@@ -589,6 +594,8 @@ export function buatKlienDemo() {
   // Catatan stock opname barang jadi dan ½ jadi: jumlah bertanda plus nominalnya, sama
   // seperti tabel penyesuaian_stok_barang di database.
   const penyesuaianStok: Baris[] = []
+  // Permintaan izin staff atas satu catatan SO; diputuskan master.
+  const permintaanUbahSo: Baris[] = []
 
   // Stok disimpan sebagai lapisan: setiap kedatangan barang jadi satu lapisan dengan harganya
   // sendiri. Kuantitas dan harga di `bahan`/`packing` hanya angka yang dibaca layar — isinya
@@ -660,7 +667,7 @@ export function buatKlienDemo() {
     paketBagian.length = 0
     template.length = 0
     templateBahan.length = 0
-    profil.splice(1)
+    profil.splice(2)
   }
 
   const simpanan = bacaSimpananDemo()
@@ -716,6 +723,9 @@ export function buatKlienDemo() {
     }
     if (Array.isArray(simpanan.penyesuaian_stok_barang)) {
       penyesuaianStok.splice(0, penyesuaianStok.length, ...simpanan.penyesuaian_stok_barang)
+    }
+    if (Array.isArray(simpanan.permintaan_ubah_so)) {
+      permintaanUbahSo.splice(0, permintaanUbahSo.length, ...simpanan.permintaan_ubah_so)
     }
   }
 
@@ -795,6 +805,7 @@ export function buatKlienDemo() {
         return_barang: returnBarang,
         return_bagian: returnBagian,
         penyesuaian_stok_barang: penyesuaianStok,
+        permintaan_ubah_so: permintaanUbahSo,
       }
       localStorage.setItem(KUNCI_DEMO, JSON.stringify(data))
     } catch {}
@@ -823,6 +834,7 @@ export function buatKlienDemo() {
     if (nama === 'return_barang') return returnBarang
     if (nama === 'return_bagian') return returnBagian
     if (nama === 'penyesuaian_stok_barang') return penyesuaianStok
+    if (nama === 'permintaan_ubah_so') return permintaanUbahSo
     if (nama === 'profil') return profil
     return null
   }
@@ -1953,7 +1965,7 @@ export function buatKlienDemo() {
     const hari: Baris = {
       id: idBaru('krm'),
       tanggal,
-      dicatat_id: 'demo-admin',
+      dicatat_id: uidSekarang,
       dibuat_pada: new Date().toISOString(),
     }
     pengiriman.push(hari)
@@ -2250,7 +2262,7 @@ export function buatKlienDemo() {
       hpp_buah: 0,
       hpp_total: 0,
       catatan: String(args.p_catatan ?? ''),
-      pembuat_id: 'demo-admin',
+      pembuat_id: uidSekarang,
       dibuat_pada: new Date().toISOString(),
     }
     if (jual !== null) tpl.harga_jual = row.harga_jual
@@ -2426,7 +2438,7 @@ export function buatKlienDemo() {
       jumlah: potong,
       rugi,
       alasan: String(args.p_alasan ?? '').trim(),
-      pencatat_id: 'demo-admin',
+      pencatat_id: uidSekarang,
       dibuat_pada: new Date().toISOString(),
       lapisan_rinci: rinci,
     }
@@ -2592,7 +2604,7 @@ export function buatKlienDemo() {
       jumlah,
       rugi: 0,
       catatan: String(args.p_catatan ?? '').trim(),
-      pencatat_id: 'demo-admin',
+      pencatat_id: uidSekarang,
       dibuat_pada: new Date().toISOString(),
     }
     returnBarang.push(row)
@@ -2650,7 +2662,7 @@ export function buatKlienDemo() {
           jumlah: d.potong,
           rugi: uang(d.potong * asal),
           alasan: String(d.bagian.alasan ?? '').trim() || `Bagian dari return ${k.template_nama}`,
-          pencatat_id: 'demo-admin',
+          pencatat_id: uidSekarang,
           dibuat_pada: new Date().toISOString(),
           lapisan_rinci: [{ lapisan_id: lapisan.id, jumlah: d.potong, harga: asal }],
         }
@@ -2781,7 +2793,7 @@ export function buatKlienDemo() {
       hpp_buah: harga,
       hpp_total: uang(harga * jumlah),
       catatan: String(args.p_catatan ?? ''),
-      pembuat_id: 'demo-admin',
+      pembuat_id: uidSekarang,
       sumber: 'beli',
       dibuat_pada: new Date().toISOString(),
     }
@@ -2910,14 +2922,14 @@ export function buatKlienDemo() {
     const hargaBulat = uang(harga)
     const row: Baris = {
       id: idBaru('psb'),
-      pemilik: 'demo-admin',
+      pemilik: uidSekarang,
       template_id: tpl.id,
       tanggal: String(args.p_tanggal ?? '').trim() || hariIni(),
       jumlah: ketik,
       harga: hargaBulat,
       nilai: uang(ketik * hargaBulat),
       catatan: String(args.p_catatan ?? '').trim(),
-      pencatat_id: 'demo-admin',
+      pencatat_id: uidSekarang,
       dibuat_pada: new Date().toISOString(),
     }
     penyesuaianStok.push(row)
@@ -2986,6 +2998,107 @@ export function buatKlienDemo() {
     }
 
     penyesuaianStok.splice(i, 1)
+  }
+
+  // Tiruan minta_ubah_so() di migrasi 0044. Mode demo memakai satu kumpulan data, jadi
+  // kepemilikan baris tidak diperiksa seperti di database; yang ditiru adalah hak peran.
+  function mintaUbahSo(args: Record<string, any>) {
+    if (adminSekarang) {
+      throw buatGalat('Akun master bisa mengubah SO langsung.')
+    }
+    const aksi = String(args.p_aksi ?? '')
+    if (aksi !== 'ubah' && aksi !== 'hapus') throw buatGalat('Jenis permintaan izin tidak dikenal.')
+    const alasan = String(args.p_alasan ?? '').trim()
+    if (!alasan) throw buatGalat('Tulis dulu alasan permintaan izinnya.')
+
+    const so = penyesuaianStok.find((n) => String(n.id) === String(args.p_so_id ?? ''))
+    if (!so) throw buatGalat('Catatan penyesuaian tidak ditemukan.')
+    if (permintaanUbahSo.some((q) => String(q.so_id) === String(so.id) && q.status === 'menunggu')) {
+      throw buatGalat('SO ini sudah punya permintaan izin yang menunggu keputusan master.')
+    }
+
+    let jumlah: number | null = null
+    let harga: number | null = null
+    let tanggal: string | null = null
+    let catatan: string | null = null
+    if (aksi === 'ubah') {
+      jumlah = Number(args.p_jumlah ?? Number.NaN)
+      if (!Number.isFinite(jumlah) || !Number.isInteger(jumlah)) {
+        throw buatGalat('Jumlah usulan harus angka utuh.')
+      }
+      if (jumlah === 0) throw buatGalat('Jumlah usulan tidak boleh nol.')
+      harga = Number(args.p_harga ?? Number.NaN)
+      if (!Number.isFinite(harga) || harga < 0) throw buatGalat('Harga usulan tidak boleh minus.')
+      tanggal = String(args.p_tanggal ?? '').trim() || String(so.tanggal ?? hariIni())
+      catatan = String(args.p_catatan ?? '').trim()
+    }
+
+    const row: Baris = {
+      id: idBaru('pso'),
+      pemilik: so.pemilik,
+      so_id: so.id,
+      pemohon_id: uidSekarang,
+      aksi,
+      jumlah,
+      harga,
+      tanggal,
+      catatan,
+      lama_jumlah: Number(so.jumlah ?? 0),
+      lama_harga: Number(so.harga ?? 0),
+      lama_tanggal: String(so.tanggal ?? ''),
+      lama_catatan: String(so.catatan ?? ''),
+      alasan,
+      status: 'menunggu',
+      catatan_keputusan: '',
+      diputuskan_id: null,
+      diputuskan_pada: null,
+      dibuat_pada: new Date().toISOString(),
+    }
+    permintaanUbahSo.push(row)
+    return salin(row)
+  }
+
+  // Tiruan putuskan_ubah_so() di migrasi 0044: master yang mengeksekusi, dan persetujuan
+  // ditolak kalau SO sudah berubah sejak izin diminta.
+  function putuskanUbahSo(args: Record<string, any>) {
+    if (!adminSekarang) throw buatGalat('Hanya akun master yang bisa memutuskan permintaan SO.')
+    const q = permintaanUbahSo.find((n) => String(n.id) === String(args.p_id ?? ''))
+    if (!q) throw buatGalat('Permintaan izin tidak ditemukan.')
+    if (q.status !== 'menunggu') throw buatGalat('Permintaan ini sudah diputuskan sebelumnya.')
+
+    const catatanKeputusan = String(args.p_catatan ?? '').trim()
+    const tutup = (status: string, catatan: string) => {
+      q.status = status
+      q.catatan_keputusan = catatan
+      q.diputuskan_id = uidSekarang
+      q.diputuskan_pada = new Date().toISOString()
+      return salin(q)
+    }
+
+    if (args.p_setuju !== true) return tutup('ditolak', catatanKeputusan || 'Ditolak master.')
+
+    const so = penyesuaianStok.find((n) => String(n.id) === String(q.so_id))
+    if (!so) return tutup('ditolak', 'SO-nya sudah dihapus, jadi tidak ada yang bisa diubah.')
+
+    const berubah =
+      Number(so.jumlah ?? 0) !== Number(q.lama_jumlah ?? 0) ||
+      Number(so.harga ?? 0) !== Number(q.lama_harga ?? 0) ||
+      String(so.tanggal ?? '') !== String(q.lama_tanggal ?? '') ||
+      String(so.catatan ?? '').trim() !== String(q.lama_catatan ?? '').trim()
+    if (berubah) return tutup('ditolak', 'SO sudah berubah sejak izin diminta. Minta izin ulang.')
+
+    if (q.aksi === 'ubah') {
+      ubahStokBarangJadi({
+        p_id: q.so_id,
+        p_jumlah: q.jumlah,
+        p_harga: q.harga,
+        p_tanggal: q.tanggal,
+        p_catatan: q.catatan ?? '',
+      })
+    } else {
+      hapusStokBarangJadi({ p_id: q.so_id })
+    }
+    return tutup('disetujui', catatanKeputusan || 'Disetujui master.')
   }
 
   function jalankanRpc(nama: string, args: Record<string, any>): Hasil {
@@ -3067,16 +3180,28 @@ export function buatKlienDemo() {
         return { data: hasil, error: null }
       }
       if (nama === 'ubah_penyesuaian_stok_barang') {
+        if (!adminSekarang) throw buatGalat('Mengubah SO hanya bisa dilakukan akun master.')
         const hasil = ubahStokBarangJadi(args)
         simpanDemo()
         return { data: hasil, error: null }
       }
       if (nama === 'hapus_penyesuaian_stok_barang') {
+        if (!adminSekarang) throw buatGalat('Menghapus SO hanya bisa dilakukan akun master.')
         hapusStokBarangJadi(args)
         simpanDemo()
         return { data: null, error: null }
       }
-      return { data: null, error: { message: `Fungsi ${nama} tidak tersedia di mode demo.` } }
+      if (nama === 'minta_ubah_so') {
+        const hasil = mintaUbahSo(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'putuskan_ubah_so') {
+        const hasil = putuskanUbahSo(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      return { data: null, error: { message: 'Fungsi ' + nama + ' tidak tersedia di mode demo.' } }
     } catch (e) {
       return { data: null, error: bungkusGalat(e) }
     }
@@ -3350,12 +3475,13 @@ export function buatKlienDemo() {
     }
   }
 
+  const profilSekarang = profil.find((p) => String(p.id) === uidSekarang)
   const pengguna = {
-    id: 'demo-admin',
-    email: 'demo@namustore.local',
+    id: uidSekarang,
+    email: adminSekarang ? 'demo@namustore.local' : 'staf@namustore.local',
     aud: 'authenticated',
     role: 'authenticated',
-    user_metadata: { nama: 'Sari Wulandari' },
+    user_metadata: { nama: String(profilSekarang?.nama ?? 'Staf Demo') },
     app_metadata: { provider: 'email' },
     created_at: hariLalu(120),
   }

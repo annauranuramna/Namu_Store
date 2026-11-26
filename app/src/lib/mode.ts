@@ -36,6 +36,27 @@ export function keluarDemo() {
   } catch {}
 }
 
+// Build demo tidak punya login, jadi peran master dan staff dipilih dari bilah demo untuk
+// mencoba alur izin SO. Pilihan disimpan di perangkat dan halaman dimuat ulang supaya sesi
+// tiruan ikut berganti.
+const KUNCI_PERAN_DEMO = 'namu-demo-peran'
+
+export type PeranDemo = 'admin' | 'staff'
+
+export function peranDemo(): PeranDemo {
+  try {
+    return localStorage.getItem(KUNCI_PERAN_DEMO) === 'staff' ? 'staff' : 'admin'
+  } catch {
+    return 'admin'
+  }
+}
+
+export function aturPeranDemo(peran: PeranDemo) {
+  try {
+    localStorage.setItem(KUNCI_PERAN_DEMO, peran)
+  } catch {}
+}
+
 type HasilResetDemo = { ok: boolean }
 
 declare global {

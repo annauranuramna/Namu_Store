@@ -2629,8 +2629,8 @@ async function ujiDemo(jendela, keluar) {
       const jumlahRingkas = ringkasan.reduce((a, b) => a + angkaRp(b[5]), 0);
       const nilaiKonsisten = ringkasan.every((b) => Math.abs(angkaRp(b[5]) - angkaRp(b[2]) * angkaKolom(b[4])) <= 1);
 
-      // Cari produk: tabel harus menyisakan baris produk itu saja, totalnya ikut menyesuaikan.
-      setNilai(isian('Cari produk'), "Ka'bah");
+      // Cari barang: tabel harus menyisakan baris produk itu saja, totalnya ikut menyesuaikan.
+      setNilai(isian('Cari barang di gudang'), "Ka'bah");
       await sampai(() => {
         const t = tabelStok();
         if (!t) return null;
@@ -2686,7 +2686,7 @@ async function ujiDemo(jendela, keluar) {
 
       // Urut klik judul Nilai harus ikut dasar yang sedang aktif, bukan angka yang basi.
       // Di dasar modal nilai terbesar Ka'bah (432.596,4); di dasar jual juga Ka'bah (600.000).
-      setNilai(isian('Cari produk'), '');
+      setNilai(isian('Cari barang di gudang'), '');
       await sampai(() => (ambilBaris(tabelRingkas()).length === 16 ? 16 : null), 10000, 'ringkasan kembali enam belas baris');
       const klikJudulNilaiRingkas = () => {
         const t = tabelRingkas();
@@ -6033,7 +6033,7 @@ async function ujiDemo(jendela, keluar) {
       tombol('Produksi').click();
       const tabStok = await sampai(() => tombol('Stok barang'), 20000, 'tab Stok barang muncul');
       tabStok.click();
-      const cari = await sampai(() => isian('Cari produk'), 20000, 'kotak cari stock barang');
+      const cari = await sampai(() => isian('Cari barang di gudang'), 20000, 'kotak cari stock barang');
       setNilai(cari, "Ka'bah Mini 12");
       const pesanKosong = () => [...document.querySelectorAll('.kosong-teks')].map(bersih);
       const sebelum = await sampai(() => {
@@ -6118,7 +6118,7 @@ async function ujiDemo(jendela, keluar) {
       }, 20000, 'dua barang tersimpan sekali simpan');
       const sisaBaris = document.querySelectorAll('select[aria-label="Template produksi"]').length;
       tombol('Stok barang').click();
-      const cariStok = await sampai(() => isian('Cari produk'), 20000, 'kotak cari stok muncul');
+      const cariStok = await sampai(() => isian('Cari barang di gudang'), 20000, 'kotak cari stok muncul');
       if (cariStok.value) setNilai(cariStok, '');
       const warna = await sampai(() => {
         const sel = document.querySelector('.tabel td.sel-nilai');
@@ -6212,7 +6212,7 @@ async function ujiDemo(jendela, keluar) {
       tombol('Produksi').click();
       await sampai(() => tombol('Stok barang'), 15000, 'menu Produksi terbuka');
       tombol('Stok barang').click();
-      await sampai(() => isian('Cari produk'), 15000, 'kotak cari stok muncul');
+      await sampai(() => isian('Cari barang di gudang'), 15000, 'kotak cari stok muncul');
       const ringkasBeli = await sampai(() => {
         // Stok dibagi dua tabel: hasil produksi dan barang jadi dibeli. Barang beli ada di tabel kedua.
         const tabel = [...document.querySelectorAll('table.tabel')].filter((x) => x.textContent.includes('HPP per barang'));
