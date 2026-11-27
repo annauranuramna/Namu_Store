@@ -7,7 +7,8 @@ import PotonganKemasan from '../components/PotonganKemasan'
 import SaranSatuan from '../components/SaranSatuan'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
-import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
+import { izinMaster, PESAN_IZIN_MASTER, type MintaIzin, type Peran } from '../lib/izin'
+import PanelIzin from '../components/PanelIzin'
 
 type Packing = {
   id: string
@@ -58,6 +59,8 @@ const KOSONG = {
 const TAMBAH = '+tambah'
 
 export default function InputBahanPacking({ peran }: { peran: Peran }) {
+  // Staff boleh membuka form ubah, tetapi simpan dan hapus dikirim sebagai permintaan izin.
+  const [minta, setMinta] = useState<MintaIzin | null>(null)
   const [daftar, setDaftar] = useState<Packing[]>([])
   const [lapisan, setLapisan] = useState<Lapisan[]>([])
   const [kategori, setKategori] = useState<Kategori[]>([])
@@ -239,7 +242,6 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
   }
 
   function mulaiUbah(p: Packing) {
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     if (draft.length) {
       return setPesan({
         nada: 'salah',
@@ -532,6 +534,19 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
     setPesan(null)
 
     if (ubahId) {
+      if (!izinMaster(peran)) {
+        setMinta({
+          tabel: 'packing',
+          barisId: ubahId,
+          aksi: 'ubah',
+          usulan: { ...siap[0].nilai, potongan: siap[0].angkaPotongan },
+          ringkas: `bahan packing “${siap[0].nama}”`,
+          judul: 'Minta izin mengubah bahan packing',
+        })
+        setSibuk(false)
+        setPesan(null)
+        return
+      }
       const lama = daftar.find((x) => x.id === ubahId) ?? null
       const { error } = await supabase.from('packing').update(siap[0].nilai).eq('id', ubahId)
       if (error) {
@@ -651,7 +666,16 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
 
   async function hapus(p: Packing) {
     if (sibuk) return
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'packing',
+        barisId: p.id,
+        aksi: 'hapus',
+        ringkas: `bahan packing “${p.nama}”`,
+        judul: 'Minta izin menghapus bahan packing',
+      })
+      return
+    }
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.from('packing').delete().eq('id', p.id)
@@ -825,6 +849,17 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
+      {minta && (
+        <PanelIzin
+          minta={minta}
+          onTutup={() => setMinta(null)}
+          onTerkirim={(teks) => {
+            setMinta(null)
+            batal()
+            setPesan({ nada: 'ok', teks })
+          }}
+        />
+      )}
       <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
         <div ref={atasForm} className="bagian-kepala">
           <div className="flex items-start gap-2.5">
@@ -1414,7 +1449,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                           <button
                             type="button"
                             onClick={() => mulaiUbah(p)}
-                            disabled={sibuk || bukaStok || !izinMaster(peran)}
+                            disabled={sibuk || bukaStok}
                             title="Ubah bahan packing ini"
                             aria-label={`Ubah ${p.nama}`}
                             className="tautan-ikon"
@@ -1426,7 +1461,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                           <button
                             type="button"
                             onClick={() => void hapus(p)}
-                            disabled={sibuk || bukaStok || !izinMaster(peran)}
+                            disabled={sibuk || bukaStok}
                             title="Hapus bahan packing"
                             aria-label={`Hapus ${p.nama}`}
                             className="tautan-ikon tautan-bahaya"
@@ -1491,7 +1526,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                                   <button
                                     type="button"
                                     onClick={() => mulaiHargaLapisan(l)}
-                                    disabled={sibuk || bukaStok || !izinMaster(peran)}
+                                    disabled={sibuk || bukaStok}
                                     title="Ubah harga lapisan ini"
                                     aria-label={`Ubah harga lapisan ${tanggalTampil(l.tanggal)}`}
                                     className="tautan-ikon"

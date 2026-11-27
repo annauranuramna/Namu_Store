@@ -16,7 +16,8 @@ import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import UrutJudul from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
-import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
+import { izinMaster, PESAN_IZIN_MASTER, type MintaIzin, type Peran } from '../lib/izin'
+import PanelIzin from '../components/PanelIzin'
 
 type Bahan = {
   id: string
@@ -70,6 +71,8 @@ function formKosong() {
 type IsiForm = ReturnType<typeof formKosong>
 
 export default function DataRejeck({ peran }: { peran: Peran }) {
+  // Staff tidak menyimpan sendiri: ubah dan hapus dikirim sebagai permintaan izin ke master.
+  const [minta, setMinta] = useState<MintaIzin | null>(null)
   const [bahan, setBahan] = useState<Bahan[]>([])
   const [daftar, setDaftar] = useState<Catatan[]>([])
   const [form, setForm] = useState<IsiForm>(formKosong)
@@ -248,7 +251,6 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
   }
 
   function mulaiUbah(r: Catatan) {
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setUbahId(r.id)
     setCariBahan(null)
     setKandidatBuka(false)
@@ -292,6 +294,18 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
       p_isi: form.cara === 'biji' ? sekali : null,
       p_tanggal: form.tanggal || hariIni(),
       p_alasan: form.alasan.trim(),
+    }
+    if (ubahId && !izinMaster(peran)) {
+      setMinta({
+        tabel: 'rejeck_bahan',
+        barisId: ubahId,
+        aksi: 'ubah',
+        usulan: { ...muatan },
+        ringkas: `catatan rejeck ${namaBahan} ${angka(potong)} ${satuan}`,
+        judul: 'Minta izin mengubah catatan rejeck',
+      })
+      setPesan(null)
+      return
     }
     const { error } = ubahId
       ? await supabase.rpc('ubah_rejeck', { p_id: ubahId, ...muatan })
@@ -358,7 +372,16 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
 
   async function hapus(r: Catatan) {
     if (sibuk) return
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'rejeck_bahan',
+        barisId: r.id,
+        aksi: 'hapus',
+        ringkas: `catatan rejeck ${r.bahan_nama} ${tanggalTampil(r.tanggal)}`,
+        judul: 'Minta izin menghapus catatan rejeck',
+      })
+      return
+    }
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.rpc('hapus_rejeck', { p_id: r.id })
@@ -374,6 +397,17 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
+      {minta && (
+        <PanelIzin
+          minta={minta}
+          onTutup={() => setMinta(null)}
+          onTerkirim={(teks) => {
+            setMinta(null)
+            batal()
+            setPesan({ nada: 'ok', teks })
+          }}
+        />
+      )}
       <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">
@@ -746,7 +780,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                       <button
                         type="button"
                         onClick={() => mulaiUbah(r)}
-                        disabled={sibuk || !izinMaster(peran)}
+                        disabled={sibuk}
                         title="Ubah catatan ini"
                         aria-label={`Ubah catatan ${r.bahan_nama}`}
                         className="tautan-ikon"
@@ -758,7 +792,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                       <button
                         type="button"
                         onClick={() => void hapus(r)}
-                        disabled={sibuk || !izinMaster(peran)}
+                        disabled={sibuk}
                         title="Hapus catatan, stok kembali"
                         aria-label={`Hapus catatan ${r.bahan_nama}`}
                         className="tautan-ikon tautan-bahaya"

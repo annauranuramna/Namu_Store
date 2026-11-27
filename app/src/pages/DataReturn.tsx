@@ -16,7 +16,8 @@ import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
-import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
+import { izinMaster, type Peran, type MintaIzin } from '../lib/izin'
+import PanelIzin from '../components/PanelIzin'
 
 // Satu baris kiriman = satu produk untuk satu pembeli pada satu hari. Return menempel di
 // sini, bukan di hari, jadi "berapa yang balik" selalu nyambung dengan barang yang benar.
@@ -154,6 +155,8 @@ export default function DataReturn({
   kirimanSudahDipakai: () => void
   peran: Peran
 }) {
+  // Staff tidak menghapus sendiri: permintaan izin dikirim ke master.
+  const [minta, setMinta] = useState<MintaIzin | null>(null)
   const [kiriman, setKiriman] = useState<Kiriman[]>([])
   const [isi, setIsi] = useState<Isi[]>([])
   const [bahan, setBahan] = useState<Bahan[]>([])
@@ -573,7 +576,16 @@ export default function DataReturn({
 
   async function hapus(r: Catatan) {
     if (sibuk) return
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'return_barang',
+        barisId: r.id,
+        aksi: 'hapus',
+        ringkas: `return ${r.template_nama} ${tanggalTampil(r.tanggal)}`,
+        judul: 'Minta izin menghapus catatan return',
+      })
+      return
+    }
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.rpc('hapus_return', { p_id: r.id })
@@ -633,6 +645,17 @@ export default function DataReturn({
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
+      {minta && (
+        <PanelIzin
+          minta={minta}
+          onTutup={() => setMinta(null)}
+          onTerkirim={(teks) => {
+            setMinta(null)
+            setPesan({ nada: 'ok', teks })
+            void muat()
+          }}
+        />
+      )}
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">
@@ -1172,7 +1195,7 @@ export default function DataReturn({
                       <button
                         type="button"
                         onClick={() => void hapus(r)}
-                        disabled={sibuk || !izinMaster(peran)}
+                        disabled={sibuk}
                         title="Hapus catatan return, stok dan rugi kembali"
                         aria-label={`Hapus return ${r.template_nama}`}
                         className="tautan-ikon tautan-bahaya"

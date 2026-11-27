@@ -97,6 +97,8 @@ type SimpananDemo = {
   penyesuaian_stok_barang?: Baris[]
   // Permintaan izin ubah/hapus SO (migrasi 0044). Simpanan lama belum punya kuncinya.
   permintaan_ubah_so?: Baris[]
+  // Permintaan izin ubah/hapus tabel lain (migrasi 0046). Simpanan lama belum punya kuncinya.
+  permintaan_izin_tabel?: Baris[]
 }
 
 function bacaSimpananDemo(): SimpananDemo | null {
@@ -596,6 +598,8 @@ export function buatKlienDemo() {
   const penyesuaianStok: Baris[] = []
   // Permintaan izin staff atas satu catatan SO; diputuskan master.
   const permintaanUbahSo: Baris[] = []
+  // Permintaan izin ubah/hapus tabel lain (migrasi 0046).
+  const permintaanIzinTabel: Baris[] = []
 
   // Stok disimpan sebagai lapisan: setiap kedatangan barang jadi satu lapisan dengan harganya
   // sendiri. Kuantitas dan harga di `bahan`/`packing` hanya angka yang dibaca layar — isinya
@@ -727,6 +731,9 @@ export function buatKlienDemo() {
     if (Array.isArray(simpanan.permintaan_ubah_so)) {
       permintaanUbahSo.splice(0, permintaanUbahSo.length, ...simpanan.permintaan_ubah_so)
     }
+    if (Array.isArray(simpanan.permintaan_izin_tabel)) {
+      permintaanIzinTabel.splice(0, permintaanIzinTabel.length, ...simpanan.permintaan_izin_tabel)
+    }
   }
 
   // Simpanan lama belum mengenal lapisan. Stok yang ada dijadikan satu lapisan di harga yang
@@ -806,6 +813,7 @@ export function buatKlienDemo() {
         return_bagian: returnBagian,
         penyesuaian_stok_barang: penyesuaianStok,
         permintaan_ubah_so: permintaanUbahSo,
+        permintaan_izin_tabel: permintaanIzinTabel,
       }
       localStorage.setItem(KUNCI_DEMO, JSON.stringify(data))
     } catch {}
@@ -835,6 +843,7 @@ export function buatKlienDemo() {
     if (nama === 'return_bagian') return returnBagian
     if (nama === 'penyesuaian_stok_barang') return penyesuaianStok
     if (nama === 'permintaan_ubah_so') return permintaanUbahSo
+    if (nama === 'permintaan_izin_tabel') return permintaanIzinTabel
     if (nama === 'profil') return profil
     return null
   }
@@ -3101,6 +3110,180 @@ export function buatKlienDemo() {
     return tutup('disetujui', catatanKeputusan || 'Disetujui master.')
   }
 
+  // Tiruan minta_izin_tabel() di migrasi 0046: staff mengirim nilai usulan dan alasannya untuk
+  // tabel mana pun, dan master yang menjalankan perubahannya.
+  function mintaIzinTabel(args: Record<string, any>) {
+    if (adminSekarang) throw buatGalat('Akun master bisa mengubah data langsung.')
+    const tabel = String(args.p_tabel ?? '')
+    const aksi = String(args.p_aksi ?? '')
+    const alasan = String(args.p_alasan ?? '').trim()
+    const tabelIzin = ['bahan', 'packing', 'template', 'pengiriman', 'return_barang', 'rejeck_bahan']
+    if (!tabelIzin.includes(tabel)) throw buatGalat('Jenis data permintaan izin tidak dikenal.')
+    if (aksi !== 'ubah' && aksi !== 'hapus') throw buatGalat('Jenis permintaan izin tidak dikenal.')
+    if (!alasan) throw buatGalat('Tulis dulu alasan permintaan izinnya.')
+    const daftar = tabelData(tabel)
+    if (!daftar) throw buatGalat(`Tabel ${tabel} tidak tersedia di mode demo.`)
+    const row = daftar.find((n) => String(n.id) === String(args.p_baris_id ?? ''))
+    if (!row) throw buatGalat('Data yang mau diubah tidak ditemukan.')
+    if (
+      permintaanIzinTabel.some(
+        (q) =>
+          String(q.tabel) === tabel &&
+          String(q.baris_id) === String(row.id) &&
+          String(q.aksi) === aksi &&
+          q.status === 'menunggu',
+      )
+    ) {
+      throw buatGalat('Data ini sudah punya permintaan izin yang menunggu keputusan master.')
+    }
+
+    const baru: Baris = {
+      id: idBaru('piz'),
+      pemilik: row.pemilik ?? uidSekarang,
+      tabel,
+      baris_id: row.id,
+      aksi,
+      usulan: aksi === 'ubah' ? { ...(args.p_usulan ?? {}) } : {},
+      lama: salin(row),
+      ringkas: String(args.p_ringkas ?? ''),
+      alasan,
+      status: 'menunggu',
+      catatan_keputusan: '',
+      diputuskan_id: null,
+      diputuskan_pada: null,
+      dibuat_pada: new Date().toISOString(),
+    }
+    permintaanIzinTabel.push(baru)
+    return salin(baru)
+  }
+
+  // Tiruan putuskan_izin_tabel(): persetujuan menjalankan perubahan yang sama seperti tombol
+  // master, dan ditolak kalau nilai yang diusulkan sudah berubah sejak izin diminta.
+  function putuskanIzinTabel(args: Record<string, any>) {
+    if (!adminSekarang) throw buatGalat('Hanya akun master yang bisa memutuskan permintaan izin.')
+    const q = permintaanIzinTabel.find((n) => String(n.id) === String(args.p_id ?? ''))
+    if (!q) throw buatGalat('Permintaan izin tidak ditemukan.')
+    if (q.status !== 'menunggu') throw buatGalat('Permintaan ini sudah diputuskan sebelumnya.')
+
+    const catatanKeputusan = String(args.p_catatan ?? '').trim()
+    const tutup = (status: string, catatan: string) => {
+      q.status = status
+      q.catatan_keputusan = catatan
+      q.diputuskan_id = uidSekarang
+      q.diputuskan_pada = new Date().toISOString()
+      return salin(q)
+    }
+
+    if (args.p_setuju !== true) return tutup('ditolak', catatanKeputusan || 'Ditolak master.')
+
+    const tabel = String(q.tabel)
+    const daftar = tabelData(tabel)
+    const row = daftar?.find((n) => String(n.id) === String(q.baris_id))
+    if (!row || !daftar) {
+      return tutup('ditolak', 'Data-nya sudah dihapus, jadi tidak ada yang bisa diubah.')
+    }
+
+    const usulan = (q.usulan ?? {}) as Baris
+    if (q.aksi === 'ubah') {
+      for (const kunci of Object.keys(usulan)) {
+        if (kunci === 'potongan' || kunci === 'komposisi' || kunci === 'p_barang') continue
+        if (String((q.lama as Baris)?.[kunci] ?? '') !== String(row[kunci] ?? '')) {
+          return tutup('ditolak', 'Data sudah berubah sejak izin diminta. Minta izin ulang.')
+        }
+      }
+    }
+
+    // Nilai anak (potongan, komposisi, barang kirim) tidak ikut disalin ke baris induk.
+    const nilai: Baris = { ...usulan }
+    delete nilai.potongan
+    delete nilai.komposisi
+    delete nilai.p_barang
+
+    if (q.aksi === 'ubah' && tabel === 'bahan') {
+      Object.assign(row, bahanDibersihkan({ ...row, ...nilai }, row))
+      const sisa = bahanPecahan.filter((p) => String(p.bahan_id) !== String(row.id))
+      bahanPecahan.splice(0, bahanPecahan.length, ...sisa)
+      for (const n of (usulan.potongan as unknown[]) ?? []) {
+        bahanPecahan.push({ id: idBaru('bpc'), bahan_id: row.id, jumlah_bagian: Number(n) })
+      }
+      jagaLapisan('bahan', row.id)
+    } else if (q.aksi === 'ubah' && tabel === 'packing') {
+      Object.assign(row, packingDibersihkan({ ...row, ...nilai }, row))
+      const sisa = packingPecahan.filter((p) => String(p.packing_id) !== String(row.id))
+      packingPecahan.splice(0, packingPecahan.length, ...sisa)
+      for (const n of (usulan.potongan as unknown[]) ?? []) {
+        packingPecahan.push({ id: idBaru('ppc'), packing_id: row.id, jumlah_bagian: Number(n) })
+      }
+      jagaLapisan('packing', row.id)
+    } else if (q.aksi === 'ubah' && tabel === 'template') {
+      Object.assign(row, templateDibersihkan({ ...row, ...nilai }, row))
+      if ('komposisi' in usulan) {
+        const sisa = templateBahan.filter((m) => String(m.template_id) !== String(row.id))
+        templateBahan.splice(0, templateBahan.length, ...sisa)
+        const isi = (usulan.komposisi as Baris[]) ?? []
+        isi.forEach((m, i) => {
+          templateBahan.push({ id: idBaru('tbi'), ...m, template_id: row.id, urutan: m.urutan ?? i + 1 })
+        })
+      }
+    } else if (q.aksi === 'ubah' && tabel === 'pengiriman') {
+      ubahPengiriman({ p_id: q.baris_id, p_tanggal: usulan.p_tanggal, p_barang: usulan.p_barang })
+    } else if (q.aksi === 'ubah' && tabel === 'rejeck_bahan') {
+      ubahRejeck({
+        p_id: q.baris_id,
+        p_jumlah: usulan.p_jumlah ?? null,
+        p_biji: usulan.p_biji ?? null,
+        p_isi: usulan.p_isi ?? null,
+        p_tanggal: usulan.p_tanggal ?? null,
+        p_alasan: usulan.p_alasan ?? '',
+      })
+    } else if (q.aksi === 'hapus' && tabel === 'bahan') {
+      if (
+        templateBahan.some((m) => String(m.bahan_id) === String(row.id)) ||
+        rejeck.some((x) => String(x.bahan_id) === String(row.id)) ||
+        returnBagian.some((x) => String(x.bahan_id) === String(row.id)) ||
+        produksiBahan.some((x) => String(x.bahan_id) === String(row.id)) ||
+        paketBagian.some((m) => String(m.bahan_id ?? '') === String(row.id))
+      ) {
+        throw buatGalat(`Bahan "${String(row.nama)}" masih dipakai, jadi tidak bisa dihapus.`, '23503')
+      }
+      daftar.splice(daftar.indexOf(row), 1)
+      hapusLapisanBarang('bahan', row.id)
+    } else if (q.aksi === 'hapus' && tabel === 'packing') {
+      if (
+        paketBagian.some((m) => String(m.packing_id) === String(row.id)) ||
+        templateBahan.some((m) => String(m.packing_id) === String(row.id))
+      ) {
+        throw buatGalat(
+          `Bahan packing "${String(row.nama)}" masih dipakai, jadi tidak bisa dihapus.`,
+          '23503',
+        )
+      }
+      daftar.splice(daftar.indexOf(row), 1)
+      hapusLapisanBarang('packing', row.id)
+    } else if (q.aksi === 'hapus' && tabel === 'template') {
+      if (
+        produksi.some((p) => String(p.template_id) === String(row.id)) ||
+        pengirimanBarang.some((p) => String(p.template_id) === String(row.id)) ||
+        templateBahan.some((m) => String(m.komponen_id) === String(row.id))
+      ) {
+        throw buatGalat(`Template "${String(row.nama)}" masih terpakai, jadi tidak bisa dihapus.`, '23503')
+      }
+      const sisa = templateBahan.filter((m) => String(m.template_id) !== String(row.id))
+      templateBahan.splice(0, templateBahan.length, ...sisa)
+      daftar.splice(daftar.indexOf(row), 1)
+    } else if (q.aksi === 'hapus' && tabel === 'pengiriman') {
+      hapusPengiriman({ p_id: q.baris_id })
+    } else if (q.aksi === 'hapus' && tabel === 'return_barang') {
+      hapusReturn({ p_id: q.baris_id })
+    } else if (q.aksi === 'hapus' && tabel === 'rejeck_bahan') {
+      hapusRejeck({ p_id: q.baris_id })
+    } else {
+      throw buatGalat('Permintaan izin ini tidak bisa dijalankan.')
+    }
+
+    return tutup('disetujui', catatanKeputusan || 'Disetujui master.')
+  }
+
   function jalankanRpc(nama: string, args: Record<string, any>): Hasil {
     try {
       if (nama === 'klaim_akun') return { data: null, error: null }
@@ -3203,6 +3386,16 @@ export function buatKlienDemo() {
       }
       if (nama === 'putuskan_ubah_so') {
         const hasil = putuskanUbahSo(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'minta_izin_tabel') {
+        const hasil = mintaIzinTabel(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'putuskan_izin_tabel') {
+        const hasil = putuskanIzinTabel(args)
         simpanDemo()
         return { data: hasil, error: null }
       }

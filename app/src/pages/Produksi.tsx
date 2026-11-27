@@ -24,7 +24,8 @@ import { angka, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/fo
 import { DEMO } from '../lib/mode'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan, type Urut } from '../lib/urut'
-import { izinMaster, PESAN_IZIN_MASTER } from '../lib/izin'
+import { izinMaster, PESAN_IZIN_MASTER, type MintaIzin } from '../lib/izin'
+import PanelIzin from '../components/PanelIzin'
 
 type Bahan = {
   id: string
@@ -403,6 +404,8 @@ function TabelStok({
 }
 
 export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff' }) {
+  // Staff boleh membuka form template, tetapi simpan dan hapus dikirim sebagai permintaan izin.
+  const [minta, setMinta] = useState<MintaIzin | null>(null)
   // Urutan tab mengikuti alur produksi: bahan jadi ½ jadi (Proses Barang 1), ½ jadi dan
   // bahan jadi ½ jadi 2 (Proses Barang 2), ½ jadi 2 jadi ½ jadi 3 (Proses Barang 3), lalu
   // ½ jadi 3 dirakit menjadi barang siap kirim (Template Barang).
@@ -1598,6 +1601,18 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     }
     const baris = susun.map(barisIsi)
     const nilai = { nama, catatan: formT.catatan.trim(), jenis: jenisTab }
+    if (ubah && !izinMaster(peran)) {
+      setMinta({
+        tabel: 'template',
+        barisId: ubah,
+        aksi: 'ubah',
+        usulan: { ...nilai, komposisi: baris },
+        ringkas: `${namaWizard} “${nama}”`,
+        judul: 'Minta izin mengubah template',
+      })
+      setPesan(null)
+      return
+    }
     let id = ubah ?? ''
     let galat: string | null = null
     let ganda = false
@@ -1671,7 +1686,16 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
 
   async function hapusTemplate(t: Template) {
     if (sibuk) return
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'template',
+        barisId: t.id,
+        aksi: 'hapus',
+        ringkas: `template “${t.nama}”`,
+        judul: 'Minta izin menghapus template',
+      })
+      return
+    }
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.from('template').delete().eq('id', t.id)
@@ -1754,7 +1778,6 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   // masih ditulis: seluruh angka yang belum disimpan hilang kalau itu dibiarkan.
   function bukaTemplateAman(t: Template) {
     if (t.id === ubahT) return
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     if (susun.length > 0) {
       setPesan({
         nada: 'salah',
@@ -2409,6 +2432,18 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
               </p>
             ) : (
               <form className="flex flex-col gap-4" onSubmit={buatTemplate}>
+                {minta && (
+                  <PanelIzin
+                    minta={minta}
+                    onTutup={() => setMinta(null)}
+                    onTerkirim={(teks) => {
+                      setMinta(null)
+                      resetWizard()
+                      setPesan({ nada: 'ok', teks })
+                      void muat()
+                    }}
+                  />
+                )}
                 <div className="grid gap-3.5 sm:grid-cols-12">
                   <label className="ruas sm:col-span-5">
                     <span className="label">Nama barang</span>
@@ -3159,7 +3194,11 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                       disabled={sibuk || !formT.nama.trim() || !susunSah}
                     >
                       {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                      {ubahT ? 'Simpan perubahan' : `Buat ${namaWizard}`}
+                      {ubahT
+                        ? izinMaster(peran)
+                          ? 'Simpan perubahan'
+                          : 'Kirim permintaan izin'
+                        : `Buat ${namaWizard}`}
                     </button>
                   </div>
                 </div>
@@ -3251,7 +3290,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               e.stopPropagation()
                               bukaTemplateAman(t)
                             }}
-                            disabled={sibuk || !izinMaster(peran)}
+                            disabled={sibuk}
                             title="Ubah nama template"
                             aria-label={`Ubah ${t.nama}`}
                             className="tautan-ikon"
@@ -3266,7 +3305,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               e.stopPropagation()
                               void hapusTemplate(t)
                             }}
-                            disabled={sibuk || !izinMaster(peran)}
+                            disabled={sibuk}
                             title="Hapus template"
                             aria-label={`Hapus ${t.nama}`}
                             className="tautan-ikon tautan-bahaya"

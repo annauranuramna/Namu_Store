@@ -38,6 +38,7 @@ import {
 import { jalankanCadangan } from './lib/cadangan'
 import type { Peran } from './lib/izin'
 import DaftarBahan from './pages/DaftarBahan'
+import KotakIzin from './components/KotakIzin'
 import DataPengiriman from './pages/DataPengiriman'
 import DataRejeck from './pages/DataRejeck'
 import DataReturn from './pages/DataReturn'
@@ -194,6 +195,9 @@ export default function App() {
   const [pesan, setPesan] = useState('')
   const [namaKlaim, setNamaKlaim] = useState('')
   const [kodePemilik, setKodePemilik] = useState('')
+  // Naik setiap keputusan izin disimpan, supaya halaman yang sedang terbuka memuat ulang datanya.
+  // Ditaruh bersama state lain, sebelum layar masuk yang punya early return.
+  const [versiIzin, setVersiIzin] = useState(0)
   const [mode, setMode] = useState<'masuk' | 'daftar'>('masuk')
   const [sibuk, setSibuk] = useState(false)
   const [mereset, setMereset] = useState(false)
@@ -773,12 +777,14 @@ export default function App() {
         {!admin && (
           <p className="bantuan flex items-start gap-1.5">
             <ShieldCheck size={14} className="mt-0.5 shrink-0" />
-            Mengubah atau menghapus data tabel hanya bisa dilakukan akun master. Menambah catatan baru tetap
-            boleh; untuk koreksi, minta izin akun master dulu.
+            Mengubah atau menghapus data hanya bisa dilakukan akun master. Menambah catatan baru tetap boleh;
+            tekan Ubah atau Hapus untuk mengirim permintaan izin, lalu master menyetujuinya.
           </p>
         )}
 
-        <div key={tab} className="halaman-masuk">
+        <KotakIzin peran={peranAktif} onSelesai={() => setVersiIzin((v) => v + 1)} />
+
+        <div key={`${tab}-${versiIzin}`} className="halaman-masuk">
           {tab === 'bahan' && <DaftarBahan peran={peranAktif} />}
           {tab === 'produksi' && <Produksi peran={peranAktif} />}
           {tab === 'pengiriman' && <DataPengiriman bukaReturn={bukaReturn} peran={peranAktif} />}

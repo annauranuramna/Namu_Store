@@ -2420,12 +2420,15 @@ begin
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
     insert into public.packing (kategori, nama, kode, satuan, harga, kuantitas)
     values ('Dus', 'Dus L staff', 'PKG-UJI-03', 'buah', 3500, 10);
+    -- Sejak aturan izin master, staff hanya boleh menambah. Ubah dan hapus baris yang sudah ada
+    -- ditolak kebijakan tabel; permintaannya lewat permintaan izin (migrasi 0046).
     update public.packing set kuantitas = 12.5 where kode = 'PKG-UJI-03';
-    select kuantitas into n from public.packing where kode = 'PKG-UJI-03';
     delete from public.packing where kode = 'PKG-UJI-03';
+    select kuantitas into n from public.packing where kode = 'PKG-UJI-03';
     reset role;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
-    ok_tulis := n = 12.5;
+    ok_tulis := coalesce(n = 10, false);
+    delete from public.packing where kode = 'PKG-UJI-03';
   exception when others then
     reset role;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
@@ -2627,15 +2630,20 @@ begin
     insert into public.template_packing (id, nama, muat) values (v_paket_staff, 'Paket Staf 59', 3);
     insert into public.template_packing_bagian (paket_id, packing_id, jumlah, urutan)
       values (v_paket_staff, '00000000-0000-4000-8000-0000000000a9', 0.5, 1);
+    -- Staff boleh merakit barunya, tetapi mengubah atau menghapus baris yang sudah ada tetap
+    -- butuh master. Angkanya harus tidak bergerak.
     update public.template_packing set muat = 4 where id = v_paket_staff;
-    select count(*) into n from public.template_packing_bagian where paket_id = v_paket_staff;
-    select muat::text into v_muat from public.template_packing where id = v_paket_staff;
     delete from public.template_packing_bagian where paket_id = v_paket_staff;
     delete from public.template_packing where id = v_paket_staff;
     delete from public.packing where id = '00000000-0000-4000-8000-0000000000a9';
+    select count(*) into n from public.template_packing_bagian where paket_id = v_paket_staff;
+    select muat::text into v_muat from public.template_packing where id = v_paket_staff;
     reset role;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
-    ok_staff := n = 1 and v_muat = '4';
+    ok_staff := coalesce(n = 1 and v_muat = '3', false);
+    delete from public.template_packing_bagian where paket_id = v_paket_staff;
+    delete from public.template_packing where id = v_paket_staff;
+    delete from public.packing where id = '00000000-0000-4000-8000-0000000000a9';
   exception when others then
     reset role;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
@@ -4774,6 +4782,166 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 92. staff minta izin ubah/hapus bahan; master yang menjalankan ===
+-- Yang dijaga: staff tetap tidak bisa mengubah baris langsung (RLS 0045), permintaan dobel
+-- ditolak, staff tidak bisa memutuskan sendiri, persetujuan menulis nilai usulan beserta
+-- potongannya, persetujuan yang nilainya sudah berubah ditolak, dan hapus lewat izin berjalan.
+
+do $$
+declare
+  v_bahan uuid := '00000000-0000-4000-8000-0000000002b1';
+  v_bahan2 uuid := '00000000-0000-4000-8000-0000000002b2';
+  v_staff uuid := '00000000-0000-4000-8000-000000000032';
+  v_admin uuid := '00000000-0000-4000-8000-000000000031';
+  v_q uuid;
+  v_q2 uuid;
+  v_nama text := '';
+  v_harga numeric := 0;
+  v_status text := '';
+  v_potong int := 0;
+  v_sisa int := 0;
+  v_ditolak boolean := false;
+  v_dobel boolean := false;
+  v_putus_staff boolean := false;
+  v_setuju boolean := false;
+  v_basi boolean := false;
+  v_hapus boolean := false;
+  msg text := '';
+begin
+  insert into public.bahan
+    (id, kategori, nama, kode, satuan, harga, kuantitas, cara_hitung,
+     produk_per_kemasan, isi_per_kemasan, pakai_p1, pakai_p2, pakai_p3, pemilik)
+  values
+    (v_bahan, 'Uji Izin', 'Bahan Izin', 'BHN-UJI-IZIN', 'pcs', 1000, 10, 'piece', 0, 0, true, true, true, v_staff),
+    (v_bahan2, 'Uji Izin', 'Bahan Izin Hapus', 'BHN-UJI-IZIN2', 'pcs', 1000, 5, 'piece', 0, 0, true, true, true, v_staff);
+  insert into public.bahan_pecahan (bahan_id, jumlah_bagian, pemilik)
+  values (v_bahan, 12, v_staff);
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+
+  -- Staff mengubah baris langsung harus ditolak kebijakan tabel, bukan hanya tombolnya.
+  -- Kebijakan UPDATE menyaring barisnya, jadi tidak ada galat: yang penting barisnya tetap.
+  begin
+    update public.bahan set nama = 'langsung' where id = v_bahan;
+  exception when insufficient_privilege then
+    null;
+  end;
+  select b.nama into v_nama from public.bahan b where b.id = v_bahan;
+  v_ditolak := v_nama = 'Bahan Izin';
+  if not v_ditolak then msg := msg || 'ubah langsung lolos: ' || v_nama || '; '; end if;
+
+  v_q := (public.minta_izin_tabel(
+    'bahan', v_bahan, 'ubah',
+    jsonb_build_object(
+      'kategori', 'Uji Izin', 'nama', 'Bahan Izin Baru', 'kode', 'BHN-UJI-IZIN',
+      'satuan', 'pcs', 'harga', 1500, 'kuantitas', 10, 'cara_hitung', 'piece',
+      'produk_per_kemasan', 0, 'isi_per_kemasan', 0,
+      'pakai_p1', true, 'pakai_p2', true, 'pakai_p3', true,
+      'pakai_template_kemasan', false, 'potongan', jsonb_build_array(6, 12)
+    ),
+    'bahan “Bahan Izin”', 'harga salah, seharusnya 1500'
+  )).id;
+
+  begin
+    perform public.minta_izin_tabel('bahan', v_bahan, 'ubah',
+      jsonb_build_object('nama', 'Lagi', 'kategori', 'Uji Izin', 'kode', 'BHN-UJI-IZIN',
+        'satuan', 'pcs', 'harga', 1500, 'kuantitas', 10, 'cara_hitung', 'piece',
+        'produk_per_kemasan', 0, 'isi_per_kemasan', 0),
+      'bahan', 'dobel');
+    msg := msg || 'permintaan dobel lolos; ';
+  exception when raise_exception then
+    v_dobel := sqlerrm like '%menunggu keputusan master%';
+    if not v_dobel then msg := msg || 'dobel: ' || sqlerrm || '; '; end if;
+  end;
+
+  begin
+    perform public.putuskan_izin_tabel(v_q, true);
+    msg := msg || 'staff memutuskan sendiri; ';
+  exception when raise_exception then
+    v_putus_staff := sqlerrm like '%Hanya akun master%';
+    if not v_putus_staff then msg := msg || 'putus: ' || sqlerrm || '; '; end if;
+  end;
+
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  set local role authenticated;
+  perform public.putuskan_izin_tabel(v_q, true);
+  reset role;
+
+  select b.nama, b.harga into v_nama, v_harga from public.bahan b where b.id = v_bahan;
+  select count(*) into v_potong from public.bahan_pecahan p where p.bahan_id = v_bahan;
+  select count(*) into v_sisa from public.bahan_pecahan p where p.bahan_id = v_bahan and p.jumlah_bagian = 6;
+  select q.status into v_status from public.permintaan_izin_tabel q where q.id = v_q;
+  v_setuju := v_nama = 'Bahan Izin Baru' and v_harga = 1500 and v_potong = 2 and v_sisa = 1
+              and v_status = 'disetujui';
+  if not v_setuju then
+    msg := msg || 'setuju: nama=' || v_nama || ' harga=' || v_harga
+           || ' potongan=' || v_potong || ' status=' || v_status || '; ';
+  end if;
+
+  -- Permintaan ubah harga yang diputuskan setelah master mengganti harga itu sendiri:
+  -- nilai yang dilihat pemohon sudah tidak sama, jadi persetujuan harus ditolak.
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  set local role authenticated;
+  v_q2 := (public.minta_izin_tabel(
+    'bahan', v_bahan, 'ubah',
+    jsonb_build_object(
+      'kategori', 'Uji Izin', 'nama', 'Bahan Izin Baru', 'kode', 'BHN-UJI-IZIN',
+      'satuan', 'pcs', 'harga', 2000, 'kuantitas', 10, 'cara_hitung', 'piece',
+      'produk_per_kemasan', 0, 'isi_per_kemasan', 0,
+      'pakai_p1', true, 'pakai_p2', true, 'pakai_p3', true,
+      'pakai_template_kemasan', false, 'potongan', jsonb_build_array(12)
+    ),
+    'bahan “Bahan Izin Baru”', 'harga naik'
+  )).id;
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  update public.bahan set harga = 1700 where id = v_bahan;
+  set local role authenticated;
+  perform public.putuskan_izin_tabel(v_q2, true);
+  reset role;
+
+  select b.harga into v_harga from public.bahan b where b.id = v_bahan;
+  select q.status into v_status from public.permintaan_izin_tabel q where q.id = v_q2;
+  v_basi := v_status = 'ditolak' and v_harga = 1700;
+  if not v_basi then
+    msg := msg || 'basi: status=' || v_status || ' harga=' || v_harga || '; ';
+  end if;
+
+  -- Jalur hapus: staff minta, master setuju, barisnya hilang.
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  set local role authenticated;
+  v_q := (public.minta_izin_tabel('bahan', v_bahan2, 'hapus', '{}'::jsonb,
+    'bahan “Bahan Izin Hapus”', 'salah barang')).id;
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  set local role authenticated;
+  perform public.putuskan_izin_tabel(v_q, true);
+  reset role;
+
+  select count(*) into v_potong from public.bahan b where b.id = v_bahan2;
+  v_hapus := v_potong = 0;
+  if not v_hapus then msg := msg || 'hapus: sisa=' || v_potong || '; '; end if;
+
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into uji (nama, lulus, catatan)
+  values ('92. staff minta izin ubah/hapus tabel, master yang menjalankan',
+          coalesce(v_ditolak, false) and coalesce(v_dobel, false)
+            and coalesce(v_putus_staff, false) and coalesce(v_setuju, false)
+            and coalesce(v_basi, false) and coalesce(v_hapus, false),
+          'tolak ubah langsung=' || coalesce(v_ditolak::text, 'null')
+          || ', tolak dobel=' || coalesce(v_dobel::text, 'null')
+          || ', tolak putus staff=' || coalesce(v_putus_staff::text, 'null')
+          || ', setuju ubah=' || coalesce(v_setuju::text, 'null')
+          || ', tolak yang basi=' || coalesce(v_basi::text, 'null')
+          || ', setuju hapus=' || coalesce(v_hapus::text, 'null') || ' ' || msg);
+exception when others then
+  reset role;
+  raise exception 'UJI92 % / %', sqlstate, sqlerrm;
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
 -- Urutannya penting: baris kirim lebih dulu, supaya pemicu pengembalian stok packing masih
 -- menemukan bahan packing-nya, dan format paket lebih dulu dari daftar packingnya sendiri.
@@ -4783,6 +4951,8 @@ delete from public.return_barang;
 delete from public.pengiriman_barang;
 delete from public.pengiriman;
 delete from public.penyesuaian_stok_barang;
+delete from public.permintaan_izin_tabel;
+delete from public.permintaan_ubah_so;
 delete from public.template_packing_bagian;
 delete from public.template_packing;
 -- Produksi dulu, lalu komposisi, baru template dan packing: semuanya masih menunjuk satu sama
