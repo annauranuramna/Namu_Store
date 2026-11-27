@@ -40,16 +40,10 @@ comment on column public.rejeck_bahan.diubah_oleh is
 comment on column public.produksi.diubah_oleh is
   'Akun terakhir yang mengubah catatan produksi ini; diisi saat dibuat dan setiap kali diperbaiki.';
 
--- === 2. Permintaan izin tinggal untuk data induk ===
--- Catatan harian tidak lagi punya jalur permintaan: pemiliknya bisa mengoreksi sendiri. Constraint
--- baru dipasang NOT VALID supaya permintaan lama yang masih menunggu tetap bisa diputuskan master;
--- permintaan baru untuk tabel harian ditolak.
-
-alter table public.permintaan_izin_tabel
-  drop constraint if exists permintaan_izin_tabel_tabel_check;
-alter table public.permintaan_izin_tabel
-  add constraint permintaan_izin_tabel_tabel_check
-  check (tabel in ('bahan', 'packing', 'template')) not valid;
+-- === 2. Daftar tabel permintaan izin tidak dipersempit ===
+-- Aplikasi versi baru tidak lagi mengirim permintaan untuk catatan harian, tetapi daftar di 0046
+-- dibiarkan apa adanya. Aplikasi yang belum diperbarui masih bisa meminta koreksi lewat izin,
+-- bukan gagal karena constraint, dan persetujuannya tetap dijalankan master.
 
 -- === 3. Hapus satu hari kirim: pemilik atau master ===
 
