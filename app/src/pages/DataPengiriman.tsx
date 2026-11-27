@@ -1130,6 +1130,14 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
           </div>
         </div>
 
+        {!izinMaster(peran) && (
+          <p className="bantuan">
+            Catatan kirim yang sudah tersimpan tidak bisa ditulis ulang atau dihapus staff. Kalau ada yang keliru,
+            tekan Simpan perubahan untuk mengoreksi isinya atau Hapus kirim untuk membuangnya; keduanya jadi
+            permintaan izin yang diputuskan akun master.
+          </p>
+        )}
+
         {hariId && draftKosong && (
           <p className="bantuan">
             Daftar yang tersimpan sudah kosong dari form dan tetap ada di Rekap di bawah. Isian baru yang disimpan

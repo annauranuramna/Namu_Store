@@ -1113,13 +1113,21 @@ export default function DataReturn({
             <div>
               <h2 className="bagian-judul">Daftar return</h2>
               <p className="bagian-sub">
-                Yang terbaru ada paling atas. Salah catat tidak bisa diperbaiki. Hapus catatannya, lalu catat ulang
-                dari atas. Stok dan rugi rejecknya ikut kembali seperti semula.
+                Yang terbaru ada paling atas. Salah catat tidak bisa diperbaiki langsung: hapus catatannya lalu catat
+                ulang dari atas. Stok dan rugi rejecknya ikut kembali seperti semula.
               </p>
             </div>
           </div>
           <span className="chip chip-kaca">{balikTampil.length} catatan</span>
         </div>
+
+        {!izinMaster(peran) && (
+          <p className="bantuan">
+            Catatan return yang sudah tersimpan tidak bisa ditulis ulang atau dihapus staff. Kalau ada yang keliru,
+            tekan Hapus pada barisnya, tulis alasan koreksinya, lalu tunggu keputusan akun master. Setelah disetujui,
+            catat ulang return-nya dari form di atas.
+          </p>
+        )}
 
         {memuat ? (
           <div className="kosong flex-1 justify-center">
