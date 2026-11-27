@@ -3120,7 +3120,10 @@ export function buatKlienDemo() {
     const tabel = String(args.p_tabel ?? '')
     const aksi = String(args.p_aksi ?? '')
     const alasan = String(args.p_alasan ?? '').trim()
-    const tabelIzin = ['bahan', 'packing', 'template', 'pengiriman', 'return_barang', 'rejeck_bahan']
+    if (['pengiriman', 'return_barang', 'rejeck_bahan'].includes(tabel)) {
+      throw buatGalat('Catatan kirim, return, dan rejeck dikoreksi pemiliknya sendiri, tanpa permintaan izin.')
+    }
+    const tabelIzin = ['bahan', 'packing', 'template']
     if (!tabelIzin.includes(tabel)) throw buatGalat('Jenis data permintaan izin tidak dikenal.')
     if (aksi !== 'ubah' && aksi !== 'hapus') throw buatGalat('Jenis permintaan izin tidak dikenal.')
     if (!alasan) throw buatGalat('Tulis dulu alasan permintaan izinnya.')
@@ -3228,17 +3231,6 @@ export function buatKlienDemo() {
           templateBahan.push({ id: idBaru('tbi'), ...m, template_id: row.id, urutan: m.urutan ?? i + 1 })
         })
       }
-    } else if (q.aksi === 'ubah' && tabel === 'pengiriman') {
-      ubahPengiriman({ p_id: q.baris_id, p_tanggal: usulan.p_tanggal, p_barang: usulan.p_barang })
-    } else if (q.aksi === 'ubah' && tabel === 'rejeck_bahan') {
-      ubahRejeck({
-        p_id: q.baris_id,
-        p_jumlah: usulan.p_jumlah ?? null,
-        p_biji: usulan.p_biji ?? null,
-        p_isi: usulan.p_isi ?? null,
-        p_tanggal: usulan.p_tanggal ?? null,
-        p_alasan: usulan.p_alasan ?? '',
-      })
     } else if (q.aksi === 'hapus' && tabel === 'bahan') {
       if (
         templateBahan.some((m) => String(m.bahan_id) === String(row.id)) ||
@@ -3274,12 +3266,6 @@ export function buatKlienDemo() {
       const sisa = templateBahan.filter((m) => String(m.template_id) !== String(row.id))
       templateBahan.splice(0, templateBahan.length, ...sisa)
       daftar.splice(daftar.indexOf(row), 1)
-    } else if (q.aksi === 'hapus' && tabel === 'pengiriman') {
-      hapusPengiriman({ p_id: q.baris_id })
-    } else if (q.aksi === 'hapus' && tabel === 'return_barang') {
-      hapusReturn({ p_id: q.baris_id })
-    } else if (q.aksi === 'hapus' && tabel === 'rejeck_bahan') {
-      hapusRejeck({ p_id: q.baris_id })
     } else {
       throw buatGalat('Permintaan izin ini tidak bisa dijalankan.')
     }

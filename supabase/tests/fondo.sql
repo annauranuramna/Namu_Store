@@ -5088,6 +5088,54 @@ exception when others then
   values ('93. catatan harian dikoreksi pemiliknya, data induk tetap milik master', false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 94. permintaan izin catatan harian ditolak dengan pesan jelas ===
+-- Ketiga tabel harian bukan lagi urusan izin: yang harus muncul kalimat yang menjelaskan jalur
+-- barunya, bukan galat constraint atau "tidak bisa dijalankan".
+
+do $$
+declare
+  v_ok boolean := true;
+  v_tabel text;
+  v_pesan text := '';
+  v_baris int := -1;
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+
+  foreach v_tabel in array array['pengiriman', 'return_barang', 'rejeck_bahan'] loop
+    begin
+      perform public.minta_izin_tabel(
+        v_tabel, '00000000-0000-4000-8000-0000000002ff', 'hapus', '{}'::jsonb,
+        'uji pesan', 'alasan uji'
+      );
+      v_ok := false; v_pesan := v_pesan || v_tabel || ' lolos; ';
+    exception when raise_exception then
+      if sqlerrm not like '%dikoreksi pemiliknya sendiri%' then
+        v_ok := false; v_pesan := v_pesan || v_tabel || ': ' || sqlerrm || '; ';
+      end if;
+    end;
+  end loop;
+
+  reset role;
+
+  select count(*) into v_baris from public.permintaan_izin_tabel
+   where tabel in ('pengiriman', 'return_barang', 'rejeck_bahan');
+  if v_baris <> 0 then
+    v_ok := false; v_pesan := v_pesan || 'baris=' || v_baris || '; ';
+  end if;
+
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into uji (nama, lulus, catatan)
+  values ('94. permintaan izin catatan harian ditolak dengan pesan jelas',
+          coalesce(v_ok, false), 'baris=' || v_baris || ' ' || v_pesan);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('94. permintaan izin catatan harian ditolak dengan pesan jelas', false, 'galat: ' || sqlerrm);
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
 -- Urutannya penting: baris kirim lebih dulu, supaya pemicu pengembalian stok packing masih
 -- menemukan bahan packing-nya, dan format paket lebih dulu dari daftar packingnya sendiri.
