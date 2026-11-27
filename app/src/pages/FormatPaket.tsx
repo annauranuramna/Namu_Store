@@ -1102,7 +1102,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
                         <button
                           type="button"
                           onClick={() => mulaiUbah(p)}
-                          disabled={sibuk || !izinMaster(peran)}
+                          disabled={sibuk}
                           title="Ubah template paket ini"
                           aria-label={`Ubah ${p.nama}`}
                           className="tautan-ikon"
@@ -1114,7 +1114,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
                         <button
                           type="button"
                           onClick={() => void hapus(p)}
-                          disabled={sibuk || !izinMaster(peran)}
+                          disabled={sibuk}
                           title="Hapus template paket"
                           aria-label={`Hapus ${p.nama}`}
                           className="tautan-ikon tautan-bahaya"

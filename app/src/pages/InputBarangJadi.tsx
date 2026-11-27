@@ -858,7 +858,6 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
                         <button
                           type="button"
                           onClick={() => mulaiUbah(b)}
-                          disabled={!izinMaster(peran)}
                           className="tombol tombol-halus"
                           aria-label={`Ubah ${b.label}`}
                         >

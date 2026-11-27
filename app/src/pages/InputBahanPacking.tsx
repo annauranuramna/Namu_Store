@@ -1016,7 +1016,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                           <button
                             type="button"
                             onClick={() => void hapusKategori(k)}
-                            disabled={sibuk || !izinMaster(peran)}
+                            disabled={sibuk}
                             className="tombol tombol-bahaya tombol-kecil"
                           >
                             <Trash2 size={13} />
