@@ -777,8 +777,8 @@ export default function App() {
         {!admin && (
           <p className="bantuan flex items-start gap-1.5">
             <ShieldCheck size={14} className="mt-0.5 shrink-0" />
-            Mengubah atau menghapus data hanya bisa dilakukan akun master. Menambah catatan baru tetap boleh;
-            tekan Ubah atau Hapus untuk mengirim permintaan izin, lalu master menyetujuinya.
+            Bahan, bahan packing, dan template hanya bisa diubah akun master; tekan Ubah atau Hapus untuk minta izin.
+            Catatan kirim, return, dan rejeck boleh Anda koreksi sendiri selama milik akun Anda.
           </p>
         )}
 
@@ -789,7 +789,7 @@ export default function App() {
           {tab === 'produksi' && <Produksi peran={peranAktif} />}
           {tab === 'pengiriman' && <DataPengiriman bukaReturn={bukaReturn} peran={peranAktif} />}
           {tab === 'return' && (
-            <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} peran={peranAktif} />
+            <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} />
           )}
           {tab === 'laporan' && <LaporanOmset />}
           {tab === 'laporan-beli' && <LaporanPembelian />}

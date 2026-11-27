@@ -2015,7 +2015,8 @@ export function buatKlienDemo() {
     }
 
     hari.tanggal = tanggal
-    hari.dicatat_id = 'demo-admin'
+    hari.dicatat_id = uidSekarang
+    hari.diubah_oleh = uidSekarang
     // Yang bertahan termasuk baris yang barusan masuk: tanpa daftar ini, baris baru langsung
     // terhapus lagi oleh penyapu di bawah.
     const kekal = new Set<string>()
@@ -2478,6 +2479,7 @@ export function buatKlienDemo() {
     if (!punyaJumlah && !punyaBiji) {
       if (args.p_tanggal) baris.tanggal = String(args.p_tanggal)
       if (args.p_alasan !== null && args.p_alasan !== undefined) baris.alasan = String(args.p_alasan).trim()
+      baris.diubah_oleh = uidSekarang
       return salin(baris)
     }
 
@@ -2529,6 +2531,7 @@ export function buatKlienDemo() {
     baris.harga = uang(rugi / potong)
     baris.rugi = rugi
     baris.lapisan_rinci = rinci
+    baris.diubah_oleh = uidSekarang
     if (punyaBiji) baris.biji = Number(args.p_biji)
     else baris.biji = null
     if (args.p_tanggal) baris.tanggal = String(args.p_tanggal)
@@ -3323,13 +3326,11 @@ export function buatKlienDemo() {
         return { data: hasil, error: null }
       }
       if (nama === 'ubah_rejeck') {
-        if (!adminSekarang) throw buatGalat('Mengubah catatan rejeck hanya bisa dilakukan akun master.')
         const hasil = ubahRejeck(args)
         simpanDemo()
         return { data: hasil, error: null }
       }
       if (nama === 'hapus_rejeck') {
-        if (!adminSekarang) throw buatGalat('Menghapus catatan rejeck hanya bisa dilakukan akun master.')
         hapusRejeck(args)
         simpanDemo()
         return { data: null, error: null }
@@ -3340,13 +3341,11 @@ export function buatKlienDemo() {
         return { data: hasil, error: null }
       }
       if (nama === 'ubah_pengiriman') {
-        if (!adminSekarang) throw buatGalat('Mengubah catatan kirim hanya bisa dilakukan akun master.')
         const hasil = ubahPengiriman(args)
         simpanDemo()
         return { data: hasil, error: null }
       }
       if (nama === 'hapus_pengiriman') {
-        if (!adminSekarang) throw buatGalat('Menghapus catatan kirim hanya bisa dilakukan akun master.')
         hapusPengiriman(args)
         simpanDemo()
         return { data: null, error: null }
@@ -3357,7 +3356,6 @@ export function buatKlienDemo() {
         return { data: hasil, error: null }
       }
       if (nama === 'hapus_return') {
-        if (!adminSekarang) throw buatGalat('Menghapus catatan return hanya bisa dilakukan akun master.')
         hapusReturn(args)
         simpanDemo()
         return { data: null, error: null }

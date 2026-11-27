@@ -1,6 +1,8 @@
-// Semua isi tabel hanya boleh diubah atau dihapus oleh akun master (admin). Staff tetap boleh
-// menambah catatan baru. Untuk koreksi, staff mengirim permintaan izin: master menyetujui atau
+// Data induk (bahan, bahan packing, template, dan template paket) hanya boleh diubah atau dihapus
+// akun master (admin). Untuk koreksi, staff mengirim permintaan izin: master menyetujui atau
 // menolak, dan persetujuan menjalankan perubahan yang sama seperti tombol master (migrasi 0046).
+// Catatan harian (kirim, return, rejeck) tidak lewat jalur ini: pemilik catatannya mengoreksi
+// sendiri, dan master bisa mengoreksi semua (migrasi 0049).
 import { supabase } from './supabase'
 
 export type Peran = 'admin' | 'staff'
@@ -13,13 +15,7 @@ export function izinMaster(peran: Peran | undefined | null) {
 }
 
 /** Tabel yang perubahannya bisa diminta lewat izin master. */
-export type TabelIzin =
-  | 'bahan'
-  | 'packing'
-  | 'template'
-  | 'pengiriman'
-  | 'return_barang'
-  | 'rejeck_bahan'
+export type TabelIzin = 'bahan' | 'packing' | 'template'
 
 export type AksiIzin = 'ubah' | 'hapus'
 
@@ -28,9 +24,6 @@ export const LABEL_TABEL: Record<TabelIzin, string> = {
   bahan: 'bahan',
   packing: 'bahan packing',
   template: 'template',
-  pengiriman: 'kirim',
-  return_barang: 'return',
-  rejeck_bahan: 'rejeck',
 }
 
 /** Satu permintaan yang sedang diajukan staff dan menunggu keputusan master. */

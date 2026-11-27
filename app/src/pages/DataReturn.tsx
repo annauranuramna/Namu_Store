@@ -16,8 +16,7 @@ import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
-import { izinMaster, type Peran, type MintaIzin } from '../lib/izin'
-import PanelIzin from '../components/PanelIzin'
+
 
 // Satu baris kiriman = satu produk untuk satu pembeli pada satu hari. Return menempel di
 // sini, bukan di hari, jadi "berapa yang balik" selalu nyambung dengan barang yang benar.
@@ -149,14 +148,10 @@ type IsiForm = ReturnType<typeof formKosong>
 export default function DataReturn({
   kirimanAwal,
   kirimanSudahDipakai,
-  peran,
 }: {
   kirimanAwal: string | null
   kirimanSudahDipakai: () => void
-  peran: Peran
 }) {
-  // Staff tidak menghapus sendiri: permintaan izin dikirim ke master.
-  const [minta, setMinta] = useState<MintaIzin | null>(null)
   const [kiriman, setKiriman] = useState<Kiriman[]>([])
   const [isi, setIsi] = useState<Isi[]>([])
   const [bahan, setBahan] = useState<Bahan[]>([])
@@ -576,16 +571,6 @@ export default function DataReturn({
 
   async function hapus(r: Catatan) {
     if (sibuk) return
-    if (!izinMaster(peran)) {
-      setMinta({
-        tabel: 'return_barang',
-        barisId: r.id,
-        aksi: 'hapus',
-        ringkas: `return ${r.template_nama} ${tanggalTampil(r.tanggal)}`,
-        judul: 'Minta izin menghapus catatan return',
-      })
-      return
-    }
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.rpc('hapus_return', { p_id: r.id })
@@ -645,17 +630,6 @@ export default function DataReturn({
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      {minta && (
-        <PanelIzin
-          minta={minta}
-          onTutup={() => setMinta(null)}
-          onTerkirim={(teks) => {
-            setMinta(null)
-            setPesan({ nada: 'ok', teks })
-            void muat()
-          }}
-        />
-      )}
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">
@@ -1113,21 +1087,13 @@ export default function DataReturn({
             <div>
               <h2 className="bagian-judul">Daftar return</h2>
               <p className="bagian-sub">
-                Yang terbaru ada paling atas. Salah catat tidak bisa diperbaiki langsung: hapus catatannya lalu catat
-                ulang dari atas. Stok dan rugi rejecknya ikut kembali seperti semula.
+                Yang terbaru ada paling atas. Salah catat? Hapus catatannya lalu catat ulang dari atas. Stok dan rugi
+                rejecknya ikut kembali seperti semula.
               </p>
             </div>
           </div>
           <span className="chip chip-kaca">{balikTampil.length} catatan</span>
         </div>
-
-        {!izinMaster(peran) && (
-          <p className="bantuan">
-            Catatan return yang sudah tersimpan tidak bisa ditulis ulang atau dihapus staff. Kalau ada yang keliru,
-            tekan Hapus pada barisnya, tulis alasan koreksinya, lalu tunggu keputusan akun master. Setelah disetujui,
-            catat ulang return-nya dari form di atas.
-          </p>
-        )}
 
         {memuat ? (
           <div className="kosong flex-1 justify-center">
