@@ -4942,6 +4942,156 @@ exception when others then
   raise exception 'UJI92 % / %', sqlstate, sqlerrm;
 end $$;
 
+-- === 93. RPC harian memeriksa peran sendiri, bukan hanya kebijakan tabel ===
+-- 0047 menutup tulisan langsung ke tabel, tetapi fungsi security definer menulis sebagai pemilik
+-- tabel sehingga kebijakan baris itu tidak berlaku. Uji ini memanggil fungsi-fungsi harian
+-- sebagai staff: semuanya harus ditolak dengan pesan master, dan barisnya tidak hilang. Master
+-- harus tetap lolos penjagaan itu.
+
+do $$
+declare
+  v_staff uuid := '00000000-0000-4000-8000-000000000032';
+  v_kop uuid := '00000000-0000-4000-8000-0000000002c1';
+  v_asing uuid := '00000000-0000-4000-8000-0000000002ff';
+  v_ok_staff boolean := true;
+  v_ok_admin boolean := true;
+  v_sisa int := -1;
+  p text;
+  msg text := '';
+begin
+  -- Kop hari milik staff, ditulis tanpa klaim akun (jalur tepercaya) supaya barisnya benar-benar
+  -- milik staff, bukan milik admin yang dipakai uji lain.
+  reset role;
+  set local request.jwt.claims = '{"role":"authenticated"}';
+  insert into public.pengiriman (id, tanggal, pemilik)
+  values (v_kop, date '2027-01-31', v_staff);
+
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  set local role authenticated;
+
+  begin
+    perform public.hapus_pengiriman(v_kop);
+    v_ok_staff := false; msg := msg || 'staff hapus kirim lolos; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    if p not like '%hanya bisa dilakukan akun master%' then
+      v_ok_staff := false; msg := msg || 'hapus kirim: ' || p || '; ';
+    end if;
+  end;
+
+  begin
+    perform public.ubah_pengiriman(v_asing, date '2027-01-31', '[]'::jsonb);
+    v_ok_staff := false; msg := msg || 'staff ubah kirim lolos; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    if p not like '%hanya bisa dilakukan akun master%' then
+      v_ok_staff := false; msg := msg || 'ubah kirim: ' || p || '; ';
+    end if;
+  end;
+
+  begin
+    perform public.ubah_rejeck(v_asing);
+    v_ok_staff := false; msg := msg || 'staff ubah rejeck lolos; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    if p not like '%hanya bisa dilakukan akun master%' then
+      v_ok_staff := false; msg := msg || 'ubah rejeck: ' || p || '; ';
+    end if;
+  end;
+
+  begin
+    perform public.hapus_rejeck(v_asing);
+    v_ok_staff := false; msg := msg || 'staff hapus rejeck lolos; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    if p not like '%hanya bisa dilakukan akun master%' then
+      v_ok_staff := false; msg := msg || 'hapus rejeck: ' || p || '; ';
+    end if;
+  end;
+
+  begin
+    perform public.hapus_return(v_asing);
+    v_ok_staff := false; msg := msg || 'staff hapus return lolos; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    if p not like '%hanya bisa dilakukan akun master%' then
+      v_ok_staff := false; msg := msg || 'hapus return: ' || p || '; ';
+    end if;
+  end;
+
+  reset role;
+  select count(*) into v_sisa from public.pengiriman where id = v_kop;
+  if v_sisa <> 1 then
+    v_ok_staff := false; msg := msg || 'kop staff ikut hilang; ';
+  end if;
+
+  -- Master harus tetap lolos: fungsi yang sama dipanggil, yang muncul hanya "tidak ditemukan".
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  set local role authenticated;
+
+  begin
+    perform public.ubah_pengiriman(v_asing, date '2027-01-31', '[]'::jsonb);
+    v_ok_admin := false; msg := msg || 'ubah kirim asing diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    if p like '%hanya bisa dilakukan akun master%' or p not like '%tidak ditemukan%' then
+      v_ok_admin := false; msg := msg || 'master ubah kirim: ' || p || '; ';
+    end if;
+  end;
+
+  begin
+    perform public.ubah_rejeck(v_asing);
+    v_ok_admin := false; msg := msg || 'ubah rejeck asing diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    if p like '%hanya bisa dilakukan akun master%' or p not like '%tidak ditemukan%' then
+      v_ok_admin := false; msg := msg || 'master ubah rejeck: ' || p || '; ';
+    end if;
+  end;
+
+  begin
+    perform public.hapus_rejeck(v_asing);
+    v_ok_admin := false; msg := msg || 'hapus rejeck asing diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    if p like '%hanya bisa dilakukan akun master%' or p not like '%tidak ditemukan%' then
+      v_ok_admin := false; msg := msg || 'master hapus rejeck: ' || p || '; ';
+    end if;
+  end;
+
+  begin
+    perform public.hapus_return(v_asing);
+    v_ok_admin := false; msg := msg || 'hapus return asing diterima; ';
+  exception when raise_exception then
+    p := sqlerrm;
+    if p like '%hanya bisa dilakukan akun master%' or p not like '%tidak ditemukan%' then
+      v_ok_admin := false; msg := msg || 'master hapus return: ' || p || '; ';
+    end if;
+  end;
+
+  -- Jalur master yang sah: kop milik staff tadi memang boleh dihapus master.
+  perform public.hapus_pengiriman(v_kop);
+  reset role;
+  select count(*) into v_sisa from public.pengiriman where id = v_kop;
+  if v_sisa <> 0 then
+    v_ok_admin := false; msg := msg || 'master gagal hapus kop; ';
+  end if;
+
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into uji (nama, lulus, catatan)
+  values ('93. RPC harian menolak staff walau dipanggil dari API, master tetap bisa',
+          coalesce(v_ok_staff, false) and coalesce(v_ok_admin, false),
+          'tolak staff=' || coalesce(v_ok_staff::text, 'null')
+          || ', master tetap bisa=' || coalesce(v_ok_admin::text, 'null')
+          || ', sisa kop=' || v_sisa || ' ' || msg);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('93. RPC harian menolak staff walau dipanggil dari API, master tetap bisa', false, 'galat: ' || sqlerrm);
+end $$;
+
 -- === bersihkan data contoh (sebelum laporan, supaya paste ulang selalu mulai bersih) ===
 -- Urutannya penting: baris kirim lebih dulu, supaya pemicu pengembalian stok packing masih
 -- menemukan bahan packing-nya, dan format paket lebih dulu dari daftar packingnya sendiri.
