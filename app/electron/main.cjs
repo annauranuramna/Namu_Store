@@ -8722,6 +8722,290 @@ async function ujiReturnUrai(jendela, keluar) {
         simpanUrai.jumlahDaunTercatat !== hasil.jumlahBarisKomponen ||
         simpanUrai.jumlah !== hasil.jumlahReturnDisimpan)
       throw new Error('return urai tidak menyimpan seluruh daun produk dan bekal: ' + JSON.stringify(simpanUrai))
+
+    // Fase 2: pilihan "Bahan setengah jadi" dipakai sampai tersimpan, bukan cuma dipastikan ada.
+    // Jumlah komponen dibagi Baik dan Rusak, lalu stok ½ jadi serta stok bahan dibaca lagi dari
+    // layar setelah simpan. Kiriman yang dipakai bukan yang barusan diurai, supaya dua jalur ini
+    // tidak saling menutupi.
+    const setengah = await jendela.webContents.executeJavaScript(`(async () => {
+      const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+      const sampai = async (fn, label) => {
+        const batas = Date.now() + 20000;
+        while (Date.now() < batas) {
+          const hasil = fn();
+          if (hasil) return hasil;
+          await tunggu(100);
+        }
+        throw new Error('waktu habis: ' + label);
+      };
+      const cariMenu = (awalan) => [...document.querySelectorAll('aside nav button')]
+        .find((b) => b.textContent.trim().startsWith(awalan));
+      const data = () => JSON.parse(localStorage.getItem('namu-demo-v2') || '{}');
+      const bulat3 = (n) => Math.round(n * 1000) / 1000;
+      const bacaAngka = (teks) => Number(String(teks || '').trim().split('.').join('').replace(',', '.'));
+      const setNilai = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      // Koma, bukan titik: kotak angka membaca titik di depan tiga digit sebagai pemisah ribuan,
+      // jadi "0.075" akan terbaca 75 oleh halaman.
+      const isi = async (input, nilai) => {
+        const teks = String(nilai).split('.').join(',');
+        setNilai.call(input, teks);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        await sampai(() => input.value === teks, 'isian ' + teks + ' tersimpan di form');
+      };
+      const jumlahMili = (nilai) => {
+        const teks = String(nilai);
+        const bagian = teks.split('.');
+        const pecahan = bagian[1] || '';
+        if (teks.toUpperCase().includes('E') || Number(pecahan.slice(3)) > 0) return null;
+        return Number(bagian[0]) * 1000 + Number((pecahan + '000').slice(0, 3));
+      };
+      const jumlahParsialTepat = (baris) => {
+        const jumlahKirim = Number(baris.jumlah);
+        const isiPaket = (baris.paket_snapshot?.paket || []).flatMap((p) => p.items || []);
+        if (!Number.isInteger(jumlahKirim) || jumlahKirim < 2 || !isiPaket.length) return 0;
+        for (let jumlah = 1; jumlah < jumlahKirim; jumlah++) {
+          if (isiPaket.every((item) => {
+            const totalMili = jumlahMili(item.jumlah);
+            return totalMili !== null && totalMili * jumlah % jumlahKirim === 0;
+          })) return jumlah;
+        }
+        return 0;
+      };
+      // Stok ½ jadi dibaca dari tab Stok barang, angka yang sama dengan yang dilihat operator.
+      const bacaStok = async (wajib) => {
+        const tombol = cariMenu('Produksi');
+        if (!tombol) throw new Error('menu Produksi tidak ditemukan');
+        tombol.click();
+        const tab = await sampai(
+          () => [...document.querySelectorAll('[aria-label="Bagian produksi"] button')]
+            .find((b) => b.textContent.includes('Stok barang')),
+          'tab Stok barang',
+        );
+        tab.click();
+        return sampai(() => {
+          const tabel = [...document.querySelectorAll('table.tabel')].find((t) =>
+            t.closest('.kaca-dalam') && t.closest('.kaca-dalam').textContent.includes('Stok hasil produksi')
+          );
+          if (!tabel) return false;
+          const peta = new Map();
+          for (const baris of tabel.querySelectorAll('tbody tr')) {
+            const sel = baris.querySelector('td:nth-child(2) span');
+            const nama = sel && sel.firstChild ? String(sel.firstChild.nodeValue).trim() : '';
+            const stok = baris.querySelector('td:nth-child(5) p');
+            if (!nama || !stok) continue;
+            peta.set(nama, bacaAngka(stok.textContent));
+          }
+          return wajib.every((n) => peta.has(n)) ? peta : false;
+        }, 'stok ' + wajib.join(', '));
+      };
+
+      const sebelum = data();
+      const template = new Map((sebelum.template || []).map((t) => [String(t.id), t]));
+      const bahanAwal = new Map((sebelum.bahan || []).map((b) => [String(b.id), Number(b.kuantitas)]));
+      const sudahReturn = new Set((sebelum.return_barang || []).map((r) => String(r.pengiriman_barang_id)));
+      const kandidat = (sebelum.pengiriman_barang || []).filter((b) => {
+        const t = template.get(String(b.template_id));
+        const snap = b.komposisi_setengah_snapshot;
+        return t && t.jenis === 'jadi'
+          && snap && snap.versi === 1 && snap.lengkap === true
+          && Array.isArray(snap.items) && snap.items.length > 0
+          && snap.items.every((i) => i.jenis === 'setengah' && Number(i.jumlah_per_barang) > 0 && Number(i.harga) > 0)
+          && b.paket_snapshot && b.paket_snapshot.lengkap === true
+          && (b.paket_snapshot.paket || []).length > 0
+          && !sudahReturn.has(String(b.id));
+      });
+      if (!kandidat.length) {
+        throw new Error('tidak ada kiriman demo dengan snapshot ½ jadi lengkap dan belum pernah di-return');
+      }
+      const bedaKiriman = kandidat.filter((b) => String(b.id) !== ${JSON.stringify(String(hasil.idKiriman))});
+      const calon = (bedaKiriman.length ? bedaKiriman : kandidat)[0];
+      const namaProduk = String(template.get(String(calon.template_id)).nama);
+      const pembeli = String(calon.pembeli || '');
+      const stokAwal = await bacaStok(
+        calon.komposisi_setengah_snapshot.items.map((i) => String(i.nama)),
+      );
+      const sisa = Number(calon.jumlah) - (sebelum.return_barang || [])
+        .filter((r) => String(r.pengiriman_barang_id) === String(calon.id))
+        .reduce((total, r) => total + Number(r.jumlah || 0), 0);
+      const parsial = jumlahParsialTepat(calon);
+      const jumlah = parsial > 0 ? parsial : sisa;
+      if (!(jumlah > 0)) throw new Error('sisa kiriman ½ jadi kosong: ' + String(calon.id));
+
+      const menuReturn = cariMenu('Data Return');
+      if (!menuReturn) throw new Error('menu Data Return tidak ditemukan');
+      menuReturn.click();
+      const cari = await sampai(
+        () => document.querySelector('input[aria-label="Kiriman untuk return"]'),
+        'form Data Return',
+      );
+      const teksCari = pembeli || namaProduk;
+      setNilai.call(cari, teksCari);
+      cari.dispatchEvent(new Event('input', { bubbles: true }));
+      cari.dispatchEvent(new Event('change', { bubbles: true }));
+      const saran = await sampai(
+        () => [...document.querySelectorAll('button[aria-label^="Pilih kiriman "]')].find((b) =>
+          b.innerText.includes(namaProduk) && b.innerText.includes(teksCari)
+        ),
+        'saran kiriman ½ jadi',
+      );
+      saran.click();
+      const tujuan = await sampai(
+        () => document.querySelector('select[aria-label="Barang return masuk ke"]'),
+        'pilihan tujuan return',
+      );
+      const jumlahInput = () => document.querySelector('input[aria-label="Jumlah barang return"]');
+      await sampai(() => jumlahInput() && jumlahInput().value, 'jumlah return terisi dari sisa kiriman');
+      await isi(jumlahInput(), jumlah);
+      const opsi = [...tujuan.options].find((o) => o.value === 'urai_setengah');
+      if (!opsi || !opsi.textContent.includes('Bahan setengah jadi')) {
+        throw new Error('pilihan "Bahan setengah jadi" tidak muncul untuk kiriman bersnapshot lengkap');
+      }
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(tujuan, opsi.value);
+      tujuan.dispatchEvent(new Event('change', { bubbles: true }));
+      await sampai(
+        () => [...document.querySelectorAll('.kaca-dalam')].find((k) =>
+          k.textContent.includes('bahan di dalam komponen itu tidak diurai lagi')
+        ),
+        'keterangan return ½ jadi',
+      );
+      const tabel = await sampai(
+        () => document.querySelector('table.return-komposisi'),
+        'tabel komponen ½ jadi',
+      );
+      const barisKomponen = [...tabel.querySelectorAll('tbody tr')];
+      const items = calon.komposisi_setengah_snapshot.items;
+      if (barisKomponen.length !== items.length) {
+        throw new Error('baris komponen ½ jadi ' + barisKomponen.length + ', snapshot ' + items.length);
+      }
+      for (const baris of barisKomponen) {
+        if (!baris.textContent.includes('Komponen ½ jadi')) {
+          throw new Error('baris ½ jadi tidak berlabel komponen: ' + baris.textContent.slice(0, 60));
+        }
+      }
+      const rencana = items.map((item) => ({
+        item,
+        total: bulat3(Number(item.jumlah_per_barang) * jumlah),
+      }));
+      for (const r of rencana) r.baik = r.total;
+      for (const r of rencana) r.rusak = 0;
+      const pecah = rencana.find((r) => r.total >= 2);
+      if (!pecah) throw new Error('komponen ½ jadi tidak bisa dibagi Baik dan Rusak: ' + rencana.map((r) => r.total).join(', '));
+      pecah.baik = bulat3(pecah.total - 1);
+      pecah.rusak = 1;
+      for (const r of rencana) {
+        const baris = barisKomponen.find((b) =>
+          b.querySelector('td p') && b.querySelector('td p').textContent.trim() === String(r.item.nama)
+        );
+        if (!baris) throw new Error('baris komponen "' + r.item.nama + '" tidak ditemukan');
+        const inputs = [...baris.querySelectorAll('input')];
+        if (inputs.length !== 3) throw new Error('baris komponen tidak punya tiga kolom: ' + r.item.nama);
+        await isi(inputs[0], r.baik);
+        await isi(inputs[1], r.rusak);
+        await isi(inputs[2], 0);
+      }
+      const kemasan = await sampai(
+        () => [...document.querySelectorAll('.kaca-dalam')].find((k) => k.textContent.includes('Detail Return Kemasan')),
+        'Detail Return Kemasan',
+      );
+      const barisKemasan = [...(kemasan.querySelectorAll('tbody tr') || [])];
+      for (const baris of barisKemasan) {
+        const tersedia = bacaAngka(baris.querySelector('td:nth-child(2)')?.textContent);
+        const inputs = [...baris.querySelectorAll('input')];
+        if (!Number.isFinite(tersedia) || inputs.length !== 3) {
+          throw new Error('baris bekal ½ jadi tidak terbaca: ' + baris.textContent.slice(0, 60));
+        }
+        await isi(inputs[0], tersedia);
+        await isi(inputs[1], 0);
+        await isi(inputs[2], 0);
+      }
+      const tombolSimpan = await sampai(() => {
+        const tombol = document.querySelector('.return-form button[type="submit"]');
+        return tombol && !tombol.disabled ? tombol : false;
+      }, 'tombol Simpan return ½ jadi aktif').catch(() => {
+        const ringkas = (tabelUji) => [...(tabelUji ? tabelUji.querySelectorAll('tbody tr') : [])].map((b) => ({
+          teks: b.textContent.slice(0, 120),
+          kelas: b.className,
+          nilai: [...b.querySelectorAll('input')].map((i) => i.value),
+          salah: [...b.querySelectorAll('input')].map((i) => i.getAttribute('aria-invalid')),
+        }));
+        const tombol = document.querySelector('.return-form button[type="submit"]');
+        throw new Error('tombol Simpan return ½ jadi tetap mati: ' + JSON.stringify({
+          jumlah: jumlahInput() ? jumlahInput().value : null,
+          mode: tujuan.value,
+          komponen: ringkas(tabel),
+          bekal: ringkas(kemasan.querySelector('table')),
+          pesan: document.querySelector('.pesan') ? document.querySelector('.pesan').textContent : '',
+          disabled: tombol ? tombol.disabled : null,
+        }));
+      });
+      tombolSimpan.click();
+      const catatan = await sampai(
+        () => (data().return_barang || []).find((r) =>
+          String(r.pengiriman_barang_id) === String(calon.id) && r.hasil_tipe === 'urai'
+        ),
+        'return ½ jadi tersimpan',
+      );
+
+      const sesudah = data();
+      const rinci = (sesudah.return_urai_bagian || [])
+        .filter((r) => String(r.return_id) === String(catatan.id));
+      const harapan = [];
+      for (const r of rencana) {
+        if (r.baik > 0) harapan.push({ nama: String(r.item.nama), tindakan: 'stok', jumlah: r.baik });
+        if (r.rusak > 0) harapan.push({ nama: String(r.item.nama), tindakan: 'perbaiki', jumlah: r.rusak });
+      }
+      if (rinci.length !== harapan.length) {
+        throw new Error('rincian ½ jadi ' + rinci.length + ' baris, harapan ' + harapan.length);
+      }
+      for (const h of harapan) {
+        const cocok = rinci.find((r) => String(r.template_nama) === h.nama && r.tindakan === h.tindakan);
+        const hargaAsal = Number(rencana.find((r) => String(r.item.nama) === h.nama).item.harga);
+        if (!cocok || Number(cocok.jumlah) !== h.jumlah || Number(cocok.harga) !== hargaAsal ||
+            !String(cocok.template_jenis || '').startsWith('setengah')) {
+          throw new Error('rincian ½ jadi tidak sesuai snapshot: ' + JSON.stringify({ h, hargaAsal, cocok }));
+        }
+      }
+      const bahanSesudah = new Map((sesudah.bahan || []).map((b) => [String(b.id), Number(b.kuantitas)]));
+      const bergerak = [...bahanAwal].filter(([id, n]) => bahanSesudah.get(id) !== n).map(([id]) => id);
+      if (bergerak.length) throw new Error('stok bahan ikut bergerak: ' + bergerak.join(', '));
+
+      const stokAkhir = await bacaStok(rencana.map((r) => String(r.item.nama)));
+      const komponen = rencana.map((r) => {
+        const nama = String(r.item.nama);
+        const awal = stokAwal.get(nama);
+        const akhir = stokAkhir.get(nama);
+        return { nama, total: r.total, baik: r.baik, rusak: r.rusak, awal, akhir, tambah: bulat3(akhir - awal) };
+      });
+      return {
+        ok: true,
+        produk: namaProduk,
+        pembeli,
+        idKiriman: String(calon.id),
+        jumlahKirim: Number(calon.jumlah),
+        jumlah,
+        jumlahParsial: parsial > 0,
+        pakaiKirimanSama: bedaKiriman.length === 0,
+        komponen,
+        barisRinci: rinci.length,
+        barisBekal: barisKemasan.length,
+        bahanTetap: true,
+      };
+    })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e) }))`)
+    console.log('SMOKE_DEMO_RETURN_SETENGAH ' + JSON.stringify(setengah))
+    if (!setengah?.ok) throw new Error('return ½ jadi tidak terverifikasi: ' + JSON.stringify(setengah))
+    if (setengah.pakaiKirimanSama) throw new Error('uji ½ jadi memakai kiriman yang sama dengan uji urai')
+    if (!(setengah.jumlah > 0) || setengah.jumlah > setengah.jumlahKirim)
+      throw new Error('jumlah return ½ jadi di luar sisa kiriman: ' + JSON.stringify(setengah))
+    if (!setengah.komponen.some((k) => k.rusak > 0))
+      throw new Error('pembagian ½ jadi tidak menguji Baik dan Rusak sekaligus: ' + JSON.stringify(setengah))
+    for (const k of setengah.komponen) {
+      if (Math.abs(k.tambah - k.baik) > 0.0005)
+        throw new Error('stok ½ jadi "' + k.nama + '" tidak bertambah sebesar bagian Baik: ' + JSON.stringify(k))
+    }
+    if (!setengah.bahanTetap) throw new Error('stok bahan ikut bergerak padahal return berhenti di ½ jadi')
+    console.log('SMOKE_DEMO_RETURN_SETENGAH_OK ' +
+      setengah.komponen.map((k) => k.nama + ' ' + k.awal + '->' + k.akhir).join(', '))
     const gambar = await jendela.webContents.capturePage()
     const png = gambar.toPNG()
     if (png.length > 1000) fs.writeFileSync(keluar, png)
