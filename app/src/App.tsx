@@ -676,50 +676,8 @@ export default function App() {
     try {
       const hasil = await window.namuDemo?.restore?.()
       if (hasil?.ok && hasil.data) {
-        const d = hasil.data as any
-        // Buang data contoh bawaan dari backup lama, agar yang dipulihkan hanya input pengguna.
-        const adalahSeed = (id: any) =>
-          typeof id === 'string' &&
-          (/^[a-z]+-\d{1,3}$/.test(id) || (id.match(/-/g) || []).length >= 2)
-        const saringId = (baris: any[]) =>
-          Array.isArray(baris)
-            ? baris.filter((b) => !b || typeof b.id !== 'string' || !adalahSeed(b.id))
-            : baris
-        // Nama karyawan bawaan demo (dipakai untuk menyaring seed di karyawan/absensi/biaya).
-        const namaSeedKaryawan = new Set([
-          'sari wulandari', 'bima pratama', 'nadia putri', 'raka saputra',
-          'dini permata', 'fajar ramadhan', 'maya lestari', 'arif nugraha',
-          'citra amelia',
-        ])
-        const adalahSeedKaryawan = (nama: any) =>
-          typeof nama === 'string' && namaSeedKaryawan.has(nama.trim().toLocaleLowerCase('id-ID'))
-
-        // Filter id-seed pada semua array yang punya id (termasuk produksi, pengiriman,
-        // return, rejeck, penyesuaian stok, lapisan, dll.).
-        for (const k of Object.keys(d)) {
-          if (!Array.isArray(d[k])) continue
-          if (k === 'profil' || k === 'karyawan' || k === 'absensi_karyawan' || k === 'biaya_operasional') continue
-          d[k] = saringId(d[k])
-        }
-        // Profil: buang akun demo bawaan.
-        if (Array.isArray(d.profil)) {
-          d.profil = d.profil.filter((p: any) => !p || typeof p.id !== 'string' || !String(p.id).startsWith('demo-'))
-        }
-        // Karyawan: buang karyawan bawaan demo.
-        if (Array.isArray(d.karyawan)) {
-          d.karyawan = d.karyawan.filter((k: any) => !adalahSeedKaryawan(k?.nama))
-        }
-        // Absensi: buang baris absensi karyawan bawaan demo.
-        if (Array.isArray(d.absensi_karyawan)) {
-          d.absensi_karyawan = d.absensi_karyawan.filter((a: any) => !adalahSeedKaryawan(a?.nama))
-        }
-        // Biaya operasional: buang gaji karyawan bawaan demo.
-        if (Array.isArray(d.biaya_operasional)) {
-          d.biaya_operasional = d.biaya_operasional.filter((b: any) =>
-            !(b?.jenis === 'gaji_karyawan' && adalahSeedKaryawan(b?.keterangan)),
-          )
-        }
-        localStorage.setItem(KUNCI_DEMO, JSON.stringify(d))
+        // Pulihkan dari cadangan apa adanya (tanpa menyaring seed), lalu muat ulang.
+        localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
       }
     } catch {}
     window.location.reload()
@@ -736,13 +694,53 @@ export default function App() {
     window.location.reload()
   }
 
+  function bersihkanSeedDemo() {
+    try {
+      const mentah = localStorage.getItem(KUNCI_DEMO)
+      if (!mentah) return
+      const d = JSON.parse(mentah)
+      if (!d || typeof d !== 'object') return
+      const adalahSeed = (id: any) =>
+        typeof id === 'string' &&
+        (/^[a-z]+-\d{1,3}$/.test(id) || (id.match(/-/g) || []).length >= 2)
+      const saringId = (baris: any[]) =>
+        Array.isArray(baris) ? baris.filter((b) => !b || typeof b.id !== 'string' || !adalahSeed(b.id)) : baris
+      const namaSeedKaryawan = new Set([
+        'sari wulandari', 'bima pratama', 'nadia putri', 'raka saputra',
+        'dini permata', 'fajar ramadhan', 'maya lestari', 'arif nugraha',
+        'citra amelia',
+      ])
+      const adalahSeedKaryawan = (nama: any) =>
+        typeof nama === 'string' && namaSeedKaryawan.has(nama.trim().toLocaleLowerCase('id-ID'))
+      for (const k of Object.keys(d)) {
+        if (!Array.isArray(d[k])) continue
+        if (k === 'profil' || k === 'karyawan' || k === 'absensi_karyawan' || k === 'biaya_operasional') continue
+        d[k] = saringId(d[k])
+      }
+      if (Array.isArray(d.profil)) {
+        d.profil = d.profil.filter((p: any) => !p || typeof p.id !== 'string' || !String(p.id).startsWith('demo-'))
+      }
+      if (Array.isArray(d.karyawan)) d.karyawan = d.karyawan.filter((k: any) => !adalahSeedKaryawan(k?.nama))
+      if (Array.isArray(d.absensi_karyawan)) d.absensi_karyawan = d.absensi_karyawan.filter((a: any) => !adalahSeedKaryawan(a?.nama))
+      if (Array.isArray(d.biaya_operasional)) {
+        d.biaya_operasional = d.biaya_operasional.filter((b: any) =>
+          !(b?.jenis === 'gaji_karyawan' && adalahSeedKaryawan(b?.keterangan)),
+        )
+      }
+      localStorage.setItem(KUNCI_DEMO, JSON.stringify(d))
+    } catch {}
+  }
+
   function muatUlangAplikasi() {
     muatUlangDenganKonfirmasi(
       () =>
         window.confirm(
           'Muat ulang aplikasi? Isian yang belum disimpan akan hilang. Simpan atau salin isian terlebih dahulu. Pilih Batal untuk tetap di halaman.',
         ),
-      () => window.location.reload(),
+      () => {
+        bersihkanSeedDemo()
+        window.location.reload()
+      },
     )
   }
 
