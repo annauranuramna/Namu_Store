@@ -110,22 +110,31 @@ cek('return: 4 catatan termasuk barang jadi utuh dan urai',
 cek('return barang jadi: HPP kiriman tetap dibekukan',
   kembali.filter((r) => r.hasil_tipe === 'barang_jadi').every((r) => Number(r.hasil_hpp_buah) > 0),
   `${kembali.filter((r) => r.hasil_tipe === 'barang_jadi').length} baris`)
-cek('return: tanpa bagian dari komposisi yang tidak terlacak', bagian.length === 0, `${bagian.length} baris`)
 const returnUrai = kembali.find((r) => r.hasil_tipe === 'urai')
 const kirimUrai = kirim.find((b) => String(b.id) === String(returnUrai?.pengiriman_barang_id))
-const rinciUrai = bagianUrai.filter((r) => String(r.return_id) === String(returnUrai?.id))
+const daunUrai = [
+  ...bagian.filter((r) => String(r.return_id) === String(returnUrai?.id)),
+  ...bagianPackingReturn.filter(
+    (r) => String(r.return_id) === String(returnUrai?.id) && r.paket_id == null,
+  ),
+]
 const rinciBekalUrai = bagianPackingReturn.filter(
   (r) => String(r.return_id) === String(returnUrai?.id) && r.paket_id != null,
 )
+const daunSnapshot = kirimUrai?.komposisi_snapshot?.items ?? []
 const jumlahBekalSnapshot = (kirimUrai?.paket_snapshot?.paket ?? [])
   .reduce((total, paket) => total + (paket.items?.length ?? 0), 0)
-cek('return urai: komposisi dan bekal berasal dari snapshot kiriman',
+const kunciDaun = (baris) => baris.map((r) => `${r.stok_id}|${r.harga}`).sort().join(',')
+cek('return urai: daun dan bekal berasal dari snapshot kiriman',
   !!returnUrai && kirimUrai?.komposisi_snapshot?.lengkap === true
   && kirimUrai?.paket_snapshot?.lengkap === true
-  && rinciUrai.length === kirimUrai.komposisi_snapshot.items.length
+  && bagianUrai.length === 0
+  && daunUrai.length === daunSnapshot.length
+  && kunciDaun(daunUrai) === kunciDaun(daunSnapshot)
   && rinciBekalUrai.length === jumlahBekalSnapshot
-  && [...rinciUrai, ...rinciBekalUrai].every((r) => r.tindakan === 'stok'),
-  `komponen ${rinciUrai.length}, bekal ${rinciBekalUrai.length}/${jumlahBekalSnapshot}`)
+  && [...daunUrai, ...rinciBekalUrai].every((r) => r.tindakan === 'stok'),
+  `daun ${daunUrai.length}/${daunSnapshot.length}, antara ${bagianUrai.length}, ` +
+    `bekal ${rinciBekalUrai.length}/${jumlahBekalSnapshot}`)
 
 cek('rejeck: 5 catatan contoh bahan', rejeck.length === 5, `${rejeck.length} baris`)
 const paku = rejeck.find((r) => Number(r.biji) === 30)
@@ -180,7 +189,7 @@ for (const [nama, jumlah, jenis] of tingkat2) {
 }
 
 const tingkat3 = [
-  ['Kaleng Motif Siap Rakit', 80, 5],
+  ['Kaleng Motif Siap Rakit', 80, 0],
   ["Ka'bah 20 Siap Rakit", 48, 0],
   ['Mini 12 Siap Rakit', 65, 0],
   ['Kayu Siap Rakit', 20, 0],

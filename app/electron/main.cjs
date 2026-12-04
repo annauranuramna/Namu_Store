@@ -3834,7 +3834,7 @@ async function ujiDemo(jendela, keluar) {
       const kiriman = (tersimpan.pengiriman_barang || []).find((b) => String(b.id) === String(kirimanLegacyId));
       const opsiUrai = [...tujuanReturn.options].find((o) => o.value === 'urai');
       const bantuanProvenance = [...document.querySelectorAll('.bantuan')].some((x) =>
-        bersih(x).includes('Snapshot komposisi belum lengkap. Return ini hanya bisa dicatat sebagai barang jadi utuh.'),
+        bersih(x).includes('Snapshot daun produk atau kemasan belum lengkap. Return ini hanya bisa dicatat sebagai barang jadi utuh.'),
       );
       const tanpaDetail = !document.body.innerText.includes('Detail Return Barang') &&
         !document.body.innerText.includes('Detail Return Kemasan') &&
