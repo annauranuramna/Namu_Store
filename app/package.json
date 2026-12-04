@@ -1,7 +1,7 @@
 {
   "name": "namu-store-app",
   "productName": "Namu Store",
-  "version": "0.4.6",
+  "version": "0.4.8",
   "description": "Aplikasi gudang Namu Store",
   "author": "Nizer Create",
   "copyright": "Copyright Nizer Create",
@@ -20,9 +20,10 @@
     "uji:lokal": "node scripts/uji-lokal.mjs",
     "uji:galat": "node scripts/uji-galat.mjs",
     "uji:alur": "node --env-file=../.env scripts/uji-alur.mjs",
+    "verifikasi:build": "node scripts/verifikasi-build.mjs",
     "app:coba": "electron .",
     "app:uji": "node scripts/uji-desktop.mjs",
-    "app:bangun": "npm run build && electron-builder --win nsis --publish never"
+    "app:bangun": "npm run build && electron-builder --win nsis --publish never && npm run verifikasi:build"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.11",

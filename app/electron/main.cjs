@@ -80,6 +80,9 @@ if (DEMO && app.isPackaged && process.env.NAMI_DEMO_GUDANG !== '1' && !SMOKE) {
 // Mutasi process.env di proses utama tidak sampai ke preload renderer, jadi mode pratinjau
 // gudang diteruskan lewat argumen tambahan yang dibaca preload dari process.argv.
 const GUDANG_DEMO = process.env.NAMI_DEMO_GUDANG === '1'
+// Installer demo (terpasang) tanpa contoh-data.flag mulai kosong: client input data sendiri.
+// Mode "Coba demo" di aplikasi utama tetap memakai contoh data.
+const KOSONG_DEMO = DEMO && app.isPackaged && !GUDANG_DEMO
 const NAMA_APP = DEMO ? 'Namu Store Demo' : 'Namu Store'
 // Jendela utama disimpan supaya pembaruan bisa menempelkan kartu progres padanya dan
 // memakai ikon taskbar-nya, tanpa salah pilih kalau ada jendela lain.
@@ -211,7 +214,10 @@ function buatJendela() {
       spellcheck: false,
       backgroundThrottling: false,
       preload: path.join(__dirname, 'preload.cjs'),
-      additionalArguments: GUDANG_DEMO ? ['--namu-demo-gudang=1'] : [],
+      additionalArguments: [
+        ...(GUDANG_DEMO ? ['--namu-demo-gudang=1'] : []),
+        ...(KOSONG_DEMO ? ['--namu-demo-kosong=1'] : []),
+      ],
     },
   })
 
@@ -5705,7 +5711,7 @@ async function ujiDemo(jendela, keluar) {
 
     const muatReset = new Promise((r) => jendela.webContents.once('did-finish-load', r))
     const diklik = await jendela.webContents.executeJavaScript(`(() => {
-      const b = [...document.querySelectorAll('.demo-banner button')].find((x) => x.innerText.includes('Reset data'));
+      const b = [...document.querySelectorAll('.demo-banner button')].find((x) => x.innerText.includes('Restore data'));
       if (!b) return false;
       b.click();
       return true;
@@ -6062,7 +6068,7 @@ async function ujiDemo(jendela, keluar) {
     // dipisah dari blok di atas.
     const muatResetUji = new Promise((r) => jendela.webContents.once('did-finish-load', r))
     const diklikUji = await jendela.webContents.executeJavaScript(`(() => {
-      const b = [...document.querySelectorAll('.demo-banner button')].find((x) => x.innerText.includes('Reset data'));
+      const b = [...document.querySelectorAll('.demo-banner button')].find((x) => x.innerText.includes('Restore data'));
       if (!b) return false;
       b.click();
       return true;
@@ -8327,7 +8333,7 @@ async function ujiCobaDemo(jendela, keluar) {
     // Reset data di mode coba-coba harus mengosongkan lagi, bukan kembali ke layar masuk.
     const muatReset = new Promise((r) => jendela.webContents.once('did-finish-load', r))
     const klikReset = await cek(`(() => {
-      const btn = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Reset data'));
+      const btn = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Restore data'));
       if (!btn) return false;
       btn.click();
       return true;
@@ -9389,7 +9395,7 @@ async function ujiCobaDemoLatihan(jendela, keluar) {
       if (process.env.NAMI_SMOKE_KEEP_DEMO_DATA !== '1') {
         const muatReset = new Promise((resolve) => jendela.webContents.once('did-finish-load', resolve))
         const reset = await jendela.webContents.executeJavaScript(`(() => {
-          const tombol = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Reset data'));
+          const tombol = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Restore data'));
           if (!tombol) return false;
           tombol.click();
           return true;
@@ -9956,6 +9962,25 @@ app.whenReady().then(async () => {
     }
     await pastikanFolder(akar)
     return { ok: true }
+  })
+
+  // --- Backup demo ke D: drive ---
+  tangani('demo:backup', async (_e, muatan) => {
+    if (!DEMO) return { ok: false, pesan: 'Bukan mode demo' }
+    const penyimpanan = require('./penyimpanan.cjs')
+    return penyimpanan.demoBackupTulis(muatan)
+  })
+
+  tangani('demo:restore', async () => {
+    if (!DEMO) return { ok: false, pesan: 'Bukan mode demo', data: null }
+    const penyimpanan = require('./penyimpanan.cjs')
+    return penyimpanan.demoBackupBaca()
+  })
+
+  tangani('demo:backup-status', async () => {
+    if (!DEMO) return { ok: false, ada: false }
+    const penyimpanan = require('./penyimpanan.cjs')
+    return penyimpanan.demoBackupStatus()
   })
 
   tangani('drive:status', () => statusDrive(app.getPath('userData')))

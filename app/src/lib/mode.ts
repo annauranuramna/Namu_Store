@@ -58,9 +58,19 @@ export function aturPeranDemo(peran: PeranDemo) {
 }
 
 type HasilResetDemo = { ok: boolean }
+type HasilBackupDemo = { ok: boolean; pesan?: string }
+type HasilRestoreDemo = { ok: boolean; pesan?: string; data?: any }
 
 declare global {
   interface Window {
-    namuDemo?: { reset: () => Promise<HasilResetDemo>; contoh?: boolean; gudang?: boolean; kosong?: boolean }
+    namuDemo?: {
+      reset: () => Promise<HasilResetDemo>
+      backup: (muatan: any) => Promise<HasilBackupDemo>
+      restore: () => Promise<HasilRestoreDemo>
+      backupStatus: () => Promise<{ ok: boolean; ada: boolean; waktu?: string; ukuran?: number }>
+      contoh?: boolean
+      gudang?: boolean
+      kosong?: boolean
+    }
   }
 }

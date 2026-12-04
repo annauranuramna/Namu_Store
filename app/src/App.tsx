@@ -232,7 +232,7 @@ export default function App() {
   const [versiIzin, setVersiIzin] = useState(0)
   const [mode, setMode] = useState<'masuk' | 'daftar'>('masuk')
   const [sibuk, setSibuk] = useState(false)
-  const [mereset, setMereset] = useState(false)
+  const [merestore, setMerestore] = useState(false)
   const tanggalHariIni = pakaiHariIni()
   const versiProfil = useRef(0)
 
@@ -670,12 +670,14 @@ export default function App() {
     .join('')
     .toUpperCase()
 
-  async function resetDemo() {
-    if (mereset) return
-    setMereset(true)
+  async function restoreDemo() {
+    if (merestore) return
+    setMerestore(true)
     try {
-      localStorage.removeItem(KUNCI_DEMO)
-      await window.namuDemo?.reset()
+      const hasil = await window.namuDemo?.restore?.()
+      if (hasil?.ok && hasil.data) {
+        localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
+      }
     } catch {}
     window.location.reload()
   }
@@ -758,8 +760,8 @@ export default function App() {
               <span className="demo-lencana">Mode demo</span>
               <p>
                 {DEMO_BAWAAN
-                  ? 'Data contoh siap dipakai. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Reset data mengembalikan contoh awal.'
-                  : 'Mode coba-coba berisi data contoh. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Keluar demo kembali ke layar masuk; Reset data mengembalikan contoh awal.'}
+                  ? 'Data contoh siap dipakai. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Restore data mengembalikan dari cadangan.'
+                  : 'Mode coba-coba berisi data contoh. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Keluar demo kembali ke layar masuk; Restore data mengembalikan dari cadangan.'}
               </p>
             </div>
             <div className="demo-banner-aksi">
@@ -792,10 +794,10 @@ export default function App() {
               <button
                 type="button"
                 className="tombol tombol-halus"
-                onClick={() => void resetDemo()}
-                disabled={mereset}
+                onClick={() => void restoreDemo()}
+                disabled={merestore}
               >
-                {mereset ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Reset data
+                {merestore ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Restore data
               </button>
               {!DEMO_BAWAAN && (
                 <button type="button" className="tombol tombol-halus" onClick={keluarModeDemo}>

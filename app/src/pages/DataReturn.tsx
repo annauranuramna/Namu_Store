@@ -232,6 +232,7 @@ export default function DataReturn({
   const [paketBagianPerCatatan, setPaketBagianPerCatatan] = useState<Record<string, Bagian[]>>({})
   const [form, setForm] = useState<IsiForm>(formKosong)
   const [balikan, setBalikan] = useState<Record<string, Balikan>>({})
+  const [kembaliPaket, setKembaliPaket] = useState<Record<string, boolean>>({})
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
@@ -1467,6 +1468,15 @@ export default function DataReturn({
                                 />
                               </td>
                             ))}
+                            <td key="kembali" className="text-right">
+                              <input
+                                type="checkbox"
+                                checked={kembaliPaket[r.key] ?? false}
+                                onChange={(e) => setKembaliPaket((lama) => ({ ...lama, [r.key]: e.target.checked }))}
+                                aria-label="Kemasan bisa digunakan kembali"
+                                className="checkbox isian"
+                              />
+                            </td>
                           </tr>
                         ))}
                       </tbody>

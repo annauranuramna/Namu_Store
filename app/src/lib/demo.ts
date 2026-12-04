@@ -995,6 +995,10 @@ export function buatKlienDemo() {
         permintaan_izin_tabel: permintaanIzinTabel,
       }
       localStorage.setItem(KUNCI_DEMO, JSON.stringify(data))
+      // Backup otomatis ke D: drive setiap data disimpan, agar tidak hilang saat uninstall.
+      try {
+        window.namuDemo?.backup?.(data)
+      } catch {}
     } catch {}
   }
 
@@ -5819,6 +5823,13 @@ export function buatKlienDemo() {
     tambahTemplateBahan({ template_id: paket.id, komponen_id: siap.id, jumlah: 1, urutan: 0 })
     catatProduksi({ p_template_id: paket.id, p_jumlah: 8, p_tanggal: tanggalLalu(2), p_harga_jual: 115000, p_catatan: 'Simulasi bundel siap dijual' })
     contohSekolah = true
+    simpanDemo()
+  }
+
+  // Data dari versi lama (sebelum fitur backup) tetap tersimpan di localStorage;
+  // pastikan juga dicadangkan ke D: drive agar tidak hilang saat uninstall,
+  // meskipun pengguna belum melakukan input baru setelah upgrade.
+  if (simpanan) {
     simpanDemo()
   }
 

@@ -52,6 +52,26 @@ Sebelum menyentuh UI, baca `DESIGN.md` bagian **14. Aturan Ketik: Gap, Ikon, Fon
 
 ## Build dan rilis
 
+### PAKEM BUILD (WAJIB DIKUTI)
+Setiap build exe installer **HARUS 1:1** dengan source code. Lihat `app/PAKEM-BUILD.md` untuk detail lengkap.
+
+**Perintah build:**
+```bash
+npm run app:bangun   # Build + verifikasi otomatis
+```
+
+**Verifikasi:**
+```bash
+npm run verifikasi:build   # Cek konsistensi versi, hash, size
+```
+
+**Prinsip:**
+- Versi di `package.json` = versi di `dist/` = versi di `latest.yml` = versi di exe
+- `latest.yml` sha512 = hash exe yang sebenarnya
+- `latest.yml` size = ukuran exe yang sebenarnya
+- Build gagal = JANGAN upload ke GitHub
+- Verifikasi gagal = JANGAN upload ke GitHub
+
 Semua perintah npm di bagian ini dijalankan dari folder `app/`.
 
 - **Satu-satunya build** — installer NSIS untuk rilis GitHub: `npm run app:bangun`, versi di `app/package.json`, artefak di `app/rilis/`. Tidak ada build demo, portable, atau config electron-builder tambahan.

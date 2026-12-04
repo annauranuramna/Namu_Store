@@ -102,6 +102,51 @@ async function akarAtauGagal(userData) {
   return akarData(userData)
 }
 
+// --- Backup demo ke D: drive ---
+const FOLDER_BACKUP_DEMO = 'D:\\Data Namu Store'
+const BERKAS_BACKUP_DEMO = 'backup-demo-namu.json'
+
+function pathBackupDemo() {
+  return path.join(FOLDER_BACKUP_DEMO, BERKAS_BACKUP_DEMO)
+}
+
+async function demoBackupTulis(muatan) {
+  try {
+    await fsp.mkdir(FOLDER_BACKUP_DEMO, { recursive: true })
+    // Simpan sebagai 1 file tunggal: envelope berisi versi, waktu, dan data demo.
+    const envelope = {
+      versi: 1,
+      dibuat_pada: new Date().toISOString(),
+      data: muatan,
+    }
+    await fsp.writeFile(pathBackupDemo(), JSON.stringify(envelope), 'utf8')
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, pesan: String(e?.message ?? e) }
+  }
+}
+
+async function demoBackupBaca() {
+  try {
+    const mentah = await fsp.readFile(pathBackupDemo(), 'utf8')
+    const envelope = JSON.parse(mentah)
+    // Mendukung format lama (tanpa envelope) maupun format baru.
+    const data = envelope && envelope.data ? envelope.data : envelope
+    return { ok: true, data }
+  } catch (e) {
+    return { ok: false, pesan: String(e?.message ?? e), data: null }
+  }
+}
+
+function demoBackupStatus() {
+  try {
+    const stat = fs.statSync(pathBackupDemo())
+    return { ok: true, ada: true, waktu: stat.mtime.toISOString(), ukuran: stat.size }
+  } catch {
+    return { ok: true, ada: false }
+  }
+}
+
 module.exports = {
   NAMA_FOLDER,
   bacaSetelan,
@@ -110,4 +155,8 @@ module.exports = {
   pastikanFolder,
   akarData,
   akarAtauGagal,
+  demoBackupTulis,
+  demoBackupBaca,
+  demoBackupStatus,
+  pathBackupDemo,
 }
