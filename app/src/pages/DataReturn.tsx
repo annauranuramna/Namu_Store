@@ -217,7 +217,14 @@ function formKosong() {
 }
 type IsiForm = ReturnType<typeof formKosong>
 
+function kemasanBisaKembali(nama: string) {
+  const n = nama.toLowerCase()
+  return !n.includes('lakban') && !n.includes('bubble') && !n.includes('label termal')
+}
+
 export default function DataReturn({
+
+
   kirimanAwal,
   kirimanSudahDipakai,
 }: {
@@ -743,6 +750,22 @@ export default function DataReturn({
     )
   }, [form.hasil_tipe, pilih, jumlahUrai, bisaUraiPaket, balikan])
 
+  // Default kembali per item: kemasan bisa dipakai ulang kecuali lakban, bubble wrap,
+  // dan label termal yang selalu dibuang. Dipakai saat baris paket baru muncul.
+  useEffect(() => {
+    setKembaliPaket((lama) => {
+      const baru = { ...lama }
+      let berubah = false
+      for (const r of paketUrai) {
+        if (!(r.key in baru)) {
+          baru[r.key] = kemasanBisaKembali(r.nama)
+          berubah = true
+        }
+      }
+      return berubah ? baru : lama
+    })
+  }, [paketUrai])
+
   const barisHasil = useMemo<BarisHasil[]>(
     () =>
       (modeKomponen ? [...dihitung, ...paketUrai] : dihitung).map((r) => ({
@@ -806,6 +829,7 @@ export default function DataReturn({
   function batal() {
     setForm(formKosong())
     setBalikan({})
+    setKembaliPaket({})
     setCariKiriman(null)
     setPesan(null)
   }
@@ -1477,6 +1501,7 @@ export default function DataReturn({
                                 type="checkbox"
                                 checked={kembaliPaket[r.key] ?? false}
                                 onChange={(e) => setKembaliPaket((lama) => ({ ...lama, [r.key]: e.target.checked }))}
+                                disabled={!kemasanBisaKembali(r.nama)}
                                 aria-label="Kemasan bisa digunakan kembali"
                                 className="checkbox isian"
                               />
