@@ -1,16 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CircleAlert, Loader2, PackageMinus } from 'lucide-react'
+import { CircleAlert, Download, Loader2, PackageMinus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
+import { buatCsvExcel, ringkasMenurutJenis, rugiReturnDariBagian } from '../lib/laporan-gabungan'
 import UrutJudul from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
 
 type Rentang = '7hari' | 'bulan' | 'sendiri'
 type Kelompok = 'hari' | 'minggu' | 'bulan'
-type Jenis = 'Barang jadi' | 'Bahan' | 'Packing' | 'Barang ½ jadi' | 'Penyesuaian SO' | 'Rejeck'
+type Jenis =
+  | 'Barang jadi'
+  | 'Bahan'
+  | 'Packing'
+  | 'Packing manual'
+  | 'Barang ½ jadi'
+  | 'SO tambah'
+  | 'SO kurangi'
+  | 'Rejeck'
+  | 'Rugi return'
 
-// Satu catatan keluar yang sudah punya tanggal. Semua sumber disamakan bentuknya di sini,
+// Satu pergerakan stok yang sudah punya tanggal. Semua sumber disamakan bentuknya di sini,
 // jadi tabel di bawah tinggal membacanya.
 type Keluar = {
   jenis: Jenis
@@ -35,7 +45,17 @@ type BarisLaporan = {
 }
 
 const NAMA_BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-const URUTAN_JENIS: Jenis[] = ['Barang jadi', 'Bahan', 'Packing', 'Barang ½ jadi', 'Penyesuaian SO', 'Rejeck']
+const URUTAN_JENIS: Jenis[] = [
+  'Bahan',
+  'Packing',
+  'Packing manual',
+  'Barang jadi',
+  'Barang ½ jadi',
+  'SO tambah',
+  'SO kurangi',
+  'Rejeck',
+  'Rugi return',
+]
 
 function hariIni() {
   const d = new Date()
@@ -78,7 +98,7 @@ function kelompokkan(tanggal: string, kelompok: Kelompok): { kunci: string; ment
   return {
     kunci: awal,
     mentah: awal,
-    label: `${tanggalTampil(awal)} – ${tanggalTampil(tambahHari(awal, 6))}`,
+    label: `${tanggalTampil(awal)} s/d ${tanggalTampil(tambahHari(awal, 6))}`,
   }
 }
 
@@ -90,6 +110,7 @@ export default function LaporanKeluar() {
   const [kelompok, setKelompok] = useState<Kelompok>('hari')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
+  const [pesanEkspor, setPesanEkspor] = useState<string | null>(null)
 
   // Jendela tanggal dihitung ulang tiap render supaya "7 hari terakhir" ikut bergulir kalau
   // aplikasi ditinggal menyala melewati tengah malam.
@@ -103,7 +124,23 @@ export default function LaporanKeluar() {
   useEffect(() => {
     let hidup = true
     void (async () => {
-      const [hKirim, hBarang, hProduk, hBahan, hPackingProd, hSetengah, hRejeck, hBagian, hPacking, hTemplate, hSo] =
+      const [
+        hKirim,
+        hBarang,
+        hProduk,
+        hBahan,
+        hPackingProd,
+        hSetengah,
+        hRejeck,
+        hRejeckStok,
+        hBagian,
+        hPacking,
+        hTemplate,
+        hSo,
+        hPackingManual,
+        hReturn,
+        hReturnBagian,
+      ] =
         await Promise.all([
           supabase.from('pengiriman').select('id,tanggal'),
           supabase
@@ -115,20 +152,39 @@ export default function LaporanKeluar() {
             .from('produksi_packing')
             .select('produksi_id,packing_id,packing_nama,packing_satuan,terpakai,biaya'),
           supabase.from('produksi_setengah').select('produksi_id,komponen_id,komponen_nama,terpakai,biaya'),
-          supabase.from('rejeck_bahan').select('tanggal,bahan_id,bahan_nama,bahan_satuan,jumlah,rugi'),
+          supabase.from('rejeck_bahan').select('id,tanggal,bahan_id,bahan_nama,bahan_satuan,jumlah,rugi'),
+          supabase.from('rejeck_stok').select('tanggal,template_id,template_nama,jumlah,rugi'),
           // Bekal kirim tidak disimpan per baris, jadi dipakai format paket yang sekarang.
           supabase.from('template_packing_bagian').select('paket_id,packing_id,jumlah'),
           supabase.from('packing').select('id,nama,satuan,harga'),
           supabase.from('template').select('id,nama'),
-          // Tabel ini baru ada sesudah migrasi 0038; kalau belum terpasang, halaman tetap terbuka
-          // dan yang hilang hanya baris penyesuaian.
+          // Penyesuaian harus terbaca supaya laporan gabungan tidak menyajikan angka parsial.
           supabase.from('penyesuaian_stok_barang').select('tanggal,template_id,jumlah,nilai'),
+          // Catatan packing manual berdiri sendiri dan tidak terhubung ke pengiriman.
+          supabase.from('pengeluaran_packing').select('tanggal,packing_id,packing_nama,satuan,jumlah,nilai'),
+          supabase.from('return_barang').select('id,tanggal,template_nama'),
+          supabase.from('return_bagian').select('return_id,rejeck_id,bahan_id,bahan_nama,bahan_satuan,jumlah,tindakan,rugi'),
         ])
       if (!hidup) return
       setMemuat(false)
-      const gagal = hKirim.error ?? hBarang.error ?? hProduk.error ?? hBahan.error ?? hRejeck.error
+      const gagal =
+        hKirim.error ??
+        hBarang.error ??
+        hProduk.error ??
+        hBahan.error ??
+        hPackingProd.error ??
+        hSetengah.error ??
+        hRejeck.error ??
+        hRejeckStok.error ??
+        hBagian.error ??
+        hPacking.error ??
+        hTemplate.error ??
+        hSo.error ??
+        hPackingManual.error ??
+        hReturn.error ??
+        hReturnBagian.error
       if (gagal) {
-        setPesan(`Barang keluar gagal dimuat: ${pesanGalat(gagal, 'baca')}`)
+        setPesan(`Laporan gabungan gagal dimuat: ${pesanGalat(gagal, 'baca')}`)
         return
       }
 
@@ -141,11 +197,11 @@ export default function LaporanKeluar() {
         tanggalProduksi.set(String(p.id), String(p.tanggal ?? ''))
       }
       const namaTemplate = new Map<string, string>()
-      for (const t of hTemplate.error ? [] : (hTemplate.data ?? [])) {
+      for (const t of hTemplate.data ?? []) {
         namaTemplate.set(String(t.id), String(t.nama ?? ''))
       }
       const infoPacking = new Map<string, { nama: string; satuan: string; harga: number }>()
-      for (const p of hPacking.error ? [] : (hPacking.data ?? [])) {
+      for (const p of hPacking.data ?? []) {
         infoPacking.set(String(p.id), {
           nama: String(p.nama ?? ''),
           satuan: String(p.satuan ?? ''),
@@ -153,7 +209,7 @@ export default function LaporanKeluar() {
         })
       }
       const bagianPaket = new Map<string, { packing_id: string; jumlah: number }[]>()
-      for (const b of hBagian.error ? [] : (hBagian.data ?? [])) {
+      for (const b of hBagian.data ?? []) {
         const id = String(b.paket_id ?? '')
         const isi = bagianPaket.get(id) ?? []
         isi.push({ packing_id: String(b.packing_id ?? ''), jumlah: Number(b.jumlah ?? 0) })
@@ -161,6 +217,34 @@ export default function LaporanKeluar() {
       }
 
       const daftar: Keluar[] = []
+      const returnById = new Map<string, string>()
+      for (const r of hReturn.data ?? []) {
+        returnById.set(String(r.id), String(r.tanggal ?? ''))
+      }
+      const rugiReturn = rugiReturnDariBagian(
+        (hReturnBagian.data ?? []).map((b) => ({
+          return_id: String(b.return_id ?? ''),
+          rejeck_id: b.rejeck_id ? String(b.rejeck_id) : null,
+          bahan_id: String(b.bahan_id ?? ''),
+          bahan_nama: String(b.bahan_nama ?? ''),
+          bahan_satuan: String(b.bahan_satuan ?? ''),
+          jumlah: Number(b.jumlah ?? 0),
+          tindakan: String(b.tindakan ?? ''),
+          rugi: Number(b.rugi ?? 0),
+        })),
+        returnById,
+      )
+      for (const b of rugiReturn.baris) {
+        daftar.push({
+          jenis: 'Rugi return',
+          idBarang: b.bahan_id,
+          nama: b.bahan_nama || '(bahan sudah dihapus)',
+          satuan: b.bahan_satuan,
+          tanggal: b.tanggal,
+          jumlah: b.jumlah,
+          nilai: b.rugi,
+        })
+      }
 
       // Barang jadi yang berangkat ke pembeli.
       for (const b of (hBarang.data ?? []) as unknown as Record<string, unknown>[]) {
@@ -221,6 +305,20 @@ export default function LaporanKeluar() {
         })
       }
 
+      // Packing yang dipakai manual di luar template. Nama, satuan, jumlah, dan nilai dibekukan
+      // saat dicatat, jadi laporan lama tidak berubah kalau daftar packing diperbarui.
+      for (const p of hPackingManual.data ?? []) {
+        daftar.push({
+          jenis: 'Packing manual',
+          idBarang: String(p.packing_id ?? ''),
+          nama: String(p.packing_nama ?? '(packing sudah dihapus)'),
+          satuan: String(p.satuan ?? ''),
+          tanggal: String(p.tanggal ?? ''),
+          jumlah: Number(p.jumlah ?? 0),
+          nilai: Number(p.nilai ?? 0),
+        })
+      }
+
       // Bahan dan packing yang dipakai produksi, angkanya dibekukan saat produksi dicatat.
       for (const b of hBahan.data ?? []) {
         const tanggal = tanggalProduksi.get(String(b.produksi_id ?? ''))
@@ -235,8 +333,7 @@ export default function LaporanKeluar() {
           nilai: Number(b.biaya ?? 0),
         })
       }
-      // Tabel pemakaian packing dan ½ jadi belum tentu ada kalau migrasinya belum terpasang.
-      for (const p of hPackingProd.error ? [] : (hPackingProd.data ?? [])) {
+      for (const p of hPackingProd.data ?? []) {
         const tanggal = tanggalProduksi.get(String(p.produksi_id ?? ''))
         if (!tanggal) continue
         daftar.push({
@@ -249,7 +346,7 @@ export default function LaporanKeluar() {
           nilai: Number(p.biaya ?? 0),
         })
       }
-      for (const p of hSetengah.error ? [] : (hSetengah.data ?? [])) {
+      for (const p of hSetengah.data ?? []) {
         const tanggal = tanggalProduksi.get(String(p.produksi_id ?? ''))
         if (!tanggal) continue
         daftar.push({
@@ -265,10 +362,10 @@ export default function LaporanKeluar() {
 
       // Stock opname: jumlah bertanda, jadi SO minus terbaca sebagai barang keluar dan SO plus
       // sebagai penambah. Nilainya nominal rupiah yang dicatat saat SO.
-      for (const n of hSo.error ? [] : (hSo.data ?? [])) {
+      for (const n of hSo.data ?? []) {
         const idTemplate = String(n.template_id ?? '')
         daftar.push({
-          jenis: 'Penyesuaian SO',
+          jenis: Number(n.jumlah ?? 0) > 0 ? 'SO tambah' : 'SO kurangi',
           idBarang: idTemplate,
           nama: namaTemplate.get(idTemplate) ?? '(barang sudah dihapus)',
           satuan: '',
@@ -280,11 +377,23 @@ export default function LaporanKeluar() {
 
       // Bahan yang cacat atau dibuang.
       for (const r of hRejeck.data ?? []) {
+        if (rugiReturn.rejeckIds.has(String(r.id))) continue
         daftar.push({
           jenis: 'Rejeck',
           idBarang: String(r.bahan_id ?? ''),
           nama: String(r.bahan_nama ?? '(bahan sudah dihapus)'),
           satuan: String(r.bahan_satuan ?? ''),
+          tanggal: String(r.tanggal ?? ''),
+          jumlah: Number(r.jumlah ?? 0),
+          nilai: Number(r.rugi ?? 0),
+        })
+      }
+      for (const r of hRejeckStok.data ?? []) {
+        daftar.push({
+          jenis: 'Rejeck',
+          idBarang: String(r.template_id ?? ''),
+          nama: String(r.template_nama ?? '(barang sudah dihapus)'),
+          satuan: 'buah',
           tanggal: String(r.tanggal ?? ''),
           jumlah: Number(r.jumlah ?? 0),
           nilai: Number(r.rugi ?? 0),
@@ -299,7 +408,9 @@ export default function LaporanKeluar() {
   }, [])
 
   const [batasDari, batasSampai] = batas
+  const tanggalTidakBenar = rentang === 'sendiri' && Boolean(batasDari && batasSampai && batasDari > batasSampai)
   const tampil = useMemo(() => {
+    if (tanggalTidakBenar) return []
     const terkumpul = new Map<string, BarisLaporan>()
     for (const k of keluar) {
       if (!k.tanggal || k.tanggal < batasDari || k.tanggal > batasSampai) continue
@@ -324,7 +435,7 @@ export default function LaporanKeluar() {
       }
     }
     return [...terkumpul.values()]
-  }, [keluar, batasDari, batasSampai, kelompok])
+  }, [keluar, batasDari, batasSampai, kelompok, tanggalTidakBenar])
 
   const { urut, klikUrut, ariaUrut } = useUrut('periode', -1)
   const tampilUrut = useMemo(
@@ -340,10 +451,10 @@ export default function LaporanKeluar() {
   )
 
   const totalNilai = bulatUang(tampil.reduce((a, r) => a + r.nilai, 0))
-  const totalJumlah = tampil.reduce((a, r) => a + r.jumlah, 0)
   const macam = new Set(tampil.map((r) => `${r.jenis}|${r.idBarang || r.nama}`))
-  const perJenis = new Map<Jenis, number>()
-  for (const r of tampil) perJenis.set(r.jenis, (perJenis.get(r.jenis) ?? 0) + 1)
+  const ringkasan = ringkasMenurutJenis(tampil).sort(
+    (a, b) => URUTAN_JENIS.indexOf(a.jenis) - URUTAN_JENIS.indexOf(b.jenis),
+  )
 
   const labelRentang =
     rentang === '7hari'
@@ -353,6 +464,22 @@ export default function LaporanKeluar() {
         : `${tanggalTampil(batas[0])} s/d ${tanggalTampil(batas[1])}`
   const labelKelompok = kelompok === 'hari' ? 'per hari' : kelompok === 'minggu' ? 'per minggu' : 'per bulan'
   const judulPeriode = kelompok === 'hari' ? 'Tanggal' : kelompok === 'minggu' ? 'Minggu' : 'Bulan'
+  const labelPeriodeEkspor = `${tanggalTampil(batas[0])} s/d ${tanggalTampil(batas[1])}`
+
+  function eksporCsv() {
+    try {
+      const csv = buatCsvExcel(tampilUrut, ringkasan, labelPeriodeEkspor)
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+      const tautan = document.createElement('a')
+      tautan.href = url
+      tautan.download = `laporan-gabungan-${batasDari}-${batasSampai}.csv`
+      tautan.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 0)
+      setPesanEkspor(null)
+    } catch {
+      setPesanEkspor('File laporan gagal dibuat. Coba unduh lagi.')
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -363,19 +490,17 @@ export default function LaporanKeluar() {
               <PackageMinus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Barang keluar</h2>
+              <h2 className="bagian-judul">Laporan gabungan</h2>
               <p className="bagian-sub">
-                Semua stok yang berkurang dalam satu daftar: barang jadi yang dikirim, bahan dan packing yang
-                dipakai produksi, barang ½ jadi, bahan rejeck, dan penyesuaian SO (stock opname). Angka SO
-                bertanda: minus mengurangi stok, plus menambah. Pilih periodenya, lalu kelompokkan per hari,
-                minggu, atau bulan.
+                Lihat bahan, packing, barang yang dikirim, penyesuaian stok, rejeck, dan kerugian return dalam satu
+                laporan. Pilih periode dan kelompoknya, lalu unduh rincian beserta ringkasan untuk dibuka di Excel.
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="segmen" role="group" aria-label="Periode barang keluar">
+          <div className="segmen" role="group" aria-label="Periode laporan gabungan">
             <button type="button" onClick={() => setRentang('7hari')} aria-pressed={rentang === '7hari'}>
               7 hari terakhir
             </button>
@@ -386,7 +511,7 @@ export default function LaporanKeluar() {
               Rentang sendiri
             </button>
           </div>
-          <div className="segmen" role="group" aria-label="Kelompok barang keluar">
+          <div className="segmen" role="group" aria-label="Pengelompokan laporan gabungan">
             <button type="button" onClick={() => setKelompok('hari')} aria-pressed={kelompok === 'hari'}>
               Per hari
             </button>
@@ -421,13 +546,18 @@ export default function LaporanKeluar() {
               </label>
             </div>
           )}
+          {tanggalTidakBenar && (
+            <p role="alert" className="pesan pesan-salah">
+              Tanggal awal harus sama dengan atau sebelum tanggal akhir.
+            </p>
+          )}
         </div>
 
         <div className="grid gap-2.5 sm:grid-cols-3">
           <div className="kaca-dalam px-3.5 py-3">
-            <p className="label">Nilai barang keluar</p>
+            <p className="label">Nilai pergerakan tercatat</p>
             <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp {angka(totalNilai)}</p>
-            <p className="bantuan mt-0.5">harga pokok bahan, packing, HPP kiriman, dan nominal SO</p>
+            <p className="bantuan mt-0.5">bukan laba/rugi atau nilai stok akhir</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Catatan</p>
@@ -442,13 +572,13 @@ export default function LaporanKeluar() {
         </div>
 
         <div className="kaca-dalam flex flex-wrap items-center gap-2 px-3 py-2.5">
-          {URUTAN_JENIS.map((j) => (
-            <span key={j} className="chip chip-kaca">
-              {j}: {angka(perJenis.get(j) ?? 0)}
+          {ringkasan.map((r) => (
+            <span key={r.jenis} className="chip chip-kaca">
+              {r.jenis}: Rp {angka(r.nilai)}
             </span>
           ))}
           <span className="bantuan min-w-40 flex-1 leading-relaxed">
-            Periode {labelRentang} · {labelKelompok}.
+            Nilai per jenis menjaga SO tambah dan kurang tetap terpisah. Periode {labelRentang}, {labelKelompok}.
           </span>
         </div>
       </section>
@@ -460,37 +590,49 @@ export default function LaporanKeluar() {
               <PackageMinus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Rincian barang keluar</h2>
+              <h2 className="bagian-judul">Rincian laporan</h2>
               <p className="bagian-sub">
                 Satu baris per barang. Bahan dan packing produksi memakai harga saat dipakai, jadi tidak ikut berubah
-                kalau harganya naik belakangan. Packing kiriman memakai biaya bekal yang sudah dibekukan di catatan
-                kirim, dan jumlahnya mengikuti Format Paket.
+                kalau harganya naik belakangan. Packing manual memakai nilai lapisan yang dibekukan saat dicatat.
+                Packing kiriman memakai biaya bekal yang sudah dibekukan di catatan kirim, dan jumlahnya mengikuti
+                Format Paket. Rugi return menggantikan catatan rejeck yang terkait, jadi tidak dihitung dua kali.
               </p>
             </div>
           </div>
-          <span className="chip chip-kaca">{tampil.length} catatan</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="chip chip-kaca">{tampil.length} catatan</span>
+            <button
+              type="button"
+              onClick={eksporCsv}
+              disabled={memuat || Boolean(pesan) || tanggalTidakBenar || tampilUrut.length === 0}
+              className="tombol tombol-halus"
+            >
+              <Download size={16} />
+              Unduh CSV untuk Excel
+            </button>
+          </div>
         </div>
 
-        {pesan && (
+        {(pesan || pesanEkspor) && (
           <p role="alert" className="pesan pesan-salah">
             <CircleAlert size={15} className="mt-0.5 shrink-0" />
-            {pesan}
+            {pesan || pesanEkspor}
           </p>
         )}
 
         {memuat ? (
           <div className="kosong flex-1 justify-center">
             <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
-            <p className="kosong-judul">Memuat barang keluar…</p>
+            <p className="kosong-judul">Memuat laporan gabungan…</p>
           </div>
-        ) : tampil.length === 0 ? (
+        ) : pesan || tanggalTidakBenar ? null : tampil.length === 0 ? (
           <div className="kosong flex-1 justify-center">
             <span className="kosong-ikon">
               <PackageMinus size={20} />
             </span>
-            <p className="kosong-judul">Belum ada barang keluar {labelRentang.toLowerCase()}</p>
+            <p className="kosong-judul">Belum ada data laporan {labelRentang.toLowerCase()}</p>
             <p className="kosong-teks">
-              Kiriman, pemakaian produksi, dan rejeck di periode ini akan muncul di sini.
+              Kiriman, pemakaian produksi, penyesuaian stok, rejeck, dan kerugian return pada periode ini akan muncul di sini.
             </p>
           </div>
         ) : (
@@ -530,18 +672,18 @@ export default function LaporanKeluar() {
                     </tr>
                   ))}
                   <tr>
-                    <td className="font-semibold">Total {tampil.length} catatan</td>
+                    <td className="font-semibold">Total nilai {tampil.length} baris</td>
                     <td></td>
                     <td></td>
-                    <td className="angka text-right font-semibold">{angka(totalJumlah)}</td>
+                    <td></td>
                     <td className="angka text-right font-semibold">Rp {angka(totalNilai)}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
             <p className="bantuan">
-              Jumlah menjumlahkan satuan tiap jenis barang tanpa membedakan satuannya, jadi angka total dipakai
-              hanya sebagai gambaran banyaknya barang keluar.
+              Nilai total menggabungkan pergerakan dari tahap yang berbeda. Gunakan ringkasan per jenis untuk melihat
+              bahan, packing, SO tambah/kurang, dan rugi return secara terpisah.
             </p>
           </>
         )}

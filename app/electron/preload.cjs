@@ -30,4 +30,5 @@ contextBridge.exposeInMainWorld('namuDemo', {
   // Uji otomatis memakai fixture lama; pratinjau demo bisa meminta contoh stok gudang.
   contoh: process.env.NAMI_SMOKE_CONTOH === '1',
   gudang: process.env.NAMI_DEMO_GUDANG === '1' || process.argv.includes('--namu-demo-gudang=1'),
+  kosong: process.env.NAMI_SMOKE_DEMO_KOSONG === '1',
 })

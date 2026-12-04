@@ -1,0 +1,288 @@
+export const JENIS_BIAYA_OPERASIONAL = [
+  { id: 'gaji_karyawan', label: 'Gaji karyawan', kelompok: 'Gaji & perjalanan' },
+  { id: 'listrik', label: 'Listrik', kelompok: 'Operasional harian' },
+  { id: 'kuota_wifi', label: 'Kuota / Wi-Fi', kelompok: 'Operasional harian' },
+  { id: 'marketing_iklan', label: 'Marketing / iklan', kelompok: 'Operasional harian' },
+  { id: 'infaq_sedekah', label: 'Infaq / sedekah', kelompok: 'Operasional harian' },
+  { id: 'kendaraan', label: 'Kendaraan', kelompok: 'Perawatan' },
+  { id: 'mesin_cetak', label: 'Mesin cetak', kelompok: 'Perawatan' },
+  { id: 'ongkir_bongkar', label: 'Jasa ongkir / bongkar barang', kelompok: 'Operasional harian' },
+  { id: 'gaji_borongan', label: 'Gaji borongan (non-karyawan)', kelompok: 'Gaji & perjalanan' },
+  { id: 'uang_jalan_luar_kota', label: 'Uang jalan luar kota', kelompok: 'Gaji & perjalanan' },
+  { id: 'bangunan', label: 'Bangunan', kelompok: 'Perawatan' },
+  { id: 'admin_bank', label: 'Admin bank', kelompok: 'Operasional harian' },
+  { id: 'lainnya', label: 'Lainnya', kelompok: 'Operasional harian' },
+  { id: 'alat_produksi', label: 'Pembelian alat produksi', kelompok: 'Pembelian terpisah' },
+] as const
+
+export const JENIS_BIAYA_OPERASIONAL_LAMA = [
+  { id: 'sewa', label: 'Sewa (catatan lama)' },
+  { id: 'internet', label: 'Internet (catatan lama)' },
+  { id: 'transportasi', label: 'Transportasi (catatan lama)' },
+] as const
+
+const SEMUA_JENIS_BIAYA = [...JENIS_BIAYA_OPERASIONAL, ...JENIS_BIAYA_OPERASIONAL_LAMA]
+
+export type JenisBiayaOperasional = (typeof SEMUA_JENIS_BIAYA)[number]['id']
+
+export type BiayaOperasional = {
+  id: string
+  jenis: JenisBiayaOperasional
+  keterangan: string
+  tanggal: string
+  nilai: number
+  periode_mulai?: string | null
+  periode_selesai?: string | null
+  periode_gaji_mulai?: string | null
+  periode_gaji_selesai?: string | null
+  hari_kerja_terjadwal?: number | null
+  hari_tanpa_upah?: number | null
+  jam_lembur?: number | null
+  nominal_lembur?: number | null
+  rincian_lembur?: RincianLemburKaryawan[]
+  dibuat_pada: string
+}
+
+export type Karyawan = {
+  id: string
+  pemilik: string
+  nama: string
+  jenis: 'bulanan' | 'borongan'
+  gaji_bulanan: number | null
+  hari_kerja_terjadwal: number | null
+  tarif_lembur_per_jam: number | null
+}
+
+export function pecahNamaKaryawan(teks: string) {
+  const nama = teks
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+  const sudahAda = new Set<string>()
+  const namaGanda = new Set<string>()
+  for (const item of nama) {
+    const kunci = item.toLocaleLowerCase('id-ID')
+    if (sudahAda.has(kunci)) namaGanda.add(item)
+    else sudahAda.add(kunci)
+  }
+  return { nama, namaGanda: [...namaGanda] }
+}
+
+export type BiayaOperasionalPeriode = Pick<BiayaOperasional, 'tanggal' | 'nilai'>
+export const STATUS_ABSENSI_KARYAWAN = [
+  { id: 'hadir', label: 'Hadir' },
+  { id: 'tanpa_upah', label: 'Tidak masuk tanpa upah' },
+  { id: 'izin_dibayar', label: 'Izin / cuti dibayar' },
+  { id: 'tidak_dijadwalkan', label: 'Tidak dijadwalkan' },
+] as const
+export type StatusAbsensiKaryawan = (typeof STATUS_ABSENSI_KARYAWAN)[number]['id']
+export type BarisAbsensiKaryawan = {
+  nama: string
+  tanggal: string
+  status: StatusAbsensiKaryawan
+  keterangan?: string | null
+  jam_lembur?: number | null
+  nominal_lembur?: number | null
+}
+
+export type RincianLemburKaryawan = {
+  tanggal: string
+  jam_lembur: number
+  nominal_lembur: number
+}
+
+export function hitungNominalLembur(jam: number, tarifPerJam: number | null) {
+  if (
+    !Number.isFinite(jam) ||
+    jam < 0 ||
+    jam > 99999999.99 ||
+    Math.round(jam * 100) / 100 !== jam
+  ) {
+    return null
+  }
+  if (jam === 0) return 0
+  if (
+    tarifPerJam === null ||
+    !Number.isFinite(tarifPerJam) ||
+    tarifPerJam <= 0 ||
+    tarifPerJam > 999999999999.99 ||
+    Math.round(tarifPerJam * 100) / 100 !== tarifPerJam
+  ) {
+    return null
+  }
+  const sen = Math.round(jam * tarifPerJam * 100)
+  if (!Number.isSafeInteger(sen) || sen <= 0 || sen > 99999999999999) return null
+  return sen / 100
+}
+
+export function keteranganBiayaWajib(jenis: JenisBiayaOperasional) {
+  return (
+    jenis === 'gaji_karyawan' ||
+    jenis === 'alat_produksi' ||
+    jenis === 'lainnya' ||
+    jenis === 'listrik' ||
+    jenis === 'kuota_wifi'
+  )
+}
+
+export function rincianRataRataBiaya(nilai: number, mulai?: string | null, selesai?: string | null) {
+  if (!mulai || !selesai || !Number.isFinite(nilai) || nilai <= 0) return null
+  const waktuMulai = waktuTanggal(mulai)
+  const waktuSelesai = waktuTanggal(selesai)
+  if (waktuMulai === null || waktuSelesai === null || waktuSelesai < waktuMulai) return null
+  const jumlahHari = (waktuSelesai - waktuMulai) / 86_400_000 + 1
+  const nilaiSen = Math.round(nilai * 100)
+  if (!Number.isSafeInteger(jumlahHari) || !Number.isSafeInteger(nilaiSen)) return null
+  return { jumlahHari, nilaiPerHari: Math.round(nilaiSen / jumlahHari) / 100 }
+}
+
+export function hitungGajiDibayar(gajiBulanan: number, hariKerja: number, hariTanpaUpah: number) {
+  if (
+    !Number.isFinite(gajiBulanan) ||
+    gajiBulanan <= 0 ||
+    gajiBulanan > 999999999999.99 ||
+    !Number.isSafeInteger(hariKerja) ||
+    hariKerja <= 0 ||
+    hariKerja > 2147483647 ||
+    !Number.isSafeInteger(hariTanpaUpah) ||
+    hariTanpaUpah < 0 ||
+    hariTanpaUpah > 2147483647 ||
+    hariTanpaUpah > hariKerja
+  ) {
+    return null
+  }
+  const gajiSen = Math.round(gajiBulanan * 100)
+  if (!Number.isSafeInteger(gajiSen)) return null
+  const potonganSen = Math.round((gajiSen * hariTanpaUpah) / hariKerja)
+  return (gajiSen - potonganSen) / 100
+}
+
+export function ringkasanAbsensiGaji(
+  baris: readonly BarisAbsensiKaryawan[],
+  nama: string,
+  mulai: string,
+  selesai: string,
+) {
+  const waktuMulai = waktuTanggal(mulai)
+  const waktuSelesai = waktuTanggal(selesai)
+  if (!nama.trim() || waktuMulai === null || waktuSelesai === null || waktuSelesai < waktuMulai) return null
+
+  const cocok = baris.filter(
+    (item) =>
+      item.nama.trim().toLowerCase() === nama.trim().toLowerCase() &&
+      item.tanggal >= mulai &&
+      item.tanggal <= selesai,
+  )
+  if (cocok.some((item) => !STATUS_ABSENSI_KARYAWAN.some((status) => status.id === item.status))) return null
+
+  return {
+    hariKerja: cocok.filter((item) => item.status !== 'tidak_dijadwalkan').length,
+    hariTanpaUpah: cocok.filter((item) => item.status === 'tanpa_upah').length,
+    hadir: cocok.filter((item) => item.status === 'hadir').length,
+    izinDibayar: cocok.filter((item) => item.status === 'izin_dibayar').length,
+    tidakDijadwalkan: cocok.filter((item) => item.status === 'tidak_dijadwalkan').length,
+  }
+}
+
+export function ringkasanLemburGaji(
+  baris: readonly BarisAbsensiKaryawan[],
+  nama: string,
+  mulai: string,
+  selesai: string,
+) {
+  if (!nama.trim() || waktuTanggal(mulai) === null || waktuTanggal(selesai) === null || selesai < mulai) return null
+
+  const cocok = baris.filter(
+    (item) =>
+      item.nama.trim().toLowerCase() === nama.trim().toLowerCase() &&
+      item.tanggal >= mulai &&
+      item.tanggal <= selesai,
+  )
+  let jamPerseratus = 0
+  let nominalSen = 0
+  const rincian: RincianLemburKaryawan[] = []
+  for (const item of cocok) {
+    const jam = Number(item.jam_lembur ?? 0)
+    const nominal = Number(item.nominal_lembur ?? 0)
+    if (
+      waktuTanggal(item.tanggal) === null ||
+      !Number.isFinite(jam) ||
+      !Number.isFinite(nominal) ||
+      jam < 0 ||
+      nominal < 0 ||
+      Math.round(jam * 100) / 100 !== jam ||
+      Math.round(nominal * 100) / 100 !== nominal ||
+      (jam === 0) !== (nominal === 0)
+    ) {
+      return null
+    }
+    if (jam === 0) continue
+
+    const jamBaris = Math.round(jam * 100)
+    const nominalBaris = Math.round(nominal * 100)
+    if (
+      !Number.isSafeInteger(jamBaris) ||
+      !Number.isSafeInteger(nominalBaris) ||
+      !Number.isSafeInteger(jamPerseratus + jamBaris) ||
+      !Number.isSafeInteger(nominalSen + nominalBaris)
+    ) {
+      return null
+    }
+    jamPerseratus += jamBaris
+    nominalSen += nominalBaris
+    rincian.push({
+      tanggal: item.tanggal,
+      jam_lembur: jam,
+      nominal_lembur: nominal,
+    })
+  }
+  return { jam: jamPerseratus / 100, nominal: nominalSen / 100, rincian }
+}
+
+function waktuTanggal(nilai: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nilai)) return null
+  const waktu = new Date(`${nilai}T00:00:00.000Z`).getTime()
+  return Number.isFinite(waktu) && new Date(waktu).toISOString().slice(0, 10) === nilai ? waktu : null
+}
+
+export function labelJenisBiayaOperasional(jenis: JenisBiayaOperasional) {
+  return SEMUA_JENIS_BIAYA.find((item) => item.id === jenis)?.label ?? jenis
+}
+
+export function rincianBiayaOperasional(
+  baris: readonly (BiayaOperasionalPeriode & { jenis: JenisBiayaOperasional })[],
+  batas: [string, string],
+) {
+  const totalPerJenis = new Map<JenisBiayaOperasional, number>()
+  for (const item of baris) {
+    if (item.tanggal < batas[0] || item.tanggal > batas[1]) continue
+    totalPerJenis.set(item.jenis, (totalPerJenis.get(item.jenis) ?? 0) + Math.round(item.nilai * 100))
+  }
+  return SEMUA_JENIS_BIAYA.flatMap((item) => {
+    const sen = totalPerJenis.get(item.id)
+    return sen ? [{ jenis: item.id, label: item.label, total: sen / 100 }] : []
+  })
+}
+
+export function totalBiayaOperasional(baris: readonly BiayaOperasionalPeriode[], batas: [string, string]) {
+  return totalSesuaiPeriode(baris, batas)
+}
+
+export function totalPembelianAlatProduksi(
+  baris: readonly (BiayaOperasionalPeriode & { jenis: JenisBiayaOperasional })[],
+  batas: [string, string],
+) {
+  return totalSesuaiPeriode(baris, batas, (item) => item.jenis === 'alat_produksi')
+}
+
+function totalSesuaiPeriode<T extends BiayaOperasionalPeriode>(
+  baris: readonly T[],
+  batas: [string, string],
+  cocok: (item: T) => boolean = () => true,
+) {
+  const sen = baris.reduce((total, item) => {
+    if (item.tanggal < batas[0] || item.tanggal > batas[1] || !cocok(item)) return total
+    return total + Math.round(item.nilai * 100)
+  }, 0)
+  return sen / 100
+}

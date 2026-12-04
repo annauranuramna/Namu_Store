@@ -14,7 +14,16 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
-import UrutJudul, { UrutNo } from '../components/UrutJudul'
+import {
+  bahanReturnDidukung,
+  hasilReturnAwal,
+  jumlahMili,
+  jumlahSnapshotPerReturn,
+  pembagianSamaDenganJumlah,
+  PESAN_RETURN_TANPA_PROVENANCE,
+} from '../lib/return-provenance'
+import { DEMO } from '../lib/mode'
+import UrutJudul from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
 
 
@@ -25,10 +34,35 @@ type Kiriman = {
   tanggal: string
   template_id: string
   template_nama: string
+  jenis: string
   pembeli: string
   jumlah: number
   balik: number
+  komposisi_snapshot?: SnapshotKomposisi
+  paket_snapshot?: SnapshotPaket
 }
+type SnapshotKomposisi = {
+  versi: number
+  lengkap: boolean
+  items: Array<{
+    jenis: string
+    stok_id: string
+    nama: string
+    satuan: string
+    jumlah_per_barang: number
+    harga: number | null
+  }>
+}
+type SnapshotPaket = {
+  lengkap: boolean
+  paket: Array<{
+    paket_id: string
+    nama: string
+    jumlah_paket: number
+    items: Array<{ jenis: string; stok_id: string; nama: string; satuan: string; jumlah: number; harga: number | null }>
+  }>
+}
+type TujuanStok = { id: string; nama: string; jenis: string; stok: number }
 type Bahan = {
   id: string
   nama: string
@@ -50,18 +84,40 @@ type Isi = {
 }
 type Tindakan = 'stok' | 'buang' | 'perbaiki'
 /** Bahan yang sudah dipilih operator, disimpan mentah supaya angkanya tidak berubah sendiri. */
-type Balikan = { jumlah?: string; tindakan?: Tindakan }
+type Balikan = Partial<Record<Tindakan, string>>
 /** Baris komposisi yang siap ditulis ke layar dan ke catat_return. */
 type Rencana = {
   bahan_id: string
+  jenis?: string
+  stok_id?: string
   nama: string
   satuan: string
   harga: number
   jumlah: number
-  teks: string
-  tindakan: Tindakan
+  porsi: Record<Tindakan, number>
+  teks: Record<Tindakan, string>
+  sisa: number
+  seimbang: boolean
   urutan: number
 }
+type RencanaPaket = {
+  bahan_id: string
+  key: string
+  paket_id: string
+  paket_nama: string
+  jenis: string
+  stok_id: string
+  urutan: number
+  nama: string
+  satuan: string
+  harga: number
+  jumlah: number | null
+  porsi: Record<Tindakan, number>
+  teks: Record<Tindakan, string>
+  sisa: number
+  valid: boolean
+}
+type BarisHasil = Pick<Rencana, 'nama' | 'satuan' | 'harga' | 'porsi'> & { jumlah: number }
 type Bagian = {
   bahan_id: string
   bahan_nama: string
@@ -70,6 +126,7 @@ type Bagian = {
   jumlah: number
   tindakan: Tindakan
   rugi: number
+  paket_nama?: string
 }
 type Catatan = {
   id: string
@@ -79,15 +136,19 @@ type Catatan = {
   jumlah: number
   rugi: number
   catatan: string
+  hasil_tipe: 'bahan' | 'barang_jadi' | 'setengah' | 'urai'
+  hasil_template_nama: string
 }
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
 type Rentang = '7hari' | 'bulan' | 'sendiri'
+type HasilReturn = 'bahan' | 'barang_jadi' | 'setengah' | 'urai'
 
 const TINDAKAN: Record<Tindakan, { label: string; bantuan: string }> = {
   stok: { label: 'Simpan stok', bantuan: 'Bagiannya masih bagus dan masuk lagi ke stok gudang.' },
   buang: { label: 'Buang', bantuan: 'Jadi kerugian dan tercatat di Data Rejeck Bahan.' },
   perbaiki: { label: 'Perbaiki', bantuan: 'Menunggu diperbaiki: jumlahnya dicatat, stok belum bergerak.' },
 }
+const LABEL_URAI: Record<Tindakan, string> = { stok: 'Baik', perbaiki: 'Rusak', buang: 'Buang' }
 
 // Urutan tetap tindakan di tabel hasil return, juga dipakai saat kolom Tindakan diurutkan.
 const PERINGKAT_TINDAKAN: Record<Tindakan, number> = { stok: 0, buang: 1, perbaiki: 2 }
@@ -128,8 +189,15 @@ function perluDari(b: Bahan | undefined, jumlah: number, pakai: number, per: num
 // Rugi satu bahan dibulatkan dua desimal lebih dulu, sama seperti kolom rugi di database, dan
 // angka hasil pembulatan itulah yang dijumlahkan. Menjumlahkan pecahannya lalu membulatkan
 // sekali di akhir bisa selisih satu rupiah dari yang tersimpan.
-function rugiSatuan(r: Rencana) {
+function rugiSatuan(r: Pick<Rencana, 'jumlah' | 'harga'>) {
   return uang(r.jumlah * r.harga)
+}
+
+function pesanSisa(r: Pick<Rencana, 'porsi' | 'sisa' | 'satuan'>) {
+  if (Object.values(r.porsi).some((n) => n < 0)) return 'Jumlah tindakan tidak boleh minus.'
+  if (r.sisa < 0) return `Kurang ${angka(-r.sisa)} ${r.satuan}.`
+  if (r.sisa > 0) return `Lebih ${angka(r.sisa)} ${r.satuan}.`
+  return ''
 }
 
 // Tanggal form sengaja dibiarkan kosong artinya "hari ini", dan kotak tanggalnya selalu
@@ -141,6 +209,8 @@ function formKosong() {
     jumlah: '',
     tanggal: '',
     catatan: '',
+    hasil_tipe: 'bahan' as HasilReturn,
+    template_tujuan_id: '',
   }
 }
 type IsiForm = ReturnType<typeof formKosong>
@@ -155,8 +225,10 @@ export default function DataReturn({
   const [kiriman, setKiriman] = useState<Kiriman[]>([])
   const [isi, setIsi] = useState<Isi[]>([])
   const [bahan, setBahan] = useState<Bahan[]>([])
+  const [tujuanStok, setTujuanStok] = useState<TujuanStok[]>([])
   const [daftar, setDaftar] = useState<Catatan[]>([])
   const [bagianPerCatatan, setBagianPerCatatan] = useState<Record<string, Bagian[]>>({})
+  const [paketBagianPerCatatan, setPaketBagianPerCatatan] = useState<Record<string, Bagian[]>>({})
   const [form, setForm] = useState<IsiForm>(formKosong)
   const [balikan, setBalikan] = useState<Record<string, Balikan>>({})
   const [pesan, setPesan] = useState<Pesan | null>(null)
@@ -171,7 +243,7 @@ export default function DataReturn({
 
   // Jendela tanggal dihitung ulang tiap render, bukan ditahan dari saat halaman dibuka:
   // aplikasi gudang ditinggal menyala melewati tengah malam, dan "7 hari terakhir" harus ikut
-  // bergulir sendiri — kalau tidak, catatan hari baru tidak muncul di daftar dan tidak ikut
+  // bergulir sendiri. Kalau tidak, catatan hari baru tidak muncul di daftar dan tidak ikut
   // dihitung di total.
   const batas: [string, string] =
     rentang === '7hari'
@@ -181,11 +253,15 @@ export default function DataReturn({
         : [dari || tanggalHilang(6), sampai || hariIni()]
 
   const muat = useCallback(async () => {
-    const [hHari, hBarang, hBahan, hIsi, hBalik, hBagian] = await Promise.all([
+    const [hHari, hBarang, hBahan, hIsi, hBalik, hBagian, hUrai, hTemplate, hPaket] = await Promise.all([
       supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
       supabase
         .from('pengiriman_barang')
-        .select('id,pengiriman_id,template_id,template_nama,pembeli,jumlah,urutan')
+        .select(
+          DEMO
+            ? '*'
+            : 'id,pengiriman_id,template_id,template_nama,pembeli,jumlah,urutan,komposisi_snapshot,paket_snapshot',
+        )
         .order('urutan', { ascending: true }),
       supabase
         .from('bahan')
@@ -197,12 +273,24 @@ export default function DataReturn({
         .order('urutan', { ascending: true }),
       supabase
         .from('return_barang')
-        .select('id,tanggal,pengiriman_barang_id,jumlah,rugi,catatan')
+        .select('id,tanggal,pengiriman_barang_id,jumlah,rugi,catatan,hasil_tipe,hasil_template_id,hasil_template_nama')
         .order('tanggal', { ascending: false })
         .order('dibuat_pada', { ascending: false }),
       supabase
         .from('return_bagian')
         .select('return_id,bahan_id,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan')
+        .order('urutan', { ascending: true }),
+      supabase
+        .from('return_urai_bagian')
+        .select('return_id,template_id,template_nama,template_satuan,harga,jumlah,tindakan,rugi,urutan')
+        .order('urutan', { ascending: true }),
+      supabase
+        .from('v_barang_jadi')
+        .select('template_id,template_nama,jenis,stok')
+        .order('template_nama', { ascending: true }),
+      supabase
+        .from('return_packing_bagian')
+        .select('return_id,paket_id,paket_nama,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan')
         .order('urutan', { ascending: true }),
     ])
     setMemuat(false)
@@ -222,12 +310,24 @@ export default function DataReturn({
       setPesan({ nada: 'salah', teks: `Komposisi template gagal dimuat: ${pesanGalat(hIsi.error, 'baca')}` })
       return false
     }
+    if (hTemplate.error) {
+      setPesan({ nada: 'salah', teks: `Daftar barang tujuan gagal dimuat: ${pesanGalat(hTemplate.error, 'baca')}` })
+      return false
+    }
     if (hBalik.error) {
       setPesan({ nada: 'salah', teks: `Catatan return gagal dimuat: ${pesanGalat(hBalik.error, 'baca')}` })
       return false
     }
     if (hBagian.error) {
       setPesan({ nada: 'salah', teks: `Bagian bahan return gagal dimuat: ${pesanGalat(hBagian.error, 'baca')}` })
+      return false
+    }
+    if (hUrai.error) {
+      setPesan({ nada: 'salah', teks: `Detail barang return gagal dimuat: ${pesanGalat(hUrai.error, 'baca')}` })
+      return false
+    }
+    if (hPaket.error) {
+      setPesan({ nada: 'salah', teks: `Bekal kirim return gagal dimuat: ${pesanGalat(hPaket.error, 'baca')}` })
       return false
     }
 
@@ -239,14 +339,24 @@ export default function DataReturn({
       tanggalPerHari.set(String(row.id), String(row.tanggal ?? ''))
     }
 
-    const semuaBarang: Kiriman[] = (hBarang.data ?? []).map((b: Record<string, unknown>) => ({
+    const semuaTemplate: TujuanStok[] = (hTemplate.data ?? []).map((t: Record<string, unknown>) => ({
+      id: String(t.template_id),
+      nama: String(t.template_nama ?? ''),
+      jenis: String(t.jenis ?? 'jadi'),
+      stok: Number(t.stok),
+    }))
+    const jenisPerTemplate = new Map(semuaTemplate.map((t) => [t.id, t.jenis]))
+    const semuaBarang: Kiriman[] = ((hBarang.data ?? []) as unknown as Record<string, unknown>[]).map((b) => ({
       id: String(b.id),
       tanggal: tanggalPerHari.get(String(b.pengiriman_id)) ?? '',
       template_id: String(b.template_id ?? ''),
       template_nama: String(b.template_nama ?? ''),
+      jenis: jenisPerTemplate.get(String(b.template_id ?? '')) ?? 'jadi',
       pembeli: String(b.pembeli ?? ''),
       jumlah: Number(b.jumlah ?? 0),
       balik: 0,
+      komposisi_snapshot: b.komposisi_snapshot as SnapshotKomposisi | undefined,
+      paket_snapshot: b.paket_snapshot as SnapshotPaket | undefined,
     }))
     const namaPerBarang = new Map(semuaBarang.map((b) => [b.id, b.template_nama]))
 
@@ -258,6 +368,11 @@ export default function DataReturn({
       jumlah: Number(r.jumlah ?? 0),
       rugi: Number(r.rugi ?? 0),
       catatan: String(r.catatan ?? ''),
+      hasil_tipe:
+        r.hasil_tipe === 'barang_jadi' || r.hasil_tipe === 'setengah' || r.hasil_tipe === 'urai'
+          ? r.hasil_tipe
+          : 'bahan',
+      hasil_template_nama: String(r.hasil_template_nama ?? ''),
     }))
 
     const perCatatan: Record<string, Bagian[]> = {}
@@ -275,7 +390,38 @@ export default function DataReturn({
       const id = String(row.return_id ?? '')
       perCatatan[id] = [...(perCatatan[id] ?? []), bagianRow]
     }
+    for (const b of hUrai.data ?? []) {
+      const row = b as Record<string, unknown>
+      const bagianRow: Bagian = {
+        bahan_id: String(row.template_id ?? ''),
+        bahan_nama: String(row.template_nama ?? ''),
+        bahan_satuan: String(row.template_satuan ?? 'buah'),
+        harga: Number(row.harga ?? 0),
+        jumlah: Number(row.jumlah ?? 0),
+        tindakan: (String(row.tindakan ?? 'stok') as Tindakan) || 'stok',
+        rugi: Number(row.rugi ?? 0),
+      }
+      const id = String(row.return_id ?? '')
+      perCatatan[id] = [...(perCatatan[id] ?? []), bagianRow]
+    }
     setBagianPerCatatan(perCatatan)
+    const paketPerCatatan: Record<string, Bagian[]> = {}
+    for (const b of hPaket.data ?? []) {
+      const row = b as Record<string, unknown>
+      const item: Bagian = {
+        bahan_id: '',
+        bahan_nama: String(row.bahan_nama ?? ''),
+        bahan_satuan: String(row.bahan_satuan ?? ''),
+        harga: Number(row.harga ?? 0),
+        jumlah: Number(row.jumlah ?? 0),
+        tindakan: (String(row.tindakan ?? 'stok') as Tindakan) || 'stok',
+        rugi: Number(row.rugi ?? 0),
+        paket_nama: String(row.paket_nama ?? ''),
+      }
+      const id = String(row.return_id ?? '')
+      paketPerCatatan[id] = [...(paketPerCatatan[id] ?? []), item]
+    }
+    setPaketBagianPerCatatan(paketPerCatatan)
 
     const balikPerBarang = new Map<string, number>()
     for (const r of semuaBalik) {
@@ -304,6 +450,7 @@ export default function DataReturn({
         produk_per_kemasan: Number(b.produk_per_kemasan ?? 0),
       })),
     )
+    setTujuanStok(semuaTemplate)
     setDaftar(semuaBalik)
     return true
   }, [])
@@ -321,11 +468,21 @@ export default function DataReturn({
     if (sisa <= 0) {
       setPesan({ nada: 'salah', teks: kabarHabis(k) })
     } else {
-      setForm((lama) => ({ ...lama, pengiriman_barang_id: k.id, tanggal: '', jumlah: String(sisa) }))
+      setForm((lama) => ({
+        ...lama,
+        pengiriman_barang_id: k.id,
+        tanggal: '',
+        jumlah: String(sisa),
+        hasil_tipe: hasilReturnAwal(k.jenis),
+        template_tujuan_id: '',
+      }))
       setBalikan({})
       setPesan({
         nada: 'ok',
-        teks: `Kiriman “${k.template_nama}” ${tanggalTampil(k.tanggal)} terpilih. Komposisi bahannya sudah muncul. Tentukan tindakannya.`,
+        teks:
+          k.jenis === 'jadi'
+            ? `Kiriman “${k.template_nama}” ${tanggalTampil(k.tanggal)} terpilih. Catat return sebagai barang jadi utuh.`
+            : `Kiriman “${k.template_nama}” ${tanggalTampil(k.tanggal)} terpilih. Komposisi bahannya sudah muncul. Tentukan tindakannya.`,
       })
     }
     kirimanSudahDipakai()
@@ -336,6 +493,26 @@ export default function DataReturn({
     () => kiriman.find((k) => k.id === form.pengiriman_barang_id),
     [kiriman, form.pengiriman_barang_id],
   )
+  const jumlahUrai = numerik(form.jumlah)
+  const bisaPilihUrai =
+    pilih?.jenis === 'jadi' &&
+    pilih.komposisi_snapshot?.versi === 2 &&
+    pilih.komposisi_snapshot.lengkap === true &&
+    Array.isArray(pilih.komposisi_snapshot.items) &&
+    pilih.komposisi_snapshot.items.length > 0 &&
+    pilih.paket_snapshot?.lengkap === true &&
+    Array.isArray(pilih.paket_snapshot.paket)
+  const bisaUrai =
+    !!pilih &&
+    bisaPilihUrai &&
+    Number.isInteger(jumlahUrai) &&
+    jumlahUrai > 0 &&
+    jumlahUrai <= pilih.jumlah - pilih.balik
+  const bisaUraiPaket =
+    !!pilih &&
+    bisaUrai &&
+    pilih.paket_snapshot?.lengkap === true
+  const hasilSetengah = bisaPilihUrai ? 'urai' : 'setengah'
 
   const kandidatKiriman = useMemo(() => {
     const k = (cariKiriman ?? '').trim().toLowerCase()
@@ -373,6 +550,8 @@ export default function DataReturn({
     if (sisa <= 0) return setPesan({ nada: 'salah', teks: kabarHabis(k) })
     ganti('pengiriman_barang_id', k.id)
     ganti('jumlah', String(sisa))
+    ganti('hasil_tipe', hasilReturnAwal(k.jenis))
+    ganti('template_tujuan_id', '')
     setBalikan({})
     setPesan(null)
   }
@@ -411,6 +590,44 @@ export default function DataReturn({
   const komposisi = useMemo<Rencana[]>(() => {
     const n = Math.round(numerik(form.jumlah))
     if (!pilih || !(n > 0)) return []
+    if (form.hasil_tipe === 'urai') {
+      const snapshot = pilih.komposisi_snapshot
+      if (snapshot?.versi !== 2 || !snapshot.lengkap) return []
+      return snapshot.items.map((item, index) => {
+        const key = `${item.jenis}:${item.stok_id}`
+        const simpan = balikan[key]
+        const jumlah = bulat(item.jumlah_per_barang * n)
+        const teks: Record<Tindakan, string> = {
+          stok: simpan?.stok ?? angka(jumlah),
+          buang: simpan?.buang ?? '0',
+          perbaiki: simpan?.perbaiki ?? '0',
+        }
+        const baca = (t: Tindakan) => {
+          const nilai = numerik(teks[t])
+          return Number.isFinite(nilai) ? bulat(nilai) : 0
+        }
+        const porsi: Record<Tindakan, number> = {
+          stok: baca('stok'),
+          buang: baca('buang'),
+          perbaiki: baca('perbaiki'),
+        }
+        const selisih = bulat(porsi.stok + porsi.buang + porsi.perbaiki - jumlah)
+        return {
+          bahan_id: key,
+          jenis: item.jenis,
+          stok_id: item.stok_id,
+          nama: item.nama,
+          satuan: item.satuan || 'satuan',
+          harga: Number(item.harga ?? 0),
+          jumlah,
+          porsi,
+          teks,
+          sisa: selisih,
+          seimbang: pembagianSamaDenganJumlah(jumlah, porsi.stok, porsi.perbaiki, porsi.buang),
+          urutan: index + 1,
+        }
+      })
+    }
     const hasil: Rencana[] = []
     const gelar = (templateId: string, pengali: number, sisa: number) => {
       // Siklus komposisi ditolak saat template disimpan, batas 10 tingkat cuma pengaman
@@ -423,39 +640,110 @@ export default function DataReturn({
         }
         const b = petaBahan.get(m.bahan_id)
         const simpan = balikan[m.bahan_id]
-        // Kosong/0 pada bahan berkemasan dibaca sekali pakai, bahan satuan tetap nol —
-        // angka yang sama dipakai fun.perlu_bahan() di database.
+        // Kosong/0 pada bahan berkemasan dibaca sekali pakai, bahan satuan tetap nol.
+        // Angka yang sama dipakai fun.perlu_bahan() di database.
         const kali = (m.jumlah > 0 ? m.jumlah : b?.cara_hitung === 'kemasan' ? 1 : 0) * pengali
-        const dasar = perluDari(b, kali, n, m.per_kemasan)
-        // Kotak yang dikosongkan menghasilkan NaN. Kalau dibiarkan, barisnya lolos ke layar
-        // sebagai "Rp NaN", pilihannya tetap bisa ditekan, tapi bahannya diam-diam tidak ikut
-        // tercatat karena NaN > 0 itu false.
-        const ditulis = simpan?.jumlah === undefined ? dasar : bulat(numerik(simpan.jumlah))
-        const jumlah = Number.isFinite(ditulis) ? ditulis : 0
+        const jumlah = perluDari(b, kali, n, m.per_kemasan)
+        // Secara bawaan seluruh bahan masuk stok. Operator mengubah porsi tindakan saja;
+        // jumlah total tetap berasal dari komposisi produk dan jumlah barang return.
+        const teks: Record<Tindakan, string> = {
+          stok: simpan?.stok ?? angka(jumlah),
+          buang: simpan?.buang ?? '0',
+          perbaiki: simpan?.perbaiki ?? '0',
+        }
+        const baca = (t: Tindakan) => {
+          const n = numerik(teks[t])
+          return Number.isFinite(n) ? bulat(n) : 0
+        }
+        const porsi: Record<Tindakan, number> = { stok: baca('stok'), buang: baca('buang'), perbaiki: baca('perbaiki') }
+        const selisih = bulat(porsi.stok + porsi.buang + porsi.perbaiki - jumlah)
         hasil.push({
           bahan_id: m.bahan_id,
           nama: b?.nama ?? 'bahan terhapus',
           satuan: b?.satuan || 'satuan',
           harga: b?.harga ?? 0,
           jumlah,
-          teks: simpan?.jumlah ?? angka(dasar),
-          tindakan: simpan?.tindakan ?? 'stok',
+          porsi,
+          teks,
+          sisa: selisih,
+          seimbang: pembagianSamaDenganJumlah(jumlah, porsi.stok, porsi.perbaiki, porsi.buang),
           urutan: hasil.length + 1,
         })
       }
     }
     gelar(pilih.template_id, 1, 10)
     return hasil
-  }, [pilih, form.jumlah, petaIsi, petaBahan, balikan])
+  }, [pilih, form.jumlah, form.hasil_tipe, petaIsi, petaBahan, balikan])
 
   const dihitung = useMemo(() => komposisi.filter((r) => r.jumlah > 0), [komposisi])
-  const rugiPratinjau = uang(dihitung.filter((r) => r.tindakan === 'buang').reduce((a, r) => a + rugiSatuan(r), 0))
+
+  const paketUrai = useMemo<RencanaPaket[]>(() => {
+    if (form.hasil_tipe !== 'urai' || !pilih?.paket_snapshot?.lengkap) return []
+    return pilih.paket_snapshot.paket.flatMap((paket) =>
+      paket.items.map((item) => {
+        const key = `paket:${paket.paket_id}|${item.jenis}|${item.stok_id}`
+        const simpan = balikan[key]
+        const jumlah = pilih ? jumlahSnapshotPerReturn(Number(item.jumlah), jumlahUrai, pilih.jumlah) : null
+        const teks: Record<Tindakan, string> = bisaUraiPaket && jumlah !== null
+          ? {
+              stok: simpan?.stok ?? angka(jumlah),
+              buang: simpan?.buang ?? '0',
+              perbaiki: simpan?.perbaiki ?? '0',
+            }
+          : { stok: '0', buang: '0', perbaiki: '0' }
+        const baca = (t: Tindakan) => {
+          const nilai = numerik(teks[t])
+          const mili = Number.isFinite(nilai) ? jumlahMili(nilai) : null
+          return mili === null ? Number.NaN : mili / 1000
+        }
+        const porsi: Record<Tindakan, number> = {
+          stok: baca('stok'),
+          buang: baca('buang'),
+          perbaiki: baca('perbaiki'),
+        }
+        const semuaMili = Object.values(porsi).reduce((a, n) => a + (Number.isFinite(n) ? jumlahMili(n) ?? 0 : 0), 0)
+        const sisa = jumlah === null ? 0 : bulat(semuaMili / 1000 - jumlah)
+        return {
+          bahan_id: key,
+          key,
+          paket_id: paket.paket_id,
+          paket_nama: paket.nama,
+          jenis: item.jenis,
+          stok_id: item.stok_id,
+          urutan: 0,
+          nama: item.nama,
+          satuan: item.satuan || 'satuan',
+          harga: Number(item.harga ?? 0),
+          jumlah,
+          porsi,
+          teks,
+          sisa,
+          valid:
+            jumlah !== null &&
+            Object.values(porsi).every((nilai) => Number.isFinite(nilai) && nilai >= 0) &&
+            pembagianSamaDenganJumlah(jumlah, porsi.stok, porsi.perbaiki, porsi.buang),
+        }
+      }),
+    )
+  }, [form.hasil_tipe, pilih, jumlahUrai, bisaUraiPaket, balikan])
+
+  const barisHasil = useMemo<BarisHasil[]>(
+    () =>
+      (form.hasil_tipe === 'urai' ? [...dihitung, ...paketUrai] : dihitung).map((r) => ({
+        nama: r.nama,
+        satuan: r.satuan,
+        harga: r.harga,
+        jumlah: r.jumlah ?? 0,
+        porsi: r.porsi,
+      })),
+    [dihitung, form.hasil_tipe, paketUrai],
+  )
 
   const hasil = useMemo(() => {
     const urutan: Tindakan[] = ['stok', 'buang', 'perbaiki']
     return urutan
       .map((t) => {
-        const rows = dihitung.filter((r) => r.tindakan === t)
+        const rows = barisHasil.filter((r) => r.porsi[t] > 0).map((r) => ({ ...r, jumlah: r.porsi[t] }))
         return {
           tindakan: t,
           rows,
@@ -463,9 +751,13 @@ export default function DataReturn({
         }
       })
       .filter((h) => h.rows.length > 0)
-  }, [dihitung])
+  }, [barisHasil])
 
-  // Klik judul kolom mengurutkan ulang; No. mengembalikan urutan awal komposisi template.
+  const rugiPratinjau = uang(hasil.find((h) => h.tindakan === 'buang')?.nilai ?? 0)
+  const tidakSeimbang =
+    komposisi.some((r) => !r.seimbang) || (bisaUraiPaket && paketUrai.some((r) => !r.valid))
+
+  // Klik judul kolom mengurutkan ulang; urutan awal tetap mengikuti komposisi template.
   const urutKomposisi = useUrut('urutan')
   const komposisiUrut = useMemo(
     () =>
@@ -475,7 +767,6 @@ export default function DataReturn({
         jumlah: [(r) => r.jumlah, (r) => r.nama],
         harga: [(r) => r.harga, (r) => r.nama],
         nilai: [(r) => rugiSatuan(r), (r) => r.nama],
-        tindakan: [(r) => PERINGKAT_TINDAKAN[r.tindakan], (r) => r.nama],
       }),
     [komposisi, urutKomposisi.urut],
   )
@@ -492,12 +783,8 @@ export default function DataReturn({
     [hasil, urutHasil.urut],
   )
 
-  function gantiJumlah(id: string, teks: string) {
-    setBalikan((lama) => ({ ...lama, [id]: { ...lama[id], jumlah: teks } }))
-  }
-
-  function gantiTindakan(id: string, nilai: Tindakan) {
-    setBalikan((lama) => ({ ...lama, [id]: { ...lama[id], tindakan: nilai } }))
+  function gantiPorsi(id: string, tindakan: Tindakan, teks: string) {
+    setBalikan((lama) => ({ ...lama, [id]: { ...lama[id], [tindakan]: teks } }))
   }
 
   function batal() {
@@ -523,25 +810,93 @@ export default function DataReturn({
       return setPesan({ nada: 'salah', teks: 'Jumlah barang return harus utuh. Tulis 2, bukan 2,5.' })
     }
     const n = ketik
-    if (komposisi.length === 0) {
+    if (form.hasil_tipe === 'bahan' && !bahanReturnDidukung(pilih?.jenis)) {
+      return setPesan({ nada: 'salah', teks: PESAN_RETURN_TANPA_PROVENANCE })
+    }
+    if (form.hasil_tipe === 'urai' && !bisaUrai) {
+      return setPesan({
+        nada: 'salah',
+        teks: 'Jumlah return harus berupa bilangan utuh yang tidak melebihi sisa kiriman, dan snapshot komposisinya harus lengkap.',
+      })
+    }
+    if (form.hasil_tipe === 'bahan' && komposisi.length === 0) {
       return setPesan({
         nada: 'salah',
         teks: `Komposisi “${pilih?.template_nama ?? 'produk ini'}” belum ada di Template barang, jadi bahan returnnya tidak bisa dihitung.`,
       })
     }
-    if (dihitung.length === 0) {
+    if ((form.hasil_tipe === 'bahan' || form.hasil_tipe === 'urai') && dihitung.length === 0) {
       return setPesan({ nada: 'salah', teks: 'Semua jumlah bahan 0. Setidaknya satu bahan harus ikut dicatat.' })
     }
+    if (form.hasil_tipe === 'bahan' || form.hasil_tipe === 'urai') {
+      const salah = komposisi.find((r) => !r.seimbang)
+      if (salah) {
+        return setPesan({ nada: 'salah', teks: `Periksa pembagian ${salah.nama}: ${pesanSisa(salah)}` })
+      }
+      const salahPaket = bisaUraiPaket ? paketUrai.find((r) => !r.valid) : null
+      if (form.hasil_tipe === 'urai' && salahPaket) {
+        return setPesan({
+          nada: 'salah',
+          teks:
+            salahPaket.jumlah === null
+              ? `Snapshot "${salahPaket.nama}" tidak terbagi tepat sampai 0,001 untuk jumlah return ini.`
+              : `Periksa pembagian bekal "${salahPaket.nama}" pada paket "${salahPaket.paket_nama}": ${pesanSisa(salahPaket)}`,
+        })
+      }
+    } else if (form.hasil_tipe === 'barang_jadi' && pilih?.jenis !== 'jadi') {
+      return setPesan({ nada: 'salah', teks: 'Stok barang jadi hanya untuk kiriman barang jadi.' })
+    } else if (form.hasil_tipe === 'setengah' && !form.template_tujuan_id) {
+      return setPesan({ nada: 'salah', teks: 'Pilih barang setengah jadi tujuan.' })
+    }
+    const bagian = form.hasil_tipe === 'bahan' ? dihitung.flatMap((r) =>
+      (['stok', 'buang', 'perbaiki'] as Tindakan[])
+        .filter((t) => r.porsi[t] > 0)
+        .map((t) => ({ bahan_id: r.bahan_id, jumlah: r.porsi[t], tindakan: t })),
+    ) : []
+    const bagianUrai = dihitung.map((r) => ({
+      jenis: r.jenis,
+      stok_id: r.stok_id,
+      baik: r.porsi.stok,
+      perbaiki: r.porsi.perbaiki,
+      buang: r.porsi.buang,
+    }))
+    const bagianPaket = (bisaUraiPaket ? paketUrai.filter((r) => r.jumlah !== null) : []).map((r) => ({
+      paket_id: r.paket_id,
+      jenis: r.jenis,
+      stok_id: r.stok_id,
+      baik: r.porsi.stok,
+      perbaiki: r.porsi.perbaiki,
+      buang: r.porsi.buang,
+    }))
 
     setSibuk(true)
     setPesan(null)
-    const { error } = await supabase.rpc('catat_return', {
-      p_pengiriman_barang_id: form.pengiriman_barang_id,
-      p_jumlah: n,
-      p_bagian: dihitung.map((r) => ({ bahan_id: r.bahan_id, jumlah: r.jumlah, tindakan: r.tindakan })),
-      p_tanggal: form.tanggal || hariIni(),
-      p_catatan: form.catatan.trim(),
-    })
+    const { error } =
+      form.hasil_tipe === 'bahan'
+        ? await supabase.rpc('catat_return', {
+            p_pengiriman_barang_id: form.pengiriman_barang_id,
+            p_jumlah: n,
+            p_bagian: bagian,
+            p_tanggal: form.tanggal || hariIni(),
+            p_catatan: form.catatan.trim(),
+          })
+        : form.hasil_tipe === 'urai'
+          ? await supabase.rpc('catat_return_urai', {
+              p_pengiriman_barang_id: form.pengiriman_barang_id,
+              p_jumlah: n,
+              p_bagian: bagianUrai,
+              p_packing: bagianPaket,
+              p_tanggal: form.tanggal || hariIni(),
+              p_catatan: form.catatan.trim(),
+            })
+        : await supabase.rpc('catat_return_stok', {
+            p_pengiriman_barang_id: form.pengiriman_barang_id,
+            p_jumlah: n,
+            p_hasil_tipe: form.hasil_tipe,
+            p_template_tujuan: form.hasil_tipe === 'setengah' ? form.template_tujuan_id : null,
+            p_tanggal: form.tanggal || hariIni(),
+            p_catatan: form.catatan.trim(),
+          })
     if (error) {
       setSibuk(false)
       return setPesan({ nada: 'salah', teks: pesanGalat(error) })
@@ -559,14 +914,32 @@ export default function DataReturn({
           `Return ${angka(n)} barang sudah tercatat, tapi daftarnya belum berhasil dimuat ulang. ` +
           'Buka menu lain lalu kembali lagi ke Data Return.',
       })
-    const berapa = (t: Tindakan) => dihitung.filter((r) => r.tindakan === t).length
-    setPesan({
-      nada: 'ok',
-      teks:
-        `Return ${angka(n)} barang tercatat: ${berapa('stok')} bahan masuk stok, ${berapa('buang')} bahan dibuang` +
-        (rugiPratinjau > 0 ? ` (rugi Rp ${angka(rugiPratinjau)})` : '') +
-        `, ${berapa('perbaiki')} bahan menunggu perbaikan.`,
-    })
+    if (form.hasil_tipe === 'bahan') {
+      const berapa = (t: Tindakan) => bagian.filter((b) => b.tindakan === t).length
+      setPesan({
+        nada: 'ok',
+        teks:
+          `Return ${angka(n)} barang tercatat: ${berapa('stok')} bahan masuk stok, ${berapa('buang')} bahan dibuang` +
+          (rugiPratinjau > 0 ? ` (rugi Rp ${angka(rugiPratinjau)})` : '') +
+          `, ${berapa('perbaiki')} bahan menunggu perbaikan.`,
+      })
+    } else if (form.hasil_tipe === 'urai') {
+      const sum = (rows: { porsi: Record<Tindakan, number> }[], t: Tindakan) =>
+        rows.reduce((a, r) => a + r.porsi[t], 0)
+      setPesan({
+        nada: 'ok',
+        teks: `Return ${angka(n)} barang diurai dari detail yang tersimpan saat kiriman dicatat. Baik ${angka(sum(dihitung, 'stok'))} komponen${bisaUraiPaket ? ` dan ${angka(sum(paketUrai, 'stok'))} bekal` : ''} masuk stok; Rusak ${angka(sum(dihitung, 'perbaiki') + sum(paketUrai, 'perbaiki'))} menunggu perbaikan; Buang ${angka(sum(dihitung, 'buang') + sum(paketUrai, 'buang'))}.`,
+      })
+    } else {
+      const tujuan =
+        form.hasil_tipe === 'barang_jadi'
+          ? pilih?.template_nama ?? 'barang jadi'
+          : tujuanStok.find((t) => t.id === form.template_tujuan_id)?.nama ?? 'barang setengah jadi'
+      setPesan({
+        nada: 'ok',
+        teks: `Return ${angka(n)} barang tercatat. Stok “${tujuan}” bertambah ${angka(n)} barang.`,
+      })
+    }
   }
 
   async function hapus(r: Catatan) {
@@ -609,12 +982,15 @@ export default function DataReturn({
         produk: [(r) => r.template_nama, (r) => r.tanggal],
         balik: [(r) => r.jumlah, (r) => r.template_nama],
         bagian: [
-          (r) => (bagianPerCatatan[r.id] ?? []).map((b) => b.bahan_nama).join(' · '),
+          (r) =>
+            [...(bagianPerCatatan[r.id] ?? []), ...(paketBagianPerCatatan[r.id] ?? [])]
+              .map((b) => b.bahan_nama)
+              .join(' · ') || r.hasil_template_nama,
           (r) => r.template_nama,
         ],
         rugi: [(r) => r.rugi, (r) => r.template_nama],
       }),
-    [balikTampil, bagianPerCatatan, urutBalik.urut],
+    [balikTampil, bagianPerCatatan, paketBagianPerCatatan, urutBalik.urut],
   )
 
   const totalKirim = kirimTampil.reduce((a, k) => a + k.jumlah, 0)
@@ -708,9 +1084,7 @@ export default function DataReturn({
             <div>
               <h2 className="bagian-judul">Catat return</h2>
               <p className="bagian-sub">
-                Pilih kiriman dan tulis jumlah barang return. Komposisi produknya muncul sendiri, tinggal ditulis
-                tindakannya per bahan: simpan stok, buang, atau perbaiki. Dus dan lakban yang sudah dibuka dianggap
-                habis. Catatan return tidak menambah stok bahan packing.
+                Pilih kiriman dan jumlah return.                 Barang jadi dapat diurai jika snapshot daun produk dan kemasan lengkap tersimpan saat kiriman dicatat. Rincian dan HPP mengikuti catatan itu. Kiriman lama tanpa snapshot lengkap hanya bisa diretur utuh.
               </p>
             </div>
           </div>
@@ -722,7 +1096,7 @@ export default function DataReturn({
             dengan satu barang kiriman.
           </p>
         ) : (
-          <form className="grid gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
+          <form className="return-form grid gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
             <div className="ruas relative sm:col-span-5">
               <span className="label">Kiriman untuk return</span>
               <input
@@ -808,7 +1182,7 @@ export default function DataReturn({
             <div className="ruas sm:col-span-2">
               <span className="label">Jumlah Barang terkirim</span>
               <p className="isian angka text-right" aria-label="Jumlah Barang terkirim">
-                {pilih ? angka(pilih.jumlah) : '—'}
+                {pilih ? angka(pilih.jumlah) : 'Belum dipilih'}
               </p>
               <p className="bantuan">Jumlah barang yang dikirim, sebelum dikurangi return</p>
             </div>
@@ -826,6 +1200,73 @@ export default function DataReturn({
               />
             </label>
 
+            <label className="ruas sm:col-span-5">
+              <span className="label">Barang return masuk ke</span>
+              <select
+                value={form.hasil_tipe}
+                onChange={(e) => {
+                  ganti('hasil_tipe', e.target.value as IsiForm['hasil_tipe'])
+                  ganti('template_tujuan_id', '')
+                  setBalikan({})
+                }}
+                aria-label="Barang return masuk ke"
+                className="isian"
+              >
+                {(!pilih || bahanReturnDidukung(pilih.jenis)) && (
+                  <option value="bahan">Bahan, seperti biasa</option>
+                )}
+                <option value="barang_jadi" disabled={!pilih || pilih.jenis !== 'jadi'}>
+                  Stok barang jadi
+                </option>
+                <option value={hasilSetengah} disabled={hasilSetengah === 'urai' && !bisaPilihUrai}>
+                  Barang setengah jadi
+                </option>
+              </select>
+            </label>
+
+            {form.hasil_tipe === 'setengah' && (
+              <label className="ruas sm:col-span-5">
+                <span className="label">Pilih barang setengah jadi</span>
+                <select
+                  value={form.template_tujuan_id}
+                  onChange={(e) => ganti('template_tujuan_id', e.target.value)}
+                  aria-label="Pilih barang setengah jadi"
+                  className="isian"
+                >
+                  <option value="">Pilih barang</option>
+                  {tujuanStok
+                    .filter((t) => ['setengah', 'setengah2', 'setengah3'].includes(t.jenis))
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.nama} · sisa {angka(t.stok)} buah
+                      </option>
+                    ))}
+                </select>
+                <span className="bantuan">Jumlah yang masuk sama dengan jumlah barang return.</span>
+              </label>
+            )}
+
+            {pilih?.jenis === 'jadi' && !bisaPilihUrai && (
+              <p className="bantuan sm:col-span-12">
+                {!bisaPilihUrai
+                  ? 'Snapshot daun produk atau kemasan belum lengkap. Return ini hanya bisa dicatat sebagai barang jadi utuh.'
+                  : 'Pilih jumlah return yang masih tersisa pada kiriman.'}
+              </p>
+            )}
+            {pilih?.jenis === 'jadi' && form.hasil_tipe === 'urai' && bisaPilihUrai && !bisaUrai && (
+              <p className="bantuan sm:col-span-12">
+                Isi jumlah barang utuh yang lebih dari 0 dan tidak melebihi sisa kiriman.
+              </p>
+            )}
+
+            {form.hasil_tipe === 'barang_jadi' || form.hasil_tipe === 'setengah' ? (
+              <p className="bantuan sm:col-span-12">
+                {pilih?.jenis === 'jadi' && form.hasil_tipe === 'barang_jadi'
+                  ? PESAN_RETURN_TANPA_PROVENANCE
+                  : 'Barang utuh masuk ke stok yang dipilih. Bahan komposisinya tidak ditambahkan lagi supaya stok tidak terhitung dua kali.'}
+              </p>
+            ) : (
+              <>
             <div className="kaca-dalam flex flex-col gap-2.5 px-3 py-3 sm:col-span-12">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-start gap-2.5">
@@ -833,14 +1274,21 @@ export default function DataReturn({
                     <Boxes size={15} />
                   </span>
                   <div>
-                    <h3 className="bagian-judul">Komposisi barang return</h3>
+                    <h3 className="bagian-judul">
+                      {form.hasil_tipe === 'urai' ? 'Detail Return Barang' : 'Komposisi barang return'}
+                    </h3>
                     <p className="bantuan">
-                      Angkanya dihitung dari komposisi produksi produk ini dikali jumlah barang return. Tulis 0 untuk
-                      bahan yang tidak usah dicatat.
+                      {form.hasil_tipe === 'urai'
+                        ? 'Bagi jumlah setiap komponen ke Baik, Rusak, atau Buang. Jumlahnya harus sama dengan total. Komposisi berasal dari snapshot kiriman, bukan bukti batch fisik.'
+                        : 'Jumlah total dihitung dari komposisi produksi dikali jumlah barang return. Isi kolom tindakan sampai jumlahnya sama dengan total. Secara bawaan, semua bahan masuk Simpan stok.'}
                     </p>
                   </div>
                 </div>
-                {komposisi.length > 0 && <span className="chip chip-kaca">{komposisi.length} bahan</span>}
+                {komposisi.length > 0 && (
+                  <span className="chip chip-kaca">
+                    {komposisi.length} {form.hasil_tipe === 'urai' ? 'komponen' : 'bahan'}
+                  </span>
+                )}
               </div>
 
               {!pilih ? (
@@ -853,15 +1301,12 @@ export default function DataReturn({
                 </p>
               ) : (
                 <div className="tabel-gulir">
-                  <table className="tabel">
+                  <table className="tabel return-komposisi">
                     <thead>
                       <tr>
-                        <th className="w-10">
-                          <UrutNo onKlik={urutKomposisi.urutAwal} />
-                        </th>
                         <th aria-sort={urutKomposisi.ariaUrut('bahan')}>
                           <UrutJudul
-                            label="Bahan"
+                            label={form.hasil_tipe === 'urai' ? 'Komponen' : 'Bahan'}
                             kunci="bahan"
                             urut={urutKomposisi.urut}
                             onKlik={urutKomposisi.klikUrut}
@@ -869,79 +1314,57 @@ export default function DataReturn({
                         </th>
                         <th className="w-32 text-right" aria-sort={urutKomposisi.ariaUrut('jumlah')}>
                           <UrutJudul
-                            label="Jumlah bahan return"
+                            label="Jumlah total"
                             kunci="jumlah"
                             urut={urutKomposisi.urut}
                             onKlik={urutKomposisi.klikUrut}
                           />
                         </th>
-                        <th className="w-28 text-right" aria-sort={urutKomposisi.ariaUrut('harga')}>
-                          <UrutJudul
-                            label="Harga"
-                            kunci="harga"
-                            urut={urutKomposisi.urut}
-                            onKlik={urutKomposisi.klikUrut}
-                          />
-                        </th>
-                        <th className="w-28 text-right" aria-sort={urutKomposisi.ariaUrut('nilai')}>
-                          <UrutJudul
-                            label="Nilai"
-                            kunci="nilai"
-                            urut={urutKomposisi.urut}
-                            onKlik={urutKomposisi.klikUrut}
-                          />
-                        </th>
-                        <th className="w-40" aria-sort={urutKomposisi.ariaUrut('tindakan')}>
-                          <UrutJudul
-                            label="Tindakan"
-                            kunci="tindakan"
-                            urut={urutKomposisi.urut}
-                            onKlik={urutKomposisi.klikUrut}
-                          />
-                        </th>
+                        <th className="w-36 text-right">{form.hasil_tipe === 'urai' ? LABEL_URAI.stok : 'Simpan stok'}</th>
+                        <th className="w-32 text-right">{form.hasil_tipe === 'urai' ? LABEL_URAI.perbaiki : 'Buang'}</th>
+                        <th className="w-32 text-right">{form.hasil_tipe === 'urai' ? LABEL_URAI.buang : 'Perbaiki'}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {komposisiUrut.map((r, i) => (
-                        <tr key={r.bahan_id} className={r.jumlah > 0 ? undefined : 'baris-ubah'}>
-                          <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
+                      {komposisiUrut.map((r) => (
+                        <tr key={`${r.bahan_id}-${r.urutan}`} className={r.seimbang ? undefined : 'baris-salah'}>
                           <td>
                             <p className="font-semibold leading-snug">{r.nama}</p>
                             <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
-                              {petaBahan.get(r.bahan_id)?.kode ?? '—'}
+                              {r.jenis === 'packing'
+                                ? 'Packing produksi'
+                                : petaBahan.get(r.bahan_id)?.kode ?? 'Tanpa kode'}
                             </p>
+                            {!r.seimbang && (
+                              <p id={`return-sisa-${r.bahan_id}-${r.urutan}`} className="return-salah">
+                                {pesanSisa(r)}
+                              </p>
+                            )}
                           </td>
                           <td className="text-right">
-                            <input
-                              value={r.teks}
-                              onChange={(e) => gantiJumlah(r.bahan_id, e.target.value)}
-                              inputMode="decimal"
-                              placeholder="0"
-                              aria-label={`Jumlah ${r.nama} yang di-return`}
-                              className="isian angka text-right"
-                            />
+                            <p className="isian return-total angka text-right" aria-label={`Jumlah total ${r.nama}`}>
+                              {angka(r.jumlah)}
+                            </p>
                           </td>
-                          <td className="angka text-right">
-                            Rp {angka(r.harga)}
-                            <span className="text-[0.7rem] text-[var(--tinta-samar)]"> / {r.satuan}</span>
-                          </td>
-                          <td className="angka text-right">Rp {angka(rugiSatuan(r))}</td>
-                          <td>
-                            <select
-                              value={r.tindakan}
-                              onChange={(e) => gantiTindakan(r.bahan_id, e.target.value as Tindakan)}
-                              disabled={r.jumlah <= 0}
-                              aria-label={`Tindakan ${r.nama}`}
-                              title={TINDAKAN[r.tindakan].bantuan}
-                              className="isian"
-                            >
-                              {(['stok', 'buang', 'perbaiki'] as Tindakan[]).map((t) => (
-                                <option key={t} value={t}>
-                                  {TINDAKAN[t].label}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
+                          {(form.hasil_tipe === 'urai'
+                            ? (['stok', 'perbaiki', 'buang'] as Tindakan[])
+                            : (['stok', 'buang', 'perbaiki'] as Tindakan[])
+                          ).map((t) => (
+                            <td key={t} className="text-right">
+                              <input
+                                value={r.teks[t]}
+                                onChange={(e) => gantiPorsi(r.bahan_id, t, e.target.value)}
+                                inputMode="decimal"
+                                placeholder="0"
+                                disabled={r.jumlah <= 0}
+                                aria-label={`${form.hasil_tipe === 'urai' ? LABEL_URAI[t] : TINDAKAN[t].label} ${r.nama}`}
+                                aria-invalid={!r.seimbang}
+                                aria-describedby={!r.seimbang ? `return-sisa-${r.bahan_id}-${r.urutan}` : undefined}
+                                title={TINDAKAN[t].bantuan}
+                                className="isian angka text-right"
+                              />
+                            </td>
+                          ))}
                         </tr>
                       ))}
                     </tbody>
@@ -950,6 +1373,91 @@ export default function DataReturn({
               )}
             </div>
 
+            {form.hasil_tipe === 'urai' && (
+              <div className="kaca-dalam flex flex-col gap-2.5 px-3 py-3 sm:col-span-12">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <span className="ikon-petak" aria-hidden>
+                      <Boxes size={15} />
+                    </span>
+                    <div>
+                      <h3 className="bagian-judul">Detail Return Kemasan</h3>
+                      <p className="bantuan">
+                        {paketUrai.length === 0
+                          ? 'Bekal hanya bisa dipilah jika snapshot paket tersimpan lengkap.'
+                          : bisaUraiPaket
+                            ? 'Jumlah bekal dihitung dari snapshot sesuai jumlah barang yang diretur. Bagi seluruh jumlah tersedia ke Baik, Rusak, atau Buang.'
+                            : 'Bekal hanya dapat dipilah jika jumlah return tidak melebihi sisa kiriman dan snapshot paket lengkap.'}
+                      </p>
+                    </div>
+                  </div>
+                  {paketUrai.length > 0 && <span className="chip chip-kaca">{paketUrai.length} jenis bekal</span>}
+                </div>
+                {paketUrai.length === 0 ? (
+                  <p className="bantuan">
+                    {!pilih?.paket_snapshot?.lengkap
+                      ? 'Snapshot bekal paket belum lengkap. Bekal tidak ditambahkan ke stok.'
+                      : pilih.paket_snapshot.paket.length === 0
+                        ? 'Snapshot kiriman ini tidak memakai template paket.'
+                      : 'Tidak ada rincian bekal pada snapshot paket.'}
+                  </p>
+                ) : (
+                  <div className="tabel-gulir">
+                    <table className="tabel return-komposisi">
+                      <thead>
+                        <tr>
+                          <th>Paket dan bekal</th>
+                          <th className="w-28 text-right">Jumlah tersedia</th>
+                          <th className="w-32 text-right">{LABEL_URAI.stok}</th>
+                          <th className="w-32 text-right">{LABEL_URAI.perbaiki}</th>
+                          <th className="w-32 text-right">{LABEL_URAI.buang}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paketUrai.map((r) => (
+                          <tr key={r.key} className={bisaUraiPaket && !r.valid ? 'baris-salah' : undefined}>
+                            <td>
+                              <p className="font-semibold leading-snug">{r.paket_nama}</p>
+                              <p className="text-[0.75rem] text-[var(--tinta-lembut)]">
+                                {r.nama} · {r.satuan}
+                              </p>
+                              {r.jumlah === null ? (
+                                <p id={`return-paket-sisa-${r.key}`} className="return-salah">
+                                  Snapshot tidak terbagi tepat sampai 0,001 untuk jumlah return ini. Kolom dikunci tanpa pembulatan.
+                                </p>
+                              ) : bisaUraiPaket && !r.valid ? (
+                                <p id={`return-paket-sisa-${r.key}`} className="return-salah">
+                                  {pesanSisa(r)}
+                                </p>
+                              ) : null}
+                            </td>
+                            <td className="angka text-right">
+                              {r.jumlah === null ? 'Tidak dapat dihitung tepat' : angka(r.jumlah)}
+                            </td>
+                            {(['stok', 'perbaiki', 'buang'] as Tindakan[]).map((t) => (
+                              <td key={t} className="text-right">
+                                <input
+                                  value={r.teks[t]}
+                                  onChange={(e) => gantiPorsi(r.key, t, e.target.value)}
+                                  inputMode="decimal"
+                                  placeholder="0"
+                                  aria-label={`${LABEL_URAI[t]} ${r.nama} di ${r.paket_nama}`}
+                                  aria-invalid={bisaUraiPaket && !r.valid}
+                                  aria-describedby={bisaUraiPaket && !r.valid ? `return-paket-sisa-${r.key}` : undefined}
+                                  disabled={!bisaUraiPaket || r.jumlah === null}
+                                  className="isian angka text-right"
+                                />
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="kaca-dalam flex flex-col gap-2.5 px-3 py-3 sm:col-span-12">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-start gap-2.5">
@@ -957,22 +1465,27 @@ export default function DataReturn({
                     <ClipboardList size={15} />
                   </span>
                   <div>
-                    <h3 className="bagian-judul">Jumlah Bahan Hasil Return</h3>
+                    <h3 className="bagian-judul">
+                      {form.hasil_tipe === 'urai' ? 'Hasil klasifikasi komponen dan bekal' : 'Jumlah bahan hasil return'}
+                    </h3>
                     <p className="bantuan">
-                      Isi tiap tindakan dari bahan yang ikut balik. Yang Buang langsung tercatat di Data Rejeck Bahan;
-                      yang Perbaiki cuma ditulis sampai selesai diperbaiki.
+                      {form.hasil_tipe === 'urai'
+                        ? 'Bagian yang dibuang menambah nilai rugi. Bahan yang dibuang masuk Data Rejeck. Bagian yang diperbaiki belum tersedia di stok.'
+                        : 'Porsi yang Buang langsung tercatat di Data Rejeck Bahan. Porsi yang Perbaiki dicatat tanpa mengubah stok sampai selesai diperbaiki.'}
                     </p>
                   </div>
                 </div>
                 {dihitung.length > 0 && (
                   <span className="chip chip-kaca">
-                    {dihitung.length} bahan · Rp {angka(hasil.reduce((a, h) => a + h.nilai, 0))}
+                    {form.hasil_tipe === 'urai' ? barisHasil.length : dihitung.length}{' '}
+                    {form.hasil_tipe === 'urai' ? 'komponen' : 'bahan'} · Rp{' '}
+                    {angka(hasil.reduce((a, h) => a + h.nilai, 0))}
                   </span>
                 )}
               </div>
 
               {hasil.length === 0 ? (
-                <p className="bantuan">Belum ada bahan yang dihitung. Semua jumlahnya masih 0.</p>
+                <p className="bantuan">Belum ada porsi bahan yang dicatat.</p>
               ) : (
                 <div className="tabel-gulir">
                   <table className="tabel">
@@ -1032,10 +1545,12 @@ export default function DataReturn({
                 </div>
               )}
             </div>
+              </>
+            )}
 
             <div className="flex flex-wrap items-end justify-between gap-2.5 sm:col-span-12">
               <div className="flex flex-wrap items-center gap-2">
-                {dihitung.length > 0 && (
+                {form.hasil_tipe === 'bahan' && dihitung.length > 0 && (
                   <>
                     <span className="chip chip-kaca">{dihitung.length} bahan dicatat</span>
                     {rugiPratinjau > 0 && (
@@ -1056,7 +1571,17 @@ export default function DataReturn({
                 <button
                   type="submit"
                   className="tombol tombol-utama"
-                  disabled={sibuk || komposisi.length === 0 || dihitung.length === 0}
+                  disabled={
+                    sibuk ||
+                    !form.pengiriman_barang_id ||
+                    ((form.hasil_tipe === 'bahan' || form.hasil_tipe === 'urai') &&
+                      ((form.hasil_tipe === 'bahan' && !bahanReturnDidukung(pilih?.jenis)) ||
+                        (form.hasil_tipe === 'urai' && !bisaUrai) ||
+                        komposisi.length === 0 ||
+                        dihitung.length === 0 ||
+                        tidakSeimbang)) ||
+                    (form.hasil_tipe === 'setengah' && !form.template_tujuan_id)
+                  }
                 >
                   {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                   {sibuk ? 'Menyimpan…' : 'Simpan return'}
@@ -1127,7 +1652,7 @@ export default function DataReturn({
                   </th>
                   <th aria-sort={urutBalik.ariaUrut('bagian')}>
                     <UrutJudul
-                      label="Jumlah bahan hasil return"
+                      label="Isi hasil return"
                       kunci="bagian"
                       urut={urutBalik.urut}
                       onKlik={urutBalik.klikUrut}
@@ -1150,17 +1675,26 @@ export default function DataReturn({
                     <td className="angka text-right font-semibold">{angka(r.jumlah)}</td>
                     <td>
                       <div className="flex flex-wrap gap-1.5">
-                        {(bagianPerCatatan[r.id] ?? []).map((b) => (
+                        {[...(bagianPerCatatan[r.id] ?? []), ...(paketBagianPerCatatan[r.id] ?? [])].map((b, i) => (
                           <span
-                            key={b.bahan_id}
+                            key={`${b.bahan_id}-${b.tindakan}-${i}`}
                             className={`chip ${b.tindakan === 'buang' ? 'chip-selisih' : 'chip-kaca'}`}
                             title={TINDAKAN[b.tindakan].bantuan}
                           >
-                            {b.bahan_nama} · {angka(b.jumlah)} {b.bahan_satuan} · {TINDAKAN[b.tindakan].label}
+                            {b.paket_nama ? `${b.paket_nama}: ` : ''}
+                            {b.bahan_nama} · {angka(b.jumlah)} {b.bahan_satuan} · {r.hasil_tipe === 'urai' ? LABEL_URAI[b.tindakan] : TINDAKAN[b.tindakan].label}
                           </span>
                         ))}
-                        {(bagianPerCatatan[r.id] ?? []).length === 0 && (
-                          <span className="text-[0.72rem] text-[var(--tinta-lembut)]">tanpa bagian</span>
+                        {[...(bagianPerCatatan[r.id] ?? []), ...(paketBagianPerCatatan[r.id] ?? [])].length === 0 && r.hasil_template_nama && (
+                          <span className="chip chip-kaca">
+                            Masuk stok {r.hasil_tipe === 'barang_jadi' ? 'barang jadi' : 'setengah jadi'} ·{' '}
+                            {r.hasil_template_nama}
+                          </span>
+                        )}
+                        {[...(bagianPerCatatan[r.id] ?? []), ...(paketBagianPerCatatan[r.id] ?? [])].length === 0 && !r.hasil_template_nama && (
+                          <span className="text-[0.72rem] text-[var(--tinta-lembut)]">
+                            {r.hasil_tipe === 'urai' ? 'Barang diurai' : 'tanpa bagian'}
+                          </span>
                         )}
                       </div>
                     </td>

@@ -52,6 +52,7 @@ const TABEL = [
   'packing',
   'kategori_packing',
   'lapisan_packing',
+  'pengeluaran_packing',
   'template',
   'template_bahan',
   'template_packing',

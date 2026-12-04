@@ -25,6 +25,8 @@ const NAMA_BERKAS = {
   bahan: 'bahan.csv',
   kategori_bahan: 'kategori-bahan.csv',
   packing: 'packing.csv',
+  lapisan_packing: 'lapisan-packing.csv',
+  pengeluaran_packing: 'pengeluaran-packing.csv',
   kategori_packing: 'kategori-packing.csv',
   template: 'template.csv',
   template_bahan: 'isi-template.csv',

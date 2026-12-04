@@ -17,10 +17,16 @@ const envPath = path.join(akar, '.env')
 const arg = process.argv.slice(2)
 const modeDev = arg.includes('--dev')
 const demo = arg.includes('--demo')
+const returnUrai = arg.includes('--return-urai')
+const demoEntry = arg.includes('--demo-entry')
 const iExe = arg.indexOf('--exe')
 const exe = iExe >= 0 ? arg[iExe + 1] : ''
 if (iExe >= 0 && !exe) {
   console.error('Sebutkan lokasi .exe setelah --exe')
+  process.exit(1)
+}
+if (demoEntry && !exe) {
+  console.error('--demo-entry perlu dijalankan dengan --exe agar menguji build terpasang')
   process.exit(1)
 }
 
@@ -40,9 +46,18 @@ if (!env.DEMO_EMAIL || !env.DEMO_PASSWORD) {
   process.exit(1)
 }
 
-const layar = path.join(akar, 'tangkapan-layar', modeDev ? 'desktop-dev.png' : 'desktop.png')
-const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'namu-desktop-'))
+const layar = returnUrai
+  ? path.join(os.tmpdir(), 'namu-return-urai-smoke.png')
+  : demoEntry
+    ? path.join(os.tmpdir(), 'namu-demo-entry-smoke.png')
+    : path.join(akar, 'tangkapan-layar', modeDev ? 'desktop-dev.png' : 'desktop.png')
+const profilDiberikan = process.env.NAMI_SMOKE_PROFIL
+const profil = profilDiberikan
+  ? path.resolve(profilDiberikan)
+  : fs.mkdtempSync(path.join(os.tmpdir(), 'namu-desktop-'))
+const kelolaProfil = !profilDiberikan
 const driveUji = fs.mkdtempSync(path.join(os.tmpdir(), 'namu-drive-'))
+const logUji = path.join(driveUji, 'smoke.log')
 const fotoUji = path.join(driveUji, 'foto', 'UJI-FOTO-01', '1.webp')
 const tanggalUji = new Date()
 const tanggalFolder = `${tanggalUji.getFullYear()}-${String(tanggalUji.getMonth() + 1).padStart(2, '0')}-${String(
@@ -62,11 +77,24 @@ const pakaiEnv = {
   VITE_SUPABASE_ANON_KEY: env.VITE_SUPABASE_ANON_KEY,
 }
 if (modeDev) pakaiEnv.NAMI_DEV_URL = process.env.NAMI_DEV_URL || 'http://127.0.0.1:5173'
+if (demoEntry) {
+  pakaiEnv.NAMI_SMOKE_COBA_DEMO_LATIHAN = '1'
+  pakaiEnv.NAMI_UJI_LOG = logUji
+  delete pakaiEnv.NAMI_SMOKE_COBA_DEMO
+  delete pakaiEnv.NAMI_SMOKE_DEMO_KOSONG
+}
+if (pakaiEnv.NAMI_SMOKE_COBA_DEMO === '1') pakaiEnv.NAMI_SMOKE_DEMO_KOSONG = '1'
 if (demo) {
   pakaiEnv.NAMU_DEMO = '1'
-  // Uji demo memakai data contoh supaya seluruh alur bisa dicoba; aplikasi yang
-  // dikirim ke pemilik mulai kosong.
-  pakaiEnv.NAMI_SMOKE_CONTOH = '1'
+  if (returnUrai) {
+    pakaiEnv.NAMI_DEMO_GUDANG = '1'
+    delete pakaiEnv.NAMI_SMOKE_CONTOH
+    pakaiEnv.NAMI_SMOKE_RETURN_URAI = '1'
+  } else {
+    // Fixture smoke menjaga angka dasar alur gudang tetap terukur.
+    pakaiEnv.NAMI_SMOKE_CONTOH = '1'
+    delete pakaiEnv.NAMI_SMOKE_RETURN_URAI
+  }
 }
 
 console.log('menjalankan', exe ? path.basename(exe) : 'electron (hasil build)', modeDev ? 'mode dev' : 'mode berkas lokal')
@@ -88,9 +116,10 @@ const waktu = setTimeout(() => {
 
 anak.on('exit', (kode) => {
   clearTimeout(waktu)
-  const adaFoto = demo || fs.existsSync(fotoUji)
-  let adaCadangan = demo || fs.existsSync(cadanganUji)
-  if (!demo && adaCadangan) {
+  if (fs.existsSync(logUji)) process.stdout.write(fs.readFileSync(logUji, 'utf8'))
+  const adaFoto = demo || demoEntry || fs.existsSync(fotoUji)
+  let adaCadangan = demo || demoEntry || fs.existsSync(cadanganUji)
+  if (!demo && !demoEntry && adaCadangan) {
     try {
       const isi = JSON.parse(fs.readFileSync(cadanganUji, 'utf8'))
       if (!isi.tabel || !Array.isArray(isi.tabel.barang) || !Array.isArray(isi.tabel.mutasi)) adaCadangan = false
@@ -99,8 +128,9 @@ anak.on('exit', (kode) => {
     }
   }
   try {
-    fs.rmSync(profil, { recursive: true, force: true })
+    if (kelolaProfil) fs.rmSync(profil, { recursive: true, force: true })
     fs.rmSync(driveUji, { recursive: true, force: true })
+    if (returnUrai || demoEntry) fs.rmSync(layar, { force: true })
   } catch {}
   if (kode !== 0) {
     console.error('uji desktop gagal, kode', kode)

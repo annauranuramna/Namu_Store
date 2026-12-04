@@ -1,9 +1,10 @@
 {
   "name": "namu-store-app",
   "productName": "Namu Store",
-  "version": "0.4.1",
+  "version": "0.4.5",
   "description": "Aplikasi gudang Namu Store",
-  "author": "Namu Store",
+  "author": "Nizer Create",
+  "copyright": "Copyright Nizer Create",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -55,6 +56,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "!electron/oauth.json",
       "package.json"
     ],
     "win": {

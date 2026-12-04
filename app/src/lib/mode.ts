@@ -61,6 +61,6 @@ type HasilResetDemo = { ok: boolean }
 
 declare global {
   interface Window {
-    namuDemo?: { reset: () => Promise<HasilResetDemo>; contoh?: boolean; gudang?: boolean }
+    namuDemo?: { reset: () => Promise<HasilResetDemo>; contoh?: boolean; gudang?: boolean; kosong?: boolean }
   }
 }

@@ -6,6 +6,16 @@ create role authenticated nologin;
 create role service_role nologin;
 
 grant usage on schema public to anon, authenticated, service_role;
+alter default privileges for role postgres in schema public grant all on tables to anon;
+
+create table public.__uji_anon_acl_probe (id integer);
+do $$
+begin
+  if not has_table_privilege('anon', 'public.__uji_anon_acl_probe', 'SELECT') then
+    raise exception 'Default grant anon pada harness lokal tidak aktif.';
+  end if;
+end $$;
+drop table public.__uji_anon_acl_probe;
 
 create schema if not exists extensions;
 create schema if not exists auth authorization postgres;

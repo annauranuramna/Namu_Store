@@ -6,6 +6,8 @@ cd /d "%~dp0"
 
 set NAMU_DEMO=1
 set NAMI_DEMO_GUDANG=1
+rem Pastikan Electron memuat dist hasil build, bukan server dev lama dari environment.
+set "NAMI_DEV_URL="
 
 echo Membangun demo dari source terbaru...
 call npm run build:demo

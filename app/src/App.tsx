@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import {
+  BookOpen,
   Boxes,
   CalendarDays,
   Calculator,
@@ -15,6 +16,7 @@ import {
   PackageMinus,
   PackageX,
   RefreshCw,
+  Receipt,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -37,18 +39,23 @@ import {
 } from './lib/mode'
 import { jalankanCadangan } from './lib/cadangan'
 import type { Peran } from './lib/izin'
+import { muatUlangDenganKonfirmasi } from './lib/muat-ulang'
+import type { Tab } from './lib/tab'
 import DaftarBahan from './pages/DaftarBahan'
 import KotakIzin from './components/KotakIzin'
 import DataPengiriman from './pages/DataPengiriman'
 import DataRejeck from './pages/DataRejeck'
 import DataReturn from './pages/DataReturn'
 import LaporanOmset from './pages/LaporanOmset'
+import BiayaOperasional from './pages/BiayaOperasional'
+import AbsensiKaryawan from './pages/AbsensiKaryawan'
 import LaporanPembelian from './pages/LaporanPembelian'
 import LaporanKeluar from './pages/LaporanKeluar'
+import PengeluaranPacking from './pages/PengeluaranPacking'
 import Produksi from './pages/Produksi'
+import Tutorial from './pages/Tutorial'
 
 type Profil = { nama: string; peran: 'admin' | 'staff'; aktif: boolean }
-type Tab = 'bahan' | 'produksi' | 'pengiriman' | 'return' | 'laporan' | 'laporan-beli' | 'keluar' | 'rejeck'
 
 // Demo tidak punya login. Peran simulasi yang dipilih di bilah demo menentukan sesi tiruan,
 // supaya profil dan hak yang dibaca halaman ikut berganti.
@@ -66,10 +73,14 @@ const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'produksi', label: 'Produksi', sub: 'Template & catatan harian', ikon: Factory },
   { id: 'pengiriman', label: 'Data Pengiriman', sub: 'Barang berangkat ke pembeli', ikon: Truck },
   { id: 'return', label: 'Data Return', sub: 'Return, rugi, berhasil', ikon: Undo2 },
-  { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, untung', ikon: Calculator },
-  { id: 'laporan-beli', label: 'Laporan Pembelian', sub: 'Barang masuk & nominal', ikon: PackagePlus },
-  { id: 'keluar', label: 'Barang Keluar', sub: 'Semua stok yang berkurang', ikon: PackageMinus },
+  { id: 'packing-keluar', label: 'Pengeluaran Packing', sub: 'Pemakaian manual & nilainya', ikon: PackageMinus },
   { id: 'rejeck', label: 'Data Rejeck Bahan', sub: 'Cacat, rusak, rugi', ikon: PackageX },
+  { id: 'absensi', label: 'Absensi Karyawan', sub: 'Pegawai, kehadiran & gaji', ikon: CalendarDays },
+  { id: 'biaya-operasional', label: 'Biaya Operasional', sub: 'Gaji & pengeluaran usaha', ikon: Receipt },
+  { id: 'laporan-beli', label: 'Laporan Pembelian', sub: 'Barang masuk & nominal', ikon: PackagePlus },
+  { id: 'keluar', label: 'Laporan Gabungan', sub: 'Pemakaian, kiriman, SO & rugi', ikon: PackageMinus },
+  { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, biaya usaha', ikon: Calculator },
+  { id: 'tutorial', label: 'Tutorial 24 Poin', sub: 'Cara memakai aplikasi', ikon: BookOpen },
 ]
 
 const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
@@ -100,7 +111,17 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
     eyebrow: 'Uang masuk',
     judul: 'Laporan Omset',
     teks:
-      'Hitung omset, HPP, dan untung dari barang yang dikirim pada periode tertentu: 7 hari terakhir, bulan ini, atau rentang sendiri.',
+      'Lihat omset, HPP, dan biaya operasional tercatat untuk 7 hari terakhir, bulan ini, atau rentang sendiri.',
+  },
+  absensi: {
+    eyebrow: 'Karyawan bulanan',
+    judul: 'Absensi Karyawan',
+    teks: 'Atur nama dan jenis pembayaran pegawai, lalu catat kehadiran harian untuk menghitung gaji bulanan.',
+  },
+  'biaya-operasional': {
+    eyebrow: 'Uang keluar',
+    judul: 'Biaya Operasional',
+    teks: 'Pilih pegawai bulanan untuk menghitung gaji dari absensi. Gaji tersimpan langsung di biaya operasional.',
   },
   'laporan-beli': {
     eyebrow: 'Uang keluar',
@@ -109,16 +130,27 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
       'Lihat semua barang yang masuk dari Tambah Stok: jumlah dan nominalnya per hari, per minggu, atau per bulan.',
   },
   keluar: {
-    eyebrow: 'Stok berkurang',
-    judul: 'Barang Keluar',
+    eyebrow: 'Pergerakan stok',
+    judul: 'Laporan Gabungan',
     teks:
-      'Satu daftar semua barang yang keluar dari gudang: kiriman barang jadi, bahan dan packing untuk produksi, barang ½ jadi, dan bahan rejeck. Pilih periodenya, lalu kelompokkan per hari, minggu, atau bulan.',
+      'Lihat pemakaian bahan dan packing, barang yang dikirim, penyesuaian stok, rejeck, dan rugi return dalam satu laporan. Pilih periode lalu unduh rincian untuk Excel.',
+  },
+  'packing-keluar': {
+    eyebrow: 'Packing terpakai',
+    judul: 'Pengeluaran Packing',
+    teks:
+      'Catat packing yang dipakai di luar template, kurangi stok packing, dan lihat nilainya per hari, minggu, atau bulan.',
   },
   rejeck: {
     eyebrow: 'Bahan cacat',
     judul: 'Data Rejeck Bahan',
     teks:
       'Catat bahan yang cacat atau dibuang. Stok gudang langsung terpotong dan ruginya dihitung dari harga bahan saat itu.',
+  },
+  tutorial: {
+    eyebrow: 'Panduan penggunaan',
+    judul: 'Tutorial 24 Poin',
+    teks: 'Pilih poin untuk melihat langkah penggunaan dan membuka menu yang berkaitan.',
   },
 }
 
@@ -506,7 +538,7 @@ export default function App() {
                   Coba demo tanpa akun
                 </button>
                 <p className="masuk-catatan">
-                  Isian demo hanya tersimpan di perangkat ini, tidak tersambung ke data toko.
+                  Demo berisi data contoh. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke data toko.
                 </p>
               </>
             )}
@@ -659,8 +691,18 @@ export default function App() {
     window.location.reload()
   }
 
+  function muatUlangAplikasi() {
+    muatUlangDenganKonfirmasi(
+      () =>
+        window.confirm(
+          'Muat ulang aplikasi? Isian yang belum disimpan akan hilang. Simpan atau salin isian terlebih dahulu. Pilih Batal untuk tetap di halaman.',
+        ),
+      () => window.location.reload(),
+    )
+  }
+
   return (
-    <div className="app-shell">
+    <div className={tab === 'laporan' ? 'app-shell cetak-laporan-omset' : 'app-shell'}>
       <aside className="kaca rail" aria-label="Navigasi utama">
         <Merek sub={DEMO ? 'Gudang · demo' : 'Gudang'} />
 
@@ -716,8 +758,8 @@ export default function App() {
               <span className="demo-lencana">Mode demo</span>
               <p>
                 {DEMO_BAWAAN
-                  ? 'Semua yang kamu ketik di sini hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Tekan Reset data untuk mengosongkan demo.'
-                  : 'Mode coba-coba: semua yang kamu ketik hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Tekan Keluar demo untuk kembali ke layar masuk, atau Reset data untuk mengosongkan lagi.'}
+                  ? 'Data contoh siap dipakai. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Reset data mengembalikan contoh awal.'
+                  : 'Mode coba-coba berisi data contoh. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Keluar demo kembali ke layar masuk; Reset data mengembalikan contoh awal.'}
               </p>
             </div>
             <div className="demo-banner-aksi">
@@ -769,16 +811,22 @@ export default function App() {
             <h1 className="judul-halaman">{KEPALA[tab].judul}</h1>
             <p className="keterangan-halaman">{KEPALA[tab].teks}</p>
           </div>
-          <p className="chip-tanggal tanggal-kepala">
-            <CalendarDays size={14} /> {tanggalHariIni}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="tombol tombol-halus min-h-11" onClick={muatUlangAplikasi}>
+              <RefreshCw size={16} /> Muat ulang
+            </button>
+            <p className="chip-tanggal tanggal-kepala">
+              <CalendarDays size={14} /> {tanggalHariIni}
+            </p>
+          </div>
         </header>
 
         {!admin && (
           <p className="bantuan flex items-start gap-1.5">
             <ShieldCheck size={14} className="mt-0.5 shrink-0" />
             Bahan, bahan packing, dan template hanya bisa diubah akun master; tekan Ubah atau Hapus untuk minta izin.
-            Catatan kirim, return, dan rejeck boleh Anda koreksi sendiri selama milik akun Anda.
+            Catatan kirim, return, rejeck, pemakaian packing manual, dan biaya operasional boleh Anda buat sendiri
+            selama milik akun Anda.
           </p>
         )}
 
@@ -792,9 +840,13 @@ export default function App() {
             <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} />
           )}
           {tab === 'laporan' && <LaporanOmset />}
+          {tab === 'absensi' && <AbsensiKaryawan />}
+          {tab === 'biaya-operasional' && <BiayaOperasional />}
           {tab === 'laporan-beli' && <LaporanPembelian />}
           {tab === 'keluar' && <LaporanKeluar />}
+          {tab === 'packing-keluar' && <PengeluaranPacking />}
           {tab === 'rejeck' && <DataRejeck peran={peranAktif} />}
+          {tab === 'tutorial' && <Tutorial onBukaMenu={(menu) => setTab(menu)} />}
         </div>
       </main>
     </div>

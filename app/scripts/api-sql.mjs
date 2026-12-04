@@ -1,6 +1,7 @@
 // Menjalankan SQL ke project Supabase lewat Management API.
 // Dipakai karena password database tidak bisa dipakai; cukup Personal Access Token.
 // Pemakaian: node --env-file=../.env scripts/api-sql.mjs <berkas.sql | "SQL"> [berkas-tambahan.sql]
+// Untuk SQL panjang, pipe lewat stdin dan gunakan argumen -.
 import fs from 'node:fs'
 import process from 'node:process'
 
@@ -13,10 +14,10 @@ if (!ref || !token) {
 
 const arg = process.argv[2]
 if (!arg) {
-  console.error('pakai: api-sql.mjs <berkas.sql | "SQL">')
+  console.error('pakai: api-sql.mjs <berkas.sql | "SQL"> [berkas-tambahan.sql], atau api-sql.mjs - untuk stdin')
   process.exit(1)
 }
-const bagian = [arg.endsWith('.sql') ? fs.readFileSync(arg, 'utf8') : arg]
+const bagian = [arg === '-' ? fs.readFileSync(0, 'utf8') : arg.endsWith('.sql') ? fs.readFileSync(arg, 'utf8') : arg]
 if (process.argv[3]) bagian.push(fs.readFileSync(process.argv[3], 'utf8'))
 
 const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {

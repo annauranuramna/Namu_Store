@@ -53,7 +53,7 @@ type Packing = {
   cara_hitung: string
   paket_per_kemasan: number
 }
-type Template = { id: string; nama: string; catatan: string; harga_jual: number; jenis: string; dibeli: boolean }
+type Template = { id: string; nama: string; catatan: string; harga_jual: number; stok_minimum: number; jenis: string; dibeli: boolean }
 type Isi = {
   id: string
   template_id: string
@@ -78,6 +78,7 @@ type Susun = {
 type Catatan = {
   id: string
   tanggal: string
+  dibuat_pada: string
   template_id: string
   template_nama: string
   jumlah: number
@@ -86,6 +87,13 @@ type Catatan = {
   hpp_total: number
   catatan: string
   sumber: string
+}
+type ReturnHpp = {
+  tanggal: string
+  dibuat_pada: string
+  hasil_template_id: string
+  hasil_hpp_buah: number
+  jumlah: number
 }
 type Rinci = {
   bahan_nama: string
@@ -106,6 +114,7 @@ type StokJadi = {
   stok: number
   terpakai: number
   jenis: string
+  stok_minimum: number
 }
 /** Baris v_stok_harian: produksi, barang masuk, kiriman, pemakaian ½ jadi, dan SO pada satu tanggal. */
 type StokHarian = {
@@ -128,6 +137,7 @@ type RiwayatSo = {
   nilai: number
   catatan: string
 }
+type BarisSo = { kunci: number; template_id: string; jumlah: string }
 /** Satu permintaan izin ubah/hapus SO dari staff (migrasi 0044). */
 type PermintaanSo = {
   id: string
@@ -157,7 +167,7 @@ type BarisCatat = {
   catatan: string
 }
 
-const KOSONG_T = { nama: '', catatan: '' }
+const KOSONG_T = { nama: '', catatan: '', stok_minimum: '0' }
 
 /** Kunci baris komposisi: id komponen ½ jadi, id bahan packing, atau id bahan barang. */
 const kunciBahan = (id: string) => `b:${id}`
@@ -265,6 +275,7 @@ type RingkasanStok = {
   dibeli: boolean
   stok: number
   terpakai: number
+  stok_minimum: number
 }
 
 /** Nilai satu baris stok: dasar modal (HPP) atau harga jual, dikali stok sekarang. */
@@ -369,9 +380,14 @@ function TabelStok({
                     )}
                   </td>
                   <td
-                    className={`angka text-right font-semibold ${r.stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}
+                    className={`angka text-right font-semibold ${r.stok <= r.stok_minimum ? 'text-[var(--color-keluar)]' : ''}`}
                   >
                     <p>{angka(r.stok)}</p>
+                    {r.stok <= r.stok_minimum && (
+                      <p className="text-[0.75rem] font-normal leading-snug text-[var(--color-keluar)]">
+                        Stok kurang, minimum {angka(r.stok_minimum)}
+                      </p>
+                    )}
                     {r.terpakai > 0 && (
                       <p className="text-[0.7rem] font-normal text-[var(--tinta-samar)]">
                         {angka(r.terpakai)} terpakai
@@ -415,6 +431,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [daftar, setDaftar] = useState<Template[]>([])
   const [isi, setIsi] = useState<Isi[]>([])
   const [riwayat, setRiwayat] = useState<Catatan[]>([])
+  const [riwayatReturn, setRiwayatReturn] = useState<ReturnHpp[]>([])
   const [stokJadi, setStokJadi] = useState<StokJadi[]>([])
   const [stokHarian, setStokHarian] = useState<StokHarian[]>([])
   const [rentangStok, setRentangStok] = useState<'7hari' | 'bulan' | 'sendiri'>('7hari')
@@ -423,10 +440,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [cariStok, setCariStok] = useState('')
   // Dasar hitung kolom Nilai di ringkasan stok: modal (HPP) atau harga jual.
   const [dasarNilai, setDasarNilai] = useState<'modal' | 'jual'>('modal')
-  // Form penyesuaian stok (stock opname) di tab stok.
-  const [soBarang, setSoBarang] = useState('')
-  const [soJumlah, setSoJumlah] = useState('')
-  const [soHarga, setSoHarga] = useState('')
+  // Form SO memakai HPP tercatat dan dapat memuat beberapa barang.
+  const [soBaris, setSoBaris] = useState<BarisSo[]>([{ kunci: 0, template_id: '', jumlah: '' }])
+  const kunciSoBerikutnya = useRef(1)
   const [soTanggal, setSoTanggal] = useState(hariIni())
   const [soCatatan, setSoCatatan] = useState('')
   // Id catatan yang sedang dikoreksi lewat form, dan id yang menunggu klik Hapus kedua.
@@ -441,7 +457,6 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [izinSo, setIzinSo] = useState<RiwayatSo | null>(null)
   const [izinAksi, setIzinAksi] = useState<'ubah' | 'hapus'>('ubah')
   const [izinJumlah, setIzinJumlah] = useState('')
-  const [izinHarga, setIzinHarga] = useState('')
   const [izinTanggal, setIzinTanggal] = useState(hariIni())
   const [izinCatatan, setIzinCatatan] = useState('')
   const [izinAlasan, setIzinAlasan] = useState('')
@@ -539,25 +554,30 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         ? supabase.from('bahan').select('*')
         : supabase.from('bahan').select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan')
     ).order('nama', { ascending: true })
-    const [hBahan, hPacking, hTemplate, hIsi, hRiwayat, hStok, hStokHari, hPecahan, hPecahanP, hFormat] =
+    const [hBahan, hPacking, hTemplate, hIsi, hRiwayat, hReturnHpp, hStok, hStokHari, hPecahan, hPecahanP, hFormat] =
       await Promise.all([
       kueriBahan,
       supabase
         .from('packing')
         .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan')
         .order('nama', { ascending: true }),
-      supabase.from('template').select('id,nama,catatan,harga_jual,jenis,dibeli').order('nama', { ascending: true }),
+      supabase.from('template').select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli').order('nama', { ascending: true }),
       supabase
         .from('template_bahan')
         .select('id,template_id,bahan_id,komponen_id,packing_id,jumlah,urutan,per_kemasan'),
       supabase
         .from('produksi')
-        .select('id,tanggal,template_id,template_nama,jumlah,harga_jual,hpp_buah,hpp_total,catatan,sumber')
+        .select('id,tanggal,dibuat_pada,template_id,template_nama,jumlah,harga_jual,hpp_buah,hpp_total,catatan,sumber')
+        .order('tanggal', { ascending: false })
+        .order('dibuat_pada', { ascending: false }),
+      supabase
+        .from('return_barang')
+        .select('tanggal,dibuat_pada,hasil_template_id,hasil_hpp_buah,jumlah')
         .order('tanggal', { ascending: false })
         .order('dibuat_pada', { ascending: false }),
       supabase
         .from('v_barang_jadi')
-        .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis')
+        .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis,stok_minimum')
         .order('template_nama', { ascending: true }),
       supabase
         .from('v_stok_harian')
@@ -568,7 +588,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       supabase.from('template_packing_bagian').select('packing_id'),
     ])
     setMemuat(false)
-    for (const h of [hBahan, hTemplate, hIsi, hRiwayat, hStok, hStokHari]) {
+    for (const h of [hBahan, hTemplate, hIsi, hRiwayat, hReturnHpp, hStok, hStokHari]) {
       if (h.error) {
         setPesan({ nada: 'salah', teks: `Data produksi gagal dimuat: ${pesanGalat(h.error, 'baca')}` })
         return false
@@ -625,6 +645,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         nama: String(t.nama ?? ''),
         catatan: String(t.catatan ?? ''),
         harga_jual: Number(t.harga_jual ?? 0),
+        stok_minimum: Number(t.stok_minimum ?? 0),
         jenis:
           String(t.jenis) === 'setengah' ||
           String(t.jenis) === 'setengah2' ||
@@ -670,6 +691,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       (hRiwayat.data ?? []).map((p: Record<string, unknown>) => ({
         id: String(p.id),
         tanggal: String(p.tanggal ?? ''),
+        dibuat_pada: String(p.dibuat_pada ?? ''),
         template_id: String(p.template_id ?? ''),
         template_nama: String(p.template_nama ?? ''),
         jumlah: Number(p.jumlah ?? 0),
@@ -680,6 +702,17 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         sumber: String(p.sumber ?? 'buat') === 'beli' ? 'beli' : 'buat',
       })),
     )
+    setRiwayatReturn(
+      (hReturnHpp.data ?? [])
+        .filter((r: Record<string, unknown>) => Boolean(r.hasil_template_id))
+        .map((r: Record<string, unknown>) => ({
+        tanggal: String(r.tanggal ?? ''),
+        dibuat_pada: String(r.dibuat_pada ?? ''),
+        hasil_template_id: String(r.hasil_template_id ?? ''),
+        hasil_hpp_buah: Number(r.hasil_hpp_buah ?? 0),
+        jumlah: Number(r.jumlah ?? 0),
+        })),
+    )
     setStokJadi(
       (hStok.data ?? []).map((s: Record<string, unknown>) => ({
         template_id: String(s.template_id),
@@ -689,6 +722,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         dikirim: Number(s.dikirim ?? 0),
         stok: Number(s.stok ?? 0),
         terpakai: Number(s.terpakai ?? 0),
+        stok_minimum: Number(s.stok_minimum ?? 0),
         jenis:
           String(s.jenis) === 'setengah' ||
           String(s.jenis) === 'setengah2' ||
@@ -771,6 +805,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const petaBahan = useMemo(() => new Map(bahan.map((b) => [b.id, b])), [bahan])
   const petaPacking = useMemo(() => new Map(packing.map((p) => [p.id, p])), [packing])
   const petaStokJadi = useMemo(() => new Map(stokJadi.map((s) => [s.template_id, s])), [stokJadi])
+  const labelSisaTemplate = (id: string) => {
+    const stok = petaStokJadi.get(id)
+    return stok ? ` · sisa ${angka(stok.stok)} buah` : ''
+  }
   // Daftar stok yang ikut saring jenis di tab stok barang.
   const stokJadiSaring = useMemo(
     () => (saringStok === 'semua' ? stokJadi : stokJadi.filter((s) => s.jenis === saringStok)),
@@ -894,15 +932,28 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     [isi],
   )
 
-  // Riwayat sudah urut produksi terbaru dulu, jadi kemunculan pertama tiap template adalah
-  // HPP beku yang paling baru. Produk yang belum pernah diproduksi memakai perkiraan resep.
+  // HPP barang stok memakai catatan produksi terbaru atau barang return yang masuk stok.
   const hppTerakhir = useMemo(() => {
     const peta = new Map<string, number>()
-    for (const p of riwayat) {
-      if (p.template_id && !peta.has(p.template_id)) peta.set(p.template_id, p.hpp_buah)
+    const masuk = [
+      ...riwayat.map((p) => ({
+        template_id: p.template_id,
+        tanggal: p.tanggal,
+        dibuat_pada: p.dibuat_pada,
+        hpp: p.hpp_buah,
+      })),
+      ...riwayatReturn.map((r) => ({
+        template_id: r.hasil_template_id,
+        tanggal: r.tanggal,
+        dibuat_pada: r.dibuat_pada,
+        hpp: r.hasil_hpp_buah,
+      })),
+    ].sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.dibuat_pada.localeCompare(a.dibuat_pada))
+    for (const p of masuk) {
+      if (p.template_id && !peta.has(p.template_id)) peta.set(p.template_id, p.hpp)
     }
     return peta
-  }, [riwayat])
+  }, [riwayat, riwayatReturn])
 
   // Angka yang sama dengan fun.perlu_bahan() di database: berapa satuan beli yang habis
   // untuk `pakai` produk. Bahan berkemasan memakai ukuran potongan yang dipilih template
@@ -1060,6 +1111,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
           dibeli: petaTemplate.get(s.template_id)?.dibeli ?? false,
           stok: s.stok,
           terpakai: s.terpakai,
+          stok_minimum: s.stok_minimum,
         }
       })
   }, [stokJadiSaring, cariStok, hppTerakhir, petaTemplate, isi, petaBahan])
@@ -1529,7 +1581,11 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     e.preventDefault()
     if (sibuk) return
     const nama = formT.nama.trim()
+    const stokMinimum = formT.stok_minimum.trim() ? numerik(formT.stok_minimum) : 0
     if (!nama) return setPesan({ nada: 'salah', teks: 'Nama template belum diisi.' })
+    if (!Number.isFinite(stokMinimum) || stokMinimum < 0) {
+      return setPesan({ nada: 'salah', teks: 'Stok minimum harus angka dan tidak minus.' })
+    }
     if (!susun.length) {
       return setPesan({
         nada: 'salah',
@@ -1600,7 +1656,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       }
     }
     const baris = susun.map(barisIsi)
-    const nilai = { nama, catatan: formT.catatan.trim(), jenis: jenisTab }
+    const nilai = { nama, catatan: formT.catatan.trim(), jenis: jenisTab, stok_minimum: stokMinimum }
     if (ubah && !izinMaster(peran)) {
       setMinta({
         tabel: 'template',
@@ -1733,7 +1789,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setCentang({})
     setCentangP({})
     setCentangK({})
-    setFormT({ nama: t.nama, catatan: t.catatan })
+    setFormT({ nama: t.nama, catatan: t.catatan, stok_minimum: angka(t.stok_minimum) })
     setSusun(
       isiUrut(t.id).map((m) => {
         if (m.komponen_id) {
@@ -2060,57 +2116,134 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   async function simpanSo(e: React.FormEvent) {
     e.preventDefault()
     if (soSibuk) return
-    const barang = petaStokJadi.get(soBarang)
-    if (!barang) return setSoPesan({ nada: 'salah', teks: 'Pilih dulu barangnya.' })
-
-    const jml = numerik(soJumlah)
-    if (!Number.isInteger(jml) || jml === 0) {
-      return setSoPesan({
-        nada: 'salah',
-        teks: 'Jumlah harus angka utuh dan bukan nol. Positif menambah, negatif mengurangi.',
-      })
-    }
-    const hrg = soHarga.trim() ? numerik(soHarga) : 0
-    if (!Number.isFinite(hrg) || hrg < 0) {
-      return setSoPesan({ nada: 'salah', teks: 'Harga per satuan harus angka dan tidak minus.' })
-    }
-
     const lama = soUbah ? riwayatSo.find((r) => r.id === soUbah) : undefined
+    if (soUbah && !lama) {
+      return setSoPesan({ nada: 'salah', teks: 'Catatan SO tidak ditemukan. Muat ulang halaman lalu pilih lagi.' })
+    }
+    const dipakai = soBaris
+      .map((b, i) => ({ ...b, nomor: i + 1 }))
+      .filter((b) => b.template_id || b.jumlah.trim())
+    if (dipakai.length === 0) return setSoPesan({ nada: 'salah', teks: 'Pilih barang dan isi jumlah SO.' })
+    if (lama && dipakai.length !== 1) {
+      return setSoPesan({ nada: 'salah', teks: 'Koreksi hanya berlaku untuk satu catatan SO.' })
+    }
+
+    const sudahDipilih = new Set<string>()
+    const valid: {
+      baris: BarisSo
+      barang: StokJadi
+      jumlah: number
+      harga: number
+      lama?: RiwayatSo
+    }[] = []
+    for (const b of dipakai) {
+      const barang = petaStokJadi.get(b.template_id)
+      if (!barang) {
+        return setSoPesan({ nada: 'salah', teks: `Pilih barang di baris ${b.nomor}.` })
+      }
+      if (sudahDipilih.has(b.template_id)) {
+        return setSoPesan({
+          nada: 'salah',
+          teks: `"${barang.template_nama}" dipilih lebih dari sekali. Gabungkan jumlahnya dalam satu baris.`,
+        })
+      }
+      sudahDipilih.add(b.template_id)
+      const jumlah = numerik(b.jumlah)
+      if (!Number.isInteger(jumlah) || jumlah === 0) {
+        return setSoPesan({
+          nada: 'salah',
+          teks: `Jumlah di baris ${b.nomor} harus angka utuh dan bukan nol. Positif menambah, negatif mengurangi.`,
+        })
+      }
+      const harga = lama ? lama.harga : hppTerakhir.get(b.template_id)
+      if (
+        harga === undefined ||
+        !Number.isFinite(harga) ||
+        (lama ? harga < 0 : harga <= 0)
+      ) {
+        return setSoPesan({
+          nada: 'salah',
+          teks: `HPP "${barang.template_nama}" belum valid atau Rp0. Periksa catatan produksi atau return lebih dulu.`,
+        })
+      }
+      const stokAkhir = barang.stok - (lama?.jumlah ?? 0) + jumlah
+      if (stokAkhir < 0) {
+        return setSoPesan({
+          nada: 'salah',
+          teks: `Stok "${barang.template_nama}" tinggal ${angka(barang.stok)}; penyesuaian ini akan membuatnya minus.`,
+        })
+      }
+      valid.push({ baris: b, barang, jumlah, harga, ...(lama ? { lama } : {}) })
+    }
+
     const tanggal = soTanggal || hariIni()
     setSoSibuk(true)
     setSoPesan(null)
-    const { error } = soUbah
-      ? await supabase.rpc('ubah_penyesuaian_stok_barang', {
-          p_id: soUbah,
-          p_jumlah: jml,
-          p_harga: hrg,
-          p_tanggal: tanggal,
-          p_catatan: soCatatan.trim(),
-        })
-      : await supabase.rpc('tambah_stok_barang_jadi', {
-          p_id: soBarang,
-          p_jumlah: jml,
-          p_harga: hrg,
-          p_tanggal: tanggal,
-          p_catatan: soCatatan.trim(),
-        })
-    if (error) {
-      setSoSibuk(false)
-      return setSoPesan({ nada: 'salah', teks: `Penyesuaian gagal: ${pesanGalat(error)}` })
+    const tersimpan: number[] = []
+    let gagal: { nama: string; teks: string } | null = null
+    for (const item of valid) {
+      const { error } = item.lama
+        ? await supabase.rpc('ubah_penyesuaian_stok_barang', {
+            p_id: item.lama.id,
+            p_jumlah: item.jumlah,
+            p_harga: item.harga,
+            p_tanggal: tanggal,
+            p_catatan: soCatatan.trim(),
+          })
+        : await supabase.rpc('tambah_stok_barang_jadi', {
+            p_id: item.barang.template_id,
+            p_jumlah: item.jumlah,
+            p_harga: item.harga,
+            p_tanggal: tanggal,
+            p_catatan: soCatatan.trim(),
+          })
+      if (error) {
+        gagal = { nama: item.barang.template_nama, teks: pesanGalat(error) }
+        break
+      }
+      tersimpan.push(item.baris.kunci)
     }
 
-    // Saat mengoreksi, stok bergeser sebesar selisih angka baru dan lama, bukan angka barunya.
-    const stokAwal = barang.stok
-    const selisih = lama ? jml - lama.jumlah : jml
+    if (tersimpan.length > 0) {
+      if (lama) {
+        setSoBaris([{ kunci: kunciSoBerikutnya.current++, template_id: '', jumlah: '' }])
+        setSoUbah(null)
+        setSoCatatan('')
+      } else {
+        setSoBaris((baris) => {
+          const tertinggal = baris.filter((b) => !tersimpan.includes(b.kunci))
+          return tertinggal.length
+            ? tertinggal
+            : [{ kunci: kunciSoBerikutnya.current++, template_id: '', jumlah: '' }]
+        })
+        if (!gagal) setSoCatatan('')
+      }
+    }
     const terisi = await muat()
     setSoSibuk(false)
-    setSoJumlah('')
-    setSoCatatan('')
-    setSoUbah(null)
-    if (!terisi) return
+    if (!terisi) {
+      return setSoPesan({
+        nada: 'salah',
+        teks: `${tersimpan.length} baris SO tersimpan, tetapi daftar belum berhasil dimuat ulang. Muat ulang halaman sebelum melanjutkan.`,
+      })
+    }
+    if (gagal) {
+      return setSoPesan({
+        nada: 'salah',
+        teks: `${tersimpan.length} baris SO tersimpan. "${gagal.nama}" gagal: ${gagal.teks} Baris gagal dan setelahnya masih ada di formulir. Periksa riwayat sebelum mencoba lagi.`,
+      })
+    }
+    if (lama) {
+      const item = valid[0]
+      const selisih = item.jumlah - lama.jumlah
+      return setSoPesan({
+        nada: 'ok',
+        teks: `${item.barang.template_nama}: stok ${angka(item.barang.stok)} → ${angka(item.barang.stok + selisih)}. Jumlah SO diperbaiki; HPP tetap Rp ${angka(item.harga)} per satuan.`,
+      })
+    }
     setSoPesan({
       nada: 'ok',
-      teks: `${barang.template_nama}: stok ${angka(stokAwal)} → ${angka(stokAwal + selisih)}. SO ${angka(jml)} × Rp ${angka(hrg)} = Rp ${angka(jml * hrg)} ${lama ? `diperbaiki, tanggal ${tanggalTampil(tanggal)}` : `tercatat ${tanggalTampil(tanggal)}`}.`,
+      teks: `${tersimpan.length} baris SO tercatat untuk ${valid.map((item) => item.barang.template_nama).join(', ')}. HPP dan nilai tiap baris dihitung otomatis.`,
     })
   }
 
@@ -2120,7 +2253,6 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setIzinSo(r)
     setIzinAksi('ubah')
     setIzinJumlah(String(r.jumlah))
-    setIzinHarga(String(r.harga))
     setIzinTanggal(r.tanggal)
     setIzinCatatan(r.catatan)
     setIzinAlasan('')
@@ -2150,7 +2282,6 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     }
 
     let jml = 0
-    let hrg = 0
     if (izinAksi === 'ubah') {
       jml = numerik(izinJumlah)
       if (!Number.isInteger(jml) || jml === 0) {
@@ -2158,10 +2289,6 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
           nada: 'salah',
           teks: 'Jumlah usulan harus angka utuh dan bukan nol. Positif menambah, negatif mengurangi.',
         })
-      }
-      hrg = numerik(izinHarga)
-      if (!Number.isFinite(hrg) || hrg < 0) {
-        return setSoPesan({ nada: 'salah', teks: 'Harga usulan harus angka dan tidak minus.' })
       }
     }
 
@@ -2171,7 +2298,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       p_so_id: izinSo.id,
       p_aksi: izinAksi,
       p_jumlah: izinAksi === 'ubah' ? jml : null,
-      p_harga: izinAksi === 'ubah' ? hrg : null,
+      p_harga: izinAksi === 'ubah' ? izinSo.harga : null,
       p_tanggal: izinAksi === 'ubah' ? izinTanggal : null,
       p_catatan: izinAksi === 'ubah' ? izinCatatan.trim() : null,
       p_alasan: izinAlasan.trim(),
@@ -2227,9 +2354,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     if (!izinMaster(peran)) return setSoPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setSoUbah(r.id)
     setSoHapus(null)
-    setSoBarang(r.template_id)
-    setSoJumlah(String(r.jumlah))
-    setSoHarga(String(r.harga))
+    setSoBaris([{ kunci: kunciSoBerikutnya.current++, template_id: r.template_id, jumlah: String(r.jumlah) }])
     setSoTanggal(r.tanggal)
     setSoCatatan(r.catatan)
     setSoPesan(null)
@@ -2238,8 +2363,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   function batalSo() {
     setSoUbah(null)
     setSoHapus(null)
-    setSoJumlah('')
-    setSoHarga('')
+    setSoBaris([{ kunci: kunciSoBerikutnya.current++, template_id: '', jumlah: '' }])
     setSoCatatan('')
     setSoTanggal(hariIni())
     setSoPesan(null)
@@ -2272,8 +2396,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setSoHapus(null)
     if (soUbah === r.id) {
       setSoUbah(null)
-      setSoJumlah('')
-      setSoHarga('')
+      setSoBaris([{ kunci: kunciSoBerikutnya.current++, template_id: '', jumlah: '' }])
       setSoCatatan('')
     }
     setSoPesan(
@@ -2445,7 +2568,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                   />
                 )}
                 <div className="grid gap-3.5 sm:grid-cols-12">
-                  <label className="ruas sm:col-span-5">
+                  <label className="ruas sm:col-span-4">
                     <span className="label">Nama barang</span>
                     <input
                       value={formT.nama}
@@ -2457,7 +2580,19 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                       className="isian"
                     />
                   </label>
-                  <label className="ruas sm:col-span-7">
+                  <label className="ruas sm:col-span-3">
+                    <span className="label">Stok minimum</span>
+                    <input
+                      value={formT.stok_minimum}
+                      onChange={(e) => setFormT((lama) => ({ ...lama, stok_minimum: e.target.value }))}
+                      inputMode="decimal"
+                      placeholder="0"
+                      aria-label="Stok minimum template"
+                      className="isian angka text-right"
+                    />
+                    <p className="bantuan">Peringatan muncul saat stok sama dengan atau kurang dari angka ini.</p>
+                  </label>
+                  <label className="ruas sm:col-span-5">
                     <span className="label">Catatan (boleh kosong)</span>
                     <input
                       value={formT.catatan}
@@ -3395,7 +3530,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               <optgroup label="½ jadi (Proses Barang 1)">
                                 {daftarSetengah.map((t) => (
                                   <option key={t.id} value={t.id}>
-                                    {t.nama}
+                                    {t.nama}{labelSisaTemplate(t.id)}
                                   </option>
                                 ))}
                               </optgroup>
@@ -3404,7 +3539,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               <optgroup label="½ jadi 2 (Proses Barang 2)">
                                 {daftarSetengah2.map((t) => (
                                   <option key={t.id} value={t.id}>
-                                    {t.nama}
+                                    {t.nama}{labelSisaTemplate(t.id)}
                                   </option>
                                 ))}
                               </optgroup>
@@ -3413,7 +3548,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               <optgroup label="½ jadi 3 (Proses Barang 3)">
                                 {daftarSetengah3.map((t) => (
                                   <option key={t.id} value={t.id}>
-                                    {t.nama}
+                                    {t.nama}{labelSisaTemplate(t.id)}
                                   </option>
                                 ))}
                               </optgroup>
@@ -3422,7 +3557,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               <optgroup label="Barang jadi">
                                 {daftarJadi.map((t) => (
                                   <option key={t.id} value={t.id}>
-                                    {t.nama}
+                                    {t.nama}{labelSisaTemplate(t.id)}
                                   </option>
                                 ))}
                               </optgroup>
@@ -4098,58 +4233,16 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                 </div>
               ) : (
                 <>
-              {/* Stock opname: satu form kecil, barangnya dipilih dari stok yang sedang tampil. */}
+              {/* SO memuat beberapa barang; HPP mengikuti biaya masuk terakhir yang tercatat. */}
               <form className="kaca-dalam grid gap-3 p-3 sm:grid-cols-12" onSubmit={simpanSo}>
                 <div className="sm:col-span-12">
                   <h3 className="bagian-judul">Penyesuaian stok (SO)</h3>
                   <p className="bagian-sub">
                     Tambah atau kurangi stok barang jadi dan ½ jadi. Jumlah positif menambah, negatif
-                    mengurangi. Harga per satuan dan nominalnya dicatat pada tanggal SO. Catatan yang keliru
-                    bisa diubah atau dihapus dari riwayat di bawah form.
+                    mengurangi. HPP dihitung dari catatan produksi atau return terakhir; tanpa riwayat HPP,
+                    barang tidak bisa dicatat lewat SO. Catatan yang keliru bisa diubah atau dihapus dari riwayat.
                   </p>
                 </div>
-                <label className="ruas sm:col-span-4">
-                  <span className="label">Barang</span>
-                  <select
-                    value={soBarang}
-                    onChange={(e) => {
-                      setSoBarang(e.target.value)
-                      setSoPesan(null)
-                    }}
-                    aria-label="Barang yang disesuaikan"
-                    className="isian"
-                    disabled={Boolean(soUbah)}
-                  >
-                    <option value="">Pilih barang…</option>
-                    {stokJadiSaring.map((s) => (
-                      <option key={s.template_id} value={s.template_id}>
-                        {s.template_nama} — stok {angka(s.stok)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="ruas sm:col-span-2">
-                  <span className="label">Jumlah (+/−)</span>
-                  <input
-                    value={soJumlah}
-                    onChange={(e) => setSoJumlah(e.target.value)}
-                    inputMode="numeric"
-                    placeholder="Mis. -3"
-                    aria-label="Jumlah penyesuaian"
-                    className="isian angka text-right"
-                  />
-                </label>
-                <label className="ruas sm:col-span-2">
-                  <span className="label">Harga per satuan (Rp)</span>
-                  <input
-                    value={soHarga}
-                    onChange={(e) => setSoHarga(e.target.value)}
-                    inputMode="decimal"
-                    placeholder="0"
-                    aria-label="Harga per satuan penyesuaian"
-                    className="isian angka text-right"
-                  />
-                </label>
                 <label className="ruas sm:col-span-2">
                   <span className="label">Tanggal SO</span>
                   <input
@@ -4160,7 +4253,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                     className="isian"
                   />
                 </label>
-                <label className="ruas sm:col-span-8">
+                <label className="ruas sm:col-span-10">
                   <span className="label">Catatan (opsional)</span>
                   <input
                     value={soCatatan}
@@ -4170,11 +4263,120 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                     className="isian"
                   />
                 </label>
-                <div className="flex items-end gap-2 sm:col-span-4">
+                <div className="grid gap-3 sm:col-span-12">
+                  {soBaris.map((b, i) => {
+                    const barang = petaStokJadi.get(b.template_id)
+                    const harga = soUbah
+                      ? riwayatSo.find((r) => r.id === soUbah)?.harga
+                      : hppTerakhir.get(b.template_id)
+                    const jumlah = numerik(b.jumlah)
+                    return (
+                      <div
+                        key={b.kunci}
+                        className="grid items-end gap-3 rounded-[10px] border border-[var(--garis)] p-3 sm:grid-cols-12"
+                      >
+                        <label className="ruas sm:col-span-5">
+                          <span className="label">Barang · baris {i + 1}</span>
+                          <select
+                            value={b.template_id}
+                            onChange={(e) => {
+                              setSoBaris((lama) =>
+                                lama.map((x) =>
+                                  x.kunci === b.kunci ? { ...x, template_id: e.target.value } : x,
+                                ),
+                              )
+                              setSoPesan(null)
+                            }}
+                            aria-label={`Barang penyesuaian baris ${i + 1}`}
+                            className="isian"
+                            disabled={Boolean(soUbah) || soSibuk}
+                          >
+                            <option value="">Pilih barang…</option>
+                            {stokJadiSaring.map((s) => (
+                              <option key={s.template_id} value={s.template_id}>
+                                {s.template_nama} · sisa {angka(s.stok)} buah
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="ruas sm:col-span-2">
+                          <span className="label">Jumlah (+/−)</span>
+                          <input
+                            value={b.jumlah}
+                            onChange={(e) =>
+                              setSoBaris((lama) =>
+                                lama.map((x) => (x.kunci === b.kunci ? { ...x, jumlah: e.target.value } : x)),
+                              )
+                            }
+                            inputMode="numeric"
+                            placeholder="Mis. -3"
+                            aria-label={`Jumlah penyesuaian baris ${i + 1}`}
+                            className="isian angka text-right"
+                            disabled={soSibuk}
+                          />
+                        </label>
+                        <div className="ruas sm:col-span-4">
+                          <span className="label">HPP otomatis</span>
+                          {harga !== undefined &&
+                          Number.isFinite(harga) &&
+                          (soUbah ? harga >= 0 : harga > 0) ? (
+                            <>
+                              <p className="angka rounded-[8px] border border-[var(--garis)] px-3 py-2.5 text-right">
+                                Rp {angka(harga)} / satuan
+                              </p>
+                              {Number.isInteger(jumlah) && jumlah !== 0 && (
+                                <p className="bantuan">
+                                  Nilai SO: Rp {angka(jumlah * harga)}
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <p className="bantuan" role={barang ? 'alert' : undefined}>
+                              {barang
+                                ? 'HPP dari produksi atau return terakhir harus lebih dari Rp0. SO tidak bisa disimpan.'
+                                : 'Pilih barang untuk melihat HPP.'}
+                            </p>
+                          )}
+                        </div>
+                        <div className="sm:col-span-1">
+                          <button
+                            type="button"
+                            className="tombol tombol-halus w-full"
+                            onClick={() =>
+                              setSoBaris((lama) =>
+                                lama.length > 1 ? lama.filter((x) => x.kunci !== b.kunci) : lama,
+                              )
+                            }
+                            disabled={soUbah !== null || soSibuk || soBaris.length === 1}
+                            aria-label={`Hapus baris SO ${i + 1}`}
+                          >
+                            <Trash2 size={15} />
+                            Hapus
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="flex flex-wrap items-end gap-2 sm:col-span-12">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSoBaris((lama) => [
+                        ...lama,
+                        { kunci: kunciSoBerikutnya.current++, template_id: '', jumlah: '' },
+                      ])
+                    }
+                    disabled={soUbah !== null || soSibuk}
+                    className="tombol tombol-halus"
+                  >
+                    <Plus size={15} />
+                    Tambah baris
+                  </button>
                   <button
                     type="submit"
-                    disabled={soSibuk || !soBarang}
-                    className="tombol tombol-utama flex-1 justify-center"
+                    disabled={soSibuk || !soBaris.some((b) => b.template_id)}
+                    className="tombol tombol-utama"
                   >
                     {soSibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                     {soSibuk ? 'Menyimpan…' : soUbah ? 'Simpan koreksi' : 'Catat SO'}
@@ -4454,16 +4656,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                           className="isian angka text-right"
                         />
                       </label>
-                      <label className="ruas sm:col-span-2">
-                        <span className="label">Harga usulan (Rp)</span>
-                        <input
-                          value={izinHarga}
-                          onChange={(e) => setIzinHarga(e.target.value)}
-                          inputMode="decimal"
-                          aria-label="Harga usulan"
-                          className="isian angka text-right"
-                        />
-                      </label>
+                      <div className="ruas sm:col-span-2">
+                        <span className="label">HPP tetap</span>
+                        <p className="bantuan">Rp {angka(izinSo.harga)} per satuan.</p>
+                      </div>
                       <label className="ruas sm:col-span-2">
                         <span className="label">Tanggal usulan</span>
                         <input

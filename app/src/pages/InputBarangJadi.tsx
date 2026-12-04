@@ -14,6 +14,7 @@ type Barang = {
   satuan: string
   catatan: string
   harga_jual: number
+  stok_minimum: number
 }
 
 type Stok = { stok: number; masuk: number; dikirim: number }
@@ -47,6 +48,7 @@ type BarisForm = {
   satuan: string
   harga: string
   harga_jual: string
+  stok_minimum: string
 }
 
 const SATUAN_UMUM = ['pcs', 'pasang', 'set', 'lusin', 'dus', 'kodi']
@@ -57,13 +59,13 @@ function hariIni() {
 }
 
 function kosongBaris(kunci: number): BarisForm {
-  return { kunci, nama: '', varian: '', jumlah: '', satuan: 'pcs', harga: '', harga_jual: '' }
+  return { kunci, nama: '', varian: '', jumlah: '', satuan: 'pcs', harga: '', harga_jual: '', stok_minimum: '' }
 }
 
 // Baris dianggap terisi kalau salah satu isian barangnya diketik. Satuan tidak dihitung karena
 // sudah terisi "pcs" sejak baris dibuat.
 function barisTerisi(b: BarisForm) {
-  return [b.nama, b.varian, b.jumlah, b.harga, b.harga_jual].some((v) => v.trim() !== '')
+  return [b.nama, b.varian, b.jumlah, b.harga, b.harga_jual, b.stok_minimum].some((v) => v.trim() !== '')
 }
 
 function kosongForm() {
@@ -151,7 +153,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
     }
     const [hTpl, hStok, hMasuk] = await Promise.all([
       bacaSemua((dari) => supabase.from('template')
-        .select('id,nama,nama_barang,varian,satuan,catatan,harga_jual,jenis,dibeli')
+        .select('id,nama,nama_barang,varian,satuan,catatan,harga_jual,stok_minimum,jenis,dibeli')
         .eq('dibeli', true).eq('jenis', 'jadi')
         .order('nama', { ascending: true }).order('id', { ascending: true }).range(dari, dari + 499)),
       bacaSemua((dari) => supabase.from('v_barang_jadi').select('template_id,stok,masuk,dikirim')
@@ -187,6 +189,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
           satuan: String(t.satuan || 'pcs'),
           catatan: String(t.catatan ?? ''),
           harga_jual: Number(t.harga_jual ?? 0),
+          stok_minimum: Number(t.stok_minimum ?? 0),
         })),
     )
     setStok(
@@ -317,6 +320,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
       satuan: b.satuan,
       harga: b.hpp !== null ? angka(b.hpp) : '',
       harga_jual: angka(b.harga_jual),
+      stok_minimum: angka(b.stok_minimum),
     }])
     setPesan(null)
     inputNama.current?.focus()
@@ -357,7 +361,8 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
       const jumlah = numerik(baris.jumlah)
       const harga = numerik(baris.harga)
       const hargaJual = numerik(baris.harga_jual)
-      return { urutan, nama, varian, satuan, jumlah, harga, hargaJual }
+      const stokMinimum = baris.stok_minimum.trim() ? numerik(baris.stok_minimum) : null
+      return { urutan, nama, varian, satuan, jumlah, harga, hargaJual, stokMinimum }
     })
     const pernah = new Set<string>()
     for (const baris of siap) {
@@ -369,6 +374,9 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
       }
       if (Number.isNaN(baris.harga) || baris.harga < 0) return salah(awal + 'harga beli harus diisi angka dan tidak minus.')
       if (Number.isNaN(baris.hargaJual) || baris.hargaJual < 0) return salah(awal + 'harga jual harus diisi angka dan tidak minus.')
+      if (baris.stokMinimum !== null && (!Number.isFinite(baris.stokMinimum) || baris.stokMinimum < 0)) {
+        return salah(awal + 'stok minimum harus angka dan tidak minus.')
+      }
       const kunci = labelBarang({ nama_barang: baris.nama, varian: baris.varian }).toLocaleLowerCase('id-ID')
       if (pernah.has(kunci)) return salah(awal + 'barang ini sudah ada di baris lain.')
       pernah.add(kunci)
@@ -384,6 +392,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
         jumlah: baris.jumlah,
         harga: baris.harga,
         harga_jual: baris.hargaJual,
+        stok_minimum: baris.stokMinimum,
       })),
     })
     setSibuk(false)
@@ -413,12 +422,16 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
     const jumlah = adaJumlah ? numerik(form.jumlah) : Number.NaN
     const harga = form.harga.trim() ? numerik(form.harga) : Number.NaN
     const jual = form.harga_jual.trim() ? numerik(form.harga_jual) : Number.NaN
+    const stokMinimum = form.stok_minimum.trim() ? numerik(form.stok_minimum) : null
     if (!ubahId || adaJumlah) {
       if (!form.tanggal) return salah('Tanggal belinya belum diisi.')
       if (!(jumlah > 0) || !Number.isInteger(jumlah)) return salah('Jumlah masuk harus bilangan bulat lebih dari nol.')
       if (Number.isNaN(harga) || harga < 0) return salah('Harga beli (HPP) harus diisi angka dan tidak minus.')
     }
     if (Number.isNaN(jual) || jual < 0) return salah('Harga jual harus diisi angka dan tidak minus.')
+    if (stokMinimum !== null && (!Number.isFinite(stokMinimum) || stokMinimum < 0)) {
+      return salah('Stok minimum harus angka dan tidak minus.')
+    }
 
     setSibuk(true)
     setPesan(null)
@@ -432,6 +445,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
       p_harga: adaJumlah ? harga : null,
       p_tanggal: adaJumlah ? form.tanggal : null,
       p_template_id: ubahId,
+      p_stok_minimum: stokMinimum,
     })
     setSibuk(false)
     if (error) return salah(`Barang gagal disimpan: ${pesanGalat(error)}`)
@@ -549,6 +563,18 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
             </datalist>
           </label>
           <label className="ruas sm:col-span-3">
+            <span className="label">Stok minimum</span>
+            <input
+              value={form.stok_minimum}
+              onChange={(e) => ganti('stok_minimum', e.target.value)}
+              inputMode="decimal"
+              placeholder="0"
+              aria-label="Stok minimum barang"
+              className="isian angka text-right"
+            />
+            <p className="bantuan">Kosongkan untuk mempertahankan minimum yang sudah ada.</p>
+          </label>
+          <label className="ruas sm:col-span-3">
             <span className="label">Harga beli / HPP (Rp)</span>
             <input
               value={form.harga}
@@ -633,7 +659,19 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
                   className="isian"
                 />
               </label>
-              <label className="ruas sm:col-span-4">
+              <label className="ruas sm:col-span-3">
+                <span className="label">Stok minimum</span>
+                <input
+                  value={baris.stok_minimum}
+                  onChange={(e) => ubahBaris(baris.kunci, 'stok_minimum', e.target.value)}
+                  inputMode="decimal"
+                  placeholder="0"
+                  aria-label={`Stok minimum barang ${urutan + 2}`}
+                  className="isian angka text-right"
+                />
+                <p className="bantuan">Kosongkan untuk mempertahankan minimum yang sudah ada.</p>
+              </label>
+              <label className="ruas sm:col-span-3">
                 <span className="label">Harga beli / HPP (Rp)</span>
                 <input
                   value={baris.harga}
@@ -644,7 +682,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
                   className="isian angka text-right"
                 />
               </label>
-              <label className="ruas sm:col-span-5">
+              <label className="ruas sm:col-span-3">
                 <span className="label">Harga jual (Rp)</span>
                 <input
                   value={baris.harga_jual}
@@ -823,8 +861,13 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
                         )}
                       </td>
                       <td className="whitespace-nowrap">{b.varian || <span className="text-[0.75rem] text-[var(--tinta-samar)]">tanpa varian</span>}</td>
-                      <td className={`angka text-right font-semibold ${b.stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
-                        {angka(b.stok)}
+                      <td className={`angka text-right font-semibold ${b.stok <= b.stok_minimum ? 'text-[var(--color-keluar)]' : ''}`}>
+                        <p>{angka(b.stok)}</p>
+                        {b.stok <= b.stok_minimum && (
+                          <p className="text-[0.75rem] font-normal leading-snug text-[var(--color-keluar)]">
+                            Stok kurang, minimum {angka(b.stok_minimum)}
+                          </p>
+                        )}
                       </td>
                       <td>{b.satuan}</td>
                       <td className="angka whitespace-nowrap text-right">

@@ -75,12 +75,12 @@ export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props)
         const hrg = b.harga.trim() ? numerik(b.harga) : 0
         return { baris: b, pilih, jml, hrg }
       })
-      .filter(({ pilih, jml }) => Boolean(pilih) && jml > 0)
+      .filter(({ pilih }) => Boolean(pilih))
     if (!siap.length) {
       return setPesan({ nada: 'salah', teks: 'Pilih barang dan isi jumlahnya dulu.' })
     }
     for (const { jml, hrg } of siap) {
-      if (Number.isNaN(jml) || !Number.isFinite(jml)) {
+      if (!Number.isFinite(jml) || jml <= 0) {
         return setPesan({ nada: 'salah', teks: 'Jumlah barang datang harus lebih dari nol.' })
       }
       if (Number.isNaN(hrg) || hrg < 0) {

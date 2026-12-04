@@ -1,5 +1,6 @@
 -- 0038_penyesuaian_stok_barang_jadi.sql
--- Penyesuaian stok (stock opname) untuk barang jadi dan barang setengah jadi.
+-- Penyesuaian stok (stock opname) untuk semua jenis barang: jadi, setengah,
+-- setengah2, setengah3, bahan, dan packing.
 --
 -- Stok barang di v_barang_jadi selalu diturunkan dari catatan: produksi + barang masuk
 -- - kiriman - pemakaian komponen. Karena itu penyesuaian SO disimpan sebagai catatan
@@ -35,8 +36,7 @@ create index penyesuaian_stok_barang_pemilik_idx on public.penyesuaian_stok_bara
 create index penyesuaian_stok_barang_template_idx on public.penyesuaian_stok_barang (template_id, tanggal);
 
 comment on table public.penyesuaian_stok_barang is
-  'Catatan stock opname barang jadi dan setengah jadi. jumlah bertanda, nilai = jumlah x harga.';
-
+  'Catatan stock opname: semua jenis barang (jadi, setengah, bahan, packing). ';
 grant select, insert, update, delete on public.penyesuaian_stok_barang to authenticated;
 
 alter table public.penyesuaian_stok_barang enable row level security;
@@ -63,9 +63,10 @@ drop trigger if exists jaga_akun_aktif on public.penyesuaian_stok_barang;
 create trigger jaga_akun_aktif before insert or update or delete on public.penyesuaian_stok_barang
   for each row execute function fun.jaga_akun_aktif();
 
--- === 2. Stok barang jadi ikut menghitung penyesuaian ===
+-- === 2. Stok semua jenis barang ikut menghitung penyesuaian ===
 -- Kolom lama dipertahankan persis (urutan dan jenisnya sama); `penyesuaian` ditambahkan
 -- di ujung supaya aplikasi yang memilih kolom tertentu tidak berubah.
+-- View ini sekarang mencakup SEMUA template jenis: jadi, setengah, setengah2, setengah3, bahan, packing.
 
 create or replace view public.v_barang_jadi with (security_invoker = on) as
 select t.id as template_id,
@@ -111,67 +112,6 @@ select t.id as template_id,
 grant select on public.v_barang_jadi to authenticated;
 revoke all on public.v_barang_jadi from anon, public;
 
-create or replace view public.v_stok_harian with (security_invoker = on) as
-select d.tanggal,
-       d.template_id,
-       t.nama as template_nama,
-       coalesce(p.jumlah, 0)::int as diproduksi,
-       coalesce(k.jumlah, 0)::int as dikirim,
-       coalesce(s.terpakai, 0) as terpakai,
-       coalesce(m.jumlah, 0)::int as masuk,
-       coalesce(a.jumlah, 0)::int as penyesuaian
-  from (
-    select r.tanggal, r.template_id from public.produksi r
-    union
-    select g.tanggal, b.template_id
-      from public.pengiriman_barang b
-      join public.pengiriman g on g.id = b.pengiriman_id
-    union
-    select r.tanggal, m.komponen_id
-      from public.produksi_setengah m
-      join public.produksi r on r.id = m.produksi_id
-    union
-    select n.tanggal, n.template_id
-      from public.penyesuaian_stok_barang n
-  ) d
-  join public.template t on t.id = d.template_id
-  left join (
-    select r.tanggal, r.template_id, sum(r.jumlah) as jumlah
-      from public.produksi r
-     where r.sumber = 'buat'
-     group by r.tanggal, r.template_id
-  ) p on p.tanggal = d.tanggal and p.template_id = d.template_id
-  left join (
-    select r.tanggal, r.template_id, sum(r.jumlah) as jumlah
-      from public.produksi r
-     where r.sumber = 'beli'
-     group by r.tanggal, r.template_id
-  ) m on m.tanggal = d.tanggal and m.template_id = d.template_id
-  left join (
-    select g.tanggal, b.template_id, sum(b.jumlah) as jumlah
-      from public.pengiriman_barang b
-      join public.pengiriman g on g.id = b.pengiriman_id
-     group by g.tanggal, b.template_id
-  ) k on k.tanggal = d.tanggal and k.template_id = d.template_id
-  left join (
-    select r.tanggal, m.komponen_id, sum(m.terpakai) as terpakai
-      from public.produksi_setengah m
-      join public.produksi r on r.id = m.produksi_id
-     group by r.tanggal, m.komponen_id
-  ) s on s.tanggal = d.tanggal and s.komponen_id = d.template_id
-  left join (
-    select n.tanggal, n.template_id, sum(n.jumlah) as jumlah
-      from public.penyesuaian_stok_barang n
-     group by n.tanggal, n.template_id
-  ) a on a.tanggal = d.tanggal and a.template_id = d.template_id;
-
-grant select on public.v_stok_harian to authenticated;
-revoke all on public.v_stok_harian from anon, public;
-
--- === 3. Catat penyesuaian ===
--- Dipanggil dari form Penyesuaian Stok. p_id adalah template_id barang (jadi atau
--- setengah jadi). Stok tidak boleh menjadi minus, sama seperti aturan kirim.
-
 create or replace function public.tambah_stok_barang_jadi(
   p_id uuid,
   p_jumlah int,
@@ -191,25 +131,24 @@ declare
   v_hasil public.penyesuaian_stok_barang;
 begin
   if v_uid is null then
-    raise exception 'Penyesuaian stok butuh akun yang login.';
+    raise exception 'Penyesuaian stok butuh akun yang login.' ;
   end if;
 
   if p_jumlah is null or p_jumlah = 0 then
     raise exception 'Jumlah penyesuaian tidak boleh nol.'
-      using hint = 'Tulis angka positif untuk menambah, negatif untuk mengurangi.';
+      using hint = 'Tulis angka positif untuk menambah, negatif untuk mengurangi.' ;
   end if;
 
   if p_harga is null or p_harga < 0 then
-    raise exception 'Harga per satuan tidak boleh minus.';
+    raise exception 'Harga per satuan tidak boleh minus.' ;
   end if;
 
   select t.id, t.nama, t.pemilik, t.jenis into v_template
     from public.template t
    where t.id = p_id
-     and (t.pemilik = v_uid or fun.adalah_admin());
+    and (t.pemilik = v_uid or fun.adalah_admin());
   if not found then
-    raise exception 'Barang itu tidak ditemukan di daftar barang jadi.'
-      using hint = 'Buat barangnya dulu di Input Barang Jadi.';
+    raise exception 'Barang tidak ditemukan. Buat barang dulu di Input Barang.' ;
   end if;
 
   select v.stok into v_stok
@@ -219,7 +158,7 @@ begin
   if coalesce(v_stok, 0) + p_jumlah < 0 then
     raise exception 'Stok "%" tinggal %, penyesuaian % akan membuatnya minus.',
       v_template.nama, fun.angka_id(coalesce(v_stok, 0)), fun.angka_id(p_jumlah)
-      using hint = 'Kurangi angka penyesuaiannya.';
+      using hint = 'Kurangi angka penyesuaiannya.' ;
   end if;
 
   insert into public.penyesuaian_stok_barang

@@ -1,0 +1,604 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { createServer } from 'vite'
+import {
+  JENIS_BIAYA_OPERASIONAL,
+  hitungGajiDibayar,
+  hitungNominalLembur,
+  keteranganBiayaWajib,
+  pecahNamaKaryawan,
+  rincianBiayaOperasional,
+  rincianRataRataBiaya,
+  ringkasanAbsensiGaji,
+  ringkasanLemburGaji,
+  STATUS_ABSENSI_KARYAWAN,
+  totalBiayaOperasional,
+  totalPembelianAlatProduksi,
+} from '../src/lib/biaya-operasional.ts'
+import { cariKaryawanMasuk, karyawanBelumMasuk } from '../src/lib/absensi-karyawan.ts'
+
+const biaya = [
+  { tanggal: '2026-12-01', nilai: 100.1 },
+  { tanggal: '2026-12-02', nilai: 0.2 },
+  { tanggal: '2026-12-03', nilai: 99.99 },
+]
+
+assert.equal(totalBiayaOperasional(biaya, ['2026-12-01', '2026-12-02']), 100.3)
+assert.equal(totalBiayaOperasional(biaya, ['2026-12-03', '2026-12-03']), 99.99)
+assert.equal(totalBiayaOperasional(biaya, ['2026-12-04', '2026-12-10']), 0)
+
+assert.deepEqual(
+  JENIS_BIAYA_OPERASIONAL.map(({ id }) => id),
+  [
+    'gaji_karyawan',
+    'listrik',
+    'kuota_wifi',
+    'marketing_iklan',
+    'infaq_sedekah',
+    'kendaraan',
+    'mesin_cetak',
+    'ongkir_bongkar',
+    'gaji_borongan',
+    'uang_jalan_luar_kota',
+    'bangunan',
+    'admin_bank',
+    'lainnya',
+    'alat_produksi',
+  ],
+)
+
+const transaksi = [
+  { tanggal: '2026-12-01', jenis: 'gaji_karyawan', nilai: 250000 },
+  { tanggal: '2026-12-01', jenis: 'marketing_iklan', nilai: 100000 },
+  { tanggal: '2026-12-01', jenis: 'alat_produksi', nilai: 500000 },
+]
+const rincian = rincianBiayaOperasional(transaksi, ['2026-12-01', '2026-12-01'])
+const totalAlat = totalPembelianAlatProduksi(transaksi, ['2026-12-01', '2026-12-01'])
+assert.deepEqual(
+  rincian.map(({ jenis, total }) => [jenis, total]),
+  [
+    ['gaji_karyawan', 250000],
+    ['marketing_iklan', 100000],
+    ['alat_produksi', 500000],
+  ],
+)
+assert.equal(totalAlat, 500000)
+assert.equal(totalBiayaOperasional(transaksi, ['2026-12-01', '2026-12-01']) - totalAlat, 350000)
+assert.equal(
+  rincian.reduce((jumlah, item) => jumlah + item.total, 0),
+  totalBiayaOperasional(transaksi, ['2026-12-01', '2026-12-01']),
+)
+assert.equal(keteranganBiayaWajib('gaji_karyawan'), true)
+assert.equal(keteranganBiayaWajib('alat_produksi'), true)
+assert.equal(keteranganBiayaWajib('lainnya'), true)
+assert.equal(keteranganBiayaWajib('listrik'), true)
+assert.equal(keteranganBiayaWajib('kuota_wifi'), true)
+assert.equal(keteranganBiayaWajib('marketing_iklan'), false)
+assert.deepEqual(
+  pecahNamaKaryawan('  Sari  \r\n\r\nBima\nsari\n  '),
+  { nama: ['Sari', 'Bima', 'sari'], namaGanda: ['sari'] },
+  'nama dipisah per baris, spasi dan baris kosong diabaikan, duplikat tidak peka huruf besar',
+)
+
+assert.equal(hitungGajiDibayar(2200000, 22, 0), 2200000, 'tanpa absensi, gaji utuh')
+assert.equal(hitungGajiDibayar(2200000, 22, 1), 2100000, 'satu hari tanpa upah dipotong')
+assert.equal(hitungGajiDibayar(2200000, 22, 3), 1900000, 'beberapa hari tanpa upah dipotong')
+assert.equal(hitungGajiDibayar(2200000, 22, 22), 0, 'absensi penuh menghasilkan gaji nol')
+assert.equal(hitungGajiDibayar(2200000, 0, 0), null, 'hari kerja terjadwal wajib diisi')
+assert.equal(hitungNominalLembur(1.5, 20000), 30000, 'nominal lembur berasal dari jam × tarif tersimpan')
+assert.equal(hitungNominalLembur(0.25, 10000.25), 2500.06, 'nominal lembur dibulatkan ke dua desimal')
+assert.equal(hitungNominalLembur(1, null), null, 'lembur berjam positif memerlukan tarif')
+assert.equal(hitungNominalLembur(0, null), 0, 'tanpa lembur tidak memerlukan tarif untuk catatan lama')
+assert.equal(hitungNominalLembur(1.001, 20000), null, 'jam lembur dibatasi dua angka desimal')
+const rosterUji = [
+  { id: '1', nama: 'Sari Wulandari', jenis: 'bulanan' },
+  { id: '2', nama: 'Bima Pratama', jenis: 'bulanan' },
+  { id: '3', nama: 'Dini Permata', jenis: 'bulanan' },
+  { id: '4', nama: 'Pekerja Borongan', jenis: 'borongan' },
+]
+assert.deepEqual(cariKaryawanMasuk(rosterUji, 's', []), [], 'pencarian absensi meminta minimal dua huruf')
+assert.deepEqual(
+  cariKaryawanMasuk(rosterUji, 'ma', ['2']).map((item) => item.nama),
+  ['Dini Permata'],
+  'pencarian absensi tidak menampilkan nama yang sudah masuk atau karyawan Borongan',
+)
+assert.deepEqual(
+  karyawanBelumMasuk(rosterUji, ['1', '3']).map((item) => item.nama),
+  ['Bima Pratama'],
+  'daftar Tidak Masuk otomatis berisi sisa roster Bulanan',
+)
+const absensiGaji = [
+  { nama: 'Sari', tanggal: '2027-04-01', status: 'hadir' },
+  { nama: 'Sari', tanggal: '2027-04-02', status: 'tanpa_upah' },
+  { nama: 'Sari', tanggal: '2027-04-03', status: 'izin_dibayar' },
+  { nama: 'Sari', tanggal: '2027-03-31', status: 'tanpa_upah' },
+  { nama: 'Sari', tanggal: '2027-04-04', status: 'tidak_dijadwalkan' },
+]
+const rekapAbsensi = ringkasanAbsensiGaji(absensiGaji, 'sari', '2027-04-01', '2027-04-03')
+assert.deepEqual(rekapAbsensi, {
+  hariKerja: 3,
+  hariTanpaUpah: 1,
+  hadir: 1,
+  izinDibayar: 1,
+  tidakDijadwalkan: 0,
+})
+assert.equal(hitungGajiDibayar(120000, rekapAbsensi.hariKerja, rekapAbsensi.hariTanpaUpah), 80000)
+const absensiCutiDibayar = ringkasanAbsensiGaji(
+  [
+    { nama: 'Bima', tanggal: '2027-04-01', status: 'hadir' },
+    { nama: 'Bima', tanggal: '2027-04-02', status: 'izin_dibayar' },
+  ],
+  'Bima',
+  '2027-04-01',
+  '2027-04-02',
+)
+assert.equal(absensiCutiDibayar.hariTanpaUpah, 0)
+assert.equal(hitungGajiDibayar(90000, absensiCutiDibayar.hariKerja, absensiCutiDibayar.hariTanpaUpah), 90000)
+assert.equal(ringkasanAbsensiGaji(absensiGaji, 'Sari', '2027-04-03', '2027-04-01'), null)
+const absensiLembur = [
+  { nama: 'Sari', tanggal: '2027-04-01', status: 'hadir', jam_lembur: 1.5, nominal_lembur: 20000 },
+  { nama: 'Sari', tanggal: '2027-04-03', status: 'izin_dibayar', jam_lembur: 2, nominal_lembur: 25000 },
+  { nama: 'Sari', tanggal: '2027-04-04', status: 'hadir', jam_lembur: 6, nominal_lembur: 80000 },
+]
+assert.deepEqual(
+  ringkasanLemburGaji(absensiLembur, 'sari', '2027-04-01', '2027-04-03'),
+  {
+    jam: 3.5,
+    nominal: 45000,
+    rincian: [
+      { tanggal: '2027-04-01', jam_lembur: 1.5, nominal_lembur: 20000 },
+      { tanggal: '2027-04-03', jam_lembur: 2, nominal_lembur: 25000 },
+    ],
+  },
+  'lembur hanya dijumlahkan di dalam periode dan tersimpan per tanggal',
+)
+assert.equal(
+  ringkasanLemburGaji(
+    [{ nama: 'Sari', tanggal: '2027-04-01', status: 'hadir', jam_lembur: 1, nominal_lembur: 0 }],
+    'Sari',
+    '2027-04-01',
+    '2027-04-03',
+  ),
+  null,
+  'jam dan nominal lembur harus diisi berpasangan',
+)
+assert.deepEqual(
+  STATUS_ABSENSI_KARYAWAN.map(({ id }) => id),
+  ['hadir', 'tanpa_upah', 'izin_dibayar', 'tidak_dijadwalkan'],
+)
+assert.deepEqual(rincianRataRataBiaya(100000, '2027-04-01', '2027-04-30'), {
+  jumlahHari: 30,
+  nilaiPerHari: 3333.33,
+})
+assert.deepEqual(rincianRataRataBiaya(100000, '2027-04-10', '2027-04-10'), {
+  jumlahHari: 1,
+  nilaiPerHari: 100000,
+})
+assert.equal(rincianRataRataBiaya(100000, '2027-04-10', '2027-04-01'), null, 'rentang terbalik ditolak')
+assert.equal(rincianRataRataBiaya(100000, '2027-04-10', null), null, 'periode parsial tidak dihitung')
+assert.equal(rincianRataRataBiaya(100000), null, 'tanpa periode tidak diasumsikan bulanan')
+
+const halaman = fs.readFileSync(new URL('../src/pages/BiayaOperasional.tsx', import.meta.url), 'utf8')
+const halamanAbsensi = fs.readFileSync(new URL('../src/pages/AbsensiKaryawan.tsx', import.meta.url), 'utf8')
+assert.match(halaman, /grid gap-3 sm:grid-cols-2 xl:grid-cols-4/)
+assert.match(halaman, /grid gap-3 sm:grid-cols-2/)
+assert.match(halaman, /Periode penggunaan \(opsional\)/)
+assert.match(halaman, /rincianRataRataBiaya/)
+assert.match(halaman, /catat_gaji_karyawan_dengan_absensi_banyak/)
+assert.match(halaman, /Cari karyawan bulanan/)
+assert.match(halaman, /value=\{pegawai\?\.nama \?\? baris\.pencarian\}/, 'nama terpilih tetap terlihat di kolom')
+assert.match(halaman, /karyawanId: pilihan\?\.id \?\? '', pencarian: nama/, 'kolom tetap bisa mengganti atau menghapus pilihan')
+assert.match(halaman, /pencarian\.length >= 2/)
+assert.match(halaman, /startsWith\(pencarian\)/)
+assert.match(halaman, /<datalist/)
+assert.match(halaman, /Ketik dua huruf untuk melihat nama yang cocok/)
+assert.match(halaman, /Cari karyawan Bulanan dengan mengetik dua huruf/)
+assert.match(halaman, /Lembur periode/)
+assert.match(halaman, /ringkasanLemburGaji/)
+assert.match(halaman, /r\.rincian_lembur\.map/)
+assert.match(halaman, /nominal lembur yang dicatat/)
+assert.match(halaman, /Daftar karyawan/)
+assert.match(halaman, /min-h-11/)
+assert.match(halaman, /className="tabel-gulir"/)
+assert.match(halamanAbsensi, /simpan_karyawan_dengan_tarif_lembur/)
+assert.match(halamanAbsensi, /pecahNamaKaryawan/)
+assert.doesNotMatch(halamanAbsensi, /<textarea/)
+assert.match(halamanAbsensi, /Tambah Baris/)
+assert.match(halamanAbsensi, /satu nama per baris/i)
+assert.match(halamanAbsensi, /bukan jumlah hari kalender/)
+assert.match(halamanAbsensi, /Gaji, hari kerja, dan tarif lembur berlaku untuk semua nama/)
+assert.match(halamanAbsensi, /Tarif lembur per jam \(Rp\)/)
+assert.match(halamanAbsensi, /Cara dibayar/)
+assert.match(halamanAbsensi, /Masuk Kerja/)
+assert.match(halamanAbsensi, /Tidak Masuk/)
+assert.match(halamanAbsensi, /aria-activedescendant/)
+assert.match(halamanAbsensi, /Isi keterangan untuk/)
+assert.match(halamanAbsensi, /hitungNominalLembur/)
+assert.match(halamanAbsensi, /catat_absensi_karyawan_banyak/)
+assert.match(halamanAbsensi, /karyawan Bulanan/)
+assert.match(halamanAbsensi, /Karyawan Borongan tidak perlu absensi/)
+assert.match(halamanAbsensi, /STATUS_ABSENSI_KARYAWAN/)
+assert.match(halamanAbsensi, /min-h-11/)
+assert.match(halamanAbsensi, /grid min-w-0 gap-3/)
+const tutorial = fs.readFileSync(new URL('../src/lib/tutorial.ts', import.meta.url), 'utf8')
+assert.match(tutorial, /tekan Tambah Baris/)
+assert.match(tutorial, /minimal dua huruf/)
+assert.match(tutorial, /Enter atau Space/)
+assert.match(tutorial, /tarif lembur per jam/)
+assert.match(tutorial, /rincian lembur per tanggal/)
+
+const simpanan = new Map()
+globalThis.localStorage = {
+  getItem: (key) => simpanan.get(key) ?? null,
+  setItem: (key, value) => simpanan.set(key, String(value)),
+  removeItem: (key) => simpanan.delete(key),
+  clear: () => simpanan.clear(),
+}
+globalThis.window = { namuDemo: { gudang: true } }
+
+const server = await createServer({
+  mode: 'demo',
+  logLevel: 'error',
+  server: { middlewareMode: true },
+})
+
+try {
+  const { buatKlienDemo } = await server.ssrLoadModule('/src/lib/demo.ts')
+  const db = buatKlienDemo()
+  const tanggal = '2099-12-01'
+  const daftarGaji = [
+    { nama: 'Gaji Uji Hadir', gaji_pokok: 2200000, hari_kerja_terjadwal: 22, hari_tanpa_upah: 0 },
+    { nama: 'Gaji Uji Cuti Dibayar', gaji_pokok: 2200000, hari_kerja_terjadwal: 22, hari_tanpa_upah: 0 },
+    { nama: 'Gaji Uji Satu Absen', gaji_pokok: 2200000, hari_kerja_terjadwal: 22, hari_tanpa_upah: 1 },
+    { nama: 'Gaji Uji Beberapa Absen', gaji_pokok: 2200000, hari_kerja_terjadwal: 22, hari_tanpa_upah: 3 },
+  ]
+  const gaji = await db.rpc('catat_gaji_operasional_banyak', {
+    p_tanggal: tanggal,
+    p_baris: daftarGaji,
+  })
+  assert.equal(gaji.error, null, gaji.error?.message)
+  assert.equal(gaji.data.length, 4, 'satu baris ledger untuk setiap karyawan')
+  assert.deepEqual(gaji.data.map((baris) => baris.nilai), [2200000, 2200000, 2100000, 1900000])
+  const daftarBiaya = async () => {
+    const hasil = await db.from('biaya_operasional').select('*')
+    assert.equal(hasil.error, null, hasil.error?.message)
+    return hasil.data
+  }
+  const namaGaji = new Set(daftarGaji.map((baris) => baris.nama))
+  const tercatat = (await daftarBiaya()).filter((baris) => namaGaji.has(baris.keterangan))
+  assert.equal(tercatat.length, 4, 'riwayat hanya berisi empat transaksi gaji, tanpa baris total')
+  assert.ok([...simpanan.values()].some((nilai) => daftarGaji.every((baris) => nilai.includes(baris.nama))), 'batch tersimpan di localStorage')
+
+  const pegawai = await db.rpc('simpan_karyawan_dengan_tarif_lembur', {
+    p_id: null,
+    p_nama: 'Roster Uji Bulanan',
+    p_jenis: 'bulanan',
+    p_gaji_bulanan: 120000,
+    p_hari_kerja_terjadwal: 3,
+    p_tarif_lembur_per_jam: 20000,
+  })
+  assert.equal(pegawai.error, null, pegawai.error?.message)
+  assert.equal(pegawai.data.tarif_lembur_per_jam, 20000, 'tarif disimpan pada data karyawan')
+  const boronganTerdaftar = await db.rpc('simpan_karyawan', {
+    p_id: null,
+    p_nama: 'Roster Uji Borongan',
+    p_jenis: 'borongan',
+    p_gaji_bulanan: null,
+    p_hari_kerja_terjadwal: null,
+  })
+  assert.equal(boronganTerdaftar.error, null, boronganTerdaftar.error?.message)
+  assert.equal(boronganTerdaftar.data.jenis, 'borongan')
+  const namaKaryawanGanda = await db.rpc('simpan_karyawan', {
+    p_id: null,
+    p_nama: ' roster uji bulanan ',
+    p_jenis: 'bulanan',
+    p_gaji_bulanan: 100000,
+    p_hari_kerja_terjadwal: 3,
+  })
+  assert.match(namaKaryawanGanda.error?.message ?? '', /sudah terdaftar/)
+  const tulisKaryawanLangsung = await db.from('karyawan').insert({ nama: 'Tulis Langsung' })
+  assert.match(tulisKaryawanLangsung.error?.message ?? '', /menu Absensi Karyawan/)
+
+  const absensiRoster = [
+    { hari: '11', status: 'hadir', jam_lembur: 1.5 },
+    { hari: '12', status: 'tanpa_upah', keterangan: 'Tidak masuk tanpa upah' },
+    { hari: '13', status: 'izin_dibayar', keterangan: 'Izin keluarga' },
+  ]
+  for (const { hari, status, keterangan, jam_lembur } of absensiRoster) {
+    const hasil = await db.rpc('catat_absensi_karyawan_banyak', {
+      p_tanggal: `2099-11-${hari}`,
+      p_baris: [{ nama: pegawai.data.nama, status, keterangan, jam_lembur }],
+    })
+    assert.equal(hasil.error, null, hasil.error?.message)
+    if (hari === '11') assert.equal(hasil.data[0].nominal_lembur, 30000, 'Demo menghitung jam × tarif')
+  }
+  const tanpaKeterangan = await db.rpc('catat_absensi_karyawan_banyak', {
+    p_tanggal: '2099-11-14',
+    p_baris: [{ nama: pegawai.data.nama, status: 'tanpa_upah' }],
+  })
+  assert.match(tanpaKeterangan.error?.message ?? '', /keterangan/)
+  assert.equal((await db.from('absensi_karyawan').select('*').eq('tanggal', '2099-11-14')).data.length, 0)
+  const gajiRoster = await db.rpc('catat_gaji_karyawan_dengan_absensi_banyak', {
+    p_tanggal: tanggal,
+    p_periode_mulai: '2099-11-11',
+    p_periode_selesai: '2099-11-13',
+    p_baris: [{ karyawan_id: pegawai.data.id }],
+  })
+  assert.equal(gajiRoster.error, null, gajiRoster.error?.message)
+  assert.equal(gajiRoster.data.length, 1)
+  assert.equal(gajiRoster.data[0].nilai, 110000, 'potongan dan lembur memakai data payroll dan tarif karyawan')
+  assert.equal(gajiRoster.data[0].nominal_lembur, 30000)
+  assert.equal(
+    (await daftarBiaya()).filter((baris) => baris.keterangan === pegawai.data.nama).length,
+    1,
+    'simpan gaji roster langsung membuat satu transaksi operasional',
+  )
+  const gajiRosterDuplikat = await db.rpc('catat_gaji_karyawan_dengan_absensi_banyak', {
+    p_tanggal: tanggal,
+    p_periode_mulai: '2099-11-11',
+    p_periode_selesai: '2099-11-13',
+    p_baris: [{ karyawan_id: pegawai.data.id }],
+  })
+  assert.match(gajiRosterDuplikat.error?.message ?? '', /sudah tercatat/)
+  assert.equal(
+    (await daftarBiaya()).filter((baris) => baris.keterangan === pegawai.data.nama).length,
+    1,
+    'pengulangan periode gaji tidak menambah transaksi operasional',
+  )
+  const gajiRosterBorongan = await db.rpc('catat_gaji_karyawan_dengan_absensi_banyak', {
+    p_tanggal: tanggal,
+    p_periode_mulai: '2099-11-11',
+    p_periode_selesai: '2099-11-13',
+    p_baris: [{ karyawan_id: boronganTerdaftar.data.id }],
+  })
+  assert.match(gajiRosterBorongan.error?.message ?? '', /bulanan/)
+  const namaBaruRoster = 'Roster Uji Bulanan Diperbarui'
+  const pegawaiDiperbarui = await db.rpc('simpan_karyawan', {
+    p_id: pegawai.data.id,
+    p_nama: namaBaruRoster,
+    p_jenis: 'bulanan',
+    p_gaji_bulanan: 120000,
+    p_hari_kerja_terjadwal: 3,
+  })
+  assert.equal(pegawaiDiperbarui.error, null, pegawaiDiperbarui.error?.message)
+  const absensiRosterSetelahUbah = await db
+    .from('absensi_karyawan')
+    .select('*')
+    .eq('nama', namaBaruRoster)
+  assert.equal(absensiRosterSetelahUbah.data.length, 3, 'ubah nama mempertahankan riwayat absensi')
+  assert.equal(absensiRosterSetelahUbah.data.find((baris) => baris.status === 'tanpa_upah').keterangan, 'Tidak masuk tanpa upah')
+  assert.equal(
+    (await daftarBiaya()).filter((baris) => baris.keterangan === namaBaruRoster).length,
+    1,
+    'ubah nama mempertahankan transaksi gaji yang tersimpan',
+  )
+
+  const sebelumGagal = tercatat.length
+  const gajiTidakValid = await db.rpc('catat_gaji_operasional_banyak', {
+    p_tanggal: tanggal,
+    p_baris: [
+      { nama: 'Gaji Uji Jangan Simpan', gaji_pokok: 1000, hari_kerja_terjadwal: 20, hari_tanpa_upah: 0 },
+      { nama: 'Gaji Uji Invalid', gaji_pokok: 1000, hari_kerja_terjadwal: 20, hari_tanpa_upah: 21 },
+    ],
+  })
+  assert.match(gajiTidakValid.error?.message ?? '', /hari tanpa upah/)
+  assert.equal(
+    (await daftarBiaya()).filter((baris) => baris.keterangan === 'Gaji Uji Jangan Simpan').length,
+    0,
+    'baris valid tidak ikut tersimpan ketika satu baris batch gagal',
+  )
+  const gajiDuplikat = await db.rpc('catat_gaji_operasional_banyak', {
+    p_tanggal: tanggal,
+    p_baris: [
+      { nama: 'Karyawan Sama', gaji_pokok: 1000, hari_kerja_terjadwal: 20, hari_tanpa_upah: 0 },
+      { nama: 'karyawan sama', gaji_pokok: 1000, hari_kerja_terjadwal: 20, hari_tanpa_upah: 0 },
+    ],
+  })
+  assert.match(gajiDuplikat.error?.message ?? '', /lebih dari sekali/)
+  assert.equal((await daftarBiaya()).filter((baris) => baris.keterangan.toLowerCase() === 'karyawan sama').length, 0)
+  const gajiTanpaNama = await db.rpc('catat_gaji_operasional_banyak', {
+    p_tanggal: tanggal,
+    p_baris: [{ nama: ' ', gaji_pokok: 1000, hari_kerja_terjadwal: 20, hari_tanpa_upah: 0 }],
+  })
+  assert.match(gajiTanpaNama.error?.message ?? '', /nama karyawan/)
+  const gajiNol = await db.rpc('catat_gaji_operasional_banyak', {
+    p_tanggal: tanggal,
+    p_baris: [{ nama: 'Gaji Nol', gaji_pokok: 1000, hari_kerja_terjadwal: 20, hari_tanpa_upah: 20 }],
+  })
+  assert.match(gajiNol.error?.message ?? '', /lebih dari nol/)
+  assert.equal((await daftarBiaya()).filter((baris) => baris.keterangan === 'Gaji Nol').length, 0)
+  assert.equal(sebelumGagal, 4)
+
+  const listrik = await db.rpc('catat_biaya_operasional_dengan_periode', {
+    p_jenis: 'listrik',
+    p_keterangan: 'Token listrik gudang',
+    p_tanggal: tanggal,
+    p_nilai: 100000,
+    p_periode_mulai: '2099-11-01',
+    p_periode_selesai: '2099-11-30',
+  })
+  assert.equal(listrik.error, null, listrik.error?.message)
+  assert.equal(listrik.data.nilai, 100000, 'periode tidak membagi pembayaran')
+  assert.equal(listrik.data.periode_mulai, '2099-11-01')
+  assert.equal(listrik.data.periode_selesai, '2099-11-30')
+  assert.deepEqual(rincianRataRataBiaya(listrik.data.nilai, listrik.data.periode_mulai, listrik.data.periode_selesai), {
+    jumlahHari: 30,
+    nilaiPerHari: 3333.33,
+  })
+  const internet = await db.rpc('catat_biaya_operasional_dengan_periode', {
+    p_jenis: 'kuota_wifi',
+    p_keterangan: 'Internet gudang',
+    p_tanggal: tanggal,
+    p_nilai: 50000,
+    p_periode_mulai: '2099-11-01',
+    p_periode_selesai: '2099-11-30',
+  })
+  assert.equal(internet.error, null, internet.error?.message)
+  assert.equal(internet.data.nilai, 50000, 'tagihan internet tetap satu transaksi')
+  assert.deepEqual(rincianRataRataBiaya(internet.data.nilai, internet.data.periode_mulai, internet.data.periode_selesai), {
+    jumlahHari: 30,
+    nilaiPerHari: 1666.67,
+  })
+  const listrikTanpaRincian = await db.rpc('catat_biaya_operasional_dengan_periode', {
+    p_jenis: 'listrik',
+    p_keterangan: '',
+    p_tanggal: tanggal,
+    p_nilai: 100000,
+    p_periode_mulai: '2099-11-01',
+    p_periode_selesai: '2099-11-30',
+  })
+  assert.match(listrikTanpaRincian.error?.message ?? '', /Isi rincian/)
+  const periodeParsial = await db.rpc('catat_biaya_operasional_dengan_periode', {
+    p_jenis: 'kuota_wifi',
+    p_keterangan: 'Internet gudang',
+    p_tanggal: tanggal,
+    p_nilai: 50000,
+    p_periode_mulai: '2099-11-01',
+    p_periode_selesai: null,
+  })
+  assert.match(periodeParsial.error?.message ?? '', /tanggal awal dan akhir/)
+  const periodeTerbalik = await db.rpc('catat_biaya_operasional_dengan_periode', {
+    p_jenis: 'kuota_wifi',
+    p_keterangan: 'Internet gudang',
+    p_tanggal: tanggal,
+    p_nilai: 50000,
+    p_periode_mulai: '2099-11-30',
+    p_periode_selesai: '2099-11-01',
+  })
+  assert.match(periodeTerbalik.error?.message ?? '', /Periode penggunaan tidak valid/)
+  const borongan = await db.rpc('catat_biaya_operasional', {
+    p_jenis: 'gaji_borongan',
+    p_keterangan: 'Pekerjaan jahit',
+    p_tanggal: tanggal,
+    p_nilai: 300000,
+  })
+  assert.equal(borongan.error, null, borongan.error?.message)
+  assert.equal(borongan.data.jenis, 'gaji_borongan', 'gaji borongan tetap terpisah dari gaji karyawan')
+
+  const catatAbsensi = async (hari, baris) => {
+    const hasil = await db.rpc('catat_absensi_karyawan_banyak', {
+      p_tanggal: `2099-12-${hari}`,
+      p_baris: baris,
+    })
+    assert.equal(hasil.error, null, hasil.error?.message)
+    return hasil.data
+  }
+  const absensiBulanan = await db.rpc('simpan_karyawan_dengan_tarif_lembur', {
+    p_id: null,
+    p_nama: 'Absensi Uji Bulanan',
+    p_jenis: 'bulanan',
+    p_gaji_bulanan: 120000,
+    p_hari_kerja_terjadwal: 3,
+    p_tarif_lembur_per_jam: 20000,
+  })
+  const absensiCuti = await db.rpc('simpan_karyawan_dengan_tarif_lembur', {
+    p_id: null,
+    p_nama: 'Absensi Uji Cuti',
+    p_jenis: 'bulanan',
+    p_gaji_bulanan: 90000,
+    p_hari_kerja_terjadwal: 2,
+    p_tarif_lembur_per_jam: 15000,
+  })
+  assert.equal(absensiBulanan.error, null, absensiBulanan.error?.message)
+  assert.equal(absensiCuti.error, null, absensiCuti.error?.message)
+  await catatAbsensi('01', [
+    { nama: 'Absensi Uji Bulanan', status: 'hadir', jam_lembur: 1.5 },
+    { nama: 'Absensi Uji Cuti', status: 'hadir' },
+  ])
+  await catatAbsensi('02', [
+    { nama: 'Absensi Uji Bulanan', status: 'tanpa_upah', keterangan: 'Tidak masuk tanpa upah', jam_lembur: 2 },
+  ])
+  await catatAbsensi('03', [
+    { nama: 'Absensi Uji Bulanan', status: 'izin_dibayar', keterangan: 'Izin keluarga' },
+    { nama: 'Absensi Uji Cuti', status: 'izin_dibayar', keterangan: 'Cuti' },
+  ])
+  await catatAbsensi('30', [
+    { nama: 'Absensi Uji Bulanan', status: 'tanpa_upah', keterangan: 'Di luar periode', jam_lembur: 7 },
+  ])
+  await catatAbsensi('04', [
+    { nama: 'Absensi Uji Bulanan', status: 'tanpa_upah', keterangan: 'Di luar periode' },
+  ])
+  const dataAbsensi = await db
+    .from('absensi_karyawan')
+    .select('nama,tanggal,status')
+    .eq('pemilik', 'demo-admin')
+    .gte('tanggal', '2099-12-01')
+    .lte('tanggal', '2099-12-03')
+    .order('tanggal')
+  assert.equal(dataAbsensi.error, null, dataAbsensi.error?.message)
+  assert.equal(dataAbsensi.data.length, 5, 'tanggal awal dan akhir dihitung, catatan di luar periode tidak ikut')
+  const gajiDenganAbsensi = await db.rpc('catat_gaji_operasional_dengan_absensi_banyak', {
+    p_tanggal: tanggal,
+    p_periode_mulai: '2099-12-01',
+    p_periode_selesai: '2099-12-03',
+    p_baris: [
+      { nama: 'Absensi Uji Bulanan', gaji_pokok: 120000, hari_kerja_terjadwal: 3 },
+      { nama: 'Absensi Uji Cuti', gaji_pokok: 90000, hari_kerja_terjadwal: 2 },
+    ],
+  })
+  assert.equal(gajiDenganAbsensi.error, null, gajiDenganAbsensi.error?.message)
+  assert.deepEqual(gajiDenganAbsensi.data.map((baris) => baris.nilai), [150000, 90000])
+  assert.equal(gajiDenganAbsensi.data[0].hari_tanpa_upah, 1)
+  assert.equal(gajiDenganAbsensi.data[1].hari_tanpa_upah, 0, 'izin dibayar tidak mengurangi gaji')
+  assert.equal(gajiDenganAbsensi.data[0].periode_gaji_mulai, '2099-12-01')
+  assert.equal(gajiDenganAbsensi.data[0].jam_lembur, 3.5)
+  assert.equal(gajiDenganAbsensi.data[0].nominal_lembur, 70000)
+  assert.deepEqual(gajiDenganAbsensi.data[0].rincian_lembur, [
+    { tanggal: '2099-12-01', jam_lembur: 1.5, nominal_lembur: 30000 },
+    { tanggal: '2099-12-02', jam_lembur: 2, nominal_lembur: 40000 },
+  ])
+  const gajiAbsensiTidakCocok = await db.rpc('catat_gaji_operasional_dengan_absensi_banyak', {
+    p_tanggal: tanggal,
+    p_periode_mulai: '2099-12-01',
+    p_periode_selesai: '2099-12-03',
+    p_baris: [
+      { nama: 'Absensi Batch Valid', gaji_pokok: 1000, hari_kerja_terjadwal: 1 },
+      { nama: 'Absensi Uji Bulanan', gaji_pokok: 1000, hari_kerja_terjadwal: 4 },
+    ],
+  })
+  assert.match(gajiAbsensiTidakCocok.error?.message ?? '', /tidak cocok/)
+  assert.equal(
+    (await daftarBiaya()).filter((baris) => baris.keterangan === 'Absensi Batch Valid').length,
+    0,
+    'gaji valid tidak tersimpan saat jumlah absensi baris lain tidak cocok',
+  )
+  const absensiTidakValid = await db.rpc('catat_absensi_karyawan_banyak', {
+    p_tanggal: tanggal,
+    p_baris: [
+      { nama: 'Absensi Status Salah', status: 'tidak_dikenal' },
+      { nama: 'Absensi Jangan Simpan', status: 'hadir' },
+    ],
+  })
+  assert.match(absensiTidakValid.error?.message ?? '', /Status absensi/)
+  const absensiParsial = await db.from('absensi_karyawan').select('*').eq('nama', 'Absensi Jangan Simpan')
+  assert.equal(absensiParsial.data.length, 0, 'baris valid tidak ikut tersimpan ketika satu status batch salah')
+  const absensiDuplikat = await db.rpc('catat_absensi_karyawan_banyak', {
+    p_tanggal: '2099-12-01',
+    p_baris: [
+      { nama: 'Absensi Uji Bulanan', status: 'hadir' },
+      { nama: 'absensi uji bulanan', status: 'tanpa_upah' },
+    ],
+  })
+  assert.match(absensiDuplikat.error?.message ?? '', /lebih dari sekali/)
+  const absensiTersimpan = await db
+    .from('absensi_karyawan')
+    .select('nama,tanggal,status')
+    .eq('nama', 'Absensi Uji Bulanan')
+    .eq('tanggal', '2099-12-01')
+  assert.equal(absensiTersimpan.data.length, 1, 'satu karyawan hanya satu baris per tanggal')
+  const daftarBiayaAkhir = await daftarBiaya()
+  assert.equal(
+    daftarBiayaAkhir.filter((baris) => baris.jenis === 'gaji_karyawan' && baris.keterangan.startsWith('Absensi Uji')).length,
+    2,
+    'gaji bulanan hanya menghasilkan satu catatan per karyawan',
+  )
+  assert.equal(
+    daftarBiayaAkhir.filter((baris) => baris.jenis === 'gaji_borongan' && baris.keterangan === 'Pekerjaan jahit').length,
+    1,
+    'gaji borongan tetap pada jenis biaya terpisah',
+  )
+} finally {
+  await server.close()
+}
+
+console.log('LULUS: kategori, validasi, total, proration, periode penggunaan, demo atomik, persistensi, dan layout responsif.')

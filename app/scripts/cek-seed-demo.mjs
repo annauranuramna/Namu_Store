@@ -2,21 +2,38 @@
 // jalankan dengan window.namuDemo.gudang = true, lalu periksa angka pentingnya.
 import { build } from 'esbuild'
 import { createRequire } from 'node:module'
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const require = createRequire(import.meta.url)
 const folderApp = fileURLToPath(new URL('..', import.meta.url))
 const keluar = path.join(folderApp, 'scripts', '.cek-seed-demo.cjs')
+const keluarTerpasang = path.join(folderApp, 'scripts', '.cek-seed-demo-terpasang.cjs')
+const keluarDemoBawaan = path.join(folderApp, 'scripts', '.cek-seed-demo-bawaan.cjs')
+process.on('exit', () => {
+  fs.rmSync(keluar, { force: true })
+  fs.rmSync(keluarTerpasang, { force: true })
+  fs.rmSync(keluarDemoBawaan, { force: true })
+})
 
-await build({
+const opsiBundel = {
   entryPoints: [path.join(folderApp, 'src', 'lib', 'demo.ts')],
   bundle: true,
   format: 'cjs',
   platform: 'browser',
-  outfile: keluar,
-  define: { 'import.meta.env.MODE': '"demo"' },
   logLevel: 'silent',
+}
+await build({ ...opsiBundel, outfile: keluar, define: { 'import.meta.env.MODE': '"demo"' } })
+await build({
+  ...opsiBundel,
+  outfile: keluarTerpasang,
+  define: { 'import.meta.env.MODE': '"production"' },
+})
+await build({
+  ...opsiBundel,
+  outfile: keluarDemoBawaan,
+  define: { 'import.meta.env.MODE': '"demo"' },
 })
 
 globalThis.window = { namuDemo: { gudang: true } }
@@ -64,8 +81,15 @@ const pengiriman = await ambil('pengiriman')
 const kirim = await ambil('pengiriman_barang')
 const kembali = await ambil('return_barang')
 const bagian = await ambil('return_bagian')
+const bagianUrai = await ambil('return_urai_bagian')
+const bagianPackingReturn = await ambil('return_packing_bagian')
 const rejeck = await ambil('rejeck_bahan')
 const jadi = await ambil('v_barang_jadi')
+const pengeluaranPacking = await ambil('pengeluaran_packing')
+const biayaOperasional = await ambil('biaya_operasional')
+const absensiKaryawan = await ambil('absensi_karyawan')
+const karyawan = await ambil('karyawan')
+const penyesuaianStok = await ambil('penyesuaian_stok_barang')
 
 cek('bahan: 18 barang contoh', bahan.length === 18, `${bahan.length} baris`)
 cek('packing: 8 bahan packing contoh', packing.length === 8, `${packing.length} baris`)
@@ -79,15 +103,31 @@ cek('kirim kaleng: HPP beku terisi', Number(kKaleng?.hpp_buah) > 0 && Number(kKa
   `hpp_buah ${kKaleng?.hpp_buah}`)
 cek('kirim kaleng: paket sisa 4 barang', Number(kKaleng?.paket_sisa?.jumlah) === 4)
 
-cek('return: 3 catatan', kembali.length === 3, `${kembali.length} baris`)
-cek('return: 9 bagian bahan', bagian.length === 9, `${bagian.length} baris`)
-const tindakan = bagian.reduce((a, b) => ({ ...a, [b.tindakan]: (a[b.tindakan] ?? 0) + 1 }), {})
-cek('return: mencakup stok, buang, perbaiki',
-  tindakan.stok >= 1 && tindakan.buang >= 1 && tindakan.perbaiki >= 1, JSON.stringify(tindakan))
-const rugiReturn = kembali.reduce((a, r) => a + Number(r.rugi ?? 0), 0)
-cek('return: rugi lebih dari nol', rugiReturn > 0, `rugi ${rugiReturn}`)
+cek('return: 4 catatan termasuk barang jadi utuh dan urai',
+  kembali.length === 4 && kembali.filter((r) => r.hasil_tipe === 'barang_jadi').length === 3
+  && kembali.filter((r) => r.hasil_tipe === 'urai').length === 1,
+  `${kembali.length} baris`)
+cek('return barang jadi: HPP kiriman tetap dibekukan',
+  kembali.filter((r) => r.hasil_tipe === 'barang_jadi').every((r) => Number(r.hasil_hpp_buah) > 0),
+  `${kembali.filter((r) => r.hasil_tipe === 'barang_jadi').length} baris`)
+cek('return: tanpa bagian dari komposisi yang tidak terlacak', bagian.length === 0, `${bagian.length} baris`)
+const returnUrai = kembali.find((r) => r.hasil_tipe === 'urai')
+const kirimUrai = kirim.find((b) => String(b.id) === String(returnUrai?.pengiriman_barang_id))
+const rinciUrai = bagianUrai.filter((r) => String(r.return_id) === String(returnUrai?.id))
+const rinciBekalUrai = bagianPackingReturn.filter(
+  (r) => String(r.return_id) === String(returnUrai?.id) && r.paket_id != null,
+)
+const jumlahBekalSnapshot = (kirimUrai?.paket_snapshot?.paket ?? [])
+  .reduce((total, paket) => total + (paket.items?.length ?? 0), 0)
+cek('return urai: komposisi dan bekal berasal dari snapshot kiriman',
+  !!returnUrai && kirimUrai?.komposisi_snapshot?.lengkap === true
+  && kirimUrai?.paket_snapshot?.lengkap === true
+  && rinciUrai.length === kirimUrai.komposisi_snapshot.items.length
+  && rinciBekalUrai.length === jumlahBekalSnapshot
+  && [...rinciUrai, ...rinciBekalUrai].every((r) => r.tindakan === 'stok'),
+  `komponen ${rinciUrai.length}, bekal ${rinciBekalUrai.length}/${jumlahBekalSnapshot}`)
 
-cek('rejeck: 5 murni + 4 dari return = 9 catatan', rejeck.length === 9, `${rejeck.length} baris`)
+cek('rejeck: 5 catatan contoh bahan', rejeck.length === 5, `${rejeck.length} baris`)
 const paku = rejeck.find((r) => Number(r.biji) === 30)
 cek('rejeck paku: 30 biji jadi 0,094 kg', Number(paku?.biji) === 30 && Math.abs(Number(paku?.jumlah) - 0.094) < 1e-9,
   `biji ${paku?.biji}, jumlah ${paku?.jumlah}`)
@@ -99,14 +139,19 @@ cek('rejeck stiker: 50 lembar', Number(stiker?.jumlah) === 50)
 const kalengJadi = jadi.find((b) => b.template_nama === 'Celengan Kaleng')
 const kayuJadi = jadi.find((b) => b.template_nama === 'Celengan Kayu')
 const gantunganJadi = jadi.find((b) => b.template_nama === 'Gantungan Kunci Kayu')
-cek('barang jadi kaleng: produksi 80, kirim 27, stok 53',
-  Number(kalengJadi?.diproduksi) === 80 && Number(kalengJadi?.dikirim) === 27 && Number(kalengJadi?.stok) === 53,
+cek('SO: satu contoh selisih fisik masuk lewat ledger dengan HPP',
+  penyesuaianStok.length === 1 && penyesuaianStok[0]?.template_id === 'tpl-1'
+  && Number(penyesuaianStok[0]?.jumlah) === 2 && Number(penyesuaianStok[0]?.harga) > 0
+  && Number(penyesuaianStok[0]?.nilai) === Number(penyesuaianStok[0]?.harga) * 2,
+  `${penyesuaianStok.length} baris, jumlah ${penyesuaianStok[0]?.jumlah}, HPP ${penyesuaianStok[0]?.harga}`)
+cek('barang jadi kaleng: produksi 80, kirim 27, SO tambah 2, return 3, stok 58',
+  Number(kalengJadi?.diproduksi) === 80 && Number(kalengJadi?.dikirim) === 27 && Number(kalengJadi?.stok) === 58,
   JSON.stringify(kalengJadi))
-cek('barang jadi kayu: produksi 48, kirim 20, stok 28',
-  Number(kayuJadi?.diproduksi) === 48 && Number(kayuJadi?.dikirim) === 20 && Number(kayuJadi?.stok) === 28,
+cek('barang jadi kayu: produksi 48, kirim 20, return 1, stok 29',
+  Number(kayuJadi?.diproduksi) === 48 && Number(kayuJadi?.dikirim) === 20 && Number(kayuJadi?.stok) === 29,
   JSON.stringify(kayuJadi))
-cek('barang jadi gantungan kunci: produksi 65, kirim 50, stok 15',
-  Number(gantunganJadi?.diproduksi) === 65 && Number(gantunganJadi?.dikirim) === 50 && Number(gantunganJadi?.stok) === 15,
+cek('barang jadi gantungan kunci: produksi 65, kirim 50, return 2, stok 17',
+  Number(gantunganJadi?.diproduksi) === 65 && Number(gantunganJadi?.dikirim) === 50 && Number(gantunganJadi?.stok) === 17,
   JSON.stringify(gantunganJadi))
 const bodiJadi = jadi.find((b) => b.template_nama === 'Body Celengan Kayu')
 cek('½ jadi bodi: produksi 92, terpakai 68, stok 24',
@@ -135,15 +180,16 @@ for (const [nama, jumlah, jenis] of tingkat2) {
 }
 
 const tingkat3 = [
-  ['Kaleng Motif Siap Rakit', 80],
-  ["Ka'bah 20 Siap Rakit", 48],
-  ['Mini 12 Siap Rakit', 65],
-  ['Kayu Siap Rakit', 20],
+  ['Kaleng Motif Siap Rakit', 80, 5],
+  ["Ka'bah 20 Siap Rakit", 48, 0],
+  ['Mini 12 Siap Rakit', 65, 0],
+  ['Kayu Siap Rakit', 20, 0],
 ]
-for (const [nama, jumlah] of tingkat3) {
+for (const [nama, jumlah, kembali] of tingkat3) {
   const baris = jadi.find((b) => b.template_nama === nama)
-  cek(`tingkat ½ jadi 3 ${nama}: produksi ${jumlah}, terpakai ${jumlah}, stok 0`,
-    Number(baris?.diproduksi) === jumlah && Number(baris?.terpakai) === jumlah && Number(baris?.stok) === 0
+  cek(`tingkat ½ jadi 3 ${nama}: produksi ${jumlah}, terpakai ${jumlah}, kembali ${kembali}`,
+    Number(baris?.diproduksi) === jumlah && Number(baris?.terpakai) === jumlah
+    && Number(baris?.dikembalikan) === kembali && Number(baris?.stok) === kembali
     && baris?.jenis === 'setengah3',
     JSON.stringify(baris))
 }
@@ -171,7 +217,167 @@ for (const p of packing) {
 cek('packing: kuantitas layar cocok dengan lapisan stok', cocokP === packing.length, `${cocokP}/${packing.length}`)
 
 const dusKecil = packing.find((p) => p.nama.includes('20x20x20'))
-cek('packing dus 20: 250 + 100 - 105 terpakai = 245', Number(dusKecil?.kuantitas) === 245, `kuantitas ${dusKecil?.kuantitas}`)
+cek('packing dus 20: 250 + 100 - 105 terpakai + 1 return = 246',
+  Number(dusKecil?.kuantitas) === 246, `kuantitas ${dusKecil?.kuantitas}`)
+
+const manualSeed = pengeluaranPacking.find((p) => p.catatan === 'Packing ulang pesanan batal')
+const rinciManual = Array.isArray(manualSeed?.lapisan_rinci) ? manualSeed.lapisan_rinci : []
+const jumlahRinciManual = rinciManual.reduce((a, r) => a + Number(r.jumlah ?? 0), 0)
+cek('packing manual: satu contoh dengan nilai lapisan beku',
+  pengeluaranPacking.length === 1 && manualSeed?.packing_id === 'pkg-lk-02'
+  && Number(manualSeed?.jumlah) === 2 && Number(manualSeed?.nilai) === 12000
+  && rinciManual.length === 1 && jumlahRinciManual === 2,
+  `nilai ${manualSeed?.nilai}, rinci ${rinciManual.length}, jumlah ${jumlahRinciManual}`)
+const solasi = packing.find((p) => p.id === 'pkg-lk-02')
+const sisaLapisanSolasi = lapisanPacking
+  .filter((l) => l.packing_id === 'pkg-lk-02')
+  .reduce((a, l) => a + Number(l.sisa ?? 0), 0)
+cek('packing manual: stok layar cocok dengan lapisan sesudah dipotong',
+  Number(solasi?.kuantitas) === 23 && sisaLapisanSolasi === 23,
+  `layar ${solasi?.kuantitas}, lapisan ${sisaLapisanSolasi}`)
+const jumlahBiayaAwal = biayaOperasional.length
+const jenisBiayaContoh = new Set(biayaOperasional.map((b) => b.jenis))
+const kategoriBiayaDiharapkan = [
+  'gaji_karyawan', 'listrik', 'kuota_wifi', 'marketing_iklan', 'infaq_sedekah', 'kendaraan',
+  'mesin_cetak', 'ongkir_bongkar', 'gaji_borongan', 'uang_jalan_luar_kota', 'bangunan',
+  'admin_bank', 'lainnya', 'alat_produksi',
+]
+cek('biaya operasional: seluruh 14 kategori punya contoh',
+  jumlahBiayaAwal === 15 && jenisBiayaContoh.size === 14
+  && kategoriBiayaDiharapkan.every((jenis) => jenisBiayaContoh.has(jenis))
+  && biayaOperasional.some((b) => b.jenis === 'kuota_wifi' && b.keterangan === 'Tagihan Wi-Fi gudang')
+  && biayaOperasional.some((b) => b.jenis === 'listrik' && b.keterangan === 'Pemakaian listrik gudang')
+  && biayaOperasional.some((b) => b.jenis === 'alat_produksi' && b.keterangan === 'Bor listrik'),
+  `${jumlahBiayaAwal} catatan, ${jenisBiayaContoh.size} kategori`)
+const gajiContoh = biayaOperasional.filter((b) => b.jenis === 'gaji_karyawan')
+const gajiSari = gajiContoh.find((b) => b.keterangan === 'Sari Wulandari')
+const gajiBima = gajiContoh.find((b) => b.keterangan === 'Bima Pratama')
+const absensiSari = absensiKaryawan.filter(
+  (b) =>
+    b.nama === gajiSari?.keterangan &&
+    b.tanggal >= gajiSari?.periode_gaji_mulai &&
+    b.tanggal <= gajiSari?.periode_gaji_selesai,
+)
+const absensiBima = absensiKaryawan.filter(
+  (b) =>
+    b.nama === gajiBima?.keterangan &&
+    b.tanggal >= gajiBima?.periode_gaji_mulai &&
+    b.tanggal <= gajiBima?.periode_gaji_selesai,
+)
+const hitungHariJadwal = (baris) => baris.filter((b) => b.status !== 'tidak_dijadwalkan').length
+const hitungHariTanpaUpah = (baris) => baris.filter((b) => b.status === 'tanpa_upah').length
+cek('gaji bulanan: satu absen tanpa upah dipotong, izin dibayar tidak dipotong',
+  gajiContoh.length === 2 && !!gajiSari && !!gajiBima
+  && gajiSari.hari_tanpa_upah === 1 && gajiBima.hari_tanpa_upah === 0
+  && gajiSari.hari_kerja_terjadwal === hitungHariJadwal(absensiSari)
+  && gajiBima.hari_kerja_terjadwal === hitungHariJadwal(absensiBima)
+  && absensiSari.some((b) => b.status === 'tanpa_upah')
+  && absensiBima.some((b) => b.status === 'izin_dibayar'),
+  `gaji ${gajiSari?.nilai}/${gajiBima?.nilai}; absensi ${absensiKaryawan.length} baris`)
+cek('daftar karyawan: pegawai contoh siap untuk absensi dan gaji',
+  karyawan.length === 20
+  && karyawan.filter((b) => b.jenis === 'bulanan').length === 15
+  && karyawan.filter((b) => b.jenis === 'borongan').length === 5
+  && karyawan.filter((b) => b.jenis === 'bulanan').every((b) => Number(b.gaji_bulanan) > 0 && b.hari_kerja_terjadwal > 0)
+  && karyawan.filter((b) => b.jenis === 'borongan').every((b) => b.gaji_bulanan === null && b.hari_kerja_terjadwal === null)
+  && karyawan.some((b) => b.nama === 'Sari Wulandari')
+  && karyawan.some((b) => b.nama === 'Bima Pratama'),
+  `${karyawan.length} pegawai`)
+cek('absensi: status hadir, tanpa upah, izin dibayar, dan tidak dijadwalkan tersedia',
+  ['hadir', 'tanpa_upah', 'izin_dibayar', 'tidak_dijadwalkan'].every((status) =>
+    absensiKaryawan.some((b) => b.status === status),
+  ),
+  `${absensiKaryawan.length} baris`)
+const biayaListrikContoh = biayaOperasional.find((b) => b.jenis === 'listrik')
+const biayaInternetContoh = biayaOperasional.find((b) => b.jenis === 'kuota_wifi')
+const jumlahHariPeriode = (b) =>
+  (Date.parse(`${b.periode_selesai}T00:00:00Z`) - Date.parse(`${b.periode_mulai}T00:00:00Z`)) /
+    86_400_000 +
+  1
+cek('listrik dan internet: nominal serta rentang pemakaian tersedia',
+  !!biayaListrikContoh?.periode_mulai && !!biayaListrikContoh?.periode_selesai
+  && !!biayaInternetContoh?.periode_mulai && !!biayaInternetContoh?.periode_selesai
+  && Math.round(Number(biayaListrikContoh.nilai) / jumlahHariPeriode(biayaListrikContoh)) > 0
+  && Math.round(Number(biayaInternetContoh.nilai) / jumlahHariPeriode(biayaInternetContoh)) > 0,
+  `listrik ${biayaListrikContoh?.nilai}/${jumlahHariPeriode(biayaListrikContoh ?? {})} hari, internet ${biayaInternetContoh?.nilai}/${jumlahHariPeriode(biayaInternetContoh ?? {})} hari`)
+
+const simpananSebelumGagal = localStorage.getItem('namu-demo-v2')
+const stokSebelumGagal = Number(solasi?.kuantitas)
+const riwayatSebelumGagal = pengeluaranPacking.length
+const gagalStok = await klien.rpc('catat_pengeluaran_packing', {
+  p_packing_id: 'pkg-lk-02', p_jumlah: 999, p_tanggal: manualSeed?.tanggal, p_catatan: 'Harus ditolak',
+})
+cek('packing manual: stok kurang ditolak tanpa mengubah stok, riwayat, atau simpanan',
+  !!gagalStok.error && localStorage.getItem('namu-demo-v2') === simpananSebelumGagal
+  && Number((await ambil('packing')).find((p) => p.id === 'pkg-lk-02')?.kuantitas) === stokSebelumGagal
+  && (await ambil('pengeluaran_packing')).length === riwayatSebelumGagal,
+  gagalStok.error?.message)
+
+const tolakInsert = await klien.from('pengeluaran_packing').insert({ packing_id: 'pkg-lk-02', jumlah: 1 })
+const tolakUpdate = await klien.from('pengeluaran_packing').update({ catatan: 'Tidak boleh' }).eq('id', manualSeed?.id)
+const tolakDelete = await klien.from('pengeluaran_packing').delete().eq('id', manualSeed?.id)
+cek('packing manual: insert, ubah, dan hapus langsung ditolak',
+  tolakInsert.error?.code === '42501' && tolakUpdate.error?.code === '42501' && tolakDelete.error?.code === '42501'
+  && localStorage.getItem('namu-demo-v2') === simpananSebelumGagal,
+  `${tolakInsert.error?.code}/${tolakUpdate.error?.code}/${tolakDelete.error?.code}`)
+
+const berhasil = await klien.rpc('catat_pengeluaran_packing', {
+  p_packing_id: 'pkg-lk-02', p_jumlah: 1, p_tanggal: manualSeed?.tanggal, p_catatan: 'Uji RPC packing manual',
+})
+const packingSesudahRpc = (await ambil('packing')).find((p) => p.id === 'pkg-lk-02')
+const riwayatSesudahRpc = await ambil('pengeluaran_packing')
+const rpcTersimpan = JSON.parse(localStorage.getItem('namu-demo-v2') || '{}').pengeluaran_packing
+  ?.some((p) => p.id === berhasil.data?.id)
+cek('packing manual: RPC valid mengurangi stok, membekukan nilai, dan tersimpan',
+  !berhasil.error && Number(berhasil.data?.jumlah) === 1 && Number(berhasil.data?.nilai) === 6000
+  && Number(packingSesudahRpc?.kuantitas) === stokSebelumGagal - 1
+  && riwayatSesudahRpc.length === riwayatSebelumGagal + 1 && rpcTersimpan,
+  `stok ${packingSesudahRpc?.kuantitas}, nilai ${berhasil.data?.nilai}, riwayat ${riwayatSesudahRpc.length}`)
+
+const biayaBaru = await klien.rpc('catat_biaya_operasional', {
+  p_jenis: 'gaji_karyawan', p_keterangan: 'Sari Wulandari', p_tanggal: '2026-12-02', p_nilai: 125000.5,
+})
+const biayaIklan = await klien.rpc('catat_biaya_operasional', {
+  p_jenis: 'marketing_iklan', p_keterangan: 'Iklan marketplace', p_tanggal: '2026-12-02', p_nilai: 25000,
+})
+const biayaAlat = await klien.rpc('catat_biaya_operasional', {
+  p_jenis: 'alat_produksi', p_keterangan: 'Bor listrik', p_tanggal: '2026-12-02', p_nilai: 500000,
+})
+const daftarBiaya = await ambil('biaya_operasional')
+const biayaTersimpan = JSON.parse(localStorage.getItem('namu-demo-v2') || '{}').biaya_operasional ?? []
+const idBiayaBaru = [biayaBaru.data?.id, biayaIklan.data?.id, biayaAlat.data?.id]
+cek('biaya operasional: gaji, iklan, dan alat tersimpan sebagai kategori terpisah di satu ledger',
+  !biayaBaru.error && !biayaIklan.error && !biayaAlat.error
+  && biayaBaru.data?.jenis === 'gaji_karyawan' && biayaBaru.data?.keterangan === 'Sari Wulandari'
+  && biayaIklan.data?.jenis === 'marketing_iklan' && biayaAlat.data?.jenis === 'alat_produksi'
+  && biayaBaru.data?.tanggal === '2026-12-02' && Number(biayaBaru.data?.nilai) === 125000.5
+  && daftarBiaya.length === jumlahBiayaAwal + 3
+  && idBiayaBaru.every((id) => biayaTersimpan.some((b) => b.id === id)))
+
+const simpananSebelumBiayaGagal = localStorage.getItem('namu-demo-v2')
+const gagalBiaya = await klien.rpc('catat_biaya_operasional', {
+  p_jenis: 'lainnya', p_keterangan: '', p_tanggal: '2026-12-02', p_nilai: 0,
+})
+const gagalGaji = await klien.rpc('catat_biaya_operasional', {
+  p_jenis: 'gaji_karyawan', p_keterangan: '', p_tanggal: '2026-12-02', p_nilai: 1000,
+})
+const gagalAlat = await klien.rpc('catat_biaya_operasional', {
+  p_jenis: 'alat_produksi', p_keterangan: '', p_tanggal: '2026-12-02', p_nilai: 1000,
+})
+const tolakBiayaInsert = await klien.from('biaya_operasional').insert({ jenis: 'sewa', nilai: 1 })
+const tolakBiayaUpdate = await klien.from('biaya_operasional').update({ keterangan: 'Tidak boleh' }).eq('id', biayaBaru.data?.id)
+const tolakBiayaDelete = await klien.from('biaya_operasional').delete().eq('id', biayaBaru.data?.id)
+cek('biaya operasional: validasi RPC dan penolakan tulis langsung',
+  !!gagalBiaya.error && localStorage.getItem('namu-demo-v2') === simpananSebelumBiayaGagal
+  && !!gagalGaji.error && !!gagalAlat.error
+  && tolakBiayaInsert.error?.code === '42501' && tolakBiayaUpdate.error?.code === '42501'
+  && tolakBiayaDelete.error?.code === '42501')
+
+const bukaUlangBiaya = buatKlienDemo()
+const biayaBukaUlang = (await bukaUlangBiaya.from('biaya_operasional')).data
+cek('biaya operasional: catatan bertahan saat demo dibuka ulang',
+  [biayaBaru.data?.id, biayaIklan.data?.id, biayaAlat.data?.id]
+    .every((id) => biayaBukaUlang.some((b) => b.id === id)))
 
 const minusBahan = bahan.filter((b) => Number(b.kuantitas) < 0).length
 const minusPacking = packing.filter((p) => Number(p.kuantitas) < 0).length
@@ -258,9 +464,260 @@ window.namuDemo = { contoh: true }
 const fixture = buatKlienDemo()
 cek('fixture smoke tetap 15 template tanpa barang kulakan', (await fixture.from('template')).data.length === 15)
 simpanan.clear()
-window.namuDemo = {}
+window.namuDemo = { kosong: true }
 const kosong = buatKlienDemo()
-cek('demo biasa tetap kosong', (await kosong.from('template')).data.length === 0)
+cek('mode kosong tetap tanpa contoh data', (await kosong.from('template')).data.length === 0)
+
+const windowDemo = globalThis.window
+const localStorageDemo = globalThis.localStorage
+const simpananTerpasang = new Map([['namu-mode-demo', 'demo']])
+globalThis.window = { namuDemo: {} }
+globalThis.localStorage = {
+  getItem: (k) => simpananTerpasang.get(k) ?? null,
+  setItem: (k, v) => simpananTerpasang.set(k, v),
+  removeItem: (k) => simpananTerpasang.delete(k),
+}
+const { buatKlienDemo: buatKlienTerpasang } = require(keluarTerpasang)
+const klienTerpasang = buatKlienTerpasang()
+const contohTerpasang = {
+  bahan: await klienTerpasang.from('bahan'),
+  template: await klienTerpasang.from('template'),
+  produksi: await klienTerpasang.from('produksi'),
+  pengiriman: await klienTerpasang.from('pengiriman'),
+  return: await klienTerpasang.from('return_barang'),
+  biaya: await klienTerpasang.from('biaya_operasional'),
+  absensi: await klienTerpasang.from('absensi_karyawan'),
+  karyawan: await klienTerpasang.from('karyawan'),
+}
+cek('Coba demo di build terpasang memuat seluruh data latihan',
+  contohTerpasang.bahan.data.length === 18
+  && contohTerpasang.template.data.length === 21
+  && contohTerpasang.produksi.data.length === 31
+  && contohTerpasang.pengiriman.data.length === 4
+  && contohTerpasang.return.data.some((r) => r.hasil_tipe === 'urai')
+  && contohTerpasang.biaya.data.length === 15
+  && contohTerpasang.absensi.data.length > 40
+  && contohTerpasang.karyawan.data.length === 20)
+
+const windowSebelumnya = globalThis.window
+const penyimpananSebelumnya = globalThis.localStorage
+globalThis.window = { namuDemo: {} }
+globalThis.localStorage = new Map()
+const { buatKlienDemo: buatKlienDemoBawaan } = require(keluarDemoBawaan)
+const demoStandalone = buatKlienDemoBawaan()
+const dataDemoStandalone = {
+  template: await demoStandalone.from('template'),
+  biaya: await demoStandalone.from('biaya_operasional'),
+  absensi: await demoStandalone.from('absensi_karyawan'),
+  karyawan: await demoStandalone.from('karyawan'),
+}
+cek('build Demo membuka contoh lengkap tanpa flag uji',
+  dataDemoStandalone.template.data.length === 21
+  && dataDemoStandalone.biaya.data.length === 15
+  && dataDemoStandalone.absensi.data.length > 40
+  && dataDemoStandalone.karyawan.data.length === 20)
+globalThis.window = windowSebelumnya
+globalThis.localStorage = penyimpananSebelumnya
+
+const dataDemoKosongLama = {
+  versi: 1,
+  nomor: 1000,
+  profil: [{ id: 'demo-admin', nama: 'Sari Wulandari', peran: 'admin', aktif: true }],
+  bahan: [],
+  bahan_pecahan: [],
+  kategori_bahan: [],
+  lapisan_bahan: [],
+  packing: [],
+  packing_pecahan: [],
+  kategori_packing: [],
+  lapisan_packing: [],
+  pengeluaran_packing: [],
+  biaya_operasional: [],
+  template_packing: [],
+  template_packing_bagian: [],
+  template: [],
+  template_bahan: [],
+  produksi: [],
+  produksi_bahan: [],
+  produksi_packing: [],
+  produksi_setengah: [],
+  rejeck_bahan: [],
+  rejeck_stok: [],
+  pengiriman: [],
+  pengiriman_barang: [],
+  return_barang: [],
+  return_bagian: [],
+  return_urai_bagian: [],
+  return_packing_bagian: [],
+  penyesuaian_stok_barang: [],
+  permintaan_ubah_so: [],
+  permintaan_izin_tabel: [],
+}
+simpananTerpasang.set('namu-demo-v2', JSON.stringify(dataDemoKosongLama))
+const demoLamaKosong = buatKlienTerpasang()
+cek('simpanan demo lama yang kosong dimigrasikan ke data latihan',
+  (await demoLamaKosong.from('template')).data.length === 21
+  && (await demoLamaKosong.from('biaya_operasional')).data.length === 15
+  && (await demoLamaKosong.from('absensi_karyawan')).data.length > 40
+  && (await demoLamaKosong.from('karyawan')).data.length === 20)
+
+const dataDemoPengguna = {
+  ...dataDemoKosongLama,
+  contoh_operasional_payroll: true,
+  bahan: [{
+    id: 'bhn-pengguna',
+    kategori: 'Milik pengguna',
+    nama: 'Bahan demo pengguna',
+    kode: 'BHN-PENGGUNA',
+    harga: 1000,
+    kuantitas: 2,
+    satuan: 'lembar',
+    cara_hitung: 'piece',
+  }],
+  absensi_karyawan: [{
+    id: 'absensi-lama',
+    pemilik: 'demo-admin',
+    nama: 'Sari Wulandari (bulanan)',
+    tanggal: '2026-01-02',
+    status: 'hadir',
+  }],
+  biaya_operasional: [{
+    id: 'gaji-lama',
+    pemilik: 'demo-admin',
+    jenis: 'gaji_karyawan',
+    keterangan: 'Bima Pratama (bulanan)',
+    nilai: 4500000,
+    tanggal: '2026-01-31',
+  }],
+  karyawan: [
+    {
+      id: 'karyawan-pengguna',
+      pemilik: 'demo-admin',
+      nama: 'Karyawan Pengguna',
+      jenis: 'bulanan',
+      gaji_bulanan: 2750000,
+      hari_kerja_terjadwal: 20,
+      dibuat_pada: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'karyawan-sari-lama',
+      pemilik: 'demo-admin',
+      nama: 'Sari Wulandari (bulanan)',
+      jenis: 'bulanan',
+      gaji_bulanan: 3300000,
+      hari_kerja_terjadwal: 22,
+    },
+    {
+      id: 'karyawan-bima-lama',
+      pemilik: 'demo-admin',
+      nama: 'Bima Pratama (bulanan)',
+      jenis: 'bulanan',
+      gaji_bulanan: 4500000,
+      hari_kerja_terjadwal: 22,
+    },
+  ],
+}
+simpananTerpasang.set('namu-demo-v2', JSON.stringify(dataDemoPengguna))
+const demoDenganIsian = buatKlienTerpasang()
+const karyawanDemoPengguna = (await demoDenganIsian.from('karyawan')).data
+const absensiDemoPengguna = (await demoDenganIsian.from('absensi_karyawan')).data
+const biayaDemoPengguna = (await demoDenganIsian.from('biaya_operasional')).data
+cek('data demo pengguna yang sudah terisi tidak diganti saat pembaruan',
+  (await demoDenganIsian.from('bahan')).data.some((b) => b.id === 'bhn-pengguna')
+  && karyawanDemoPengguna.length === 21
+  && karyawanDemoPengguna.some((b) =>
+    b.id === 'karyawan-pengguna'
+    && b.nama === 'Karyawan Pengguna'
+    && Number(b.gaji_bulanan) === 2750000
+    && b.hari_kerja_terjadwal === 20)
+  && karyawanDemoPengguna.some((b) => b.id === 'karyawan-sari-lama' && b.nama === 'Sari Wulandari')
+  && karyawanDemoPengguna.some((b) => b.id === 'karyawan-bima-lama' && b.nama === 'Bima Pratama')
+  && absensiDemoPengguna.some((b) => b.id === 'absensi-lama' && b.nama === 'Sari Wulandari')
+  && biayaDemoPengguna.some((b) => b.id === 'gaji-lama' && b.keterangan === 'Bima Pratama'))
+
+const dataDemoVersiSatu = {
+  ...dataDemoKosongLama,
+  contoh_operasional_payroll: true,
+  contoh_karyawan_versi: 1,
+  karyawan: [
+    {
+      id: 'karyawan-sari-suntingan',
+      pemilik: 'demo-admin',
+      nama: 'Sari Wulandari',
+      jenis: 'bulanan',
+      gaji_bulanan: 2900000,
+      hari_kerja_terjadwal: 20,
+      dibuat_pada: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'karyawan-milik-pengguna',
+      pemilik: 'demo-admin',
+      nama: 'Karyawan Pengguna',
+      jenis: 'borongan',
+      gaji_bulanan: null,
+      hari_kerja_terjadwal: null,
+      dibuat_pada: '2026-01-02T00:00:00.000Z',
+    },
+  ],
+  absensi_karyawan: [{
+    id: 'absensi-sari-suntingan',
+    pemilik: 'demo-admin',
+    nama: 'Sari Wulandari',
+    tanggal: '2026-01-02',
+    status: 'izin_dibayar',
+  }],
+}
+simpananTerpasang.set('namu-demo-v2', JSON.stringify(dataDemoVersiSatu))
+const demoVersiSatu = buatKlienTerpasang()
+const karyawanVersiSatu = (await demoVersiSatu.from('karyawan')).data
+const absensiVersiSatu = (await demoVersiSatu.from('absensi_karyawan')).data
+const simpananVersiDua = JSON.parse(simpananTerpasang.get('namu-demo-v2'))
+const sariSuntingan = karyawanVersiSatu.find((b) => b.id === 'karyawan-sari-suntingan')
+cek('simpanan versi 1 menambah contoh yang hilang tanpa menimpa data karyawan',
+  karyawanVersiSatu.length === 21
+  && sariSuntingan?.nama === 'Sari Wulandari'
+  && sariSuntingan.gaji_bulanan === 2900000
+  && sariSuntingan.hari_kerja_terjadwal === 20
+  && karyawanVersiSatu.some((b) => b.id === 'karyawan-milik-pengguna' && b.nama === 'Karyawan Pengguna')
+  && absensiVersiSatu.length === 1
+  && absensiVersiSatu[0].id === 'absensi-sari-suntingan'
+  && absensiVersiSatu[0].status === 'izin_dibayar'
+  && simpananVersiDua.contoh_karyawan_versi === 2,
+  `${karyawanVersiSatu.length} pegawai`)
+globalThis.window = windowDemo
+globalThis.localStorage = localStorageDemo
+
+const bahanMinimum = await kosong.from('bahan').insert({
+  kategori: 'Uji', nama: 'Bahan Minimum Demo', kode: 'BHN-MIN-DEMO', satuan: 'lembar',
+  harga: 1000, kuantitas: 2, cara_hitung: 'piece', stok_minimum: 1.5,
+}).select().single()
+const packingMinimum = await kosong.from('packing').insert({
+  kategori: 'Uji', nama: 'Packing Minimum Demo', kode: 'PKG-MIN-DEMO', satuan: 'buah',
+  harga: 1000, kuantitas: 2, cara_hitung: 'paket', stok_minimum: 2.5,
+}).select().single()
+const templateMinimum = await kosong.from('template').insert({
+  nama: 'Setengah Minimum Demo', jenis: 'setengah', harga_jual: 0, stok_minimum: 3.25,
+}).select().single()
+const viewMinimum = (await kosong.from('v_barang_jadi')).data.find((t) => t.template_id === templateMinimum.data?.id)
+cek('stok minimum demo tersimpan pada bahan, packing, template, dan view',
+  !bahanMinimum.error && !packingMinimum.error && !templateMinimum.error
+  && Number(bahanMinimum.data?.stok_minimum) === 1.5 && Number(packingMinimum.data?.stok_minimum) === 2.5
+  && Number(viewMinimum?.stok_minimum) === 3.25,
+  `${bahanMinimum.data?.stok_minimum}/${packingMinimum.data?.stok_minimum}/${viewMinimum?.stok_minimum}`)
+
+const bahanMinimumUbah = await kosong.from('bahan').update({ nama: 'Bahan Minimum Demo Diubah' })
+  .eq('id', bahanMinimum.data?.id).select().single()
+cek('ubah data biasa tidak menghapus stok minimum demo',
+  !bahanMinimumUbah.error && Number(bahanMinimumUbah.data?.stok_minimum) === 1.5)
+const simpananMinimum = localStorage.getItem('namu-demo-v2')
+const minusMinimum = [
+  await kosong.from('bahan').insert({ kategori: 'Uji', nama: 'Bahan Minus Demo', kode: 'BHN-MINUS-DEMO', satuan: 'lembar', stok_minimum: -1 }),
+  await kosong.from('packing').insert({ kategori: 'Uji', nama: 'Packing Minus Demo', kode: 'PKG-MINUS-DEMO', satuan: 'buah', stok_minimum: -1 }),
+  await kosong.from('template').insert({ nama: 'Template Minus Demo', jenis: 'jadi', stok_minimum: -1 }),
+]
+cek('stok minimum minus ditolak pada bahan, packing, dan template demo',
+  minusMinimum.every((h) => h.error?.code === '23514') && localStorage.getItem('namu-demo-v2') === simpananMinimum,
+  minusMinimum.map((h) => h.error?.code).join('/'))
 
 const simpanBeli = (nilai) => kosong.rpc('simpan_barang_beli', {
   p_nama: 'Seragam satu form', p_varian: 'Putih M', p_satuan: 'pcs',
@@ -269,23 +726,61 @@ const simpanBeli = (nilai) => kosong.rpc('simpan_barang_beli', {
 const pertama = await simpanBeli({})
 cek('satu form tersedia dan menyimpan barang beserta pembelian', !pertama.error, pertama.error?.message)
 if (!pertama.error) {
-  const kedua = await simpanBeli({ p_jumlah: 2, p_harga: 62000, p_tanggal: '2026-11-12' })
+  const kedua = await simpanBeli({ p_jumlah: 2, p_harga: 62000, p_tanggal: '2026-11-12', p_stok_minimum: 7.5 })
   const varianL = await simpanBeli({ p_varian: 'Putih L', p_jumlah: 4 })
   const stokBeli = (await kosong.from('v_barang_jadi')).data.find(t => t.template_id === pertama.data.id)
   cek('pembelian ulang memakai ID sama, varian lain stok terpisah',
     kedua.data?.id === pertama.data.id && varianL.data?.id !== pertama.data.id && stokBeli.stok === 12)
+  cek('pembelian barang beli menyimpan stok minimum',
+    Number(pertama.data?.stok_minimum) === 0 && Number(kedua.data?.stok_minimum) === 7.5
+    && Number(stokBeli.stok_minimum) === 7.5)
   const ubah = await simpanBeli({ p_template_id: pertama.data.id, p_jumlah: null, p_harga: null, p_tanggal: null, p_harga_jual: 99000 })
   cek('ubah harga jual tidak menambah pembelian', !ubah.error && (await kosong.from('produksi')).data.length === 3)
+  cek('minimum kosong mempertahankan stok minimum barang beli', Number(ubah.data?.stok_minimum) === 7.5)
   const sebelum = localStorage.getItem('namu-demo-v2')
   const salahUnit = await simpanBeli({ p_template_id: pertama.data.id, p_satuan: 'dus' })
   const salahHarga = await simpanBeli({ p_nama: 'Barang gagal atomik', p_harga: -1 })
   const pecahan = await simpanBeli({ p_nama: 'Barang pecahan', p_jumlah: 1.5 })
-  cek('tolak pergantian satuan bertransaksi, harga minus, dan jumlah pecahan tanpa perubahan',
-    !!salahUnit.error && !!salahHarga.error && !!pecahan.error && localStorage.getItem('namu-demo-v2') === sebelum)
+  const salahMinimum = await simpanBeli({ p_template_id: pertama.data.id, p_jumlah: null, p_harga: null, p_tanggal: null, p_stok_minimum: -1 })
+  cek('tolak pergantian satuan bertransaksi, harga minus, jumlah pecahan, dan minimum minus tanpa perubahan',
+    !!salahUnit.error && !!salahHarga.error && !!pecahan.error && !!salahMinimum.error
+    && localStorage.getItem('namu-demo-v2') === sebelum)
   const buka = buatKlienDemo()
   const tersimpan = (await buka.from('template')).data.find(t => t.id === pertama.data.id)
-  cek('nama, varian, satuan, dan harga bertahan saat dibuka ulang',
-    tersimpan.nama_barang === 'Seragam satu form' && tersimpan.varian === 'Putih M' && tersimpan.satuan === 'pcs' && tersimpan.harga_jual === 99000)
+  cek('nama, varian, satuan, harga, dan stok minimum bertahan saat dibuka ulang',
+    tersimpan.nama_barang === 'Seragam satu form' && tersimpan.varian === 'Putih M' && tersimpan.satuan === 'pcs'
+    && tersimpan.harga_jual === 99000 && Number(tersimpan.stok_minimum) === 7.5)
+
+  const notaMinimum = await kosong.rpc('simpan_barang_beli_banyak', {
+    p_tanggal: '2026-11-13',
+    p_baris: [
+      { nama: 'Seragam satu form', varian: 'Putih M', satuan: 'pcs', harga_jual: 90000, jumlah: 1, harga: 60000 },
+      { nama: 'Dasi Minimum Nota', varian: 'Merah', satuan: 'pcs', harga_jual: 15000, jumlah: 4, harga: 8000, stok_minimum: 3.25 },
+    ],
+  })
+  const templateNota = (await kosong.from('template')).data
+  const dasiMinimum = templateNota.find((t) => t.nama_barang === 'Dasi Minimum Nota' && t.varian === 'Merah')
+  const stokNota = (await kosong.from('v_barang_jadi')).data
+  cek('nota banyak menyimpan minimum baru dan mempertahankan minimum lama',
+    !notaMinimum.error && Number(templateNota.find((t) => t.id === pertama.data.id)?.stok_minimum) === 7.5
+    && Number(dasiMinimum?.stok_minimum) === 3.25
+    && Number(stokNota.find((s) => s.template_id === dasiMinimum?.id)?.stok) === 4)
+
+  const sebelumNotaMinus = localStorage.getItem('namu-demo-v2')
+  const notaMinus = await kosong.rpc('simpan_barang_beli_banyak', {
+    p_tanggal: '2026-11-14',
+    p_baris: [
+      { nama: 'Barang Nota Valid', varian: '', satuan: 'pcs', harga_jual: 10000, jumlah: 2, harga: 7000, stok_minimum: 1 },
+      { nama: 'Barang Nota Minus', varian: '', satuan: 'pcs', harga_jual: 10000, jumlah: 2, harga: 7000, stok_minimum: -1 },
+    ],
+  })
+  const templateSesudahMinus = (await kosong.from('template')).data
+  const produksiSesudahMinus = (await kosong.from('produksi')).data
+  cek('baris minimum minus membatalkan seluruh nota banyak tanpa sisa data',
+    !!notaMinus.error && localStorage.getItem('namu-demo-v2') === sebelumNotaMinus
+    && !templateSesudahMinus.some((t) => ['Barang Nota Valid', 'Barang Nota Minus'].includes(t.nama_barang))
+    && !produksiSesudahMinus.some((p) => ['Barang Nota Valid', 'Barang Nota Minus'].includes(p.template_nama)),
+    notaMinus.error?.message)
 }
 
 console.log(gagal.length ? `GAGAL: ${gagal.length} pemeriksaan tidak lolos` : 'SEMUA LULUS')

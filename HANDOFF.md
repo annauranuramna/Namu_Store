@@ -1,4 +1,18 @@
-# HANDOFF — Lanjutkan Pekerjaan Qoder (Namu Store)
+# HANDOFF (ARSIP, 17 Nov 2026) — Lanjutkan Pekerjaan Qoder (Namu Store)
+
+> **ARSIP. Jangan dipakai sebagai petunjuk kerja.** Berkas ini mencatat satu sesi pada 17 Nov 2026 (versi 0.3.6, poin 8 dari 24). Kondisi proyek terbaru ada di [`CATATAN-PROYEK.md`](CATATAN-PROYEK.md) (4 Des 2026, versi 0.4.5, migrasi sampai 0068) dan status poin 13 sampai 24 di [`penjelasan-revisi-sistem.md`](penjelasan-revisi-sistem.md).
+>
+> Yang sudah tidak berlaku dari berkas ini:
+> - **Langkah §5 dan prompt §9** (bump 0.3.7, build exe, smoke exe, memori Qoder): sudah lewat. Versi sekarang 0.4.5 dan rilis terakhir `app/rilis/Namu-Store-Setup-0.4.5.exe`.
+> - **Tiga tingkat produksi**: kini empat tab proses (Proses Barang 1, 2, 3, lalu Template Barang). Tugas #36 dan `uji:lokal` 78/78 sudah usang; jumlah uji lokal bertambah.
+> - **Aturan §0 "Template Barang hanya boleh hasil Proses Barang 2"**: sudah diganti. Migrasi `0040` (25 Nov) mengizinkan Template Barang memakai bahan dan packing langsung, dan komponen ½ jadinya hanya hasil Proses Barang 3 atau barang jadi beli. Catatan 25 Nov di §0 berkas ini sudah menyebutnya.
+> - **Migrasi 0033 "belum diterapkan ke produksi" (§8)**: sudah terpasang; migrasi 0001 sampai 0042 tercatat terpasang per 25 Nov.
+> - **Path `F:\Tools\Namu Store 1`**: folder proyek sekarang `F:\Tools\Namu Store`.
+> - **Daftar poin yang "belum" (9 sampai 24)**: sebagian besar sudah dikerjakan, lihat tabel status di `CATATAN-PROYEK.md` bagian 7.
+>
+> Yang masih berguna sebagai sejarah: alasan di balik aturan aliran produksi bertingkat (§0, §4a) dan bahwa trigger database tidak boleh dilonggarkan demi membuat uji lama lolos. Aturan kerja umum (§7: antislop, Delivery Gate, jangan ubah rumus perhitungan, jangan commit tanpa diminta) tetap berlaku dan sebaiknya dibaca dari `AGENTS.md`.
+
+---
 
 **Dibuat:** 2026-11-17 17:40 (WIB)
 **Sumber:** sesi Qoder `0f5a4637-6091-47b2-af40-a85828786e28`, workspace `F:\Tools\Namu Store`

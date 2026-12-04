@@ -7,7 +7,7 @@ Dim sh, fso, folder, exePath, env
 Set sh = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 
-folder = fso.GetParentFolderName(WScript.ScriptFullName) & "\rilis-demo-baru3"
+folder = fso.GetParentFolderName(WScript.ScriptFullName) & "\rilis-demo-portabel"
 exePath = folder & "\Namu-Store-Demo.exe"
 
 If Not fso.FileExists(exePath) Then

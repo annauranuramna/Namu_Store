@@ -17,6 +17,7 @@ type Packing = {
   kode: string
   harga: number
   kuantitas: number
+  stok_minimum: number
   satuan: string
   cara_hitung: string
   paket_per_kemasan: number
@@ -50,6 +51,7 @@ const KOSONG = {
   kode: '',
   harga: '',
   kuantitas: '',
+  stok_minimum: '0',
   satuan: '',
   cara_hitung: 'paket',
   paket_per_kemasan: '',
@@ -96,7 +98,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
 
   const muat = useCallback(async () => {
     const [hasilPacking, hasilKategori, hasilLapisan, hasilPecahan] = await Promise.all([
-      supabase.from('packing').select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan').order('nama', { ascending: true }),
+      supabase.from('packing').select('id,kategori,nama,kode,harga,kuantitas,stok_minimum,satuan,cara_hitung,paket_per_kemasan').order('nama', { ascending: true }),
       supabase.from('kategori_packing').select('id,nama').order('nama'),
       supabase
         .from('lapisan_packing')
@@ -123,6 +125,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
         kode: String(p.kode ?? ''),
         harga: Number(p.harga ?? 0),
         kuantitas: Number(p.kuantitas ?? 0),
+        stok_minimum: Number(p.stok_minimum ?? 0),
         satuan: String(p.satuan ?? ''),
         cara_hitung: String(p.cara_hitung ?? 'paket'),
         paket_per_kemasan: Number(p.paket_per_kemasan ?? 0),
@@ -259,6 +262,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
       kode: p.kode,
       harga: angka(p.harga),
       kuantitas: angka(p.kuantitas),
+      stok_minimum: angka(p.stok_minimum),
       satuan: p.satuan,
       cara_hitung: p.cara_hitung,
       paket_per_kemasan: p.paket_per_kemasan ? angka(p.paket_per_kemasan) : '',
@@ -406,6 +410,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
     const kode = f.kode.trim()
     const harga = f.harga.trim() ? numerik(f.harga) : 0
     const kuantitas = f.kuantitas.trim() ? numerik(f.kuantitas) : 0
+    const stokMinimum = f.stok_minimum.trim() ? numerik(f.stok_minimum) : 0
     const satuan = f.satuan.trim()
     const cara = f.cara_hitung === 'kemasan' ? 'kemasan' : 'paket'
     const perKemasan = cara === 'kemasan' ? (f.paket_per_kemasan.trim() ? numerik(f.paket_per_kemasan) : 0) : 0
@@ -415,6 +420,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
     if (!kode) return { teks: 'Kode barang belum diisi.' }
     if (Number.isNaN(harga) || harga < 0) return { teks: 'Harga harus angka dan tidak minus.' }
     if (Number.isNaN(kuantitas) || kuantitas < 0) return { teks: 'Kuantitas harus angka dan tidak minus.' }
+    if (!Number.isFinite(stokMinimum) || stokMinimum < 0) return { teks: 'Stok minimum harus angka dan tidak minus.' }
     if (Number.isNaN(perKemasan) || perKemasan < 0) {
       return { teks: 'Isian 1 kemasan untuk berapa paket harus angka dan tidak minus.' }
     }
@@ -447,6 +453,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
         paket_per_kemasan: perKemasan,
         harga,
         kuantitas,
+        stok_minimum: stokMinimum,
       },
     }
   }
@@ -1088,6 +1095,20 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
             )}
           </label>
 
+          <label className="ruas sm:col-span-4">
+            <span className="label">Stok minimum</span>
+            <input
+              value={form.stok_minimum}
+              onChange={(e) => ganti('stok_minimum', angkaSaja(e.target.value))}
+              inputMode="decimal"
+              placeholder="0"
+              aria-label="Stok minimum bahan packing"
+              disabled={sibuk || !bukaKuantitas}
+              className="isian angka text-right"
+            />
+            <p className="bantuan">Peringatan muncul saat stok sama dengan atau kurang dari angka ini.</p>
+          </label>
+
           <SaranSatuan
             nilai={form.satuan}
             pilihan={saranSatuan}
@@ -1430,7 +1451,14 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                           )}
                         </td>
                         <td className="angka text-right">{angka(p.harga)}</td>
-                        <td className="angka text-right font-semibold">{angka(p.kuantitas)}</td>
+                        <td className={`angka text-right font-semibold ${p.kuantitas <= p.stok_minimum ? 'text-[var(--color-keluar)]' : ''}`}>
+                          <p>{angka(p.kuantitas)}</p>
+                          {p.kuantitas <= p.stok_minimum && (
+                            <p className="text-[0.75rem] font-normal leading-snug text-[var(--color-keluar)]">
+                              Stok kurang, minimum {angka(p.stok_minimum)}
+                            </p>
+                          )}
+                        </td>
                         <td className="angka text-right sel-nilai">{angka(p.harga * p.kuantitas)}</td>
                         <td className="text-[0.78rem]">{p.satuan || '—'}</td>
                         <td className="text-[0.78rem]">

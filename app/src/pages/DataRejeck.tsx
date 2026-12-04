@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import { filterRejeckHistory } from '../lib/rejeck'
 import UrutJudul from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
 import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
@@ -27,9 +28,18 @@ type Bahan = {
   satuan: string
   isi_per_kemasan: number
 }
+type BarangStok = {
+  id: string
+  nama: string
+  jenis: 'jadi' | 'setengah'
+  stok: number
+  harga: number
+}
 type Catatan = {
   id: string
   tanggal: string
+  asal: 'bahan' | 'barang'
+  jenis_barang: 'bahan' | 'jadi' | 'setengah'
   bahan_id: string
   bahan_nama: string
   bahan_satuan: string
@@ -41,9 +51,16 @@ type Catatan = {
   alasan: string
 }
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
+type Rentang = '7hari' | 'bulan' | 'sendiri'
 
 function hariIni() {
   const d = new Date()
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+}
+
+function tanggalHilang(hari: number) {
+  const d = new Date()
+  d.setDate(d.getDate() - hari)
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 }
 
@@ -59,7 +76,9 @@ function uang(n: number) {
 // dibuka sebelum tengah malam dan ditinggal kerja tidak boleh mencatat untuk hari kemarin.
 function formKosong() {
   return {
+    jenis: 'bahan' as 'bahan' | 'jadi' | 'setengah',
     bahan_id: '',
+    barang_id: '',
     tanggal: hariIni(),
     cara: 'satuan',
     jumlah: '',
@@ -72,9 +91,11 @@ type IsiForm = ReturnType<typeof formKosong>
 export default function DataRejeck({ peran }: { peran: Peran }) {
   // Catatan rejeck milik sendiri boleh diperbaiki; mengubah takaran bahan tetap milik master.
   const [bahan, setBahan] = useState<Bahan[]>([])
+  const [barangStok, setBarangStok] = useState<BarangStok[]>([])
   const [daftar, setDaftar] = useState<Catatan[]>([])
   const [form, setForm] = useState<IsiForm>(formKosong)
   const [ubahId, setUbahId] = useState<string | null>(null)
+  const [ubahAsal, setUbahAsal] = useState<'bahan' | 'barang' | null>(null)
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
@@ -84,26 +105,69 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
   const [cariBahan, setCariBahan] = useState<string | null>(null)
   const [kandidatBuka, setKandidatBuka] = useState(false)
   const [sorot, setSorot] = useState(0)
+  const [rentang, setRentang] = useState<Rentang>('7hari')
+  const [dari, setDari] = useState(tanggalHilang(6))
+  const [sampai, setSampai] = useState(hariIni())
+
+  const batas: [string, string] =
+    rentang === '7hari'
+      ? [tanggalHilang(6), hariIni()]
+      : rentang === 'bulan'
+        ? [hariIni().slice(0, 8) + '01', hariIni()]
+        : [dari || tanggalHilang(6), sampai || hariIni()]
+  const rentangValid = batas[0] <= batas[1]
+  const labelRentang =
+    rentang === '7hari'
+      ? '7 hari terakhir'
+      : rentang === 'bulan'
+        ? `Bulan ini (${tanggalTampil(batas[0])} s/d ${tanggalTampil(batas[1])})`
+        : `${tanggalTampil(batas[0])} s/d ${tanggalTampil(batas[1])}`
 
   const muat = useCallback(async () => {
-    const [hBahan, hDaftar] = await Promise.all([
+    const [hBahan, hStok, hProduksi, hDaftar, hRejeckStok, hReturn] = await Promise.all([
       supabase
         .from('bahan')
         .select('id,nama,kode,harga,kuantitas,satuan,isi_per_kemasan')
         .order('nama', { ascending: true }),
+      supabase.from('v_barang_jadi').select('template_id,template_nama,jenis,stok'),
+      supabase.from('produksi').select('template_id,jumlah,hpp_total'),
       supabase
         .from('rejeck_bahan')
         .select('id,tanggal,bahan_id,bahan_nama,bahan_satuan,harga,isi_per_kemasan,biji,jumlah,rugi,alasan')
         .order('tanggal', { ascending: false })
         .order('dibuat_pada', { ascending: false }),
+      supabase
+        .from('rejeck_stok')
+        .select('id,tanggal,template_id,template_nama,template_jenis,harga,jumlah,rugi,alasan')
+        .order('tanggal', { ascending: false })
+        .order('dibuat_pada', { ascending: false }),
+      supabase
+        .from('return_barang')
+        .select('hasil_template_id,hasil_hpp_buah,jumlah'),
     ])
     setMemuat(false)
     if (hBahan.error) {
       setPesan({ nada: 'salah', teks: `Daftar bahan gagal dimuat: ${pesanGalat(hBahan.error, 'baca')}` })
       return false
     }
+    if (hStok.error) {
+      setPesan({ nada: 'salah', teks: `Stok barang gagal dimuat: ${pesanGalat(hStok.error, 'baca')}` })
+      return false
+    }
+    if (hProduksi.error) {
+      setPesan({ nada: 'salah', teks: `Harga pokok barang gagal dimuat: ${pesanGalat(hProduksi.error, 'baca')}` })
+      return false
+    }
     if (hDaftar.error) {
       setPesan({ nada: 'salah', teks: `Catatan rejeck gagal dimuat: ${pesanGalat(hDaftar.error, 'baca')}` })
+      return false
+    }
+    if (hRejeckStok.error) {
+      setPesan({ nada: 'salah', teks: `Catatan rejeck barang gagal dimuat: ${pesanGalat(hRejeckStok.error, 'baca')}` })
+      return false
+    }
+    if (hReturn.error) {
+      setPesan({ nada: 'salah', teks: `HPP barang return gagal dimuat: ${pesanGalat(hReturn.error, 'baca')}` })
       return false
     }
     setBahan(
@@ -117,10 +181,42 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
         isi_per_kemasan: Number(b.isi_per_kemasan ?? 0),
       })),
     )
-    setDaftar(
-      (hDaftar.data ?? []).map((r: Record<string, unknown>) => ({
+    const hpp = new Map<string, { biaya: number; jumlah: number }>()
+    for (const p of hProduksi.data ?? []) {
+      const id = String(p.template_id ?? '')
+      const total = hpp.get(id) ?? { biaya: 0, jumlah: 0 }
+      total.biaya += Number(p.hpp_total ?? 0)
+      total.jumlah += Number(p.jumlah ?? 0)
+      hpp.set(id, total)
+    }
+    for (const r of hReturn.data ?? []) {
+      const id = String(r.hasil_template_id ?? '')
+      if (!id) continue
+      const total = hpp.get(id) ?? { biaya: 0, jumlah: 0 }
+      total.biaya += Number(r.jumlah ?? 0) * Number(r.hasil_hpp_buah ?? 0)
+      total.jumlah += Number(r.jumlah ?? 0)
+      hpp.set(id, total)
+    }
+    setBarangStok(
+      (hStok.data ?? [])
+        .filter((r: Record<string, unknown>) => r.jenis === 'jadi' || ['setengah', 'setengah2', 'setengah3'].includes(String(r.jenis)))
+        .map((r: Record<string, unknown>) => {
+          const jenis = String(r.jenis) === 'jadi' ? 'jadi' : 'setengah'
+          const biaya = hpp.get(String(r.template_id ?? ''))
+          return {
+            id: String(r.template_id),
+            nama: String(r.template_nama ?? ''),
+            jenis,
+            stok: Number(r.stok ?? 0),
+            harga: biaya && biaya.jumlah > 0 ? Math.round((biaya.biaya / biaya.jumlah) * 100) / 100 : 0,
+          }
+        }),
+    )
+    const bahanRejeck: Catatan[] = (hDaftar.data ?? []).map((r: Record<string, unknown>) => ({
         id: String(r.id),
         tanggal: String(r.tanggal ?? ''),
+        asal: 'bahan',
+        jenis_barang: 'bahan',
         bahan_id: String(r.bahan_id ?? ''),
         bahan_nama: String(r.bahan_nama ?? ''),
         bahan_satuan: String(r.bahan_satuan ?? ''),
@@ -130,7 +226,24 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
         jumlah: Number(r.jumlah ?? 0),
         rugi: Number(r.rugi ?? 0),
         alasan: String(r.alasan ?? ''),
-      })),
+    }))
+    const barangRejeck: Catatan[] = (hRejeckStok.data ?? []).map((r: Record<string, unknown>) => ({
+      id: String(r.id),
+      tanggal: String(r.tanggal ?? ''),
+      asal: 'barang',
+      jenis_barang: String(r.template_jenis) === 'jadi' ? 'jadi' : 'setengah',
+      bahan_id: String(r.template_id ?? ''),
+      bahan_nama: String(r.template_nama ?? ''),
+      bahan_satuan: 'buah',
+      harga: Number(r.harga ?? 0),
+      isi_per_kemasan: 0,
+      biji: null,
+      jumlah: Number(r.jumlah ?? 0),
+      rugi: Number(r.rugi ?? 0),
+      alasan: String(r.alasan ?? ''),
+    }))
+    setDaftar(
+      [...bahanRejeck, ...barangRejeck].sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
     )
     return true
   }, [])
@@ -140,34 +253,57 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
   }, [muat])
 
   const pilih = useMemo(() => bahan.find((b) => b.id === form.bahan_id), [bahan, form.bahan_id])
-  const lama = useMemo(() => daftar.find((r) => r.id === ubahId), [daftar, ubahId])
+  const barangPilih = useMemo(
+    () => barangStok.find((b) => b.id === form.barang_id && b.jenis === form.jenis),
+    [barangStok, form.barang_id, form.jenis],
+  )
+  const lama = useMemo(
+    () => daftar.find((r) => r.id === ubahId && r.asal === ubahAsal),
+    [daftar, ubahId, ubahAsal],
+  )
+  const lamaBahan = form.jenis === 'bahan' && lama?.asal === 'bahan' ? lama : null
+  const lamaBarang = form.jenis !== 'bahan' && lama?.asal === 'barang' ? lama : null
   // Takaran biji ikut dibekukan di catatan, jadi mengoreksi catatan lama memakai takaran
   // waktu catatan itu dibuat — sama seperti di fungsi ubah_rejeck().
-  const isi = lama ? lama.isi_per_kemasan : (pilih?.isi_per_kemasan ?? 0)
-  const satuan = (lama ? lama.bahan_satuan : (pilih?.satuan ?? '')) || 'kemasan'
-  const harga = lama ? lama.harga : (pilih?.harga ?? 0)
-  const stok = pilih?.kuantitas ?? 0
+  const isi = lamaBahan ? lamaBahan.isi_per_kemasan : (pilih?.isi_per_kemasan ?? 0)
+  const satuan = form.jenis === 'bahan'
+    ? ((lamaBahan ? lamaBahan.bahan_satuan : (pilih?.satuan ?? '')) || 'kemasan')
+    : 'unit'
+  const harga = form.jenis === 'bahan'
+    ? (lamaBahan ? lamaBahan.harga : (pilih?.harga ?? 0))
+    : (lamaBarang ? lamaBarang.harga : (barangPilih?.harga ?? 0))
+  const stok = form.jenis === 'bahan'
+    ? (pilih?.kuantitas ?? 0)
+    : (barangPilih?.stok ?? 0)
   // Waktu memperbaiki catatan lama, stok di Daftar Bahan sudah kepotong catatan itu. Angka sisa
   // harus dihitung dari stok sebelum catatan lama dilepas, kalau tidak potongannya dihitung dua kali.
   const stokSebelum = stok + (lama?.jumlah ?? 0)
-  const namaBahan = pilih?.nama ?? lama?.bahan_nama ?? 'bahan'
+  const namaBahan = form.jenis === 'bahan'
+    ? (pilih?.nama ?? lamaBahan?.bahan_nama ?? 'bahan')
+    : (barangPilih?.nama ?? lamaBarang?.bahan_nama ?? 'barang')
   // Isi 1 bungkus/kilo jarang persis sama, jadi takaran boleh dipakai sekali saja:
   // angka itu ikut dibekukan di catatan ini, takaran bahan di Daftar Bahan tidak tersentuh.
-  const kotakTakaran = form.cara === 'biji' && Boolean(pilih || lama)
+  const kotakTakaran = form.jenis === 'bahan' && form.cara === 'biji' && Boolean(pilih || lamaBahan)
   const takaranPakai = sekali ?? isi
   const perluTakaran = kotakTakaran && !(takaranPakai > 0)
 
   useEffect(() => {
     setSekali(null)
     setTakaranBaru(isi > 0 ? angka(isi) : '')
-  }, [form.bahan_id, form.cara, ubahId, isi])
+  }, [form.bahan_id, form.cara, form.jenis, ubahId, isi])
 
   const biji = form.cara === 'biji' ? numerik(form.biji) : Number.NaN
   // Biji itu hitungan barang utuh: 30,5 biji tidak ada. Dulu angka pecahan dibulatkan diam-diam,
   // jadi potongan stok yang tampil di layar bisa beda dari yang diketik operator.
   const bijiPecahan = form.cara === 'biji' && Number.isFinite(biji) && !Number.isInteger(biji)
   const potong = useMemo(() => {
-    if (!pilih && !lama) return null
+    if (form.jenis !== 'bahan') {
+      if (!barangPilih && !lamaBarang) return null
+      const n = numerik(form.jumlah)
+      if (!Number.isFinite(n) || n <= 0 || (form.jenis === 'jadi' && !Number.isInteger(n))) return null
+      return bulat(n)
+    }
+    if (!pilih && !lamaBahan) return null
     if (form.cara === 'biji') {
       if (!Number.isInteger(biji) || biji <= 0 || !(takaranPakai > 0)) return null
       return bulat(biji / takaranPakai)
@@ -175,17 +311,17 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
     const n = numerik(form.jumlah)
     if (!Number.isFinite(n) || n <= 0) return null
     return bulat(n)
-  }, [pilih, lama, form.cara, form.jumlah, biji, takaranPakai])
+  }, [pilih, lamaBahan, barangPilih, lamaBarang, form.jenis, form.cara, form.jumlah, biji, takaranPakai])
 
   const rugi = potong === null ? null : uang(potong * harga)
   const bulanIni = hariIni().slice(0, 7)
   const rugiBulan = daftar.filter((r) => r.tanggal.slice(0, 7) === bulanIni).reduce((a, r) => uang(a + r.rugi), 0)
 
-  // Kotak pencarian menyaring daftar saja; chip "Rugi bulan ini" tetap total sebulan.
+  // Filter hanya mengubah riwayat. Chip rugi tetap menghitung seluruh bulan berjalan.
   const kata = cari.trim().toLowerCase()
   const tampil = useMemo(
-    () => (kata ? daftar.filter((r) => r.bahan_nama.toLowerCase().includes(kata)) : daftar),
-    [daftar, kata],
+    () => filterRejeckHistory(daftar, batas[0], batas[1], kata),
+    [daftar, batas[0], batas[1], kata],
   )
 
   // Klik judul kolom mengurutkan ulang; yang terbaru ada paling atas saat tabel muncul.
@@ -242,6 +378,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
 
   function batal() {
     setUbahId(null)
+    setUbahAsal(null)
     setForm(formKosong())
     setCariBahan(null)
     setKandidatBuka(false)
@@ -250,11 +387,14 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
 
   function mulaiUbah(r: Catatan) {
     setUbahId(r.id)
+    setUbahAsal(r.asal)
     setCariBahan(null)
     setKandidatBuka(false)
     setPesan(null)
     setForm({
+      jenis: r.jenis_barang,
       bahan_id: r.bahan_id,
+      barang_id: r.asal === 'barang' ? r.bahan_id : '',
       tanggal: r.tanggal,
       cara: r.biji === null ? 'satuan' : 'biji',
       jumlah: r.biji === null ? angka(r.jumlah) : '',
@@ -267,7 +407,9 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
   async function simpan(e: React.FormEvent) {
     e.preventDefault()
     if (sibuk) return
-    if (!ubahId && !form.bahan_id) return setPesan({ nada: 'salah', teks: 'Pilih dulu bahan yang dicatat.' })
+    if (!ubahId && (form.jenis === 'bahan' ? !form.bahan_id : !form.barang_id)) {
+      return setPesan({ nada: 'salah', teks: `Pilih dulu ${form.jenis === 'bahan' ? 'bahan' : 'barang'} yang dicatat.` })
+    }
     if (bijiPecahan) {
       return setPesan({
         nada: 'salah',
@@ -283,19 +425,36 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
             : `Tulis dulu berapa yang dibuang, dalam ${satuan} atau hitungan biji.`,
       })
     }
+    if (potong > stokSebelum) {
+      return setPesan({
+        nada: 'salah',
+        teks: `Stok ${namaBahan} tidak cukup. Stok tersedia ${angka(stokSebelum)} ${satuan}.`,
+      })
+    }
 
     setSibuk(true)
     setPesan(null)
-    const muatan = {
-      p_jumlah: form.cara === 'satuan' ? potong : null,
-      p_biji: form.cara === 'biji' ? biji : null,
-      p_isi: form.cara === 'biji' ? sekali : null,
-      p_tanggal: form.tanggal || hariIni(),
-      p_alasan: form.alasan.trim(),
-    }
-    const { error } = ubahId
-      ? await supabase.rpc('ubah_rejeck', { p_id: ubahId, ...muatan })
-      : await supabase.rpc('catat_rejeck', { p_bahan_id: form.bahan_id, ...muatan })
+    const { error } = form.jenis === 'bahan'
+      ? await supabase.rpc(
+          ubahId ? 'ubah_rejeck' : 'catat_rejeck',
+          {
+            ...(ubahId ? { p_id: ubahId } : { p_bahan_id: form.bahan_id }),
+            p_jumlah: form.cara === 'satuan' ? potong : null,
+            p_biji: form.cara === 'biji' ? biji : null,
+            p_isi: form.cara === 'biji' ? sekali : null,
+            p_tanggal: form.tanggal || hariIni(),
+            p_alasan: form.alasan.trim(),
+          },
+        )
+      : await supabase.rpc(
+          ubahId ? 'ubah_rejeck_stok' : 'catat_rejeck_stok',
+          {
+            ...(ubahId ? { p_id: ubahId } : { p_template_id: form.barang_id }),
+            p_jumlah: potong,
+            p_tanggal: form.tanggal || hariIni(),
+            p_alasan: form.alasan.trim(),
+          },
+        )
     setSibuk(false)
     if (error) return setPesan({ nada: 'salah', teks: pesanGalat(error) })
 
@@ -360,16 +519,17 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
     if (sibuk) return
     setSibuk(true)
     setPesan(null)
-    const { error } = await supabase.rpc('hapus_rejeck', { p_id: r.id })
+    const { error } = await supabase.rpc(r.asal === 'bahan' ? 'hapus_rejeck' : 'hapus_rejeck_stok', { p_id: r.id })
     setSibuk(false)
     if (error) return setPesan({ nada: 'salah', teks: `Catatan gagal dihapus: ${pesanGalat(error)}` })
-    if (ubahId === r.id) batal()
+    if (ubahId === r.id && ubahAsal === r.asal) batal()
     const terisi = await muat()
     if (!terisi) return
     setPesan({ nada: 'ok', teks: `Catatan “${r.bahan_nama}” dihapus. ${angka(r.jumlah)} ${r.bahan_satuan} kembali ke stok.` })
   }
 
-  const belumAdaBahan = bahan.length === 0
+  const belumAdaBahan = form.jenis === 'bahan' && bahan.length === 0
+  const belumAdaBarang = form.jenis !== 'bahan' && !barangStok.some((b) => b.jenis === form.jenis)
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -380,20 +540,52 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
               {ubahId ? <Pencil size={15} /> : <Plus size={15} />}
             </span>
             <div>
-              <h2 className="bagian-judul">{ubahId ? 'Perbaiki catatan' : 'Catat bahan rejeck'}</h2>
+              <h2 className="bagian-judul">{ubahId ? 'Perbaiki catatan' : 'Catat rejeck'}</h2>
               <p className="bagian-sub">
                 {ubahId
                   ? 'Perbaiki isinya lalu tekan Simpan perubahan. Stok disesuaikan sendiri dengan selisihnya.'
-                  : 'Pilih bahannya, tulis berapa yang dibuang, lalu tekan Simpan. Stok gudang langsung terpotong.'}
+                  : 'Pilih jenis dan barangnya, tulis jumlah yang dibuang. Stok gudang langsung berkurang.'}
               </p>
             </div>
           </div>
         </div>
 
-        {belumAdaBahan ? (
-          <p className="bantuan">Belum ada bahan di Daftar Bahan. Isi dulu satu bahan supaya bisa dicatat rejecknya.</p>
-        ) : (
-          <form className="grid gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
+        <form className="grid gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
+            <label className="ruas sm:col-span-3">
+              <span className="label">Jenis yang dibuang</span>
+              <select
+                value={form.jenis}
+                onChange={(e) => {
+                  const jenis = e.target.value as IsiForm['jenis']
+                  setForm((lama2) => ({
+                    ...lama2,
+                    jenis,
+                    bahan_id: '',
+                    barang_id: '',
+                    cara: 'satuan',
+                    jumlah: '',
+                    biji: '',
+                  }))
+                  setCariBahan(null)
+                  setPesan(null)
+                }}
+                aria-label="Jenis barang rejeck"
+                disabled={!!ubahId}
+                className="isian"
+              >
+                <option value="bahan">Bahan</option>
+                <option value="jadi">Barang jadi</option>
+                <option value="setengah">Barang setengah jadi</option>
+              </select>
+            </label>
+
+            {belumAdaBahan || belumAdaBarang ? (
+              <p className="bantuan sm:col-span-9">
+                {belumAdaBahan
+                  ? 'Belum ada bahan di Daftar Bahan. Isi dulu satu bahan supaya bisa dicatat rejecknya.'
+                  : 'Belum ada stok barang untuk jenis ini.'}
+              </p>
+            ) : form.jenis === 'bahan' ? (
             <div className="ruas relative sm:col-span-5">
               <span className="label">Bahan</span>
               <input
@@ -447,6 +639,23 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                 </div>
               )}
             </div>
+            ) : (
+              <label className="ruas sm:col-span-5">
+                <span className="label">Pilih barang</span>
+                <select
+                  value={form.barang_id}
+                  onChange={(e) => ganti('barang_id', e.target.value)}
+                  aria-label="Barang yang rejeck"
+                  disabled={!!ubahId}
+                  className="isian"
+                >
+                  <option value="">Pilih barang…</option>
+                  {barangStok.filter((b) => b.jenis === form.jenis).map((b) => (
+                    <option key={b.id} value={b.id}>{b.nama} · stok {angka(b.stok)} buah</option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             <label className="ruas sm:col-span-3">
               <span className="label">Tanggal</span>
@@ -459,7 +668,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
               />
             </label>
 
-            <label className="ruas sm:col-span-4">
+            {form.jenis === 'bahan' && <label className="ruas sm:col-span-4">
               <span className="label">Dihitung dengan</span>
               <select
                 value={form.cara}
@@ -470,9 +679,9 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                 <option value="satuan">Satuan beli ({satuan})</option>
                 <option value="biji">Hitungan biji</option>
               </select>
-            </label>
+            </label>}
 
-            {form.cara === 'biji' ? (
+            {form.jenis === 'bahan' && form.cara === 'biji' ? (
               <label className="ruas sm:col-span-3">
                 <span className="label">Biji yang cacat</span>
                 <input
@@ -486,13 +695,13 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
               </label>
             ) : (
               <label className="ruas sm:col-span-3">
-                <span className="label">Jumlah Bahan Rejeck</span>
+                <span className="label">{form.jenis === 'bahan' ? 'Jumlah bahan rejeck' : 'Jumlah barang rejeck'}</span>
                 <input
                   value={form.jumlah}
                   onChange={(e) => ganti('jumlah', e.target.value)}
                   inputMode="decimal"
-                  placeholder="Mis. 0,3"
-                  aria-label="Jumlah bahan rejeck"
+                  placeholder={form.jenis === 'jadi' ? 'Mis. 2' : 'Mis. 0,3'}
+                  aria-label={`Jumlah ${form.jenis === 'bahan' ? 'bahan' : 'barang'} rejeck`}
                   className="isian angka text-right"
                 />
               </label>
@@ -597,12 +806,12 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                   <span className="chip chip-kaca">
                     Potongan stok {angka(potong)} {satuan}
                   </span>
-                  <span className="chip chip-kaca">Sisa {angka(stokSebelum - potong)} {satuan}</span>
-                  <span className="chip chip-kaca">Harga Rp {angka(harga)} per {satuan}</span>
+                  <span className="chip chip-kaca">Sisa {angka(stokSebelum - potong)} {satuan === 'unit' ? 'unit' : satuan}</span>
+                        <span className="chip chip-kaca">Harga Rp {angka(harga)} per {satuan}</span>
                   <span className="chip chip-selisih">Rugi Rp {angka(rugi ?? 0)}</span>
                   {potong > stokSebelum && (
                     <span className="bantuan">
-                      Kurang {angka(potong - stokSebelum)} {satuan}, stok bahan ini belum cukup untuk catatan sebesar itu.
+                      Kurang {angka(potong - stokSebelum)} {satuan}, stok belum cukup untuk catatan sebesar itu.
                     </span>
                   )}
                 </>
@@ -622,7 +831,6 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
               </button>
             </div>
           </form>
-        )}
 
         {pesan && (
           <p role="alert" className={`pesan ${pesan.nada === 'ok' ? 'pesan-ok' : 'pesan-salah'}`}>
@@ -645,14 +853,49 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
             <div>
               <h2 className="bagian-judul">Daftar rejeck</h2>
               <p className="bagian-sub">
-                Yang terbaru ada paling atas. Harga bahan saat catatan dibuat ikut disimpan, jadi nilai rugi lama tidak
+                Yang terbaru ada paling atas.                 Harga saat catatan dibuat ikut disimpan, jadi nilai rugi lama tidak
                 berubah kalau harga naik.
               </p>
             </div>
           </div>
           <div className="flex w-full flex-wrap items-end justify-between gap-2.5">
+            <div className="segmen" role="group" aria-label="Periode riwayat rejeck">
+              <button type="button" onClick={() => setRentang('7hari')} aria-pressed={rentang === '7hari'}>
+                7 hari terakhir
+              </button>
+              <button type="button" onClick={() => setRentang('bulan')} aria-pressed={rentang === 'bulan'}>
+                Bulan ini
+              </button>
+              <button type="button" onClick={() => setRentang('sendiri')} aria-pressed={rentang === 'sendiri'}>
+                Rentang sendiri
+              </button>
+            </div>
+            {rentang === 'sendiri' && (
+              <div className="flex flex-wrap items-end gap-2.5">
+                <label className="ruas w-40">
+                  <span className="label">Dari tanggal</span>
+                  <input
+                    type="date"
+                    value={dari}
+                    onChange={(e) => setDari(e.target.value)}
+                    aria-label="Dari tanggal riwayat rejeck"
+                    className="isian"
+                  />
+                </label>
+                <label className="ruas w-40">
+                  <span className="label">Sampai tanggal</span>
+                  <input
+                    type="date"
+                    value={sampai}
+                    onChange={(e) => setSampai(e.target.value)}
+                    aria-label="Sampai tanggal riwayat rejeck"
+                    className="isian"
+                  />
+                </label>
+              </div>
+            )}
             <label className="ruas w-64 max-w-full">
-              <span className="label">Cari nama bahan</span>
+              <span className="label">Cari nama bahan atau barang</span>
               <div className="relative">
                 <Search
                   size={15}
@@ -664,23 +907,29 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                   onChange={(e) => setCari(e.target.value)}
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder="Mis. baud"
-                  aria-label="Cari nama bahan"
+                  placeholder="Mis. baut atau meja"
+                  aria-label="Cari nama bahan atau barang"
                   className="isian isian-ikon"
                 />
               </div>
             </label>
             {kata && (
               <p className="bantuan min-w-0 flex-1 pb-1.5">
-                {tampil.length} dari {daftar.length} catatan cocok dengan “{cari.trim()}”.
+                {tampil.length} catatan cocok dengan pencarian dan periode {labelRentang}.
               </p>
             )}
+            <span className="bantuan">Periode {labelRentang}.</span>
             <span className="chip chip-selisih">
               <TriangleAlert size={13} /> Rugi bulan ini Rp {angka(rugiBulan)}
             </span>
           </div>
         </div>
 
+        {!rentangValid && (
+          <p className="bantuan" role="status">
+            Tanggal awal harus sama dengan atau lebih dulu dari tanggal akhir.
+          </p>
+        )}
 
         {memuat ? (
           <div className="kosong flex-1 justify-center">
@@ -693,12 +942,22 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
               <PackageX size={20} />
             </span>
             <p className="kosong-judul">
-              {kata ? `Tidak ada catatan rejeck untuk “${cari.trim()}”` : 'Belum ada bahan rejeck'}
+              {!rentangValid
+                ? 'Rentang tanggal tidak valid'
+                : kata
+                  ? `Tidak ada catatan rejeck untuk “${cari.trim()}”`
+                  : daftar.length
+                    ? `Tidak ada catatan rejeck pada periode ${labelRentang}`
+                    : 'Belum ada catatan rejeck'}
             </p>
             <p className="kosong-teks">
-              {kata
-                ? 'Coba tulis nama bahan lain, atau kosongkan kotak pencariannya untuk melihat semua catatan.'
-                : 'Catat tiap bahan yang cacat atau dibuang. Ruginya terkumpul di sini per bulan.'}
+              {!rentangValid
+                ? 'Pilih tanggal awal yang sama atau lebih dulu dari tanggal akhir.'
+                : kata
+                  ? 'Coba tulis nama lain, kosongkan pencarian, atau ganti periode.'
+                  : daftar.length
+                    ? 'Coba pilih periode lain untuk melihat catatan rejeck.'
+                    : 'Catat bahan atau barang yang cacat atau dibuang. Ruginya terkumpul di sini per bulan.'}
             </p>
           </div>
         ) : (
@@ -710,7 +969,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                     <UrutJudul label="Tanggal" kunci="tanggal" urut={urut} onKlik={klikUrut} />
                   </th>
                   <th aria-sort={ariaUrut('bahan')}>
-                    <UrutJudul label="Bahan" kunci="bahan" urut={urut} onKlik={klikUrut} />
+                    <UrutJudul label="Bahan/barang" kunci="bahan" urut={urut} onKlik={klikUrut} />
                   </th>
                   <th className="w-32 text-right" aria-sort={ariaUrut('dibuang')}>
                     <UrutJudul label="Dibuang" kunci="dibuang" urut={urut} onKlik={klikUrut} />
@@ -727,10 +986,13 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
               </thead>
               <tbody>
                 {tampilUrut.map((r) => (
-                  <tr key={r.id} className={r.id === ubahId ? 'baris-ubah' : undefined}>
+                  <tr key={`${r.asal}:${r.id}`} className={r.id === ubahId && r.asal === ubahAsal ? 'baris-ubah' : undefined}>
                     <td className="mono text-[0.75rem]">{tanggalTampil(r.tanggal)}</td>
                     <td>
                       <p className="font-semibold leading-snug">{r.bahan_nama}</p>
+                      <p className="text-[0.7rem] text-[var(--tinta-samar)]">
+                        {r.jenis_barang === 'bahan' ? 'Bahan' : r.jenis_barang === 'jadi' ? 'Barang jadi' : 'Barang setengah jadi'}
+                      </p>
                       {r.alasan && <p className="text-[0.72rem] text-[var(--tinta-samar)]">{r.alasan}</p>}
                     </td>
                     <td className="angka text-right font-semibold">

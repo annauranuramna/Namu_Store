@@ -1,11 +1,30 @@
 /*
  * Mode demo: data dan hasil input disimpan di perangkat ini saja (localStorage),
  * tidak pernah dikirim ke Supabase atau Google Drive. Build demo berisi contoh stok
- * Celengan Kaleng dan Celengan Kayu. Mode demo dari aplikasi utama tetap mulai kosong.
+ * Celengan Kaleng dan Celengan Kayu. Build terpasang juga membuka contoh data saat "Coba demo".
  * Fixture uji otomatis dimuat lewat window.namuDemo.contoh.
  */
 
-import { DEMO_BAWAAN, KUNCI_DEMO, peranDemo } from './mode'
+import { DEMO, DEMO_BAWAAN, KUNCI_DEMO, peranDemo } from './mode'
+import {
+  type BarisAbsensiKaryawan,
+  hitungGajiDibayar,
+  hitungNominalLembur,
+  JENIS_BIAYA_OPERASIONAL,
+  JENIS_BIAYA_OPERASIONAL_LAMA,
+  rincianRataRataBiaya,
+  ringkasanAbsensiGaji,
+  ringkasanLemburGaji,
+  STATUS_ABSENSI_KARYAWAN,
+} from './biaya-operasional'
+import {
+  bandingProduksiTerbaru,
+  bahanReturnDidukung,
+  jumlahMili,
+  jumlahSnapshotPerReturn,
+  pembagianSamaDenganJumlah,
+  PESAN_RETURN_TANPA_PROVENANCE,
+} from './return-provenance'
 
 type Baris = Record<string, any>
 type Galat = { message: string; code?: string } | null
@@ -33,6 +52,9 @@ function salin(baris: Baris) {
   // paket_sisa objek bersarang; salinan dangkal akan ikut berubah kalau aslinya disunting.
   if (hasil.paket_sisa && typeof hasil.paket_sisa === 'object') {
     hasil.paket_sisa = { ...hasil.paket_sisa }
+  }
+  for (const kunci of ['komposisi_snapshot', 'paket_snapshot']) {
+    if (Array.isArray(hasil[kunci])) hasil[kunci] = hasil[kunci].map((isi: Baris) => ({ ...isi }))
   }
   return hasil
 }
@@ -69,6 +91,9 @@ function hariIni() {
 type SimpananDemo = {
   versi: 1
   contoh_sekolah?: boolean
+  contoh_stok_opname?: boolean
+  contoh_operasional_payroll?: boolean
+  contoh_karyawan_versi?: number
   nomor: number
   profil: Baris[]
   // Tabel produksi belum ada di simpanan lama, jadi boleh hilang saat dibaca kembali.
@@ -80,6 +105,14 @@ type SimpananDemo = {
   packing_pecahan?: Baris[]
   kategori_packing?: Baris[]
   lapisan_packing?: Baris[]
+  // Catatan packing manual (migrasi 0052). Simpanan lama belum punya kuncinya.
+  pengeluaran_packing?: Baris[]
+  // Catatan biaya usaha umum (migrasi 0063). Simpanan lama belum punya kuncinya.
+  biaya_operasional?: Baris[]
+  // Absensi karyawan (migrasi 0065). Simpanan lama belum punya kuncinya.
+  absensi_karyawan?: Baris[]
+  // Daftar karyawan (migrasi 0066). Simpanan lama dibentuk dari riwayat nama.
+  karyawan?: Baris[]
   template_packing?: Baris[]
   template_packing_bagian?: Baris[]
   template?: Baris[]
@@ -89,10 +122,13 @@ type SimpananDemo = {
   produksi_packing?: Baris[]
   produksi_setengah?: Baris[]
   rejeck_bahan?: Baris[]
+  rejeck_stok?: Baris[]
   pengiriman?: Baris[]
   pengiriman_barang?: Baris[]
   return_barang?: Baris[]
   return_bagian?: Baris[]
+  return_urai_bagian?: Baris[]
+  return_packing_bagian?: Baris[]
   // Catatan stock opname (migrasi 0038). Simpanan lama belum punya kuncinya.
   penyesuaian_stok_barang?: Baris[]
   // Permintaan izin ubah/hapus SO (migrasi 0044). Simpanan lama belum punya kuncinya.
@@ -100,6 +136,34 @@ type SimpananDemo = {
   // Permintaan izin ubah/hapus tabel lain (migrasi 0046). Simpanan lama belum punya kuncinya.
   permintaan_izin_tabel?: Baris[]
 }
+
+const KARYAWAN_DEMO: Array<{
+  nama: string
+  jenis: 'bulanan' | 'borongan'
+  gaji: number | null
+  hariKerja: number | null
+}> = [
+  { nama: 'Sari Wulandari', jenis: 'bulanan', gaji: 3_300_000, hariKerja: 22 },
+  { nama: 'Bima Pratama', jenis: 'bulanan', gaji: 4_500_000, hariKerja: 22 },
+  { nama: 'Nadia Putri', jenis: 'bulanan', gaji: 3_200_000, hariKerja: 22 },
+  { nama: 'Raka Saputra', jenis: 'bulanan', gaji: 3_500_000, hariKerja: 22 },
+  { nama: 'Dini Permata', jenis: 'bulanan', gaji: 3_250_000, hariKerja: 22 },
+  { nama: 'Fajar Ramadhan', jenis: 'bulanan', gaji: 3_600_000, hariKerja: 22 },
+  { nama: 'Maya Lestari', jenis: 'bulanan', gaji: 3_400_000, hariKerja: 22 },
+  { nama: 'Arif Nugraha', jenis: 'bulanan', gaji: 3_750_000, hariKerja: 22 },
+  { nama: 'Citra Amelia', jenis: 'bulanan', gaji: 3_250_000, hariKerja: 22 },
+  { nama: 'Rizky Maulana', jenis: 'bulanan', gaji: 3_900_000, hariKerja: 22 },
+  { nama: 'Nia Kartika', jenis: 'bulanan', gaji: 3_300_000, hariKerja: 22 },
+  { nama: 'Reza Firmansyah', jenis: 'bulanan', gaji: 3_800_000, hariKerja: 22 },
+  { nama: 'Lilis Handayani', jenis: 'bulanan', gaji: 3_100_000, hariKerja: 22 },
+  { nama: 'Yudi Prakoso', jenis: 'bulanan', gaji: 3_550_000, hariKerja: 22 },
+  { nama: 'Tika Anggraini', jenis: 'bulanan', gaji: 3_200_000, hariKerja: 22 },
+  { nama: 'Andi Permana', jenis: 'borongan', gaji: null, hariKerja: null },
+  { nama: 'Rani Oktaviani', jenis: 'borongan', gaji: null, hariKerja: null },
+  { nama: 'Joko Santoso', jenis: 'borongan', gaji: null, hariKerja: null },
+  { nama: 'Wulan Sari', jenis: 'borongan', gaji: null, hariKerja: null },
+  { nama: 'Eko Susanto', jenis: 'borongan', gaji: null, hariKerja: null },
+]
 
 function bacaSimpananDemo(): SimpananDemo | null {
   try {
@@ -121,6 +185,16 @@ export function buatKlienDemo() {
   const uidSekarang = adminSekarang ? 'demo-admin' : 'demo-staff'
   const idBaru = (awalan: string) => `${awalan}-${++nomor}`
   const sekarang = Date.now()
+  const tanggalISO = (tanggal: Date) =>
+    `${tanggal.getFullYear()}-${String(tanggal.getMonth() + 1).padStart(2, '0')}-${String(
+      tanggal.getDate(),
+    ).padStart(2, '0')}`
+  const akhirPeriodeContoh = new Date(sekarang)
+  akhirPeriodeContoh.setDate(0)
+  const awalPeriodeContoh = new Date(akhirPeriodeContoh)
+  awalPeriodeContoh.setDate(1)
+  const periodeMulaiContoh = tanggalISO(awalPeriodeContoh)
+  const periodeSelesaiContoh = tanggalISO(akhirPeriodeContoh)
   const hariLalu = (hari: number) => {
     const tanggal = new Date(sekarang - hari * 86_400_000)
     tanggal.setHours(9, 0, 0, 0)
@@ -585,6 +659,7 @@ export function buatKlienDemo() {
   const produksiSetengah: Baris[] = []
   // Catatan bahan cacat/rusak. Seperti produksi_bahan, nama/satuan/harga dibekukan di barisnya.
   const rejeck: Baris[] = []
+  const rejeckStok: Baris[] = []
   // Satu catatan kirim = satu hari (kop-nya di `pengiriman`), isinya beberapa barang di
   // `pengirimanBarang`. Mencatat kirim tidak memotong stok bahan — yang dipotongnya stok
   // barang jadi, dan itu tidak disimpan di mana pun (lihat barangJadi() di bawah).
@@ -593,6 +668,8 @@ export function buatKlienDemo() {
   // Barang yang balik dari pembeli + tindakan per bahan.
   const returnBarang: Baris[] = []
   const returnBagian: Baris[] = []
+  const returnUraiBagian: Baris[] = []
+  const returnPackingBagian: Baris[] = []
   // Catatan stock opname barang jadi dan ½ jadi: jumlah bertanda plus nominalnya, sama
   // seperti tabel penyesuaian_stok_barang di database.
   const penyesuaianStok: Baris[] = []
@@ -606,6 +683,11 @@ export function buatKlienDemo() {
   // diturunkan dari lapisan, sama seperti pemicu di database. Yang paling tua dipakai lebih dulu.
   const lapisanBahan: Baris[] = []
   const lapisanPacking: Baris[] = []
+  // Packing yang dipakai manual di luar template. Nilai dan lapisannya dibekukan saat dicatat.
+  const pengeluaranPacking: Baris[] = []
+  const biayaOperasional: Baris[] = []
+  const absensiKaryawan: Baris[] = []
+  const daftarKaryawan: Baris[] = []
 
   const profil: Baris[] = [
     { id: 'demo-admin', nama: 'Sari Wulandari', peran: 'admin', aktif: true },
@@ -613,9 +695,9 @@ export function buatKlienDemo() {
     { id: 'demo-pending', nama: 'Nadia Putri', peran: 'staff', aktif: false },
   ]
 
-  // Build demo punya contoh barang jadi yang siap dilihat. Mode "Coba demo" di aplikasi
-  // utama tetap kosong agar pemilik bisa mulai mengisi datanya sendiri.
-  const demoAwalDenganData = DEMO_BAWAAN && window.namuDemo?.gudang === true
+  const demoAwalDenganData =
+    (DEMO_BAWAAN && window.namuDemo?.contoh !== true && window.namuDemo?.kosong !== true) ||
+    (!DEMO_BAWAAN && DEMO && window.namuDemo?.contoh !== true && window.namuDemo?.kosong !== true)
   if (demoAwalDenganData) {
     template[0] = {
       ...template[0],
@@ -660,7 +742,7 @@ export function buatKlienDemo() {
       { id: 'tbp-35', template_id: 'tpl-10', bahan_id: 'bhn-tl-01', komponen_id: null, jumlah: 1, urutan: 3 },
       { id: 'tbp-36', template_id: 'tpl-10', bahan_id: 'bhn-sk-02', komponen_id: null, jumlah: 1, urutan: 4 },
     )
-  } else if (window.namuDemo?.contoh !== true) {
+  } else if (window.namuDemo?.contoh !== true || window.namuDemo?.kosong === true) {
     kategoriBahan.length = 0
     kategoriPacking.length = 0
     bahan.length = 0
@@ -675,10 +757,55 @@ export function buatKlienDemo() {
   }
 
   const simpanan = bacaSimpananDemo()
-  let contohSekolah = simpanan?.contoh_sekolah === true
+  const simpananKosongUntukLatihan = Boolean(
+    demoAwalDenganData &&
+      simpanan &&
+      ![
+        simpanan.bahan,
+        simpanan.bahan_pecahan,
+        simpanan.kategori_bahan,
+        simpanan.lapisan_bahan,
+        simpanan.packing,
+        simpanan.packing_pecahan,
+        simpanan.kategori_packing,
+        simpanan.lapisan_packing,
+        simpanan.pengeluaran_packing,
+        simpanan.biaya_operasional,
+        simpanan.absensi_karyawan,
+        simpanan.karyawan,
+        simpanan.template_packing,
+        simpanan.template_packing_bagian,
+        simpanan.template,
+        simpanan.template_bahan,
+        simpanan.produksi,
+        simpanan.produksi_bahan,
+        simpanan.produksi_packing,
+        simpanan.produksi_setengah,
+        simpanan.rejeck_bahan,
+        simpanan.rejeck_stok,
+        simpanan.pengiriman,
+        simpanan.pengiriman_barang,
+        simpanan.return_barang,
+        simpanan.return_bagian,
+        simpanan.return_urai_bagian,
+        simpanan.return_packing_bagian,
+        simpanan.penyesuaian_stok_barang,
+        simpanan.permintaan_ubah_so,
+        simpanan.permintaan_izin_tabel,
+      ].some((baris) => Array.isArray(baris) && baris.length > 0),
+  )
+  let contohSekolah = !simpananKosongUntukLatihan && simpanan?.contoh_sekolah === true
+  let contohStokOpname = !simpananKosongUntukLatihan && simpanan?.contoh_stok_opname === true
+  let contohOperasionalPayroll =
+    !simpananKosongUntukLatihan && simpanan?.contoh_operasional_payroll === true
+  let contohKaryawanVersi =
+    !simpananKosongUntukLatihan && Number.isSafeInteger(simpanan?.contoh_karyawan_versi)
+      ? Number(simpanan?.contoh_karyawan_versi)
+      : 0
   if (simpanan) {
     nomor = Math.max(1000, simpanan.nomor)
     profil.splice(0, profil.length, ...simpanan.profil)
+    if (!simpananKosongUntukLatihan) {
     // Simpanan lama belum kenal bahan; kalau kuncinya tidak ada, biarkan contoh awal terpakai.
     if (Array.isArray(simpanan.bahan)) bahan.splice(0, bahan.length, ...simpanan.bahan)
     if (Array.isArray(simpanan.bahan_pecahan)) {
@@ -715,6 +842,7 @@ export function buatKlienDemo() {
       produksiSetengah.splice(0, produksiSetengah.length, ...simpanan.produksi_setengah)
     }
     if (Array.isArray(simpanan.rejeck_bahan)) rejeck.splice(0, rejeck.length, ...simpanan.rejeck_bahan)
+    if (Array.isArray(simpanan.rejeck_stok)) rejeckStok.splice(0, rejeckStok.length, ...simpanan.rejeck_stok)
     if (Array.isArray(simpanan.pengiriman)) pengiriman.splice(0, pengiriman.length, ...simpanan.pengiriman)
     if (Array.isArray(simpanan.pengiriman_barang)) {
       pengirimanBarang.splice(0, pengirimanBarang.length, ...simpanan.pengiriman_barang)
@@ -725,6 +853,12 @@ export function buatKlienDemo() {
     if (Array.isArray(simpanan.return_bagian)) {
       returnBagian.splice(0, returnBagian.length, ...simpanan.return_bagian)
     }
+    if (Array.isArray(simpanan.return_urai_bagian)) {
+      returnUraiBagian.splice(0, returnUraiBagian.length, ...simpanan.return_urai_bagian)
+    }
+    if (Array.isArray(simpanan.return_packing_bagian)) {
+      returnPackingBagian.splice(0, returnPackingBagian.length, ...simpanan.return_packing_bagian)
+    }
     if (Array.isArray(simpanan.penyesuaian_stok_barang)) {
       penyesuaianStok.splice(0, penyesuaianStok.length, ...simpanan.penyesuaian_stok_barang)
     }
@@ -734,12 +868,13 @@ export function buatKlienDemo() {
     if (Array.isArray(simpanan.permintaan_izin_tabel)) {
       permintaanIzinTabel.splice(0, permintaanIzinTabel.length, ...simpanan.permintaan_izin_tabel)
     }
+    }
   }
 
   // Simpanan lama belum mengenal lapisan. Stok yang ada dijadikan satu lapisan di harga yang
   // sedang tampil, sama seperti backfill di migrasi 0023; sesudah itu semua stok bergerak lewat
   // lapisan, jadi barang lama tetap bisa dipakai dan angkanya tidak berubah sendiri.
-  if (Array.isArray(simpanan?.lapisan_bahan)) {
+  if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.lapisan_bahan)) {
     lapisanBahan.splice(0, lapisanBahan.length, ...simpanan.lapisan_bahan)
   } else {
     for (const b of bahan) {
@@ -756,7 +891,7 @@ export function buatKlienDemo() {
       }
     }
   }
-  if (Array.isArray(simpanan?.lapisan_packing)) {
+  if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.lapisan_packing)) {
     lapisanPacking.splice(0, lapisanPacking.length, ...simpanan.lapisan_packing)
   } else {
     for (const p of packing) {
@@ -774,6 +909,41 @@ export function buatKlienDemo() {
     }
   }
 
+  if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.pengeluaran_packing)) {
+    pengeluaranPacking.splice(0, pengeluaranPacking.length, ...simpanan.pengeluaran_packing)
+  }
+  if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.biaya_operasional)) {
+    biayaOperasional.splice(0, biayaOperasional.length, ...simpanan.biaya_operasional)
+  }
+  if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.absensi_karyawan)) {
+    absensiKaryawan.splice(0, absensiKaryawan.length, ...simpanan.absensi_karyawan)
+  }
+  if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.karyawan)) {
+    daftarKaryawan.splice(0, daftarKaryawan.length, ...simpanan.karyawan)
+  } else {
+    const namaLama = new Map<string, string>()
+    for (const baris of [
+      ...absensiKaryawan.map((item) => item.nama),
+      ...biayaOperasional
+        .filter((item) => item.jenis === 'gaji_karyawan')
+        .map((item) => item.keterangan),
+    ]) {
+      const nama = String(baris ?? '').trim()
+      if (nama) namaLama.set(nama.toLocaleLowerCase('id-ID'), nama)
+    }
+    for (const nama of namaLama.values()) {
+      daftarKaryawan.push({
+        id: idBaru('kar'),
+        pemilik: uidSekarang,
+        nama,
+        jenis: 'bulanan',
+        gaji_bulanan: null,
+        hari_kerja_terjadwal: null,
+        dibuat_pada: new Date().toISOString(),
+      })
+    }
+  }
+
   // Kiriman yang tersimpan sebelum fitur HPP beku ada belum punya angkanya. Lengkapi sekali
   // dari rata-rata produksi yang tercatat, sama seperti backfill di migrasi 0022.
   for (const b of pengirimanBarang) {
@@ -788,6 +958,9 @@ export function buatKlienDemo() {
       const data: SimpananDemo = {
         versi: 1,
         contoh_sekolah: contohSekolah,
+        contoh_stok_opname: contohStokOpname,
+        contoh_operasional_payroll: contohOperasionalPayroll,
+        contoh_karyawan_versi: contohKaryawanVersi,
         nomor,
         profil,
         bahan,
@@ -798,6 +971,10 @@ export function buatKlienDemo() {
         packing_pecahan: packingPecahan,
         kategori_packing: kategoriPacking,
         lapisan_packing: lapisanPacking,
+        pengeluaran_packing: pengeluaranPacking,
+        biaya_operasional: biayaOperasional,
+        absensi_karyawan: absensiKaryawan,
+        karyawan: daftarKaryawan,
         template_packing: templatePacking,
         template_packing_bagian: paketBagian,
         template,
@@ -807,16 +984,87 @@ export function buatKlienDemo() {
         produksi_packing: produksiPacking,
         produksi_setengah: produksiSetengah,
         rejeck_bahan: rejeck,
+        rejeck_stok: rejeckStok,
         pengiriman,
         pengiriman_barang: pengirimanBarang,
         return_barang: returnBarang,
         return_bagian: returnBagian,
+        return_urai_bagian: returnUraiBagian,
+        return_packing_bagian: returnPackingBagian,
         penyesuaian_stok_barang: penyesuaianStok,
         permintaan_ubah_so: permintaanUbahSo,
         permintaan_izin_tabel: permintaanIzinTabel,
       }
       localStorage.setItem(KUNCI_DEMO, JSON.stringify(data))
     } catch {}
+  }
+
+  if (demoAwalDenganData && contohKaryawanVersi < 1) {
+    for (const [namaLama, namaBaru] of [
+      ['Sari Wulandari (bulanan)', 'Sari Wulandari'],
+      ['Bima Pratama (bulanan)', 'Bima Pratama'],
+    ]) {
+      const sudahAdaNamaBaru = daftarKaryawan.some(
+        (item) =>
+          String(item.pemilik) === uidSekarang &&
+          String(item.nama).trim().toLocaleLowerCase('id-ID') === namaBaru.toLocaleLowerCase('id-ID'),
+      )
+      if (sudahAdaNamaBaru) continue
+      const karyawanLama = daftarKaryawan.find(
+        (item) =>
+          String(item.pemilik) === uidSekarang &&
+          String(item.nama).trim().toLocaleLowerCase('id-ID') === namaLama.toLocaleLowerCase('id-ID'),
+      )
+      if (!karyawanLama) continue
+      karyawanLama.nama = namaBaru
+      for (const item of absensiKaryawan) {
+        if (
+          String(item.pemilik) === uidSekarang &&
+          String(item.nama).trim().toLocaleLowerCase('id-ID') === namaLama.toLocaleLowerCase('id-ID')
+        ) {
+          item.nama = namaBaru
+        }
+      }
+      for (const item of biayaOperasional) {
+        if (
+          String(item.pemilik) === uidSekarang &&
+          item.jenis === 'gaji_karyawan' &&
+          String(item.keterangan).trim().toLocaleLowerCase('id-ID') === namaLama.toLocaleLowerCase('id-ID')
+        ) {
+          item.keterangan = namaBaru
+        }
+      }
+    }
+
+    contohKaryawanVersi = 1
+    simpanDemo()
+  }
+
+  if (demoAwalDenganData && contohKaryawanVersi < 2) {
+    for (const contoh of KARYAWAN_DEMO) {
+      const kunciContoh = contoh.nama.toLocaleLowerCase('id-ID')
+      if (
+        daftarKaryawan.some(
+          (item) =>
+            String(item.pemilik) === uidSekarang &&
+            String(item.nama).trim().toLocaleLowerCase('id-ID') === kunciContoh,
+        )
+      ) {
+        continue
+      }
+      daftarKaryawan.push({
+        id: idBaru('kar'),
+        pemilik: uidSekarang,
+        nama: contoh.nama,
+        jenis: contoh.jenis,
+        gaji_bulanan: contoh.gaji,
+        hari_kerja_terjadwal: contoh.hariKerja,
+        tarif_lembur_per_jam: null,
+        dibuat_pada: new Date().toISOString(),
+      })
+    }
+    contohKaryawanVersi = 2
+    simpanDemo()
   }
 
   function tabelData(nama: string) {
@@ -828,6 +1076,10 @@ export function buatKlienDemo() {
     if (nama === 'packing_pecahan') return packingPecahan
     if (nama === 'kategori_packing') return kategoriPacking
     if (nama === 'lapisan_packing') return lapisanPacking
+    if (nama === 'pengeluaran_packing') return pengeluaranPacking
+    if (nama === 'biaya_operasional') return biayaOperasional
+    if (nama === 'absensi_karyawan') return absensiKaryawan
+    if (nama === 'karyawan') return daftarKaryawan
     if (nama === 'template_packing') return templatePacking
     if (nama === 'template_packing_bagian') return paketBagian
     if (nama === 'template') return template
@@ -837,10 +1089,13 @@ export function buatKlienDemo() {
     if (nama === 'produksi_packing') return produksiPacking
     if (nama === 'produksi_setengah') return produksiSetengah
     if (nama === 'rejeck_bahan') return rejeck
+    if (nama === 'rejeck_stok') return rejeckStok
     if (nama === 'pengiriman') return pengiriman
     if (nama === 'pengiriman_barang') return pengirimanBarang
     if (nama === 'return_barang') return returnBarang
     if (nama === 'return_bagian') return returnBagian
+    if (nama === 'return_urai_bagian') return returnUraiBagian
+    if (nama === 'return_packing_bagian') return returnPackingBagian
     if (nama === 'penyesuaian_stok_barang') return penyesuaianStok
     if (nama === 'permintaan_ubah_so') return permintaanUbahSo
     if (nama === 'permintaan_izin_tabel') return permintaanIzinTabel
@@ -905,7 +1160,18 @@ export function buatKlienDemo() {
     let sisa = bulat(butuh)
     const rinci: Baris[] = []
     if (!(sisa > 0)) return rinci
-    for (const l of lapisanMilik(jenis, id)) {
+    const lapisan = lapisanMilik(jenis, id)
+    const tersedia = bulat(lapisan.reduce((a, l) => a + Number(l.sisa ?? 0), 0))
+    // Periksa dulu sebelum lapisan disentuh. Mode demo tidak punya transaksi, jadi potongan
+    // parsial harus dicegah di sini, bukan dibatalkan setelah stok sebagian habis.
+    if (tersedia < sisa) {
+      const row = tabelStok(jenis).find((x) => String(x.id) === String(id))
+      throw buatGalat(
+        `Stok "${String(row?.nama ?? 'barang ini')}" tidak cukup untuk dipakai sebanyak itu. ` +
+          `Sisa yang tersedia ${angkaId(tersedia)}.`,
+      )
+    }
+    for (const l of lapisan) {
       if (!(Number(l.sisa) > 0)) continue
       const ambil = bulat(Math.min(Number(l.sisa), sisa))
       l.sisa = bulat(Number(l.sisa) - ambil)
@@ -918,15 +1184,440 @@ export function buatKlienDemo() {
       sisa = bulat(sisa - ambil)
       if (!(sisa > 0)) break
     }
-    if (sisa > 0) {
-      const row = tabelStok(jenis).find((x) => String(x.id) === String(id))
-      throw buatGalat(`Stok "${String(row?.nama ?? 'barang ini')}" tidak cukup untuk dipakai sebanyak itu.`)
-    }
     return rinci
   }
 
   function biayaRinci(rinci: Baris[]) {
     return uang(rinci.reduce((a, x) => a + Number(x.jumlah) * Number(x.harga), 0))
+  }
+
+  function catatPengeluaranPacking(args: Record<string, any>) {
+    const packingId = String(args.p_packing_id ?? '')
+    const jumlah = bulat(Number(String(args.p_jumlah ?? '').replace(',', '.')))
+    if (!Number.isFinite(jumlah) || jumlah <= 0) {
+      throw buatGalat('Jumlah packing yang dipakai harus lebih dari nol.')
+    }
+    const tanggal = String(args.p_tanggal ?? hariIni())
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw buatGalat('Tanggal pemakaian packing tidak valid.')
+    const p = packing.find((x) => String(x.id) === packingId)
+    if (!p) throw buatGalat('Bahan packing tidak ditemukan di daftar.')
+
+    const rinci = pakaiLapisan('packing', packingId, jumlah)
+    const row: Baris = {
+      id: idBaru('pkp'),
+      pemilik: uidSekarang,
+      packing_id: packingId,
+      packing_nama: String(p.nama),
+      satuan: String(p.satuan ?? ''),
+      tanggal,
+      jumlah,
+      nilai: biayaRinci(rinci),
+      lapisan_rinci: rinci,
+      catatan: String(args.p_catatan ?? '').trim(),
+      dibuat_pada: new Date().toISOString(),
+    }
+    pengeluaranPacking.push(row)
+    sinkronLapisan('packing', packingId)
+    return salin(row)
+  }
+
+  function simpanKaryawan(args: Record<string, any>) {
+    const id = args.p_id === null || args.p_id === undefined || args.p_id === '' ? null : String(args.p_id)
+    const nama = String(args.p_nama ?? '').trim()
+    const jenis = String(args.p_jenis ?? '')
+    const gaji = args.p_gaji_bulanan === null ? null : Number(args.p_gaji_bulanan)
+    const hariKerja = args.p_hari_kerja_terjadwal === null ? null : Number(args.p_hari_kerja_terjadwal)
+    const punyaTarif = Object.prototype.hasOwnProperty.call(args, 'p_tarif_lembur_per_jam')
+    const tarifLembur = punyaTarif
+      ? args.p_tarif_lembur_per_jam === null ? null : Number(args.p_tarif_lembur_per_jam)
+      : null
+    if (!nama || nama.length > 200) throw buatGalat('Nama karyawan harus diisi dan maksimal 200 karakter.')
+    if (!['bulanan', 'borongan'].includes(jenis)) throw buatGalat('Jenis pembayaran karyawan tidak dikenal.')
+    if (
+      jenis === 'bulanan' &&
+      (!Number.isFinite(gaji) || (gaji ?? 0) <= 0 || (gaji ?? 0) > 999999999999.99 ||
+        !Number.isSafeInteger(hariKerja) || (hariKerja ?? 0) <= 0)
+    ) {
+      throw buatGalat('Gaji bulanan dan hari kerja terjadwal harus lebih dari nol.')
+    }
+    if (jenis === 'borongan' && (gaji !== null || hariKerja !== null)) {
+      throw buatGalat('Rincian gaji bulanan tidak berlaku untuk karyawan borongan.')
+    }
+    if (
+      punyaTarif &&
+      jenis === 'bulanan' &&
+      (!Number.isFinite(tarifLembur) ||
+        (tarifLembur ?? 0) <= 0 ||
+        (tarifLembur ?? 0) > 999999999999.99 ||
+        Math.round((tarifLembur ?? 0) * 100) / 100 !== tarifLembur)
+    ) {
+      throw buatGalat('Tarif lembur per jam harus lebih dari nol.')
+    }
+    if (jenis === 'borongan' && tarifLembur !== null) {
+      throw buatGalat('Tarif lembur per jam tidak berlaku untuk karyawan Borongan.')
+    }
+
+    const namaNormal = nama.toLocaleLowerCase('id-ID')
+    const lama = id
+      ? daftarKaryawan.find((item) => String(item.id) === id && String(item.pemilik) === uidSekarang)
+      : undefined
+    if (id && !lama) throw buatGalat('Karyawan tidak ditemukan pada akun ini.')
+    if (
+      daftarKaryawan.some(
+        (item) =>
+          String(item.pemilik) === uidSekarang &&
+          String(item.id) !== id &&
+          String(item.nama).trim().toLocaleLowerCase('id-ID') === namaNormal,
+      )
+    ) {
+      throw buatGalat('Nama karyawan sudah terdaftar.')
+    }
+
+    if (lama && String(lama.nama).trim().toLocaleLowerCase('id-ID') !== namaNormal) {
+      const namaLama = String(lama.nama).trim().toLocaleLowerCase('id-ID')
+      for (const item of absensiKaryawan) {
+        if (String(item.pemilik) === uidSekarang && String(item.nama).trim().toLocaleLowerCase('id-ID') === namaLama) {
+          item.nama = nama
+        }
+      }
+      for (const item of biayaOperasional) {
+        if (
+          String(item.pemilik) === uidSekarang &&
+          item.jenis === 'gaji_karyawan' &&
+          String(item.keterangan).trim().toLocaleLowerCase('id-ID') === namaLama
+        ) {
+          item.keterangan = nama
+        }
+      }
+    }
+
+    const row: Baris = {
+      id: id ?? idBaru('kar'),
+      pemilik: uidSekarang,
+      nama,
+      jenis,
+      gaji_bulanan: jenis === 'bulanan' ? uang(gaji ?? 0) : null,
+      hari_kerja_terjadwal: jenis === 'bulanan' ? hariKerja : null,
+      tarif_lembur_per_jam:
+        jenis === 'bulanan'
+          ? punyaTarif
+            ? uang(tarifLembur ?? 0)
+            : lama?.tarif_lembur_per_jam ?? null
+          : null,
+      dibuat_pada: lama?.dibuat_pada ?? new Date().toISOString(),
+    }
+    if (lama) Object.assign(lama, row)
+    else daftarKaryawan.push(row)
+    return salin(row)
+  }
+
+  function catatBiayaOperasional(args: Record<string, any>) {
+    const jenis = String(args.p_jenis ?? '')
+    const keterangan = String(args.p_keterangan ?? '').trim()
+    const tanggal = String(args.p_tanggal ?? hariIni())
+    const nominal = Number(String(args.p_nilai ?? '').replace(',', '.'))
+    const periodeMulai = args.p_periode_mulai ? String(args.p_periode_mulai) : ''
+    const periodeSelesai = args.p_periode_selesai ? String(args.p_periode_selesai) : ''
+    if (![...JENIS_BIAYA_OPERASIONAL, ...JENIS_BIAYA_OPERASIONAL_LAMA].some((item) => item.id === jenis)) {
+      throw buatGalat('Jenis biaya operasional tidak dikenal.')
+    }
+    if (keterangan.length > 200) throw buatGalat('Keterangan biaya maksimal 200 karakter.')
+    if (jenis === 'lainnya' && !keterangan) throw buatGalat('Isi keterangan untuk jenis biaya Lainnya.')
+    if (['gaji_karyawan', 'alat_produksi'].includes(jenis) && !keterangan) {
+      throw buatGalat('Nama atau keterangan wajib diisi untuk jenis biaya ini.')
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || new Date(`${tanggal}T00:00:00Z`).toISOString().slice(0, 10) !== tanggal) {
+      throw buatGalat('Tanggal biaya operasional tidak valid.')
+    }
+    if (!Number.isFinite(nominal) || uang(nominal) <= 0) {
+      throw buatGalat('Nominal biaya harus lebih dari nol.')
+    }
+    if (Boolean(periodeMulai) !== Boolean(periodeSelesai)) {
+      throw buatGalat('Isi tanggal awal dan akhir periode penggunaan.')
+    }
+    if (periodeMulai && !rincianRataRataBiaya(nominal, periodeMulai, periodeSelesai)) {
+      throw buatGalat('Periode penggunaan tidak valid. Tanggal akhir harus sama atau setelah tanggal awal.')
+    }
+    const row: Baris = {
+      id: idBaru('bop'),
+      pemilik: uidSekarang,
+      jenis,
+      keterangan,
+      tanggal,
+      nilai: uang(nominal),
+      periode_mulai: periodeMulai || null,
+      periode_selesai: periodeSelesai || null,
+      dibuat_pada: new Date().toISOString(),
+    }
+    biayaOperasional.push(row)
+    return salin(row)
+  }
+
+  function catatBiayaOperasionalDenganPeriode(args: Record<string, any>) {
+    const jenis = String(args.p_jenis ?? '')
+    const keterangan = String(args.p_keterangan ?? '').trim()
+    if (['listrik', 'kuota_wifi'].includes(jenis) && !keterangan) {
+      throw buatGalat('Isi rincian untuk biaya listrik atau kuota/Wi-Fi.')
+    }
+    return catatBiayaOperasional(args)
+  }
+
+  function catatGajiOperasionalBanyak(args: Record<string, any>) {
+    const tanggal = String(args.p_tanggal ?? '')
+    const daftar = args.p_baris
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || new Date(`${tanggal}T00:00:00Z`).toISOString().slice(0, 10) !== tanggal) {
+      throw buatGalat('Tanggal gaji tidak valid.')
+    }
+    if (!Array.isArray(daftar) || daftar.length === 0) {
+      throw buatGalat('Tambahkan minimal satu karyawan.')
+    }
+
+    const namaTercatat = new Set<string>()
+    const dibuatPada = new Date().toISOString()
+    const hasil = daftar.map((item, index) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw buatGalat(`Baris ${index + 1} tidak terbaca.`)
+      }
+      const nama = String(item.nama ?? '').trim()
+      if (!nama) throw buatGalat(`Isi nama karyawan pada baris ${index + 1}.`)
+      if (nama.length > 200) throw buatGalat('Nama karyawan maksimal 200 karakter.')
+      const kunciNama = nama.toLowerCase()
+      if (namaTercatat.has(kunciNama)) throw buatGalat(`Nama karyawan "${nama}" tercatat lebih dari sekali.`)
+      namaTercatat.add(kunciNama)
+
+      const gajiBulanan = Number(String(item.gaji_pokok ?? '').replace(',', '.'))
+      const hariKerja = Number(item.hari_kerja_terjadwal)
+      const hariTanpaUpah = Number(item.hari_tanpa_upah)
+      const nilai = hitungGajiDibayar(gajiBulanan, hariKerja, hariTanpaUpah)
+      if (nilai === null) {
+        throw buatGalat(`Periksa gaji bulanan, hari kerja, dan hari tanpa upah untuk ${nama}.`)
+      }
+      if (nilai <= 0) throw buatGalat(`Gaji ${nama} setelah potongan harus lebih dari nol.`)
+      return {
+        id: idBaru('bop'),
+        pemilik: uidSekarang,
+        jenis: 'gaji_karyawan',
+        keterangan: nama,
+        tanggal,
+        nilai: uang(nilai),
+        dibuat_pada: dibuatPada,
+      }
+    })
+
+    biayaOperasional.push(...hasil)
+    return hasil.map(salin)
+  }
+
+  function catatAbsensiKaryawanBanyak(args: Record<string, any>) {
+    const tanggal = String(args.p_tanggal ?? '')
+    const daftar = args.p_baris
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(tanggal) ||
+      !Number.isFinite(new Date(`${tanggal}T00:00:00Z`).getTime()) ||
+      new Date(`${tanggal}T00:00:00Z`).toISOString().slice(0, 10) !== tanggal
+    ) {
+      throw buatGalat('Tanggal absensi tidak valid.')
+    }
+    if (!Array.isArray(daftar) || daftar.length === 0) {
+      throw buatGalat('Tambahkan minimal satu karyawan.')
+    }
+
+    const namaTercatat = new Set<string>()
+    const daftarValid = daftar.map((item, index) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw buatGalat(`Baris absensi ${index + 1} tidak terbaca.`)
+      }
+      const nama = String(item.nama ?? '').trim()
+      if (!nama) throw buatGalat(`Isi nama karyawan pada baris ${index + 1}.`)
+      if (nama.length > 200) throw buatGalat('Nama karyawan maksimal 200 karakter.')
+      const kunciNama = nama.toLowerCase()
+      if (namaTercatat.has(kunciNama)) {
+        throw buatGalat(`Nama karyawan "${nama}" tercatat lebih dari sekali pada tanggal ini.`)
+      }
+      namaTercatat.add(kunciNama)
+
+      const status = String(item.status ?? '')
+      if (!STATUS_ABSENSI_KARYAWAN.some((opsi) => opsi.id === status)) {
+        throw buatGalat(`Status absensi untuk ${nama} tidak dikenal.`)
+      }
+      const keterangan = String(item.keterangan ?? '').trim()
+      if (status !== 'hadir' && !keterangan) {
+        throw buatGalat(`Isi keterangan untuk ${nama} yang tidak masuk.`)
+      }
+      if (keterangan.length > 500) throw buatGalat('Keterangan absensi maksimal 500 karakter.')
+      const pegawai = daftarKaryawan.find(
+        (baris) =>
+          String(baris.pemilik) === uidSekarang &&
+          baris.jenis === 'bulanan' &&
+          String(baris.nama).trim().toLowerCase() === nama.toLowerCase(),
+      )
+      if (!pegawai) throw buatGalat(`Karyawan Bulanan ${nama} tidak ditemukan pada daftar.`)
+      const jamLembur = Number(item.jam_lembur ?? 0)
+      const nominalLembur = hitungNominalLembur(jamLembur, pegawai.tarif_lembur_per_jam ?? null)
+      if (nominalLembur === null) {
+        if (jamLembur > 0) throw buatGalat(`Atur tarif lembur per jam untuk ${nama} sebelum mencatat lembur.`)
+        throw buatGalat(`Jam lembur untuk ${nama} harus berupa angka dengan maksimal dua angka desimal.`)
+      }
+      return {
+        nama,
+        status,
+        keterangan: status === 'hadir' ? null : keterangan,
+        jam_lembur: jamLembur,
+        nominal_lembur: nominalLembur,
+      }
+    })
+
+    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur }) => {
+      const sudahAda = absensiKaryawan.find(
+        (baris) =>
+          String(baris.pemilik) === uidSekarang &&
+          String(baris.tanggal) === tanggal &&
+          String(baris.nama).trim().toLowerCase() === nama.toLowerCase(),
+      )
+      if (sudahAda) {
+        sudahAda.status = status
+        sudahAda.keterangan = keterangan
+        sudahAda.jam_lembur = jam_lembur
+        sudahAda.nominal_lembur = nominal_lembur
+        return sudahAda
+      }
+      const baru = {
+        id: idBaru('abs'),
+        pemilik: uidSekarang,
+        nama,
+        tanggal,
+        status,
+        keterangan,
+        jam_lembur,
+        nominal_lembur,
+        dibuat_pada: new Date().toISOString(),
+      }
+      absensiKaryawan.push(baru)
+      return baru
+    })
+    return hasil.map(salin)
+  }
+
+  function catatGajiOperasionalDenganAbsensiBanyak(args: Record<string, any>) {
+    const tanggal = String(args.p_tanggal ?? '')
+    const mulai = String(args.p_periode_mulai ?? '')
+    const selesai = String(args.p_periode_selesai ?? '')
+    const daftar = args.p_baris
+    const tanggalValid = (nilai: string) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(nilai) &&
+      Number.isFinite(new Date(`${nilai}T00:00:00Z`).getTime()) &&
+      new Date(`${nilai}T00:00:00Z`).toISOString().slice(0, 10) === nilai
+    if (!tanggalValid(tanggal)) throw buatGalat('Tanggal gaji tidak valid.')
+    if (!tanggalValid(mulai) || !tanggalValid(selesai) || selesai < mulai) {
+      throw buatGalat('Periode gaji harus diisi dan tanggal akhir tidak boleh sebelum tanggal awal.')
+    }
+    if (!Array.isArray(daftar) || daftar.length === 0) {
+      throw buatGalat('Tambahkan minimal satu karyawan.')
+    }
+
+    const namaTercatat = new Set<string>()
+    const dibuatPada = new Date().toISOString()
+    const hasil = daftar.map((item, index) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw buatGalat(`Baris ${index + 1} tidak terbaca.`)
+      }
+      const nama = String(item.nama ?? '').trim()
+      if (!nama) throw buatGalat(`Isi nama karyawan pada baris ${index + 1}.`)
+      if (nama.length > 200) throw buatGalat('Nama karyawan maksimal 200 karakter.')
+      const kunciNama = nama.toLowerCase()
+      if (namaTercatat.has(kunciNama)) throw buatGalat(`Nama karyawan "${nama}" tercatat lebih dari sekali.`)
+      if (
+        biayaOperasional.some(
+          (baris) =>
+            String(baris.pemilik) === uidSekarang &&
+            baris.jenis === 'gaji_karyawan' &&
+            String(baris.keterangan).trim().toLowerCase() === kunciNama &&
+            String(baris.periode_gaji_mulai ?? '') === mulai &&
+            String(baris.periode_gaji_selesai ?? '') === selesai,
+        )
+      ) {
+        throw buatGalat(`Gaji ${nama} untuk periode ini sudah tercatat.`)
+      }
+      namaTercatat.add(kunciNama)
+
+      const gajiBulanan = Number(String(item.gaji_pokok ?? '').replace(',', '.'))
+      const hariKerja = Number(item.hari_kerja_terjadwal)
+      const absensiPemilik: BarisAbsensiKaryawan[] = absensiKaryawan
+        .filter((baris) => String(baris.pemilik) === uidSekarang)
+        .map((baris) => ({
+          nama: String(baris.nama ?? ''),
+          tanggal: String(baris.tanggal ?? ''),
+          status: String(baris.status) as BarisAbsensiKaryawan['status'],
+          jam_lembur: Number(baris.jam_lembur ?? 0),
+          nominal_lembur: Number(baris.nominal_lembur ?? 0),
+        }))
+      const absensi = ringkasanAbsensiGaji(
+        absensiPemilik,
+        nama,
+        mulai,
+        selesai,
+      )
+      if (!Number.isSafeInteger(hariKerja) || hariKerja <= 0 || !absensi || absensi.hariKerja !== hariKerja) {
+        throw buatGalat(`Jumlah absensi untuk ${nama} tidak cocok dengan hari kerja terjadwal.`)
+      }
+      const lembur = ringkasanLemburGaji(absensiPemilik, nama, mulai, selesai)
+      if (!lembur) throw buatGalat(`Rincian lembur untuk ${nama} tidak valid.`)
+      const nilai = hitungGajiDibayar(gajiBulanan, hariKerja, absensi.hariTanpaUpah)
+      if (nilai === null) {
+        throw buatGalat(`Periksa gaji bulanan dan hari kerja terjadwal untuk ${nama}.`)
+      }
+      if (nilai <= 0) throw buatGalat(`Gaji ${nama} setelah potongan harus lebih dari nol.`)
+      const nilaiGaji = uang(nilai + lembur.nominal)
+      if (nilaiGaji > 999999999999.99) throw buatGalat(`Total gaji termasuk lembur untuk ${nama} melewati batas nominal.`)
+      return {
+        id: idBaru('bop'),
+        pemilik: uidSekarang,
+        jenis: 'gaji_karyawan',
+        keterangan: nama,
+        tanggal,
+        nilai: nilaiGaji,
+        periode_gaji_mulai: mulai,
+        periode_gaji_selesai: selesai,
+        hari_kerja_terjadwal: hariKerja,
+        hari_tanpa_upah: absensi.hariTanpaUpah,
+        jam_lembur: lembur.jam,
+        nominal_lembur: lembur.nominal,
+        rincian_lembur: lembur.rincian,
+        dibuat_pada: dibuatPada,
+      }
+    })
+
+    biayaOperasional.push(...hasil)
+    return hasil.map(salin)
+  }
+
+  function catatGajiKaryawanDenganAbsensiBanyak(args: Record<string, any>) {
+    if (!Array.isArray(args.p_baris) || args.p_baris.length === 0) {
+      throw buatGalat('Tambahkan minimal satu karyawan bulanan.')
+    }
+    const daftar = args.p_baris.map((item: Baris, index: number) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw buatGalat(`Baris gaji ${index + 1} tidak terbaca.`)
+      }
+      const id = String(item.karyawan_id ?? '')
+      const pegawai = daftarKaryawan.find(
+        (baris) => String(baris.id) === id && String(baris.pemilik) === uidSekarang,
+      )
+      if (
+        !pegawai ||
+        pegawai.jenis !== 'bulanan' ||
+        pegawai.gaji_bulanan === null ||
+        pegawai.hari_kerja_terjadwal === null
+      ) {
+        throw buatGalat('Pilih karyawan bulanan dengan rincian gaji yang sudah diatur.')
+      }
+      return {
+        nama: pegawai.nama,
+        gaji_pokok: pegawai.gaji_bulanan,
+        hari_kerja_terjadwal: pegawai.hari_kerja_terjadwal,
+      }
+    })
+    return catatGajiOperasionalDenganAbsensiBanyak({ ...args, p_baris: daftar })
   }
 
   // Kembalikan barang ke lapisan asalnya. Catatan lama tanpa rincian masuk sebagai lapisan baru
@@ -974,6 +1665,17 @@ export function buatKlienDemo() {
     }
   }
 
+  function stokMinimumDibersihkan(calon: Baris, sendiri?: Baris) {
+    const mentah = calon.stok_minimum
+    const nilai = mentah === null || mentah === undefined || String(mentah).trim() === ''
+      ? Number(sendiri?.stok_minimum ?? 0)
+      : Number(String(mentah).replace(',', '.'))
+    if (!Number.isFinite(nilai) || nilai < 0) {
+      throw buatGalat('Stok minimum harus angka dan tidak minus.', '23514')
+    }
+    return nilai
+  }
+
   function bahanDibersihkan(calon: Baris, sendiri?: Baris) {
     const kategori = String(calon.kategori ?? '').trim()
     const nama = String(calon.nama ?? '').trim()
@@ -981,6 +1683,7 @@ export function buatKlienDemo() {
     const satuan = String(calon.satuan ?? '').trim()
     const harga = Number(calon.harga ?? 0)
     const kuantitas = Number(calon.kuantitas ?? 0)
+    const stokMinimum = stokMinimumDibersihkan(calon, sendiri)
     const cara = String(calon.cara_hitung ?? 'piece')
     const perKemasan = Number(calon.produk_per_kemasan ?? 0)
     const isi = Number(calon.isi_per_kemasan ?? 0)
@@ -1010,6 +1713,7 @@ export function buatKlienDemo() {
       kode,
       harga,
       kuantitas,
+      stok_minimum: stokMinimum,
       satuan,
       cara_hitung: cara,
       produk_per_kemasan: bulat(perKemasan),
@@ -1052,6 +1756,7 @@ export function buatKlienDemo() {
     const satuan = String(calon.satuan ?? '').trim()
     const harga = Number(calon.harga ?? 0)
     const kuantitas = Number(calon.kuantitas ?? 0)
+    const stokMinimum = stokMinimumDibersihkan(calon, sendiri)
     const cara = String(calon.cara_hitung ?? 'paket')
     const perKemasan = Number(calon.paket_per_kemasan ?? 0)
     if (!kategori) throw buatGalat('Kategori wajib diisi.', '23514')
@@ -1075,6 +1780,7 @@ export function buatKlienDemo() {
       kode,
       harga,
       kuantitas,
+      stok_minimum: stokMinimum,
       satuan,
       cara_hitung: cara,
       paket_per_kemasan: bulat(perKemasan),
@@ -1241,6 +1947,7 @@ export function buatKlienDemo() {
     if (!Number.isFinite(hargaJual) || hargaJual < 0) {
       throw buatGalat('Harga jual tidak boleh negatif.', '23514')
     }
+    const stokMinimum = stokMinimumDibersihkan(calon, sendiri)
     if (!nama) throw buatGalat('Nama template wajib diisi.', '23514')
     if (template.some((t) => t !== sendiri && String(t.nama).trim().toLowerCase() === nama.toLowerCase())) {
       throw buatGalat('Template dengan nama itu sudah ada.', '23505')
@@ -1296,6 +2003,7 @@ export function buatKlienDemo() {
       jenis,
       dibeli,
       harga_jual: uang(hargaJual),
+      stok_minimum: stokMinimum,
       nama_barang: teksAtau(calon.nama_barang, dibeli ? nama : ''),
       varian: teksAtau(calon.varian, ''),
       satuan,
@@ -1505,6 +2213,28 @@ export function buatKlienDemo() {
       .reduce((a, n) => a + Number(n.jumlah ?? 0), 0)
   }
 
+  function jumlahRejeckStok(templateId: string) {
+    return rejeckStok
+      .filter((r) => String(r.template_id) === templateId)
+      .reduce((a, r) => a + Number(r.jumlah ?? 0), 0)
+  }
+
+  function jumlahReturnStok(templateId: string) {
+    return returnBarang
+      .filter((r) => String(r.hasil_template_id ?? '') === templateId)
+      .reduce((a, r) => a + Number(r.jumlah ?? 0), 0)
+  }
+
+  function jumlahReturnUrai(templateId: string) {
+    return returnUraiBagian
+      .filter(
+        (r) =>
+          String(r.template_id ?? '') === templateId &&
+          (r.tindakan === 'stok' || r.tindakan === 'buang'),
+      )
+      .reduce((a, r) => a + Number(r.jumlah ?? 0), 0)
+  }
+
   function barangJadi(): Baris[] {
     return template.map((t) => {
       const total = jumlahProduksi(String(t.id))
@@ -1513,19 +2243,24 @@ export function buatKlienDemo() {
       const dikirim = jumlahKirim(String(t.id))
       const terpakai = jumlahTerpakai(String(t.id))
       const penyesuaian = jumlahPenyesuaian(String(t.id))
+      const rejeck = jumlahRejeckStok(String(t.id))
+      const dikembalikan = jumlahReturnStok(String(t.id)) + jumlahReturnUrai(String(t.id))
       return {
         template_id: t.id,
         template_nama: t.nama,
         diproduksi,
         dikirim,
-        stok: bulat(total - dikirim - terpakai + penyesuaian),
+        stok: bulat(total - dikirim - terpakai + penyesuaian + dikembalikan - rejeck),
         terpakai,
         penyesuaian,
+        rejeck,
         jenis:
           String(t.jenis) === 'setengah' || String(t.jenis) === 'setengah2' || String(t.jenis) === 'setengah3'
             ? String(t.jenis)
             : 'jadi',
         masuk,
+        stok_minimum: Number(t.stok_minimum ?? 0),
+        dikembalikan,
       }
     })
   }
@@ -1550,6 +2285,8 @@ export function buatKlienDemo() {
           dikirim: 0,
           terpakai: 0,
           penyesuaian: 0,
+          rejeck: 0,
+          dikembalikan: 0,
         }
         peta.set(kunci, row)
       }
@@ -1580,6 +2317,15 @@ export function buatKlienDemo() {
       const row = ambil(String(n.tanggal), String(n.template_id))
       if (row) row.penyesuaian = Number(row.penyesuaian) + Number(n.jumlah ?? 0)
     }
+    for (const n of rejeckStok) {
+      const row = ambil(String(n.tanggal), String(n.template_id))
+      if (row) row.rejeck = Number(row.rejeck) + Number(n.jumlah ?? 0)
+    }
+    for (const n of returnBarang) {
+      if (!n.hasil_template_id) continue
+      const row = ambil(String(n.tanggal), String(n.hasil_template_id))
+      if (row) row.dikembalikan = Number(row.dikembalikan) + Number(n.jumlah ?? 0)
+    }
     return [...peta.values()]
   }
 
@@ -1589,6 +2335,23 @@ export function buatKlienDemo() {
     const rows = produksi.filter((p) => String(p.template_id) === templateId)
     const total = rows.reduce((a, p) => a + Number(p.hpp_total ?? 0), 0)
     const jumlah = rows.reduce((a, p) => a + Number(p.jumlah ?? 0), 0)
+    return jumlah > 0 ? uang(total / jumlah) : 0
+  }
+
+  function hppRataStok(templateId: string) {
+    const rowsProduksi = produksi.filter((p) => String(p.template_id) === templateId)
+    const rowsReturn = returnBarang.filter((r) => String(r.hasil_template_id ?? '') === templateId)
+    const rowsUrai = returnUraiBagian.filter(
+      (r) => String(r.template_id ?? '') === templateId && r.tindakan === 'stok',
+    )
+    const total =
+      rowsProduksi.reduce((a, p) => a + Number(p.hpp_total ?? 0), 0) +
+      rowsReturn.reduce((a, r) => a + Number(r.jumlah ?? 0) * Number(r.hasil_hpp_buah ?? 0), 0) +
+      rowsUrai.reduce((a, r) => a + Number(r.jumlah ?? 0) * Number(r.harga ?? 0), 0)
+    const jumlah =
+      rowsProduksi.reduce((a, p) => a + Number(p.jumlah ?? 0), 0) +
+      rowsReturn.reduce((a, r) => a + Number(r.jumlah ?? 0), 0) +
+      rowsUrai.reduce((a, r) => a + Number(r.jumlah ?? 0), 0)
     return jumlah > 0 ? uang(total / jumlah) : 0
   }
 
@@ -1657,6 +2420,157 @@ export function buatKlienDemo() {
     return baris
   }
 
+  function snapshotKomposisiKirim(templateId: unknown) {
+    let lengkap = true
+    const daun = new Map<string, Baris>()
+    const telusuri = (id: string, pengali: number, kedalaman: number, jalur: Set<string>) => {
+      const sumber = templateBahan
+        .filter((x) => String(x.template_id) === id)
+        .sort((a, b) => Number(a.urutan) - Number(b.urutan))
+      if (sumber.length === 0) {
+        lengkap = false
+        return
+      }
+      for (const m of sumber) {
+        const sumberTerisi = [m.bahan_id, m.komponen_id, m.packing_id].filter((x) => x !== null && x !== undefined && String(x) !== '')
+        if (sumberTerisi.length !== 1) {
+          lengkap = false
+          continue
+        }
+        if (m.komponen_id) {
+          const komponenId = String(m.komponen_id)
+          const komponen = template.find((x) => String(x.id) === komponenId)
+          if (
+            !komponen ||
+            !String(komponen.jenis).startsWith('setengah') ||
+            jalur.has(komponenId) ||
+            kedalaman >= 10 ||
+            !(Number(m.jumlah) > 0)
+          ) {
+            lengkap = false
+            continue
+          }
+          telusuri(komponenId, pengali * Number(m.jumlah), kedalaman + 1, new Set([...jalur, komponenId]))
+          continue
+        }
+
+        const bahanId = String(m.bahan_id ?? '')
+        const packingId = String(m.packing_id ?? '')
+        const jenis: JenisStok = bahanId ? 'bahan' : 'packing'
+        const stokId = bahanId || packingId
+        const stok = tabelStok(jenis).find((x) => String(x.id) === stokId)
+        const cara = String(stok?.cara_hitung ?? '')
+        const perKemasan = Number(m.per_kemasan ?? (jenis === 'bahan' ? stok?.produk_per_kemasan : stok?.paket_per_kemasan) ?? 0)
+        const pemakaian = Number(m.jumlah ?? 0)
+        const harga = Number(stok?.harga)
+        if (
+          !stok ||
+          !Number.isFinite(harga) ||
+          harga < 0 ||
+          (cara === 'kemasan' ? !(perKemasan > 0) : !(pemakaian > 0))
+        ) {
+          lengkap = false
+          continue
+        }
+        const jumlah = bulat((jenis === 'bahan' ? perluBahan(stok, m, 1) : perluPacking(stok, m, 1)) * pengali)
+        if (!(jumlah > 0)) {
+          lengkap = false
+          continue
+        }
+        const key = `${jenis}|${stokId}`
+        const awal = daun.get(key)
+        daun.set(key, {
+          jenis,
+          stok_id: stokId,
+          nama: String(stok.nama ?? ''),
+          satuan: String(stok.satuan ?? ''),
+          jumlah_per_barang: bulat(Number(awal?.jumlah_per_barang ?? 0) + jumlah),
+          harga,
+          ...(jenis === 'bahan' ? { isi_per_kemasan: Number(stok.isi_per_kemasan ?? 0) } : {}),
+        })
+      }
+    }
+
+    const id = String(templateId ?? '')
+    telusuri(id, 1, 0, new Set([id]))
+    const items = [...daun.values()]
+    if (items.length === 0) lengkap = false
+    return { versi: 2, items, lengkap }
+  }
+
+  function snapshotPaketKirim(baris: Baris) {
+    const dipakai = new Map<string, number>()
+    if (baris.paket_id) {
+      const id = String(baris.paket_id)
+      dipakai.set(id, (dipakai.get(id) ?? 0) + jumlahPaketDari(baris))
+    }
+    const sisa = baris.paket_sisa
+    if (sisa && typeof sisa === 'object' && sisa.paket_id) {
+      const id = String(sisa.paket_id)
+      dipakai.set(id, (dipakai.get(id) ?? 0) + Math.max(1, Math.round(Number(sisa.jumlah_paket ?? 1))))
+    }
+    let lengkap = true
+    const paket = [...dipakai.entries()].map(([id, jumlah]) => {
+      const nama = String(templatePacking.find((x) => String(x.id) === id)?.nama ?? '')
+      const gabungan = new Map<string, { sumber: Baris; jumlah: number }>()
+      for (const m of paketBagian.filter((x) => String(x.paket_id) === id)) {
+        const bahanId = String(m.bahan_id ?? '')
+        const packingId = String(m.packing_id ?? '')
+        const jenis: JenisStok = bahanId ? 'bahan' : 'packing'
+        if (jenis !== 'packing') lengkap = false
+        const stokId = bahanId || packingId
+        const key = `${jenis}|${stokId}`
+        const awal = gabungan.get(key)
+        gabungan.set(key, { sumber: m, jumlah: bulat((awal?.jumlah ?? 0) + Number(m.jumlah ?? 0) * jumlah) })
+      }
+      const items = [...gabungan.entries()].map(([key, data]) => {
+        const [jenis, stokId] = key.split('|') as [JenisStok, string]
+        const stok = tabelStok(jenis).find((x) => String(x.id) === stokId)
+        const jumlahTotal = data.jumlah
+        const rinci = (baris.bekal_rinci ?? []).filter(
+          (x: Baris) => String(x[kolomLapisan(jenis)] ?? '') === stokId,
+        )
+        const terpakai = rinci.reduce((a: number, x: Baris) => a + Number(x.jumlah ?? 0), 0)
+        const biaya = rinci.reduce(
+          (a: number, x: Baris) => a + Number(x.jumlah ?? 0) * Number(x.harga ?? 0),
+          0,
+        )
+        const harga = terpakai > 0 ? uang(biaya / terpakai) : null
+        if (!stok || !(jumlahTotal > 0) || harga === null) lengkap = false
+        return {
+          jenis,
+          stok_id: stokId,
+          nama: String(stok?.nama ?? ''),
+          satuan: String(stok?.satuan ?? ''),
+          jumlah: jumlahTotal,
+          harga,
+        }
+      })
+      if (!nama || items.length === 0) lengkap = false
+      return { paket_id: id, nama, jumlah_paket: jumlah, items }
+    })
+    return { versi: 1, paket, lengkap }
+  }
+
+  function simpanSnapshotKirim(
+    baris: Baris,
+    sebelumnya?: Pick<Baris, 'komposisi_snapshot' | 'paket_snapshot'>,
+  ) {
+    if (
+      !sebelumnya ||
+      (sebelumnya.komposisi_snapshot?.versi === 2 && sebelumnya.komposisi_snapshot?.lengkap === true)
+    ) {
+      baris.komposisi_snapshot = snapshotKomposisiKirim(baris.template_id)
+    } else {
+      baris.komposisi_snapshot = sebelumnya.komposisi_snapshot
+    }
+    if (!sebelumnya || sebelumnya.paket_snapshot?.lengkap === true) {
+      baris.paket_snapshot = snapshotPaketKirim(baris)
+    } else {
+      baris.paket_snapshot = sebelumnya.paket_snapshot
+    }
+  }
+
   function kembalikanBekalKirim(baris: Baris) {
     if (Array.isArray(baris.bekal_rinci) && baris.bekal_rinci.length) {
       const perJenis = new Map<string, { jenis: JenisStok; id: string; rinci: Baris[] }>()
@@ -1706,6 +2620,7 @@ export function buatKlienDemo() {
     return (
       String(lama.template_id) !== String(baru.template_id) ||
       Number(lama.jumlah) !== Number(baru.jumlah) ||
+      Number(lama.harga_jual ?? 0) !== Number(baru.harga_jual ?? 0) ||
       String(lama.pembeli ?? '') !== String(baru.pembeli ?? '') ||
       Number(lama.urutan) !== Number(baru.urutan) ||
       String(lama.paket_id ?? '') !== String(baru.paket_id ?? '') ||
@@ -1741,6 +2656,7 @@ export function buatKlienDemo() {
       templateNama: string
       jumlah: number
       pembeli: string
+      hargaJual: number
       idBaris: string | null
       kunciGrup: string
     }
@@ -1779,6 +2695,19 @@ export function buatKlienDemo() {
         throw buatGalat('Baris kirim yang dipilih bukan milik hari ini.')
       }
       const pembeli = String(calon.pembeli ?? '').trim()
+      const lama = idBaris
+        ? pengirimanBarang.find(
+            (b) => String(b.id) === idBaris && String(b.pengiriman_id) === String(hari?.id),
+          )
+        : null
+      const hargaMentah = calon.harga_jual
+      const harga =
+        hargaMentah === null || hargaMentah === undefined || String(hargaMentah).trim() === ''
+          ? Number(lama?.harga_jual ?? tpl.harga_jual ?? 0)
+          : Number(hargaMentah)
+      if (!Number.isFinite(harga) || harga < 0) {
+        throw buatGalat('Harga jual harus angka dan tidak minus.')
+      }
       const tanda = `${templateId}|${pembeli.toLowerCase()}`
       if (kunci.has(tanda)) {
         throw buatGalat(`Barang "${tpl.nama}" ditulis dua kali dalam satu hari. Satukan jumlahnya jadi satu baris.`)
@@ -1818,6 +2747,7 @@ export function buatKlienDemo() {
         templateNama: String(tpl.nama),
         jumlah,
         pembeli,
+        hargaJual: uang(harga),
         idBaris,
         kunciGrup,
       })
@@ -1829,9 +2759,7 @@ export function buatKlienDemo() {
       const g = grup.get(kunciGrup) as GrupKirim
       const paketId = g.paketMentah ? String(g.paketMentah.paket_id) : ''
       if (!paketId) {
-        // Baris lama yang belum pernah punya template paket boleh tetap kosong: stok packing untuk
-        // kejadian itu tidak pernah dipotong, jadi tidak boleh dipotong sekarang.
-        if (!g.semuaLama) throw buatGalat(`Template paket untuk barang "${g.nama}" belum dipilih.`)
+        // Tanpa template paket, stok packing memang tidak ikut dipotong.
         paketGrup.set(kunciGrup, { paketId: '', paketKe: 1, sisa: null })
         continue
       }
@@ -1900,6 +2828,7 @@ export function buatKlienDemo() {
         template_nama: r.templateNama,
         jumlah: r.jumlah,
         pembeli: r.pembeli,
+        harga_jual: r.hargaJual,
         paket_id: ketua && p.paketId ? p.paketId : null,
         jumlah_paket: ketua ? p.paketKe : 1,
         ...(ketua && p.sisa ? { paket_sisa: p.sisa } : {}),
@@ -1982,6 +2911,7 @@ export function buatKlienDemo() {
       const row: Baris = { ...b, id: idBaru('krb'), pengiriman_id: hari.id }
       pengirimanBarang.push(row)
       tulisBekalKirim(row)
+      simpanSnapshotKirim(row)
     }
     return salin(hari)
   }
@@ -2026,6 +2956,7 @@ export function buatKlienDemo() {
         pengirimanBarang.push(row)
         kekal.add(String(row.id))
         tulisBekalKirim(row)
+        simpanSnapshotKirim(row)
         continue
       }
       const lama = pengirimanBarang.find((x) => String(x.id) === String(b.id))
@@ -2036,9 +2967,14 @@ export function buatKlienDemo() {
       // pemicu di database. Kalau jumlah/paketnya berubah, bekal lama dilepas dulu ke lapisan
       // asalnya baru yang baru dipotong.
       if (bedaBekalKirim(lama, b)) {
+        const snapshotSebelumnya = {
+          komposisi_snapshot: lama.komposisi_snapshot,
+          paket_snapshot: lama.paket_snapshot,
+        }
         kembalikanBekalKirim(lama)
         Object.assign(lama, b, { pengiriman_id: hari.id })
         tulisBekalKirim(lama)
+        simpanSnapshotKirim(lama, snapshotSebelumnya)
       } else {
         const beku = { hpp_buah: lama.hpp_buah, hpp_total: lama.hpp_total, bekal_rinci: lama.bekal_rinci }
         Object.assign(lama, b, { pengiriman_id: hari.id }, beku)
@@ -2356,6 +3292,58 @@ export function buatKlienDemo() {
     return salin(row)
   }
 
+  function catatReturnStok(args: Record<string, any>) {
+    const barisId = String(args.p_pengiriman_barang_id ?? '')
+    const jumlah = Number(args.p_jumlah ?? Number.NaN)
+    if (!Number.isInteger(jumlah) || jumlah <= 0) {
+      throw buatGalat('Jumlah return harus angka utuh lebih dari nol.')
+    }
+
+    const k = pengirimanBarang.find((x) => String(x.id) === barisId)
+    if (!k) throw buatGalat('Barang kiriman tidak ditemukan di Data Pengiriman.')
+    const sudah = returnBarang
+      .filter((r) => String(r.pengiriman_barang_id) === barisId)
+      .reduce((a, r) => a + Number(r.jumlah), 0)
+    const sisa = Number(k.jumlah) - sudah
+    if (jumlah > sisa) {
+      throw buatGalat(
+        `Pengiriman ini ${angkaId(Number(k.jumlah))} buah, sudah dicatat return ${angkaId(sudah)} buah, ` +
+          `sisa yang bisa di-return ${angkaId(sisa)} buah.`,
+      )
+    }
+
+    const hasilTipe = String(args.p_hasil_tipe ?? '')
+    let tujuan: Baris | undefined
+    if (hasilTipe === 'barang_jadi') {
+      tujuan = template.find((t) => String(t.id) === String(k.template_id))
+      if (tujuan?.jenis !== 'jadi') throw buatGalat('Stok barang jadi hanya untuk kiriman barang jadi.')
+    } else if (hasilTipe === 'setengah') {
+      tujuan = template.find((t) => String(t.id) === String(args.p_template_tujuan ?? ''))
+      if (!tujuan || !['setengah', 'setengah2', 'setengah3'].includes(String(tujuan.jenis))) {
+        throw buatGalat('Barang tujuan tidak ditemukan atau bukan barang setengah jadi.')
+      }
+    } else {
+      throw buatGalat('Pilih hasil return: barang jadi atau barang setengah jadi.')
+    }
+
+    const row: Baris = {
+      id: idBaru('rtm'),
+      tanggal: args.p_tanggal ? String(args.p_tanggal) : hariIni(),
+      pengiriman_barang_id: k.id,
+      jumlah,
+      rugi: 0,
+      catatan: String(args.p_catatan ?? '').trim(),
+      pencatat_id: uidSekarang,
+      dibuat_pada: new Date().toISOString(),
+      hasil_tipe: hasilTipe,
+      hasil_template_id: tujuan.id,
+      hasil_template_nama: String(tujuan.nama ?? ''),
+      hasil_hpp_buah: Number(k.hpp_buah ?? 0),
+    }
+    returnBarang.push(row)
+    return salin(row)
+  }
+
   // Satukan dengan fun.biji_ke_satuan() di database: biji yang cacat dinilai dengan takaran
   // "1 satuan beli isi berapa biji" yang disimpan lewat menu Data Rejeck Bahan.
   function bijiKeSatuan(biji: number, isi: number, nama: string, satuan: string) {
@@ -2556,6 +3544,88 @@ export function buatKlienDemo() {
     }
   }
 
+  function catatRejeckStok(args: Record<string, any>) {
+    const templateId = String(args.p_template_id ?? '')
+    const tpl = template.find((t) => String(t.id) === templateId)
+    if (!tpl) throw buatGalat('Barang tidak ditemukan di stok gudang.')
+
+    const jenis = String(tpl.jenis ?? 'jadi')
+    if (!['jadi', 'setengah', 'setengah2', 'setengah3'].includes(jenis)) {
+      throw buatGalat('Jenis barang ini tidak bisa dicatat sebagai rejeck.')
+    }
+
+    const ketik = Number(String(args.p_jumlah ?? '').replace(',', '.'))
+    const jumlah = bulat(ketik)
+    if (!Number.isFinite(ketik) || !(jumlah > 0)) {
+      throw buatGalat('Jumlah barang rejeck harus lebih dari nol.')
+    }
+    if (jenis === 'jadi' && !Number.isInteger(jumlah)) {
+      throw buatGalat('Jumlah barang jadi rejeck harus angka utuh.')
+    }
+
+    const stok = Number(barangJadi().find((b) => String(b.template_id) === templateId)?.stok ?? 0)
+    if (stok < jumlah) {
+      throw buatGalat(
+        `Stok "${String(tpl.nama)}" tinggal ${angkaId(stok)}, tidak cukup untuk mencatat rejeck ${angkaId(jumlah)} buah.`,
+      )
+    }
+
+    const harga = hppRataStok(templateId)
+    const row: Baris = {
+      id: idBaru('rjs'),
+      pemilik: tpl.pemilik ?? uidSekarang,
+      template_id: tpl.id,
+      template_nama: String(tpl.nama),
+      template_jenis: jenis === 'jadi' ? 'jadi' : 'setengah',
+      tanggal: String(args.p_tanggal ?? '').trim() || hariIni(),
+      jumlah,
+      harga,
+      rugi: uang(jumlah * harga),
+      alasan: String(args.p_alasan ?? '').trim(),
+      pencatat_id: uidSekarang,
+      dibuat_pada: new Date().toISOString(),
+    }
+    rejeckStok.push(row)
+    return salin(row)
+  }
+
+  function ubahRejeckStok(args: Record<string, any>) {
+    const row = rejeckStok.find((r) => String(r.id) === String(args.p_id ?? ''))
+    if (!row) throw buatGalat('Catatan rejeck barang tidak ditemukan.')
+
+    const ketik = args.p_jumlah === null || args.p_jumlah === undefined || String(args.p_jumlah) === ''
+      ? Number(row.jumlah)
+      : Number(String(args.p_jumlah).replace(',', '.'))
+    const jumlah = bulat(ketik)
+    if (!Number.isFinite(ketik) || !(jumlah > 0)) {
+      throw buatGalat('Jumlah barang rejeck harus lebih dari nol.')
+    }
+    if (String(row.template_jenis) === 'jadi' && !Number.isInteger(jumlah)) {
+      throw buatGalat('Jumlah barang jadi rejeck harus angka utuh.')
+    }
+
+    const stok = Number(barangJadi().find((b) => String(b.template_id) === String(row.template_id))?.stok ?? 0)
+    const sisa = bulat(stok + Number(row.jumlah ?? 0))
+    if (sisa < jumlah) {
+      throw buatGalat(
+        `Stok "${String(row.template_nama)}" tinggal ${angkaId(sisa)}, tidak cukup untuk mencatat rejeck ${angkaId(jumlah)} buah.`,
+      )
+    }
+
+    row.jumlah = jumlah
+    row.rugi = uang(jumlah * Number(row.harga ?? 0))
+    if (args.p_tanggal) row.tanggal = String(args.p_tanggal)
+    if (args.p_alasan !== null && args.p_alasan !== undefined) row.alasan = String(args.p_alasan).trim()
+    row.diubah_oleh = uidSekarang
+    return salin(row)
+  }
+
+  function hapusRejeckStok(args: Record<string, any>) {
+    const posisi = rejeckStok.findIndex((r) => String(r.id) === String(args.p_id ?? ''))
+    if (posisi < 0) throw buatGalat('Catatan rejeck barang tidak ditemukan.')
+    rejeckStok.splice(posisi, 1)
+  }
+
   // Baris kirim yang sudah punya catatan return tidak boleh diubah atau dihapus dari halaman
   // lain: hitungan "berapa yang balik" nyambung ke baris itu, bukan ke seharian.
   const PESAN_KIRIM_PUNYA_RETURN =
@@ -2575,6 +3645,8 @@ export function buatKlienDemo() {
 
     const k = pengirimanBarang.find((x) => String(x.id) === barisId)
     if (!k) throw buatGalat('Barang kiriman tidak ditemukan di Data Pengiriman.')
+    const jenis = template.find((t) => String(t.id) === String(k.template_id))?.jenis
+    if (!bahanReturnDidukung(jenis)) throw buatGalat(PESAN_RETURN_TANPA_PROVENANCE)
 
     const sudah = returnBarang
       .filter((r) => String(r.pengiriman_barang_id) === barisId)
@@ -2618,6 +3690,10 @@ export function buatKlienDemo() {
       catatan: String(args.p_catatan ?? '').trim(),
       pencatat_id: uidSekarang,
       dibuat_pada: new Date().toISOString(),
+      hasil_tipe: 'bahan',
+      hasil_template_id: null,
+      hasil_template_nama: '',
+      hasil_hpp_buah: 0,
     }
     returnBarang.push(row)
 
@@ -2692,16 +3768,331 @@ export function buatKlienDemo() {
     return salin(row)
   }
 
+  function catatReturnUrai(args: Record<string, any>) {
+    const barisId = String(args.p_pengiriman_barang_id ?? '')
+    const jumlah = Number(args.p_jumlah ?? Number.NaN)
+    const kiriman = pengirimanBarang.find((x) => String(x.id) === barisId)
+    if (!kiriman) throw buatGalat('Barang kiriman tidak ditemukan di Data Pengiriman.')
+    const jumlahSudahKembali = returnBarang
+      .filter((x) => String(x.pengiriman_barang_id) === barisId)
+      .reduce((total, x) => total + Number(x.jumlah ?? 0), 0)
+    const sisaKiriman = Number(kiriman.jumlah) - jumlahSudahKembali
+    if (
+      !Number.isInteger(jumlah) ||
+      jumlah <= 0 ||
+      !Number.isInteger(sisaKiriman) ||
+      jumlah > sisaKiriman
+    ) {
+      throw buatGalat(`Jumlah return harus berupa bilangan utuh yang tidak melebihi sisa ${angkaId(Math.max(0, sisaKiriman))} barang.`)
+    }
+
+    const komposisi = kiriman.komposisi_snapshot
+    const snapshotPaket = kiriman.paket_snapshot
+    if (
+      komposisi?.versi !== 2 ||
+      !komposisi.lengkap ||
+      !Array.isArray(komposisi.items) ||
+      komposisi.items.length === 0
+    ) {
+      throw buatGalat('Snapshot daun produk belum lengkap. Catat return barang jadi utuh.')
+    }
+    if (snapshotPaket?.lengkap !== true || !Array.isArray(snapshotPaket.paket)) {
+      throw buatGalat('Snapshot kemasan belum lengkap. Catat return barang jadi utuh.')
+    }
+    const bacaDaftar = (nilai: unknown, nama: string) => {
+      const daftar = Array.isArray(nilai)
+        ? nilai
+        : typeof nilai === 'string' && nilai.trim()
+          ? JSON.parse(nilai)
+          : null
+      if (!Array.isArray(daftar)) throw buatGalat(`Pembagian ${nama} belum diisi.`)
+      return daftar as Baris[]
+    }
+    const tindakan = (item: Baris, nama: string) => {
+      const jumlahBaik = Number(item.baik ?? 0)
+      const jumlahPerbaiki = Number(item.perbaiki ?? 0)
+      const jumlahBuang = Number(item.buang ?? 0)
+      const baikMili = jumlahMili(jumlahBaik)
+      const perbaikiMili = jumlahMili(jumlahPerbaiki)
+      const buangMili = jumlahMili(jumlahBuang)
+      if (baikMili === null || perbaikiMili === null || buangMili === null) {
+        throw buatGalat(`Pembagian ${nama} harus angka tidak negatif dengan ketelitian maksimal 0,001.`)
+      }
+      return { stok: baikMili / 1000, perbaiki: perbaikiMili / 1000, buang: buangMili / 1000 }
+    }
+
+    const bahanMasuk = bacaDaftar(args.p_bagian, 'komponen')
+    const porsiBahan = new Map<string, { sumber: Baris; porsi: ReturnType<typeof tindakan> }>()
+    for (const x of bahanMasuk) {
+      const jenis = String(x.jenis ?? '')
+      const id = String(x.stok_id ?? '')
+      const kunci = `${jenis}|${id}`
+      if ((jenis !== 'bahan' && jenis !== 'packing') || !id || porsiBahan.has(kunci)) {
+        throw buatGalat('Daun produk return terduplikasi atau tidak dikenal.')
+      }
+      porsiBahan.set(kunci, { sumber: x, porsi: tindakan(x, 'komponen') })
+    }
+    const komponenTeruji = komposisi.items.map((item: Baris) => {
+      const jenis = item.jenis === 'bahan' || item.jenis === 'packing' ? item.jenis : null
+      const id = String(item.stok_id ?? '')
+      if (!jenis) throw buatGalat('Jenis stok komponen tidak dikenal. Catat return barang jadi utuh.')
+      const porsi = porsiBahan.get(`${jenis}|${id}`)
+      const jumlahHarus = bulat(Number(item.jumlah_per_barang) * jumlah)
+      const stok = tabelStok(jenis).find((x) => String(x.id) === id)
+      if (!stok || !Number.isFinite(Number(item.harga)) || Number(item.harga) < 0 || !(jumlahHarus > 0)) {
+        throw buatGalat('Snapshot komponen tidak lagi cocok dengan daftar bahan. Catat return barang jadi utuh.')
+      }
+      if (!porsi) {
+        throw buatGalat(`Pembagian komponen "${item.nama}" harus sama dengan jumlah ${angkaId(jumlahHarus)}.`)
+      }
+      const jumlahDibagiMili = [porsi.porsi.stok, porsi.porsi.perbaiki, porsi.porsi.buang].reduce(
+        (total, nilai) => total + (jumlahMili(nilai) ?? 0),
+        0,
+      )
+      const jumlahHarusMili = jumlahMili(jumlahHarus)
+      if (jumlahHarusMili !== null && jumlahDibagiMili > jumlahHarusMili) {
+        throw buatGalat(`Jumlah komponen "${item.nama}" tidak boleh melebihi ${angkaId(jumlahHarus)}.`)
+      }
+      if (!pembagianSamaDenganJumlah(jumlahHarus, porsi.porsi.stok, porsi.porsi.perbaiki, porsi.porsi.buang)) {
+        throw buatGalat(`Pembagian komponen "${item.nama}" harus sama dengan jumlah ${angkaId(jumlahHarus)}.`)
+      }
+      return { item, porsi: porsi.porsi, stok, jenis, jumlah: jumlahHarus }
+    })
+    if (porsiBahan.size !== komposisi.items.length) {
+      throw buatGalat('Ada komponen tambahan yang tidak tercatat di snapshot kiriman.')
+    }
+
+    const kemasanMasuk = bacaDaftar(args.p_packing === undefined ? [] : args.p_packing, 'bekal kirim')
+    if (snapshotPaket?.lengkap !== true || !Array.isArray(snapshotPaket.paket)) {
+      throw buatGalat('Bekal paket hanya dapat diklasifikasikan jika snapshot paket kiriman lengkap.')
+    }
+    const porsiPacking = new Map<string, { sumber: Baris; porsi: ReturnType<typeof tindakan> }>()
+    for (const x of kemasanMasuk) {
+      const kunci = `${String(x.paket_id ?? '')}|${String(x.jenis ?? '')}|${String(x.stok_id ?? '')}`
+      if (kunci.startsWith('||') || porsiPacking.has(kunci)) {
+        throw buatGalat('Baris bekal kirim terduplikasi atau tidak dikenal.')
+      }
+      porsiPacking.set(kunci, { sumber: x, porsi: tindakan(x, 'bekal kirim') })
+    }
+    const rincianPacking: Baris[] = []
+    if (snapshotPaket?.lengkap === true && Array.isArray(snapshotPaket.paket)) {
+      for (const paket of snapshotPaket.paket) {
+        for (const item of paket.items ?? []) {
+          if (item.jenis !== 'packing') {
+            throw buatGalat('Jenis bekal kirim tidak dikenal.')
+          }
+          const kunci = `${String(paket.paket_id)}|${String(item.jenis)}|${String(item.stok_id)}`
+          const porsi = porsiPacking.get(kunci)
+          const stokRow = tabelStok(item.jenis).find((x) => String(x.id) === String(item.stok_id))
+          const jumlahMaksimum = jumlahSnapshotPerReturn(Number(item.jumlah), jumlah, Number(kiriman.jumlah))
+          if (!stokRow || !Number.isFinite(Number(item.harga)) || Number(item.harga) < 0) {
+            throw buatGalat('Snapshot bekal kirim tidak lagi cocok dengan stok. Catat return barang jadi utuh.')
+          }
+          if (!porsi) {
+            throw buatGalat('Pembagian bekal harus sesuai snapshot kiriman.')
+          }
+          if (jumlahMaksimum === null) {
+            throw buatGalat(
+              `Snapshot "${item.nama}" tidak terbagi tepat sampai 0,001 untuk jumlah return ini. Jumlahnya tidak dibulatkan.`,
+            )
+          }
+          const jumlahMaksimumMili = jumlahMili(jumlahMaksimum)
+          const jumlahDibagiMili = [
+            porsi.porsi.stok,
+            porsi.porsi.perbaiki,
+            porsi.porsi.buang,
+          ].reduce((total, jumlah) => {
+            const mili = jumlahMili(jumlah)
+            if (mili === null) throw buatGalat(`Pembagian "${item.nama}" harus angka tidak negatif dengan ketelitian maksimal 0,001.`)
+            return total + mili
+          }, 0)
+          if (jumlahMaksimumMili === null || jumlahDibagiMili > jumlahMaksimumMili) {
+            throw buatGalat(`Jumlah "${item.nama}" pada paket "${paket.nama}" tidak boleh melebihi ${angkaId(jumlahMaksimum)}.`)
+          }
+          if (
+            !pembagianSamaDenganJumlah(
+              jumlahMaksimum,
+              porsi.porsi.stok,
+              porsi.porsi.perbaiki,
+              porsi.porsi.buang,
+            )
+          ) {
+            throw buatGalat(`Pembagian bekal pada paket "${paket.nama}" harus sama dengan jumlah ${angkaId(jumlahMaksimum)}.`)
+          }
+          rincianPacking.push({ paket, item, porsi: porsi.porsi, stok: stokRow })
+        }
+      }
+    }
+    if (porsiPacking.size !== rincianPacking.length) {
+      throw buatGalat('Ada bekal kirim tambahan yang tidak tercatat di snapshot paket.')
+    }
+
+    const tanggal = args.p_tanggal ? String(args.p_tanggal) : hariIni()
+    const row: Baris = {
+      id: idBaru('rtm'),
+      tanggal,
+      pengiriman_barang_id: kiriman.id,
+      jumlah,
+      rugi: 0,
+      catatan: String(args.p_catatan ?? '').trim(),
+      pencatat_id: uidSekarang,
+      dibuat_pada: new Date().toISOString(),
+      hasil_tipe: 'urai',
+      hasil_template_id: null,
+      hasil_template_nama: '',
+      hasil_hpp_buah: 0,
+    }
+    let rugi = 0
+    const simpanBagian = (
+      sasaran: Baris[],
+      sumber: Baris,
+      stok: Baris,
+      jumlahBaik: number,
+      jumlahPerbaiki: number,
+      jumlahBuang: number,
+      jenis: JenisStok | 'setengah',
+      urutan: number,
+      paket?: Baris,
+    ) => {
+      const nama = String(sumber.nama ?? stok.nama)
+      const satuan = String(sumber.satuan ?? stok.satuan ?? '')
+      const harga = Number(sumber.harga)
+      for (const [tindakanTeks, banyak] of [
+        ['stok', jumlahBaik],
+        ['perbaiki', jumlahPerbaiki],
+        ['buang', jumlahBuang],
+      ] as const) {
+        if (!(banyak > 0)) continue
+        const catatan: Baris = {
+          id: idBaru(paket ? 'rpk' : 'rbg'),
+          return_id: row.id,
+          bahan_id: paket ? null : stok.id,
+          bahan_nama: nama,
+          bahan_satuan: satuan,
+          jenis,
+          stok_id: stok.id,
+          paket_id: paket?.paket_id ?? null,
+          paket_nama: paket?.nama ?? null,
+          harga,
+          jumlah: banyak,
+          tindakan: tindakanTeks,
+          rejeck_id: null,
+          lapisan_id: null,
+          rugi: 0,
+          urutan,
+        }
+        if (tindakanTeks === 'perbaiki') {
+          sasaran.push(catatan)
+          continue
+        }
+        const lapisan = buatLapisan(jenis, stok.id, banyak, harga, tanggal)
+        catatan.lapisan_id = lapisan.id
+        if (tindakanTeks === 'buang') {
+          lapisan.sisa = 0
+          const rugiBagian = uang(banyak * harga)
+          catatan.rugi = rugiBagian
+          rugi = uang(rugi + rugiBagian)
+          if (jenis === 'bahan') {
+            const rejectRow: Baris = {
+              id: idBaru('rjb'),
+              tanggal,
+              bahan_id: stok.id,
+              bahan_nama: nama,
+              bahan_satuan: satuan,
+              harga,
+              isi_per_kemasan: bulat(Number(stok.isi_per_kemasan ?? 0)),
+              biji: null,
+              jumlah: banyak,
+              rugi: rugiBagian,
+              alasan: `Bagian dari return ${kiriman.template_nama}`,
+              pencatat_id: uidSekarang,
+              dibuat_pada: new Date().toISOString(),
+              lapisan_rinci: [{ lapisan_id: lapisan.id, jumlah: banyak, harga }],
+            }
+            rejeck.push(rejectRow)
+            catatan.rejeck_id = rejectRow.id
+          }
+        }
+        sinkronLapisan(jenis, stok.id)
+        sasaran.push(catatan)
+      }
+    }
+
+    returnBarang.push(row)
+    for (const { item, porsi, stok, jenis } of komponenTeruji) {
+      simpanBagian(
+        jenis === 'bahan' ? returnBagian : returnPackingBagian,
+        item,
+        stok,
+        porsi.stok,
+        porsi.perbaiki,
+        porsi.buang,
+        jenis,
+        (jenis === 'bahan' ? returnBagian : returnPackingBagian)
+          .filter((x) => String(x.return_id) === row.id).length + 1,
+        jenis === 'packing' ? { paket_id: null, nama: 'Packing produksi' } : undefined,
+      )
+    }
+    for (const { paket, item, porsi, stok } of rincianPacking) {
+      simpanBagian(
+        returnPackingBagian,
+        item,
+        stok,
+        porsi.stok,
+        porsi.perbaiki,
+        porsi.buang,
+        item.jenis,
+        returnPackingBagian.filter((x) => String(x.return_id) === row.id).length + 1,
+        paket,
+      )
+    }
+    row.rugi = rugi
+    return salin(row)
+  }
+
   // Salah catat boleh dihapus: stok yang tadi masuk keluar lagi dan catatan rejeck yang lahir
   // dari return ini ikut hilang beserta ruginya. Sama seperti hapus_return() di database.
   function hapusReturn(args: Record<string, any>) {
     const id = String(args.p_id ?? '')
     const row = returnBarang.find((r) => String(r.id) === id)
     if (!row) throw buatGalat('Catatan return tidak ditemukan.')
+    if (row.hasil_template_id) {
+      const stok = barangJadi().find((r) => String(r.template_id) === String(row.hasil_template_id))?.stok
+      if (stok === undefined) throw buatGalat('Barang tujuan return sudah tidak ada di stok gudang.')
+      if (Number(stok) - Number(row.jumlah) < 0) {
+        throw buatGalat(
+          `Stok "${row.hasil_template_nama}" tinggal ${angkaId(Number(stok))}, ` +
+            `barang return ini ${angkaId(Number(row.jumlah))} sudah dipakai atau dikirim. Tambahkan stoknya dulu sebelum menghapus catatan.`,
+        )
+      }
+    }
 
     const bagian = returnBagian
       .filter((b) => String(b.return_id) === id)
       .sort((a, b) => Number(a.urutan) - Number(b.urutan))
+    const bagianPaket = returnPackingBagian
+      .filter((b) => String(b.return_id) === id)
+      .sort((a, b) => Number(a.urutan) - Number(b.urutan))
+    const bagianUrai = returnUraiBagian
+      .filter((b) => String(b.return_id) === id)
+      .sort((a, b) => Number(a.urutan) - Number(b.urutan))
+
+    const stokUrai = new Map<string, number>()
+    for (const b of bagianUrai) {
+      if (b.tindakan !== 'stok') continue
+      const templateId = String(b.template_id)
+      stokUrai.set(templateId, (stokUrai.get(templateId) ?? 0) + Number(b.jumlah ?? 0))
+    }
+    for (const [templateId, jumlahBaik] of stokUrai) {
+      const stok = Number(barangJadi().find((r) => String(r.template_id) === templateId)?.stok ?? Number.NaN)
+      const nama = String(template.find((t) => String(t.id) === templateId)?.nama ?? 'barang setengah jadi')
+      if (!Number.isFinite(stok) || stok - jumlahBaik < 0) {
+        throw buatGalat(
+          `Stok "${nama}" tinggal ${angkaId(Math.max(0, stok))}; ` +
+            `bagian return ini ${angkaId(jumlahBaik)} sudah dipakai atau dikirim. Koreksi stoknya dulu.`,
+        )
+      }
+    }
 
     // Semua stok dihitung dulu sampai tuntas, baru ditulis — supaya kalau ada bahan yang
     // stoknya sudah terpakai, tidak ada satu pun angka yang keburu bergerak.
@@ -2742,6 +4133,22 @@ export function buatKlienDemo() {
       akan.set(idBahan, bulat(balik - Number(b.jumlah)))
     }
 
+    for (const b of bagianPaket) {
+      const jenis = String(b.jenis) as JenisStok
+      const stok = tabelStok(jenis).find((x) => String(x.id) === String(b.stok_id))
+      if (!stok) throw buatGalat(`Barang bekal "${b.bahan_nama}" dari return ini sudah tidak ada.`)
+      if (!b.lapisan_id) continue
+      const lapisan = (jenis === 'bahan' ? lapisanBahan : lapisanPacking).find(
+        (x) => String(x.id) === String(b.lapisan_id),
+      )
+      if (lapisan && b.tindakan === 'stok' && Number(lapisan.sisa) < Number(b.jumlah)) {
+        throw buatGalat(
+          `Barang bekal "${b.bahan_nama}" tinggal ${angkaId(Number(lapisan.sisa))}; ` +
+            'stok dari return ini sudah dipakai. Koreksi stoknya dulu.',
+        )
+      }
+    }
+
     for (const b of bagian) {
       const posisiBagian = returnBagian.indexOf(b)
       if (posisiBagian >= 0) returnBagian.splice(posisiBagian, 1)
@@ -2765,6 +4172,29 @@ export function buatKlienDemo() {
       jagaLapisan('bahan', idBahan)
     }
     for (const idBahan of lepas.keys()) sinkronLapisan('bahan', idBahan)
+    for (const b of bagianPaket) {
+      const posisi = returnPackingBagian.indexOf(b)
+      if (posisi >= 0) returnPackingBagian.splice(posisi, 1)
+      if (b.rejeck_id) {
+        const posisiRejeck = rejeck.findIndex((x) => String(x.id) === String(b.rejeck_id))
+        if (posisiRejeck >= 0) rejeck.splice(posisiRejeck, 1)
+      }
+      if (b.lapisan_id) {
+        const jenis = String(b.jenis) as JenisStok
+        const lapisan = jenis === 'bahan' ? lapisanBahan : lapisanPacking
+        const posisiLapisan = lapisan.findIndex((x) => String(x.id) === String(b.lapisan_id))
+        if (posisiLapisan >= 0) lapisan.splice(posisiLapisan, 1)
+        sinkronLapisan(jenis, b.stok_id)
+      }
+    }
+    for (const b of bagianUrai) {
+      const posisi = returnUraiBagian.indexOf(b)
+      if (posisi >= 0) returnUraiBagian.splice(posisi, 1)
+      if (b.rejeck_id) {
+        const posisiRejeck = rejeckStok.findIndex((x) => String(x.id) === String(b.rejeck_id))
+        if (posisiRejeck >= 0) rejeckStok.splice(posisiRejeck, 1)
+      }
+    }
     returnBarang.splice(returnBarang.indexOf(row), 1)
   }
 
@@ -2852,6 +4282,7 @@ export function buatKlienDemo() {
       varian,
       satuan,
       harga_jual: hargaJual,
+      stok_minimum: stokMinimumDibersihkan({ stok_minimum: args.p_stok_minimum }, sendiri),
       catatan: args.p_catatan === null || args.p_catatan === undefined ? String(sendiri?.catatan ?? '') : String(args.p_catatan),
       jenis: 'jadi',
       dibeli: true,
@@ -2889,6 +4320,7 @@ export function buatKlienDemo() {
             p_varian: isi.varian,
             p_satuan: isi.satuan,
             p_harga_jual: isi.harga_jual,
+            p_stok_minimum: isi.stok_minimum,
             p_jumlah: isi.jumlah,
             p_harga: isi.harga,
             p_tanggal: tanggal,
@@ -2914,8 +4346,8 @@ export function buatKlienDemo() {
     }
     if (ketik === 0) throw buatGalat('Jumlah penyesuaian tidak boleh nol.')
     const harga = Number(args.p_harga ?? 0)
-    if (!Number.isFinite(harga) || harga < 0) {
-      throw buatGalat('Harga per satuan tidak boleh minus.')
+    if (!Number.isFinite(harga) || harga <= 0) {
+      throw buatGalat('HPP per satuan harus lebih dari nol.')
     }
 
     const tpl = template.find((t) => String(t.id) === String(args.p_id ?? ''))
@@ -3246,7 +4678,9 @@ export function buatKlienDemo() {
     } else if (q.aksi === 'hapus' && tabel === 'packing') {
       if (
         paketBagian.some((m) => String(m.packing_id) === String(row.id)) ||
-        templateBahan.some((m) => String(m.packing_id) === String(row.id))
+        templateBahan.some((m) => String(m.packing_id) === String(row.id)) ||
+        produksiPacking.some((m) => String(m.packing_id) === String(row.id)) ||
+        pengeluaranPacking.some((m) => String(m.packing_id) === String(row.id))
       ) {
         throw buatGalat(
           `Bahan packing "${String(row.nama)}" masih dipakai, jadi tidak bisa dihapus.`,
@@ -3311,13 +4745,73 @@ export function buatKlienDemo() {
         simpanDemo()
         return { data: hasil, error: null }
       }
+      if (nama === 'catat_rejeck_stok') {
+        const hasil = catatRejeckStok(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_pengeluaran_packing') {
+        const hasil = catatPengeluaranPacking(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_biaya_operasional') {
+        const hasil = catatBiayaOperasional(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'simpan_karyawan') {
+        const hasil = simpanKaryawan(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'simpan_karyawan_dengan_tarif_lembur') {
+        const hasil = simpanKaryawan(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_biaya_operasional_dengan_periode') {
+        const hasil = catatBiayaOperasionalDenganPeriode(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_gaji_operasional_banyak') {
+        const hasil = catatGajiOperasionalBanyak(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_absensi_karyawan_banyak') {
+        const hasil = catatAbsensiKaryawanBanyak(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_gaji_operasional_dengan_absensi_banyak') {
+        const hasil = catatGajiOperasionalDenganAbsensiBanyak(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_gaji_karyawan_dengan_absensi_banyak') {
+        const hasil = catatGajiKaryawanDenganAbsensiBanyak(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
       if (nama === 'ubah_rejeck') {
         const hasil = ubahRejeck(args)
         simpanDemo()
         return { data: hasil, error: null }
       }
+      if (nama === 'ubah_rejeck_stok') {
+        const hasil = ubahRejeckStok(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
       if (nama === 'hapus_rejeck') {
         hapusRejeck(args)
+        simpanDemo()
+        return { data: null, error: null }
+      }
+      if (nama === 'hapus_rejeck_stok') {
+        hapusRejeckStok(args)
         simpanDemo()
         return { data: null, error: null }
       }
@@ -3338,6 +4832,16 @@ export function buatKlienDemo() {
       }
       if (nama === 'catat_return') {
         const hasil = catatReturn(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_return_urai') {
+        const hasil = catatReturnUrai(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_return_stok') {
+        const hasil = catatReturnStok(args)
         simpanDemo()
         return { data: hasil, error: null }
       }
@@ -3410,6 +4914,16 @@ export function buatKlienDemo() {
 
     eq(kolom: string, nilai: unknown) {
       this.filter.push((b) => b[kolom] === nilai)
+      return this
+    }
+
+    gte(kolom: string, nilai: unknown) {
+      this.filter.push((b) => String(b[kolom] ?? '') >= String(nilai))
+      return this
+    }
+
+    lte(kolom: string, nilai: unknown) {
+      this.filter.push((b) => String(b[kolom] ?? '') <= String(nilai))
       return this
     }
 
@@ -3498,6 +5012,15 @@ export function buatKlienDemo() {
     }
 
     tulis(): Hasil {
+      if (this.tabel === 'karyawan') {
+        throw buatGalat('Daftar karyawan hanya bisa diubah lewat menu Absensi Karyawan.', '42501')
+      }
+      if (this.tabel === 'pengeluaran_packing') {
+        throw buatGalat('Catatan pemakaian packing hanya bisa dibuat lewat form Pengeluaran Packing.', '42501')
+      }
+      if (this.tabel === 'biaya_operasional') {
+        throw buatGalat('Catatan biaya operasional hanya bisa dibuat lewat form Biaya Operasional.', '42501')
+      }
       if (this.operasi === 'tambah') {
         const daftar = Array.isArray(this.muatan) ? this.muatan : this.muatan ? [this.muatan] : []
         if (daftar.length < 2) return this.balikkan(daftar.map((m) => this.tambahSatu(m)))
@@ -3572,6 +5095,15 @@ export function buatKlienDemo() {
     }
 
     hapus(): Hasil {
+      if (this.tabel === 'karyawan') {
+        throw buatGalat('Daftar karyawan tidak bisa dihapus langsung.', '42501')
+      }
+      if (this.tabel === 'pengeluaran_packing') {
+        throw buatGalat('Catatan pemakaian packing tidak bisa dihapus langsung.', '42501')
+      }
+      if (this.tabel === 'biaya_operasional') {
+        throw buatGalat('Catatan biaya operasional tidak bisa dihapus langsung.', '42501')
+      }
       // Semua tabel: menghapus baris lama juga butuh akun master.
       if (!adminSekarang) throw buatGalat('Menghapus data tabel hanya bisa dilakukan akun master.')
       const daftar = tabelData(this.tabel)
@@ -3608,6 +5140,9 @@ export function buatKlienDemo() {
         }
         if (this.tabel === 'packing' && produksiPacking.some((x) => String(x.packing_id) === String(row.id))) {
           throw buatGalat(`Bahan packing "${row.nama}" masih terpakai di catatan produksi.`, '23503')
+        }
+        if (this.tabel === 'packing' && pengeluaranPacking.some((x) => String(x.packing_id) === String(row.id))) {
+          throw buatGalat(`Bahan packing "${row.nama}" masih punya catatan pemakaian manual.`, '23503')
         }
         if (this.tabel === 'template_packing') {
           if (pengirimanBarang.some((b) => String(b.paket_id) === String(row.id))) {
@@ -3692,7 +5227,7 @@ export function buatKlienDemo() {
   // Data contoh pratinjau gudang: semua catatan lahir dari fungsi yang sama dengan input
   // pengguna (tambahStok, catatProduksi, catatPengiriman, catatReturn, catatRejeck), jadi
   // stok bahan, lapisan biaya, HPP beku, rugi return, dan stok barang jadi tetap cocok.
-  if (demoAwalDenganData && !simpanan) {
+  if (demoAwalDenganData && (!simpanan || simpananKosongUntukLatihan)) {
     const hariLaluTanggal = (hari: number) =>
       new Date(sekarang - hari * 86_400_000).toISOString().slice(0, 10)
 
@@ -3704,6 +5239,10 @@ export function buatKlienDemo() {
     tambahStok('bahan', { p_id: 'bhn-bb-01', p_jumlah: 4, p_harga: 88000 }, 'Bahan contoh tidak ditemukan.')
     tambahStok('packing', { p_id: 'pkg-du-01', p_jumlah: 100, p_harga: 2600 }, 'Bahan packing contoh tidak ditemukan.')
     tambahStok('packing', { p_id: 'pkg-la-01', p_jumlah: 10, p_harga: 9800 }, 'Bahan packing contoh tidak ditemukan.')
+    catatPengeluaranPacking({
+      p_packing_id: 'pkg-lk-02', p_jumlah: 2, p_tanggal: hariLaluTanggal(2),
+      p_catatan: 'Packing ulang pesanan batal',
+    })
 
     // Rantai empat tingkat disiapkan dulu: produksi Proses Barang 1, 2, dan 3 persis
     // sejumlah yang dirakit barang jadi, supaya stok tingkat antara habis dan
@@ -3794,56 +5333,265 @@ export function buatKlienDemo() {
       ],
     })
 
-    // Tiga catatan return dari kiriman di atas: tindakan per bahan mencakup ketiganya —
-    // stok kembali ke lapisan, buang jadi catatan rejeck, perbaiki cuma tercatat.
     const kirimKaleng = pengirimanBarang.find(
       (b) => String(b.template_id) === 'tpl-1' && String(b.pembeli) === 'Toko Barokah',
     )
     if (!kirimKaleng) throw buatGalat('Baris kirim contoh kaleng tidak ditemukan.')
-    catatReturn({
+    catatReturnStok({
       p_pengiriman_barang_id: kirimKaleng.id,
       p_jumlah: 3,
+      p_hasil_tipe: 'barang_jadi',
       p_tanggal: hariIni(),
-      p_catatan: 'Dua kaleng lecet, satu bodi penyok',
-      p_bagian: [
-        { bahan_id: 'bhn-kl-01', jumlah: 1, tindakan: 'buang', alasan: 'Bodi penyok, tidak bisa dipakai' },
-        { bahan_id: 'bhn-kl-02', jumlah: 1, tindakan: 'stok' },
-        { bahan_id: 'bhn-ct-01', jumlah: 2, tindakan: 'perbaiki' },
-      ],
+      p_catatan: 'Tiga kaleng kembali; contoh return barang jadi utuh.',
+    })
+    if (
+      !kirimKaleng.komposisi_snapshot?.lengkap ||
+      !Array.isArray(kirimKaleng.komposisi_snapshot.items) ||
+      !kirimKaleng.paket_snapshot?.lengkap ||
+      !Array.isArray(kirimKaleng.paket_snapshot.paket)
+    ) {
+      throw buatGalat('Snapshot kiriman contoh untuk Return Urai tidak lengkap.')
+    }
+    const jumlahUrai = 5
+    const bagianUrai = kirimKaleng.komposisi_snapshot.items.map((item: Baris) => ({
+      jenis: item.jenis,
+      stok_id: item.stok_id,
+      baik: bulat(Number(item.jumlah_per_barang) * jumlahUrai),
+      perbaiki: 0,
+      buang: 0,
+    }))
+    const bekalUrai = kirimKaleng.paket_snapshot.paket.flatMap((paket: Baris) =>
+      paket.items.map((item: Baris) => {
+        const jumlah = jumlahSnapshotPerReturn(Number(item.jumlah), jumlahUrai, Number(kirimKaleng.jumlah))
+        if (jumlah === null) {
+          throw buatGalat(`Snapshot bekal "${item.nama}" tidak bisa dibagi tepat untuk Return Urai contoh.`)
+        }
+        return {
+          paket_id: paket.paket_id,
+          jenis: item.jenis,
+          stok_id: item.stok_id,
+          baik: jumlah,
+          perbaiki: 0,
+          buang: 0,
+        }
+      }),
+    )
+    catatReturnUrai({
+      p_pengiriman_barang_id: kirimKaleng.id,
+      p_jumlah: jumlahUrai,
+      p_bagian: bagianUrai,
+      p_packing: bekalUrai,
+      p_tanggal: hariIni(),
+      p_catatan: 'Contoh return urai; pembagian mengikuti snapshot barang dan bekal kiriman.',
     })
     const kirimKayu = pengirimanBarang.find(
       (b) => String(b.template_id) === 'tpl-2' && String(b.pembeli) === 'Bu Rina',
     )
     if (!kirimKayu) throw buatGalat('Baris kirim contoh kayu tidak ditemukan.')
-    catatReturn({
+    catatReturnStok({
       p_pengiriman_barang_id: kirimKayu.id,
       p_jumlah: 1,
+      p_hasil_tipe: 'barang_jadi',
       p_tanggal: hariIni(),
-      p_catatan: 'Kayu retak di sambungan',
-      p_bagian: [
-        { bahan_id: 'bhn-tp-01', jumlah: 0.2, tindakan: 'buang', alasan: 'Sambungan retak, tidak bisa dipakai' },
-        { bahan_id: 'bhn-sk-01', jumlah: 2, tindakan: 'stok' },
-        { bahan_id: 'bhn-bd-01', jumlah: 4, tindakan: 'stok' },
-      ],
+      p_catatan: 'Satu celengan kayu kembali; contoh return barang jadi utuh.',
     })
     const kirimGantungan = pengirimanBarang.find(
       (b) => String(b.template_id) === 'tpl-3' && String(b.pembeli) === 'Toko Sumber Rezeki',
     )
     if (!kirimGantungan) throw buatGalat('Baris kirim contoh gantungan kunci tidak ditemukan.')
-    catatReturn({
+    catatReturnStok({
       p_pengiriman_barang_id: kirimGantungan.id,
       p_jumlah: 2,
+      p_hasil_tipe: 'barang_jadi',
       p_tanggal: hariLaluTanggal(2),
-      p_catatan: 'Dua gantungan kunci kembali karena kayu retak',
-      p_bagian: [
-        { bahan_id: 'bhn-tp-01', jumlah: 0.1, tindakan: 'buang', alasan: 'Kayu retak, tidak bisa dipakai' },
-        { bahan_id: 'bhn-ct-01', jumlah: 2, tindakan: 'buang', alasan: 'Stiker lecet terkelupas' },
-        { bahan_id: 'bhn-sk-02', jumlah: 2, tindakan: 'stok' },
-      ],
+      p_catatan: 'Dua gantungan kunci kembali; contoh return barang jadi utuh.',
+    })
+    catatBiayaOperasional({
+      p_jenis: 'kuota_wifi',
+      p_keterangan: 'Tagihan Wi-Fi gudang',
+      p_tanggal: hariLaluTanggal(3),
+      p_nilai: 125000,
+      p_periode_mulai: periodeMulaiContoh,
+      p_periode_selesai: periodeSelesaiContoh,
+    })
+    catatBiayaOperasional({
+      p_jenis: 'listrik',
+      p_keterangan: 'Pemakaian listrik gudang',
+      p_tanggal: hariLaluTanggal(1),
+      p_nilai: 285000,
+      p_periode_mulai: periodeMulaiContoh,
+      p_periode_selesai: periodeSelesaiContoh,
     })
     // Potongan triplek ke-3 (1 lembar untuk 20 produk) dipakai template gantungan kunci,
     // jadi hanya ada di pratinjau gudang — daftar potongan contoh tetap 5 dan 2.
     bahanPecahan.push({ id: 'bpc-3', bahan_id: 'bhn-tp-01', jumlah_bagian: 20, dibuat_pada: hariLaluTanggal(3) })
+    simpanDemo()
+  }
+
+  // Tambahkan contoh operasional sekali saja. Pembaruan tidak menimpa catatan yang sudah diedit.
+  if (demoAwalDenganData && !contohOperasionalPayroll) {
+    const hariKerja: string[] = []
+
+    for (let hari = 1; hari <= akhirPeriodeContoh.getDate(); hari++) {
+      const tanggal = new Date(awalPeriodeContoh)
+      tanggal.setDate(hari)
+      if (tanggal.getDay() !== 0 && tanggal.getDay() !== 6) hariKerja.push(tanggalISO(tanggal))
+    }
+
+    const karyawan = [
+      { nama: 'Sari Wulandari', gaji: 3_300_000, tanpaUpah: Math.floor(hariKerja.length / 2) },
+      { nama: 'Bima Pratama', gaji: 4_500_000, izinDibayar: Math.floor(hariKerja.length / 3) },
+    ]
+    for (const orang of karyawan) {
+      if (
+        daftarKaryawan.some(
+          (item) =>
+            String(item.pemilik) === uidSekarang &&
+            String(item.nama).trim().toLowerCase() === orang.nama.toLowerCase(),
+        )
+      ) continue
+      daftarKaryawan.push({
+        id: idBaru('kar'),
+        pemilik: uidSekarang,
+        nama: orang.nama,
+        jenis: 'bulanan',
+        gaji_bulanan: orang.gaji,
+        hari_kerja_terjadwal: hariKerja.length,
+        tarif_lembur_per_jam: null,
+        dibuat_pada: new Date().toISOString(),
+      })
+    }
+    for (let hari = 1; hari <= akhirPeriodeContoh.getDate(); hari++) {
+      const tanggal = new Date(awalPeriodeContoh)
+      tanggal.setDate(hari)
+      const tanggalCatatan = tanggalISO(tanggal)
+      const indexKerja = hariKerja.indexOf(tanggalCatatan)
+      const barisBelumAda = karyawan
+        .filter(
+          (orang) =>
+            !absensiKaryawan.some(
+              (baris) =>
+                String(baris.pemilik) === uidSekarang &&
+                String(baris.tanggal) === tanggalCatatan &&
+                String(baris.nama).trim().toLowerCase() === orang.nama.toLowerCase(),
+            ),
+        )
+        .map((orang) => {
+          const status =
+            indexKerja < 0
+              ? 'tidak_dijadwalkan'
+              : orang.tanpaUpah === indexKerja
+                ? 'tanpa_upah'
+                : orang.izinDibayar === indexKerja
+                  ? 'izin_dibayar'
+                  : 'hadir'
+          return {
+            nama: orang.nama,
+            status,
+            keterangan:
+              status === 'tanpa_upah'
+                ? 'Tidak masuk tanpa upah'
+                : status === 'izin_dibayar'
+                  ? 'Izin atau cuti dibayar'
+                  : status === 'tidak_dijadwalkan'
+                    ? 'Hari libur sesuai jadwal'
+                    : null,
+          }
+        })
+      if (barisBelumAda.length) {
+        catatAbsensiKaryawanBanyak({ p_tanggal: tanggalCatatan, p_baris: barisBelumAda })
+      }
+    }
+
+    const tanggalHariIni = hariIni()
+    const absensiHariIni = karyawan
+      .filter(
+        (orang) =>
+          !absensiKaryawan.some(
+            (baris) =>
+              String(baris.pemilik) === uidSekarang &&
+              String(baris.tanggal) === tanggalHariIni &&
+              String(baris.nama).trim().toLowerCase() === orang.nama.toLowerCase(),
+          ),
+      )
+      .map((orang) => ({ nama: orang.nama, status: 'hadir', keterangan: null }))
+    if (absensiHariIni.length) {
+      catatAbsensiKaryawanBanyak({ p_tanggal: tanggalHariIni, p_baris: absensiHariIni })
+    }
+
+    const gajiBelumAda = karyawan
+      .filter(
+        (orang) =>
+          !biayaOperasional.some(
+            (baris) =>
+              baris.jenis === 'gaji_karyawan' &&
+              baris.keterangan === orang.nama &&
+              baris.periode_gaji_mulai === periodeMulaiContoh &&
+              baris.periode_gaji_selesai === periodeSelesaiContoh,
+          ),
+      )
+      .map((orang) => ({
+        nama: orang.nama,
+        gaji_pokok: orang.gaji,
+        hari_kerja_terjadwal: hariKerja.length,
+      }))
+    if (gajiBelumAda.length) {
+      catatGajiOperasionalDenganAbsensiBanyak({
+        p_tanggal: tanggalHariIni,
+        p_periode_mulai: periodeMulaiContoh,
+        p_periode_selesai: periodeSelesaiContoh,
+        p_baris: gajiBelumAda,
+      })
+    }
+
+    const biayaTambahan = [
+      { jenis: 'marketing_iklan', keterangan: 'Iklan marketplace', nilai: 250000 },
+      { jenis: 'infaq_sedekah', keterangan: 'Infaq Jumat', nilai: 50000 },
+      { jenis: 'kendaraan', keterangan: 'Servis motor pengiriman', nilai: 175000 },
+      { jenis: 'mesin_cetak', keterangan: 'Tinta printer gudang', nilai: 90000 },
+      { jenis: 'ongkir_bongkar', keterangan: 'Bongkar bahan kayu', nilai: 60000 },
+      { jenis: 'gaji_borongan', keterangan: 'Jahit label pesanan', nilai: 300000 },
+      { jenis: 'uang_jalan_luar_kota', keterangan: 'Antar barang luar kota', nilai: 150000 },
+      {
+        jenis: 'bangunan',
+        keterangan: 'Sewa gudang',
+        nilai: 1250000,
+        p_periode_mulai: periodeMulaiContoh,
+        p_periode_selesai: periodeSelesaiContoh,
+      },
+      { jenis: 'admin_bank', keterangan: 'Biaya transfer bank', nilai: 6500 },
+      { jenis: 'lainnya', keterangan: 'Konsumsi kerja lembur', nilai: 45000 },
+      { jenis: 'alat_produksi', keterangan: 'Bor listrik', nilai: 750000 },
+    ]
+    for (const biaya of biayaTambahan) {
+      if (
+        biayaOperasional.some(
+          (baris) => baris.jenis === biaya.jenis && baris.keterangan === biaya.keterangan,
+        )
+      ) {
+        continue
+      }
+      catatBiayaOperasional({
+        p_jenis: biaya.jenis,
+        p_keterangan: biaya.keterangan,
+        p_tanggal: tanggalHariIni,
+        p_nilai: biaya.nilai,
+        p_periode_mulai: biaya.p_periode_mulai,
+        p_periode_selesai: biaya.p_periode_selesai,
+      })
+    }
+
+    for (const baris of biayaOperasional) {
+      if (
+        !baris.periode_mulai &&
+        ((baris.jenis === 'listrik' && baris.keterangan === 'Pemakaian listrik gudang') ||
+          (baris.jenis === 'kuota_wifi' && baris.keterangan === 'Tagihan Wi-Fi gudang'))
+      ) {
+        baris.periode_mulai = periodeMulaiContoh
+        baris.periode_selesai = periodeSelesaiContoh
+      }
+    }
+    contohOperasionalPayroll = true
     simpanDemo()
   }
 
@@ -3889,6 +5637,24 @@ export function buatKlienDemo() {
     tambahTemplateBahan({ template_id: paket.id, komponen_id: siap.id, jumlah: 1, urutan: 0 })
     catatProduksi({ p_template_id: paket.id, p_jumlah: 8, p_tanggal: tanggalLalu(2), p_harga_jual: 115000, p_catatan: 'Simulasi bundel siap dijual' })
     contohSekolah = true
+    simpanDemo()
+  }
+
+  // Beri menu SO satu catatan contoh tanpa mengubah riwayat SO yang sudah dimiliki pengguna.
+  if (demoAwalDenganData && !contohStokOpname) {
+    if (penyesuaianStok.length === 0) {
+      const hpp = hppRataProduksi('tpl-1')
+      if (hpp > 0) {
+        tambahStokBarangJadi({
+          p_id: 'tpl-1',
+          p_jumlah: 2,
+          p_harga: hpp,
+          p_tanggal: hariIni(),
+          p_catatan: 'Selisih hitung fisik contoh demo',
+        })
+      }
+    }
+    contohStokOpname = true
     simpanDemo()
   }
 

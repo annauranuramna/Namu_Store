@@ -683,6 +683,8 @@ select.isian {
   display: flex;
   flex-direction: column;
   gap: 0.22rem;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .nav-tombol {
@@ -982,6 +984,72 @@ select.isian {
 /* Judul kolom di halaman ini adalah tombol urut, jadi tinggi sentuhnya ikut 44px. */
 .input-barang-jadi .urut-judul {
   min-height: 2.75rem;
+}
+
+.packing-keluar .isian,
+.packing-keluar .tombol,
+.packing-keluar .segmen button,
+.packing-keluar .urut-judul {
+  min-height: 2.75rem;
+}
+
+.packing-keluar .urut-judul {
+  min-width: 2.75rem;
+}
+
+/* Pembagian return memakai tiga isian per bahan; kontrolnya tetap mudah disentuh. */
+.return-form {
+  min-width: 0;
+}
+
+.return-form .isian,
+.return-form .tombol,
+.return-form .urut-judul {
+  min-height: 2.75rem;
+}
+
+.return-form .kaca-dalam,
+.return-form .tabel-gulir {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.return-form .tabel-gulir {
+  width: 100%;
+}
+
+.return-form .return-komposisi {
+  min-width: 42rem;
+}
+
+.return-form .tabel thead th {
+  padding-block: 0;
+  font-size: 0.75rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.return-form .return-total {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  background: rgba(247, 250, 248, 0.9);
+  font-weight: 700;
+}
+
+.return-form .return-salah {
+  margin-top: 0.35rem;
+  color: var(--color-keluar);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.return-form .tabel .baris-salah td {
+  background: color-mix(in oklab, var(--color-keluar) 5%, transparent);
+}
+
+.return-form .tabel .baris-salah:hover td {
+  background: color-mix(in oklab, var(--color-keluar) 8%, transparent);
 }
 
 /* ---------- Tabel ---------- */
@@ -1546,15 +1614,378 @@ select.isian {
 @media (max-width: 420px) {
   .segmen {
     width: 100%;
+    flex-wrap: wrap;
   }
 
   .segmen button {
-    flex: 1;
+    flex: 1 0 auto;
     justify-content: center;
+    min-height: 2.75rem;
     padding-inline: 0.45rem;
   }
 
   .tombol-keluar span {
     display: none;
   }
+}
+
+/* ---------- Faktur kirim ---------- */
+
+.faktur-dialog {
+  width: min(960px, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: transparent;
+  color: var(--color-tinta);
+}
+
+.faktur-dialog::backdrop {
+  background: rgba(16, 26, 21, 0.48);
+  backdrop-filter: blur(4px);
+}
+
+.faktur-latar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem;
+  background: var(--surat);
+}
+
+.faktur-aksi {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--garis);
+  border-radius: var(--radius-component);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.faktur-kertas {
+  align-self: center;
+  width: min(210mm, 100%);
+  min-height: 297mm;
+  padding: clamp(1.25rem, 4vw, 3.5rem);
+  border: 1px solid var(--garis);
+  background: #fff;
+  box-shadow: 0 18px 44px -28px rgba(16, 26, 21, 0.55);
+}
+
+.faktur-kepala {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 2px solid var(--color-tinta);
+}
+
+.faktur-merek {
+  margin: 0 0 0.3rem;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.faktur-kepala h2 {
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.faktur-keterangan,
+.faktur-nomor p,
+.faktur-catatan {
+  margin: 0.3rem 0 0;
+  color: var(--tinta-lembut);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.faktur-nomor {
+  flex: none;
+  text-align: right;
+}
+
+.faktur-nomor strong {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.95rem;
+}
+
+.faktur-pembeli {
+  margin-top: 1.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-control);
+  background: #f4f7f5;
+}
+
+.faktur-pembeli p:last-child {
+  margin: 0.2rem 0 0;
+  font-weight: 600;
+}
+
+.faktur-tabel-gulir {
+  margin-top: 1.25rem;
+  overflow-x: auto;
+}
+
+.faktur-tabel {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.faktur-tabel th,
+.faktur-tabel td {
+  padding: 0.68rem 0.55rem;
+  border-bottom: 1px solid var(--garis);
+  text-align: left;
+  vertical-align: top;
+}
+
+.faktur-tabel th {
+  background: #f4f7f5;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.faktur-tabel th.text-right,
+.faktur-tabel td.text-right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.faktur-tabel tfoot td {
+  border-top: 2px solid var(--color-tinta);
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.faktur-catatan {
+  margin-top: 1.5rem;
+  max-width: 42rem;
+}
+
+@media (max-width: 700px) {
+  .faktur-dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .faktur-latar {
+    padding: 0.75rem;
+  }
+
+  .faktur-aksi {
+    padding: 0.65rem;
+  }
+
+  .faktur-aksi .tombol {
+    min-height: 2.75rem;
+  }
+
+  .faktur-kertas {
+    min-height: 0;
+    padding: 1.1rem;
+  }
+
+  .faktur-kepala {
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .faktur-nomor {
+    text-align: left;
+  }
+
+  .faktur-tabel {
+    min-width: 680px;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+
+  .app-shell {
+    display: none !important;
+  }
+
+  .app-shell.cetak-laporan-omset {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .cetak-laporan-omset > .rail,
+  .cetak-laporan-omset > .isi > :not(.halaman-masuk),
+  .cetak-laporan-omset .halaman-masuk > :not(.laporan-omset) {
+    display: none !important;
+  }
+
+  .cetak-laporan-omset > .isi,
+  .cetak-laporan-omset .halaman-masuk {
+    display: block !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    animation: none !important;
+  }
+
+  .cetak-laporan-omset .laporan-omset {
+    display: flex !important;
+    gap: 5mm !important;
+    color: #000 !important;
+  }
+
+  .cetak-laporan-omset .laporan-omset-kontrol,
+  .cetak-laporan-omset .laporan-omset-status,
+  .cetak-laporan-omset .laporan-omset-layar-saja {
+    display: none !important;
+  }
+
+  .cetak-laporan-omset .laporan-omset-print-only {
+    display: block !important;
+    margin: 0 0 3mm;
+    color: #000 !important;
+  }
+
+  .cetak-laporan-omset .laporan-omset-print-kolom {
+    display: inline !important;
+  }
+
+  .cetak-laporan-omset .laporan-omset .kaca,
+  .cetak-laporan-omset .laporan-omset .kaca-dalam {
+    border: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  .cetak-laporan-omset .laporan-omset .tabel-gulir {
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    background: #fff !important;
+  }
+
+  .cetak-laporan-omset .laporan-omset .tabel {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 8pt !important;
+  }
+
+  .cetak-laporan-omset .laporan-omset .tabel thead th {
+    position: static !important;
+    z-index: auto !important;
+  }
+
+  .cetak-laporan-omset .laporan-omset .tabel thead {
+    display: table-header-group;
+  }
+
+  .cetak-laporan-omset .laporan-omset .tabel tr,
+  .cetak-laporan-omset .laporan-omset .bagian-kepala {
+    break-inside: avoid;
+  }
+
+  .cetak-laporan-omset .laporan-omset .tabel th,
+  .cetak-laporan-omset .laporan-omset .tabel td {
+    padding: 2mm 1.5mm !important;
+    color: #000 !important;
+    background: #fff !important;
+  }
+
+  .faktur-dialog {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    background: #fff !important;
+  }
+
+  .faktur-dialog::backdrop {
+    display: none !important;
+  }
+
+  .faktur-latar {
+    gap: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  .faktur-aksi {
+    display: none !important;
+  }
+
+  .faktur-kertas {
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .faktur-tabel-gulir {
+    overflow: visible !important;
+  }
+
+  .faktur-tabel {
+    min-width: 0 !important;
+    font-size: 10pt !important;
+  }
+
+  .faktur-tabel thead {
+    display: table-header-group;
+  }
+
+  .faktur-tabel tr,
+  .faktur-kepala {
+    break-inside: avoid;
+  }
+
+  .faktur-tabel th,
+  .faktur-tabel td {
+    color: #000 !important;
+    background: #fff !important;
+    print-color-adjust: exact;
+  }
+}
+
+.laporan-omset-print-only,
+.laporan-omset-print-kolom {
+  display: none;
 }

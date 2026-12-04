@@ -1,149 +1,12 @@
 # Penjelasan Revisi Sistem
 
-Dokumen ini menjelaskan 24 poin revisi dari klien di berkas `system tambahan.docx` dengan bahasa sederhana dan analogi sehari-hari. Tujuannya supaya poin-poin itu mudah dipahami, dipelajari, dan jadi bahan diskusi sebelum dikerjakan.
+Dokumen ini menjelaskan poin 13 sampai 24 dari revisi klien di berkas `system tambahan.docx`. Nomor asli dipertahankan supaya mudah dirujuk saat diskusi. Status poin 1 sampai 12 ada di `CATATAN-PROYEK.md` bagian 7.
 
-Catatan penomoran: di dokumen asli poin pertama tidak diberi nomor, lalu sisanya diberi nomor 2 sampai 24. Di sini semua poin saya nomori urut 1 sampai 24. Status di bawah dicek ke kode dan database per 25 November 2026: poin 1–12 sudah ada; poin 15, 18, dan 23 baru sebagian; sisanya belum atau masih menunggu keputusan klien. Jadi dokumen ini bisa langsung dipakai saat bicara dengan klien.
+Status dicek ke kode dan database per 30 November 2026, lalu diselaraskan dengan `CATATAN-PROYEK.md` dan `app/src/lib/tutorial.ts` per 4 Desember 2026. Poin 13, 14, 15, 16, dan 18 aktif di aplikasi utama; migrasi `0051` sampai `0055` tercatat sudah diterapkan ke Supabase produksi pada 30 November. Poin 19, 20, 21, dan 24 sudah ada di kode/demo (poin 19 kini termasuk Return Urai), dan poin 22 ada di kode. Poin 17 masih menunggu keputusan klien dan poin 23 baru sebagian. **Penerapan migrasi sesudah `0055` ke Supabase produksi belum diverifikasi**; lihat bagian 8 `CATATAN-PROYEK.md` sebelum menyebut satu fitur "sudah di produksi".
 
-Setiap poin punya empat bagian: Kata klien, Maksudnya, Analogi, dan Status. Bagian Status bisa juga berisi pertanyaan diskusi.
+Setiap poin punya empat bagian utama: Kata klien, Maksudnya, Analogi, dan Status. Bagian Status bisa juga berisi pertanyaan diskusi. Poin 13, 14, 15, 16, dan 18 juga punya tutorial pemakaian.
 
-## 1. Hitungan bahan per kemasan
-
-**Kata klien.** "Daftar bahan harus dihitung per kemasan. Tujuannya beberapa produk atau jumlah. Contoh: 150 pcs, 100 pcs, 50 pcs, 40 pcs, dan seterusnya."
-
-**Maksudnya.** Satu bahan bisa datang dalam beberapa ukuran kemasan, misalnya isi 150, 100, atau 50 pcs. Aplikasi harus mencatat bahan per kemasan dan bisa menghitung pecahan pemakaiannya dengan benar.
-
-**Analogi.** Seperti membeli kue kaleng. Satu kaleng isi 150 keping, tapi satu pesanan cuma butuh 30 keping. Aplikasi mencatat kalengnya utuh, lalu memotong pemakaian sesuai keperluan tanpa salah hitung.
-
-**Status.** Sudah ada. Tiap barang di Input Bahan Barang dan Input Bahan Packing punya kolom **Cara pakai** dengan pilihan *Dihitung per produk* atau *Dihitung per kemasan*, ditambah **Isi per satuan**, mis. 1 dus = 150 pcs. Kalau satu bahan punya ukuran lain, isi di **Potongan lain (kalau ada)**, mis. 1 triplek juga jadi 5 bagian. Saat menyusun komposisi di menu Produksi, ukuran yang dipakai tinggal dipilih. Satu bahan boleh punya beberapa ukuran sekaligus.
-
-## 2. Kolom pencarian bahan
-
-**Kata klien.** "Di daftar bahan harus ada kolom untuk pencarian bahan, untuk mempermudah."
-
-**Maksudnya.** Ada kotak pencarian di daftar bahan. Ketik nama atau kode barang, daftar langsung menyaring sendiri.
-
-**Analogi.** Seperti mencari chat di WhatsApp. Ketik beberapa huruf, yang cocok langsung muncul.
-
-**Status.** Sudah ada. Kotak **Cari bahan** ada di atas daftar Input Bahan Barang, dan **Cari bahan packing** di Input Bahan Packing. Pencarian mulai menyaring setelah dua huruf dan mencocokkan nama atau kode; sebelum itu daftar tampil utuh. Total aset di bawah tabel ikut daftar yang sedang tampil.
-
-## 3. Riwayat bahan dipindah atau disembunyikan
-
-**Kata klien.** "Tampilan daftar bahan jangan ada riwayat di bahan tersebut, tapi harus ada di lain tempat. Atau bisa disembunyikan kalau mau di nama barang tersebut."
-
-**Maksudnya.** Daftar bahan tetap ringkas. Riwayat mutasi bahan jangan menumpuk di baris daftar. Pindahkan ke tempat sendiri, atau jadikan lipatan yang terbuka hanya saat dibutuhkan.
-
-**Analogi.** Seperti lemari pajangan dan gudang. Barang yang sering dilihat ada di depan, arsip riwayat disimpan di belakang dan dibuka hanya saat perlu.
-
-**Status.** Sudah ada. Tabel daftar bahan hanya memuat kategori, kode, nama, harga, kuantitas, nilai, satuan, cara pakai, dan isi per satuan. Tidak ada riwayat mutasi yang menumpuk di baris daftar. Kalau satu bahan punya lebih dari satu kedatangan, barisnya bisa diklik untuk membuka sisa per kedatangan, dan lapisan yang sudah habis tidak ditampilkan. Riwayat harian barang jadi dan ½ jadi ada di Produksi → Stok barang; return dan rejeck punya menu sendiri.
-
-## 4. Urut abjad kategori lalu nama barang
-
-**Kata klien.** "Semua daftar kategorinya harus sesuai abjad, dan nama barang harus sesuai abjad. Jadi yang sesuai abjad kategori terlebih dahulu, baru nama barang."
-
-**Maksudnya.** Daftar bisa diurutkan A sampai Z, termasuk kategori dulu lalu nama barang di dalam kategori itu.
-
-**Analogi.** Seperti daftar isi kamus. Huruf pertama dulu, baru huruf kedua.
-
-**Status.** Sudah ada. Setiap tabel diurutkan dari judul kolomnya sendiri: tekan sekali untuk urut naik, tekan lagi untuk membalik arah, dan tombol **No.** mengembalikan urutan awal. Daftar bahan dibuka dengan urutan nama A-Z; tekan judul **Kategori** untuk urut kategori A-Z lalu nama barang di dalam kategori itu. Judul kolom lain, mis. kode, harga, kuantitas, atau nilai, juga bisa dipakai mengurutkan tabelnya masing-masing.
-
-## 5. Satu jenis barang cukup satu entri
-
-**Kata klien.** "Satu jenis barang harus satu meskipun beda tempat. Contoh: di daftar bahan ada Kardus Indorama, di daftar packing tidak perlu ada Kardus Indorama lagi meskipun butuh Indorama-nya. Ini harusnya cukup satu produk saja meskipun fungsi barangnya berbeda."
-
-**Maksudnya.** Satu jenis barang didaftarkan sekali saja, tidak dobel di daftar bahan dan daftar packing. Fungsinya boleh berbeda, entrinya satu.
-
-**Analogi.** Seperti satu orang satu KTP. Orang yang sama bisa jadi guru di sekolah dan pelatih di lapangan, tapi kartu identitasnya cuma satu.
-
-**Status.** Sudah ada, lewat centang penggunaan. Barang didaftarkan sekali di Input Bahan Barang, lalu di formnya dicentang mau dipakai di mana: **Proses Barang 1**, **Proses Barang 2**, **Proses Barang 3**, atau **Template Packing**. Jadi kardus yang dipakai sebagai bahan sekaligus packing cukup satu entri dengan dua centang, tidak perlu didaftarkan ulang di Input Bahan Packing. Input Bahan Packing tetap ada untuk barang yang sejak awal hanya dipakai sebagai packing dan dihitung per paket, mis. dus atau lakban.
-
-## 6. Total nominal rupiah di tiap daftar
-
-**Kata klien.** "Harus ada total nominal rupiah daftar bahan, daftar alat packing, dan stok barang, untuk mengetahui jumlah aset bahan atau barang jadi pada saat ini."
-
-**Maksudnya.** Di bawah setiap daftar tampilkan total nilai uangnya, yaitu jumlah stok dikali harga. Bukan cuma jumlah potong, tapi nilai asetnya.
-
-**Analogi.** Seperti struk belanja. Di baris paling bawah ada total yang harus dibayar. Di aplikasi ini total itu berarti nilai aset yang tersimpan di gudang hari ini.
-
-**Status.** Sudah ada. Total nilai rupiah ada di kaki tabel: **Total aset bahan** di Input Bahan Barang dan **Total aset packing** di Input Bahan Packing. Di Produksi → Stok barang ada **Total nilai** dengan pilihan dasar **modal** (HPP) atau **jual**. Bahan dan packing dihitung dari harga yang berlaku dikali sisa; barang jadi dan ½ jadi dari HPP atau harga jual dikali stok. Semua total mengikuti daftar yang sedang tampil, jadi ikut menyaring saat kotak cari dipakai.
-
-## 7. Laporan pembelian per periode
-
-**Kata klien.** "Harus ada laporan pembelian barang per periode, per hari, per minggu, per bulan, jumlah barang dan nominal rupiahnya."
-
-**Maksudnya.** Laporan barang masuk atau pembelian dengan pilihan rentang harian, mingguan, bulanan. Isinya jumlah barang dan total rupiah.
-
-**Analogi.** Seperti buku kas pengeluaran belanja. Akhir minggu atau akhir bulan kamu tahu persis belanja bahan berapa, tanpa menjumlah manual.
-
-**Status.** Sudah ada. Menu **Laporan Pembelian**. Rentangnya **7 hari terakhir**, **Bulan ini**, atau **Rentang sendiri**; kelompoknya **Per hari**, **Per minggu** (mulai Senin), atau **Per bulan**. Tiap baris memuat jenis, kategori, jumlah, dan nominal, ditambah kartu **Total pembelian**. Nominal memakai harga beli saat barang masuk, jadi laporan lama tidak bergeser ketika harga naik. Batasnya: laporan ini baru mencakup bahan dan packing, pembelian barang jadi belum masuk.
-
-## 8. Template barang setengah jadi
-
-**Kata klien.** "Harus ada template barang setengah jadi."
-
-**Maksudnya.** Ada jenis barang antara, yaitu barang setengah jadi. Barang ini punya resep sendiri seperti produk, dan hasilnya bisa dipakai sebagai bahan di resep lain.
-
-**Analogi.** Seperti adonan dasar kue. Adonan bukan tepung mentah, tapi juga belum kue jadi. Sekali bikin adonan, bisa dipakai untuk banyak jenis kue.
-
-**Status.** Sudah ada, tiga tingkat. Tab **Proses Barang 1** membuat ½ jadi, **Proses Barang 2** mengolahnya menjadi ½ jadi 2, **Proses Barang 3** menjadi ½ jadi 3, lalu **Template Barang** menyelesaikannya jadi barang jadi. Tiap tingkat punya komposisi sendiri dan HPP berlapis, sedangkan stok ½ jadi dihitung dari produksi dikurangi kiriman dan pemakaian. ½ jadi wajib lewat tingkat berikutnya sebelum jadi produk; sistem menolak kalau tingkatnya dilewati.
-
-## 9. Input barang sekaligus ala nota
-
-**Kata klien.** "Catatan produksi input barang atau bahan harus sekalian, jangan satu-satu. Kalau bisa langsung oleh format Microsoft Excel. Contoh: hari ini datang stiker BCA 10, BRI 10, BNI 10, di input barang dibuat satu nota. Barang masuk bahan, barang masuk packing, barang masuk barang jadi. Tanggal, nama barang, jumlah, harga, dan seterusnya, lalu langsung simpan."
-
-**Maksudnya.** Satu form bisa diisi lebih dari satu barang sekaligus, lalu disimpan sekali. Tidak perlu menyimpan satu barang per form.
-
-**Analogi.** Seperti daftar belanja. Satu lembar berisi beberapa barang, bukan satu lembar untuk tiap barang.
-
-**Status.** Sudah ada di empat menu input barang.
-
-- **Produksi → Catat produksi:** tombol **Tambah baris** membuat satu baris untuk tiap produk, lalu semuanya disimpan sekali tekan. Validasi dan pesan galatnya menyebut nomor barisnya.
-- **Input Barang Jadi:** tombol **Tambah baris** menambah baris barang yang tetap bisa diperbaiki sebelum disimpan. Tombol Simpan berubah jadi **Simpan N barang** dan menulis semua baris dalam satu transaksi. Nama dan varian yang sama menambah stok barang itu, dan baris yang masih kosong dilewati.
-- **Input Bahan Barang dan Input Bahan Packing:** tombol **Tambah baris** menyiapkan barang satu per satu ke daftar **Menunggu disimpan** di bawah form. Kategori, satuan, cara pakai, dan penggunaan yang sudah dipilih ikut terbawa ke baris berikutnya, sedangkan nama, kode, harga, dan kuantitas dikosongkan. Tombol Simpan menulis semua baris sekaligus dan berubah jadi **Simpan N barang**.
-
-Satu hal yang perlu diketahui: tiap baris tetap tersimpan sebagai catatan sendiri. Tiga barang dalam satu kali simpan tampil sebagai tiga entri di daftar, dan di Catat produksi juga tiga entri di Riwayat produksi. Kalau satu baris ditolak penyimpanan, barang yang sudah masuk tetap tercatat dan baris yang belum tersimpan tetap ada di daftar menunggu supaya bisa diperbaiki lalu disimpan lagi.
-
-**Masih satu per satu:** **Tambah stok** (barang datang untuk barang yang sudah terdaftar) tetap menambah satu barang per simpan.
-
-## 10. Tambah stok barang jadi tanpa produksi
-
-**Kata klien.** "Harus bisa menambahkan barang baru di stok barang tanpa harus catat produksi."
-
-**Maksudnya.** Ada dua sumber stok barang jadi. Yang pertama barang yang dibuat sendiri lewat produksi, misalnya celengan dari bahan sampai jadi. Yang kedua barang jadi yang dibeli dari produsen lain, misalnya seragam sekolah, topi, dan dasi. Barang yang dibeli itu tidak melewati produksi, jadi harus bisa masuk stok lewat catatan pembelian saja.
-
-**Analogi.** Seperti toko yang kadang kulakan barang jadi dari tempat lain lalu dijual lagi. Barang masuk tanpa harus bikin sendiri.
-
-**Status.** Sudah ada. Menu **Daftar Bahan → Input Barang Jadi** mencatat barang jadi yang dibeli: nama barang, varian, satuan, jumlah masuk, harga beli (HPP), harga jual, dan tanggal pembelian. Tombol **Tambah baris** memuat beberapa barang dalam satu kali simpan, dan nama atau varian yang sama menambah stok barang itu. Di atas daftar ada ringkasan modal stok, nilai jual stok, dan perkiraan untung; tombol **Lihat riwayat** membuka daftar pembelian per tanggal beserta HPP dan totalnya. Barang yang sudah ada bisa diperbaiki lewat tombol **Ubah**.
-
-Stok barang ini hanya bertambah dari pembelian, tanpa catatan produksi, dan barangnya tidak punya komposisi. Barang jadi beli bisa dipakai sebagai komponen di **Proses Barang 2**, **Proses Barang 3**, dan **Template Barang**, tetapi tidak di **Proses Barang 1**; barangnya juga bisa dikirim lewat **Data Pengiriman** seperti barang jadi lain. Di **Produksi → Stok barang**, barang ini punya tabel sendiri, **Stok barang jadi dibeli**, terpisah dari tabel hasil produksi. Yang belum ada: pembelian barang jadi belum ikut dihitung di **Laporan Pembelian**.
-
-## 11. Komposisi boleh dari mana saja
-
-**Kata klien.** "Harus bisa menambahkan komposisi produk dari mana saja. Contoh: dari bahan bisa, dari bahan setengah jadi bisa, dari bahan packing bisa, dari stok barang bisa."
-
-**Maksudnya.** Saat menyusun resep, barang yang boleh masuk mengikuti tingkatnya:
-
-- **Proses Barang 1:** bahan dan bahan packing saja.
-- **Proses Barang 2:** bahan, bahan packing, dan hasil Proses Barang 1.
-- **Proses Barang 3:** bahan, bahan packing, hasil Proses Barang 2, dan barang jadi yang dibeli. Tingkat ini dibuat lentur karena dipakai untuk menyusun bundel.
-- **Template Barang:** bahan, bahan packing (sejak migrasi `0040`), hasil Proses Barang 3, dan barang jadi yang dibeli.
-
-**Analogi.** Seperti dapur yang boleh memakai bahan mentah, lauk setengah matang, atau lauk yang sudah matang, asal tidak ada bahan yang masuk dua kali ke dirinya sendiri.
-
-**Status.** Sudah ada. Setiap tingkat punya daftar sumber sendiri: Proses Barang 1 memakai bahan dan packing, Proses Barang 2 menambah hasil Proses Barang 1, Proses Barang 3 menambah hasil Proses Barang 2, dan Template Barang memakai hasil Proses Barang 3. Barang jadi yang dibeli boleh dipakai mulai Proses Barang 2 sampai Template Barang karena rantainya berhenti di situ. Sejak migrasi `0040`, Template Barang juga boleh memakai bahan dan bahan packing langsung, sehingga satu resep bisa berisi bahan mentah sekaligus hasil Proses Barang 3.
-
-Rantainya tetap satu arah. Tingkat yang lebih tinggi tidak boleh dipakai di tingkat yang lebih rendah, dan barang jadi hasil produksi sendiri adalah hasil akhir, bukan komponen. Aturan ini ditegakkan trigger database, bukan hanya di layar, supaya komposisi tidak pernah melingkar dan HPP bertingkat tetap bisa dihitung.
-
-## 12. Penyesuaian stok untuk stock opname
-
-**Kata klien.** "Harus bisa kurangi atau tambah stok barang jadi atau barang setengah jadi, kebutuhan S.O. Dan nominal plus minus S.O harus ada nominal rupiahnya. Contoh: hari ini ada SO dan barang lebih 2, di stok barang di-update, dan nominal rupiah SO hari ini plus 20.000, atau sebaliknya jadi nominal SO hari ini minus 20.000."
-
-**Maksudnya.** Penyesuaian stok manual untuk stock opname. Selisih antara catatan dan kenyataan bisa ditambah atau dikurang, dan selisih itu tercatat nilainya dalam rupiah per hari.
-
-**Analogi.** Seperti hitung fisik kas di akhir hari. Kalau uang di laci lebih banyak dari catatan, ada selisih lebih. Kalau kurang, ada selisih kurang. Keduanya dicatat dan dihitung nilainya.
-
-**Status.** Sudah ada. Form **Penyesuaian stok** di Produksi → Stok barang: pilih barang jadi atau ½ jadi, isi jumlah (positif menambah, negatif mengurangi) dan harga per satuan. Nominal SO = jumlah × harga, tersimpan per tanggal, dan stok langsung menyesuaikan tanpa menimpa catatan lama. Riwayat SO punya pilihan periode dan total nominal, serta tombol **Ubah** dan **Hapus** untuk SO yang salah input. SO ikut dihitung saat cek stok kirim dan pemakaian barang ½ jadi, ikut tampil di **Barang Keluar**, dan ikut tercadang otomatis. Batasnya: satu form untuk satu barang; SO banyak barang sekaligus belum ada.
-
-## 13. Pengeluaran alat packing menggantikan template paket
+## 13. Pengeluaran Packing menggantikan template paket
 
 **Kata klien.** "Template paket harus diganti dengan pengeluaran alat packing, dan ada laporan pengeluaran alat packing per periode dengan nominal rupiahnya. Karena sistem yang sekarang implementasi lapangan bakal susah dijalankan."
 
@@ -151,7 +14,35 @@ Rantainya tetap satu arah. Tingkat yang lebih tinggi tidak boleh dipakai di ting
 
 **Analogi.** Seperti catatan belanja dapur harian. Daripada memperkirakan pemakaian dari resep, catat saja yang benar-benar dipakai hari ini.
 
-**Status.** Belum ada. Pertanyaan diskusi: template paket dibuang total, atau tetap ada tapi berdampingan dengan catatan manual?
+**Status.** Selesai diimplementasikan untuk pencatatan manual dan laporan periode. Menu **Pengeluaran Packing** mencatat tanggal, bahan packing, jumlah yang dipakai, dan catatan. Stok langsung berkurang dari lapisan FIFO, lalu nominal dibekukan berdasarkan harga lapisan yang benar-benar keluar. Laporan bisa dikelompokkan per hari, minggu, atau bulan dengan pilihan 7 hari terakhir, bulan ini, atau rentang sendiri. Catatan juga muncul di **Laporan Gabungan** (menu ini dulu bernama Barang Keluar) sebagai **Packing manual** dan ikut dalam cadangan. Migrasi `0051` dan `0052` sudah diterapkan ke Supabase. Tes database nomor 96, 96 tes lokal, pemeriksaan pesan galat, seed demo, build, dan smoke demo portable lulus. Demo: `app/rilis-demo-portabel/Namu-Store-Demo.exe`. Batasnya, pengiriman masih memakai Template Paket, catatan manual belum bisa diubah atau dihapus, dan integrasi catatan manual ke form pengiriman belum dibuat. Packing yang sudah dipotong otomatis lewat **Data Pengiriman** → **Template Paket** atau **Produksi** → **Catat produksi** tidak boleh dicatat lagi di sini.
+
+### Tutorial menggunakan poin 13
+
+**Coba di demo**
+
+1. Buka shortcut desktop **Namu Store Demo**.
+2. Klik menu **Pengeluaran Packing**.
+3. Pada form **Catat packing terpakai**, isi **Tanggal pemakaian**, **Bahan packing**, dan **Jumlah yang dipakai**. Isi **Catatan** bila perlu. Sisa stok tampil pada pilihan **Bahan packing**.
+4. Klik **Simpan pemakaian**. Pastikan muncul pesan bahwa pemakaian tersimpan dan stok packing sudah dikurangi.
+5. Klik menu **Daftar Bahan**, lalu klik tab **Input Bahan Packing**. Cek kolom **Kuantitas** pada bahan yang dipakai. Angkanya harus berkurang sesuai jumlah yang disimpan.
+6. Klik menu **Pengeluaran Packing** lagi. Pada **Laporan pemakaian packing**, pilih **7 hari terakhir**, **Bulan ini**, atau **Rentang sendiri**, lalu pilih **Per hari**, **Per minggu**, atau **Per bulan**. Pada **Riwayat pemakaian packing**, cek tanggal, nama packing, jumlah, nilai, dan catatan yang tersimpan.
+7. Klik menu **Laporan Gabungan** (dulu bernama Barang Keluar). Cari baris pemakaian tersebut, lalu pastikan kolom **Jenis** berisi **Packing manual**.
+
+**Kalau bahan packing belum ada atau stoknya kurang**
+
+1. Klik menu **Daftar Bahan**, lalu klik tab **Input Bahan Packing**.
+2. Untuk menambah bahan baru, isi form **Tambah bahan packing**, lalu klik **Simpan**.
+3. Untuk menambah stok bahan yang sudah ada, klik **Tambah stok**.
+
+**Coba di aplikasi utama**
+
+Masuk ke aplikasi utama, lalu ikuti langkah **Coba di demo** mulai dari nomor 2. Data aplikasi utama tersimpan di Supabase, bukan di penyimpanan demo.
+
+**Yang perlu diperhatikan**
+
+- Jangan mencatat packing yang sudah dipotong otomatis lewat **Data Pengiriman** → **Template Paket** atau **Produksi** → **Catat produksi**. Stok bisa terpotong dua kali.
+- Catatan manual yang salah input belum bisa diubah atau dihapus. Periksa tanggal, bahan, jumlah, dan catatan sebelum menyimpan.
+- Perubahan pada demo tersimpan di komputer dan tidak masuk ke Supabase.
 
 ## 14. Daftar kirim ala nota yang bisa dicetak
 
@@ -161,7 +52,26 @@ Rantainya tetap satu arah. Tingkat yang lebih tinggi tidak boleh dipakai di ting
 
 **Analogi.** Seperti faktur toko bangunan. Satu lembar berisi banyak barang yang keluar hari itu, bisa dicetak dan diberikan ke pembeli.
 
-**Status.** Sebagian ada. Form kirim sudah mencatat barang per hari, tapi belum berbentuk nota dan belum bisa dicetak.
+**Status.** Selesai diimplementasikan di kode dan demo. Menu **Data Pengiriman** → tab **Daftar Kirim** sekarang menyimpan harga jual per barang pada setiap baris kiriman. Harga itu dibekukan, jadi perubahan harga pada template produk tidak mengubah faktur lama. Tombol **Cetak faktur** membuat satu faktur lengkap untuk semua kiriman pada tanggal yang dipilih, berisi pembeli, produk, jumlah, harga satuan, jumlah harga, dan total. Faktur bisa dipratinjau dan dicetak pada kertas A4. Koreksi harga saja tidak menggerakkan stok barang atau stok packing. Tes database lokal 97/97, pemeriksaan pesan galat 25/25, seed demo, build, dan smoke demo portable lulus. Demo: `app/rilis-demo-portabel/Namu-Store-Demo.exe`. Migrasi `0053` sudah diterapkan dan diverifikasi di Supabase produksi. Fitur ini aktif di aplikasi utama.
+
+### Tutorial menggunakan poin 14
+
+**Coba di demo**
+
+1. Buka shortcut desktop **Namu Store Demo**.
+2. Klik menu **Data Pengiriman**, lalu tab **Daftar Kirim**.
+3. Pilih tanggal kirim di kalender. Pada form **Catat kirim**, isi **Pembeli**, pilih **Produk**, isi **Jumlah barang yang dikirim** dan **Harga jual per barang (Rp)**. Pilih **Template paket** dan isi **Jumlah paket** bila barang memakai packing.
+4. Klik **Tambah Barang Kirim** untuk menambah baris. Isi barang atau pembeli lain pada hari yang sama.
+5. Klik **Simpan data kirim**. Setelah form kosong, isi baris berikutnya dan klik **Tambah kiriman** bila masih ada kiriman lain pada tanggal yang sama.
+6. Pada **Rekap kirim**, klik **Cetak faktur**. Akan muncul **Pratinjau faktur** dengan judul **Faktur penjualan**, **Nomor faktur**, daftar produk, pembeli, jumlah, **Harga satuan**, **Jumlah harga**, dan total.
+7. Klik **Cetak faktur** di dalam pratinjau, lalu pilih printer atau PDF pada dialog cetak Windows. Klik **Tutup** untuk kembali tanpa mencetak.
+8. Untuk mengoreksi harga saja, buka tanggal kirim, klik **Muat daftar tersimpan** bila form kosong, ubah **Harga jual per barang (Rp)**, lalu klik **Simpan perubahan**. Stok barang dan packing tidak berubah.
+
+**Yang perlu diperhatikan**
+
+- Satu faktur berisi semua kiriman pada tanggal itu, bukan satu faktur terpisah untuk setiap pembeli.
+- Harga satuan mengikuti harga yang disimpan saat barang dikirim. Faktur lama tetap sama meskipun harga produk di template berubah.
+- Perubahan pada demo tersimpan di komputer dan tidak masuk ke Supabase.
 
 ## 15. Info sisa stok saat input barang keluar
 
@@ -171,17 +81,57 @@ Rantainya tetap satu arah. Tingkat yang lebih tinggi tidak boleh dipakai di ting
 
 **Analogi.** Seperti label sisa di rak toko. Sebelum mengambil, kamu lihat dulu masih ada berapa.
 
-**Status.** Sebagian ada. Polanya sudah dipakai di pembuat komposisi (sisa bahan tampil saat dipilih), tinggal ditiru di form kirim. Yang sudah berjalan: kiriman yang melebihi sisa stok sekarang ditolak dengan pesan (migrasi `0041`), jadi stok tidak bisa jadi minus. Yang belum: sisa stok belum tampil di daftar pilihan produk saat mengisi kiriman.
+**Status.** Selesai diimplementasikan di kode dan demo. Pada menu **Data Pengiriman** → tab **Daftar Kirim**, setiap saran pada kolom **Produk** sekarang menampilkan **Sisa stok** dalam buah. Angka berasal dari `v_barang_jadi`, sama dengan stok yang dipakai di Produksi dan laporan stok. Stok nol atau negatif ditandai dengan warna merah. Angka ini menyegar setelah kiriman disimpan, diubah, atau dihapus. Tidak ada migrasi baru: fitur memakai view stok yang sudah ada. Migrasi `0041` menyelaraskan stok dengan penyesuaian stok, dan migrasi `0042` menjadi penjaga akhir dengan penguncian baris serta penolakan jumlah kiriman yang melebihi stok.
+
+### Tutorial menggunakan poin 15
+
+**Coba di demo**
+
+1. Buka shortcut desktop **Namu Store Demo**.
+2. Klik menu **Data Pengiriman**, lalu tab **Daftar Kirim**.
+3. Pada form **Catat kirim**, isi **Pembeli**. Di kolom **Produk**, ketik minimal dua huruf nama produk.
+4. Perhatikan setiap saran produk. Di bawah nama produk tampil **Sisa stok** beserta jumlah buah. Stok nol atau negatif berwarna merah. Klik produk yang ingin dikirim.
+5. Isi **Jumlah barang yang dikirim**, **Harga jual per barang (Rp)**, dan **Template paket** bila barang memakai packing.
+6. Klik **Simpan data kirim**. Jika jumlah yang diminta melebihi stok, simpanan ditolak dan muncul pesan yang menyebut sisa stok serta jumlah yang diminta. Kurangi jumlahnya atau catat produksinya lebih dulu.
+7. Setelah tersimpan, buka lagi saran **Produk**. Angka **Sisa stok** harus sudah berkurang sesuai kiriman yang disimpan.
+8. Untuk memperbaiki kiriman, buka tanggalnya, klik **Muat daftar tersimpan** bila form kosong, ubah produk atau jumlahnya, lalu klik **Simpan perubahan**.
+
+**Yang perlu diperhatikan**
+
+- **Sisa stok** adalah informasi stok fisik saat ini, bukan izin otomatis untuk menyimpan. Database tetap memeriksa total kiriman sebelum menyimpan.
+- Saat mengedit kiriman yang sudah tersimpan, stok yang tampil adalah stok fisik sekarang. Sistem tetap menghitung ulang aturan stok untuk tanggal tersebut sebelum menyimpan.
+- Jangan mengurangi atau melewati aturan stok di database. Pesan penolakan harus tetap muncul bila jumlah kiriman melebihi stok.
+- Perubahan pada demo tersimpan di komputer dan tidak masuk ke Supabase.
 
 ## 16. Pengingat stok kurang
 
-**Kata klien.** "Harus ada pengingat di kala stok kurang, baik stok bahan, bahan packing, barang setengah jadi, stok barang."
+**Kata klien.** "Harus ada pengingat di kala stok kurang, baik stok bahan, bahan packing, barang setengah jadi, stok barang dan semua barang pokonya."
 
 **Maksudnya.** Aplikasi memberi peringatan saat stok di bawah batas minimal, untuk semua jenis barang.
 
 **Analogi.** Seperti lampu indikator bensin di motor. Begitu mendekati habis, lampu menyala dan kamu tahu saatnya isi.
 
-**Status.** Belum ada. Perlu ditambah batas minimal per barang sebagai patokan.
+**Status.** Selesai diimplementasikan di kode dan demo. Setiap bahan, bahan packing, template produksi, dan barang jadi punya **Stok minimum**. Peringatan **Stok kurang, minimum X** muncul di kolom stok saat angka stok sama dengan atau kurang dari X. Bahan dan packing diatur di **Daftar Bahan**. Barang hasil produksi, barang setengah jadi, dan barang jadi dibeli diatur di **Produksi** atau **Input Barang Jadi**, lalu diperiksa di **Produksi** → **Stok barang**. Nilai minimum bawaan adalah 0, jadi stok kosong tetap diperingatkan. Migrasi `0054` dan `0055` sudah diterapkan ke Supabase produksi. `0055` memperbaiki jalur permintaan izin staf agar `Stok minimum` bisa disetujui master. Fitur ini sudah aktif di aplikasi utama. Demo memakai aturan yang sama.
+
+### Tutorial menggunakan poin 16
+
+**Coba di demo**
+
+1. Buka shortcut desktop **Namu Store Demo**.
+2. Klik menu **Daftar Bahan**, lalu tab **Input Bahan Barang**. Buka **Tambah bahan** atau **Ubah bahan**, isi **Stok minimum**, lalu simpan. Di **Daftar bahan**, perhatikan kolom **Kuantitas**. Jika stok sama dengan atau kurang dari minimum, muncul tulisan **Stok kurang, minimum X** di bawah angka stok.
+3. Klik tab **Input Bahan Packing**. Atur **Stok minimum** pada **Tambah bahan packing** atau **Ubah bahan packing**, lalu cek peringatan di **Daftar bahan packing**.
+4. Klik menu **Produksi**, lalu buka **Proses Barang 1**, **Proses Barang 2**, **Proses Barang 3**, atau **Template Barang**. Saat membuat atau mengubah template, isi **Stok minimum**. Kolom ini berlaku untuk barang setengah jadi maupun barang jadi hasil produksi.
+5. Klik menu **Daftar Bahan**, lalu tab **Input Barang Jadi**. Isi **Stok minimum** saat mencatat barang beli. Saat mengubah barang yang sudah ada, kosongkan kolom ini bila minimum lama ingin dipertahankan.
+6. Klik menu **Produksi**, lalu tab **Stok barang**. Pilih **Barang jadi**, **½ jadi**, **½ jadi 2**, atau **½ jadi 3** pada **Jenis barang di stok**. Periksa kolom **Stok saat ini**. Peringatan tampil di sana untuk stok yang mencapai atau di bawah minimum.
+7. Untuk mencoba batas peringatan, ubah minimum satu barang menjadi sama dengan stok yang sedang tampil, lalu simpan. Peringatan harus muncul. Naikkan stok lewat transaksi normal atau turunkan minimum, lalu pastikan peringatan hilang ketika stok sudah lebih besar dari minimum.
+
+**Yang perlu diperhatikan**
+
+- Peringatan muncul saat stok sama dengan atau kurang dari minimum, bukan hanya saat stok nol.
+- Minimum 0 berarti barang kosong tetap ditandai. Isi angka yang sesuai kebutuhan gudang bila peringatan ingin muncul lebih awal.
+- Peringatan ini tidak memblokir transaksi. Aturan stok, HPP, dan cycle guard yang sudah ada tetap berlaku.
+- Perubahan pada demo tersimpan di komputer dan tidak masuk ke Supabase.
+- Migrasi `0054` dan `0055` sudah diterapkan ke Supabase produksi pada 30 November 2026.
 
 ## 17. Return barang di menu mana
 
@@ -201,7 +151,22 @@ Rantainya tetap satu arah. Tingkat yang lebih tinggi tidak boleh dipakai di ting
 
 **Analogi.** Seperti memilah cucian kotor. Dari sepuluh baju, dua sobek dibuang, delapan masih bagus dilipat masuk lemari.
 
-**Status.** Sebagian ada. Tiap bahan hasil return sekarang punya pilihan tindakan sendiri: **simpan stok**, **buang**, atau **perbaiki**. Yang dibuang otomatis tercatat di Data Rejeck Bahan beserta nilai ruginya. Yang belum: satu bahan belum bisa dipecah jumlahnya ke beberapa tindakan dalam satu catatan. Untuk kasus 10 barang dengan 2 dibuang dan 8 masuk stok, catat sebagai dua kali return.
+**Status.** Selesai di kode dan demo. Halaman **Data Return** sekarang punya kolom **Bahan**, **Jumlah total**, **Simpan stok**, **Buang**, dan **Perbaiki**. Jumlah total dihitung otomatis dari komposisi produk dikali jumlah barang return dan tidak bisa diketik. Secara bawaan, semua bahan masuk Simpan stok. Satu bahan bisa dibagi ke beberapa tindakan dalam satu catatan return. Jumlah ketiga tindakan harus sama dengan jumlah total. Jika kurang atau lebih, aplikasi menampilkan pesan dan tombol **Simpan return** nonaktif.
+
+Porsi Simpan stok menambah stok bahan. Porsi Buang membuat catatan di Data Rejeck Bahan beserta ruginya. Porsi Perbaiki mencatat jumlah tanpa mengubah stok. Semua porsi tersimpan dalam satu catatan return. Fitur ini memakai tabel dan RPC return yang sudah ada, jadi tidak perlu migrasi database baru.
+
+### Cara menggunakan poin 18
+
+1. Buka menu **Data Return**.
+2. Pilih kiriman pada **Kiriman untuk return**, isi **Jumlah barang return**, lalu biarkan **Barang return masuk ke** pada **Bahan, seperti biasa**.
+3. Periksa tabel **Komposisi barang return**. Kolom **Jumlah total** terisi sendiri.
+4. Isi jumlah pada kolom **Simpan stok**, **Buang**, atau **Perbaiki** untuk setiap bahan. Kolom yang tidak dipakai boleh tetap 0.
+5. Contoh: jika total Stiker adalah 4 lembar, isi **Simpan stok** 2, **Buang** 2, dan **Perbaiki** 0.
+6. Pastikan tidak ada pesan **Kurang** atau **Lebih** pada baris bahan. Tombol **Simpan return** baru bisa dipakai jika semua pembagian sudah pas.
+7. Klik **Simpan return**. Satu bahan yang dibagi akan muncul sebagai beberapa bagian pada rincian catatan, misalnya 2 lembar Simpan stok dan 2 lembar Buang.
+8. Cek stok bahan untuk porsi Simpan stok, **Data Rejeck Bahan** untuk porsi Buang, dan rincian Data Return untuk porsi Perbaiki.
+
+Pembagian ini berlaku untuk return bahan. Jika barang utuh masuk ke stok barang jadi atau setengah jadi, gunakan tujuan poin 19.
 
 ## 19. Return masuk ke stok jadi atau setengah jadi
 
@@ -209,9 +174,28 @@ Rantainya tetap satu arah. Tingkat yang lebih tinggi tidak boleh dipakai di ting
 
 **Maksudnya.** Hasil return tidak hanya balik ke bahan, tapi bisa masuk stok barang jadi atau diproses jadi barang setengah jadi.
 
-**Analogi.** Seperti barang retur di toko elektronik. Yang masih bagus dijual lagi, yang rusak dibongkar dan bagiannya dipakai lagi.
+**Analogi.** Seperti barang retur di toko. Unit yang masih layak bisa kembali sebagai barang utuh; membongkar barang perlu catatan asal dan biaya komponen yang tepat.
 
-**Status.** Belum ada. Barang setengah jadi sudah ada (poin 8), tetapi return masih mengembalikan **bahan**: tindakan *simpan stok* menambah stok bahan, *buang* masuk Data Rejeck Bahan, dan *perbaiki* menunggu perbaikan. Return belum bisa diarahkan ke stok barang jadi atau stok ½ jadi.
+**Status.** Return utuh ke stok jadi atau setengah jadi tersedia di kode/demo, belum di Supabase produksi. Pada Data Return, pilih **Bahan, seperti biasa**, **Stok barang jadi**, atau **Barang setengah jadi**. Barang jadi hanya tersedia untuk kiriman barang jadi. Untuk tujuan setengah jadi, pilih barang yang menerima return. Stok bertambah lewat catatan return, memakai HPP kiriman yang tersimpan. Return tidak bisa melebihi jumlah kiriman, dan catatan tidak bisa dihapus setelah stoknya dipakai atau dikirim. **Return Urai** (penguraian barang jadi ke komponen) kini tersedia di kode/demo lewat migrasi `0061` dan `0062`. Kiriman menyimpan snapshot komposisi dan bekal kemasan saat dicatat, jadi return tidak bergantung pada template yang mungkin sudah berubah, dan return bahan tanpa asal-usul ditolak. Snapshot itu bukan bukti batch produksi fisik: pengiriman tetap tidak menyimpan asal batch dan barang tidak bisa dipilih berdasarkan tanggal produksinya. Kiriman lama tanpa snapshot lengkap tetap hanya bisa diretur utuh. Aplikasi tidak boleh menebak dengan FIFO atau resep terbaru; jika asalnya tidak terbukti, gunakan jalur barang utuh. HPP komponen memakai catatan produksi terakhir saat kiriman dicatat, dan jumlah kemasan harus terbagi tepat sampai 0,001 tanpa pembulatan. Per 30 November migrasi poin 19 belum di produksi; status `0057`, `0061`, dan `0062` di produksi belum diverifikasi.
+
+### Cara menggunakan poin 19
+
+1. Buka **Data Return**, pilih kiriman pada **Kiriman untuk return**, lalu isi **Jumlah barang return**.
+2. Pada **Barang return masuk ke**, pilih **Stok barang jadi** atau **Barang setengah jadi**.
+3. Jika memilih **Barang setengah jadi** dan kolom **Pilih barang setengah jadi** muncul, pilih barang tujuannya. Untuk kiriman barang jadi yang snapshot komposisinya lengkap, pilihan yang sama membuka **Return Urai** dan kolom itu tidak muncul; lihat langkah Return Urai di bawah.
+4. Tekan **Simpan return**. Periksa stok tujuan dan catatan di **Daftar return**.
+
+**Stok barang jadi** hanya bisa dipilih untuk kiriman barang jadi. Barang utuh menambah stok tujuan, sedangkan bahan komposisinya tidak ditambahkan lagi. Untuk setengah jadi, pilih tujuan dari daftar yang tersedia. Jalur di atas mengembalikan unit secara utuh, bukan mengurai komponennya.
+
+**Return Urai (kiriman barang jadi dengan snapshot lengkap)**
+
+1. Buka **Data Return**, pilih kiriman, lalu isi **Jumlah barang return**. Jumlahnya tidak boleh melebihi sisa kiriman.
+2. Pada **Barang return masuk ke**, pilih **Barang setengah jadi**. Tabel **Detail Return Barang** muncul.
+3. Untuk tiap komponen, bagi jumlah tersedia ke **Baik**, **Rusak**, atau **Buang**. Totalnya harus sama dengan jumlah tersedia.
+4. Bagi **Detail Return Kemasan** dengan cara yang sama. Jumlah kemasan mengikuti snapshot paket dan jumlah barang yang diretur.
+5. Tekan **Simpan return**. Baik masuk stok dengan HPP komponen yang tersimpan, Rusak menunggu perbaikan, dan Buang tercatat sebagai rejeck beserta nilai ruginya.
+
+Jika snapshot komposisi belum lengkap, aplikasi menampilkan pesan bahwa return hanya bisa dicatat sebagai barang jadi utuh. Migrasi poin 19 belum diterapkan ke Supabase produksi per 30 November; cek ulang statusnya sebelum menjanjikan fitur ini di aplikasi utama.
 
 ## 20. Rijek dari semua jenis barang
 
@@ -221,7 +205,17 @@ Rantainya tetap satu arah. Tingkat yang lebih tinggi tidak boleh dipakai di ting
 
 **Analogi.** Seperti satu tempat sampah terpusat di rumah. Rusak apa pun, dari dapur atau dari gudang, dibuang dan dicatat di tempat yang sama.
 
-**Status.** Belum ada. Sekarang rijek hanya untuk bahan.
+**Status.** Sudah diterapkan di kode/demo. Data Rejeck mencatat bahan, barang jadi, dan barang setengah jadi. Untuk stok barang, jumlah rejeck mengurangi saldo dan nilainya memakai HPP produksi serta return. Stok kurang ditolak. Riwayat dapat disaring dengan **7 hari terakhir**, **Bulan ini**, atau **Rentang sendiri**; filter tidak mengubah transaksi atau ringkasan rugi bulan ini. Migrasi belum diterapkan ke produksi.
+
+### Cara menggunakan poin 20
+
+1. Buka **Data Rejeck Bahan**, lalu pada **Jenis barang rejeck** pilih **Bahan**, **Barang jadi**, atau **Barang setengah jadi**.
+2. Pilih bahan atau barang yang rusak. Untuk bahan, ketik nama bahan; untuk barang, pilih dari daftar stok.
+3. Isi tanggal, jumlah rejeck, dan **Alasan rejeck**. Jika muncul **Cara menghitung rejeck**, pilih **Satuan beli** atau **Hitungan biji** sesuai jumlah yang dibuang.
+4. Periksa nilai rugi dan sisa stok yang ditampilkan, lalu tekan **Simpan catatan**.
+5. Untuk menyaring riwayat, pilih **7 hari terakhir**, **Bulan ini**, atau **Rentang sendiri**. Filter ini tidak mengubah transaksi maupun ringkasan rugi bulan ini.
+
+Pencatatan stok barang jadi dan setengah jadi tersedia di kode/demo. Migrasi poin 20 belum diterapkan ke Supabase produksi.
 
 ## 21. Laporan gabungan dengan ekspor Excel
 
@@ -231,27 +225,64 @@ Rantainya tetap satu arah. Tingkat yang lebih tinggi tidak boleh dipakai di ting
 
 **Analogi.** Seperti laporan kas bulanan untuk akuntan. Semua pemasukan dan pengeluaran dalam satu berkas yang bisa dikirim.
 
-**Status.** Belum ada. Aplikasi belum punya fitur ekspor sama sekali.
+**Status.** Selesai di kode/demo, tanpa migrasi database baru. Menu **Laporan Gabungan** merangkum bahan dan packing yang dipakai, barang yang dikirim, barang setengah jadi yang dipakai, penyesuaian SO, rejeck, dan rugi return. Rugi return menggantikan catatan rejeck bahan yang terkait, jadi tidak dihitung dua kali. Ringkasan memisahkan SO tambah dan SO kurang. Laporan bisa diunduh sebagai CSV berformat UTF-8 yang dapat dibuka di Excel. Nilai total menggabungkan pergerakan di tahap berbeda, jadi bukan angka laba/rugi atau nilai stok akhir.
+
+### Cara menggunakan poin 21
+
+1. Buka menu **Laporan Gabungan**.
+2. Pilih **7 hari terakhir**, **Bulan ini**, atau **Rentang sendiri**. Untuk rentang sendiri, isi tanggal awal dan akhir.
+3. Pilih tampilan **Per hari**, **Per minggu**, atau **Per bulan**.
+4. Lihat ringkasan nominal per jenis. **SO tambah** dan **SO kurangi** ditampilkan terpisah; rugi return juga punya baris sendiri.
+5. Periksa tabel rincian untuk melihat tanggal/periode, nama barang, jenis transaksi, jumlah, dan nilai rupiahnya.
+6. Tekan **Unduh CSV untuk Excel** untuk menyimpan laporan sesuai periode dan pengelompokan yang dipilih. Buka berkas `.csv` itu di Excel.
+
+Nilai pada **Rugi return** menggantikan rejeck bahan yang terkait. Nilai total bukan laba/rugi karena bahan yang dipakai untuk produksi dan barang jadi yang dikirim adalah pergerakan pada tahap berbeda. Data rejeck barang jadi/setengah jadi membutuhkan migrasi poin 20 yang belum diterapkan ke Supabase produksi.
 
 ## 22. Tombol refresh
 
 **Kata klien.** "Di aplikasi tambah menu refresh, menghindari aplikasi blank."
 
-**Maksudnya.** Tombol muat ulang data agar layar tidak kosong saat ada gangguan.
+**Maksudnya.** Tombol muat ulang aplikasi agar layar dapat dimuat ulang saat tampak kosong atau tidak merespons.
 
 **Analogi.** Seperti menekan F5 di browser saat halaman macet.
 
-**Status.** Belum ada.
+**Status.** Selesai di kode, tanpa migrasi database. Tombol **Muat ulang** tersedia di bagian atas halaman. Sebelum halaman dimuat ulang, aplikasi meminta konfirmasi dan memperingatkan bahwa isian yang belum disimpan akan hilang. Pilih **Batal** untuk kembali tanpa mengubah isian. Jangan memilih lanjut sebelum menyimpan atau menyalin isian yang masih diperlukan.
+
+### Cara menggunakan poin 22
+
+1. Tekan **Muat ulang** di bagian atas halaman.
+2. Baca peringatannya. Simpan atau salin isian yang masih diperlukan.
+3. Pilih **OK** untuk memuat ulang, atau **Batal** untuk tetap di halaman dan mempertahankan isian.
 
 ## 23. HPP dan laba dipisah di laporan omset
 
 **Kata klien.** "Dashboard laporan omset, HPP barang dan bekas packing dipisah, laba bersih dan laba kotor dipisah."
 
-**Maksudnya.** Di laporan omset, biaya pokok bahan dan biaya alat packing ditampilkan terpisah. Laba kotor dan laba bersih juga terpisah.
+**Maksudnya.** Di laporan omset, HPP barang dan HPP packing ditampilkan terpisah. Laba kotor dan laba bersih juga dibedakan.
 
 **Analogi.** Seperti laporan keuangan toko. Modal beli barang dan modal beli perlengkapan dipisah, supaya terlihat untung sebenarnya setelah semua biaya.
 
-**Status.** Sebagian ada. Laporan omset sudah ada, tapi belum memisah seperti ini. Pertanyaan diskusi: laba kotor itu omset dikurangi HPP bahan saja, atau termasuk packing? Definisi ini perlu disepakati dulu.
+**Status.** Tersedia sebagian di kode/demo. Laporan **Laporan Omset** memisahkan HPP barang dari HPP packing berdasarkan angka pada kiriman: HPP barang dihitung dari `hpp_buah × jumlah`, sedangkan HPP packing adalah `hpp_total - HPP barang`. Nilainya harus kembali sama dengan `hpp_total`, yang sudah mencakup barang dan packing. Jika HPP barang tidak tercatat atau angkanya tidak cocok dengan HPP total, laporan menandainya belum lengkap dan tidak menampilkan laba kotor yang menyesatkan. Omset memakai `harga_jual` yang tersimpan pada kiriman, bukan harga template saat ini. Untuk kiriman sebelum kolom HPP beku dibuat, migrasi `0022` mengisi HPP dari rata-rata catatan produksi dan harga packing saat migrasi. Migrasi `0053` mengisi harga jual kiriman lama dari harga template saat itu. Karena itu, nilai keuangan untuk kiriman lama tidak selalu sama dengan angka aslinya pada tanggal kirim dan tidak bisa dipulihkan dari catatan yang tersedia. Laba kotor mengikuti definisi yang disetujui: omset dikurangi HPP barang dan HPP packing, sebelum potongan return. Menu **Biaya Operasional** mencatat 13 kategori usaha: gaji karyawan (nama wajib), listrik, kuota/Wi-Fi, marketing/iklan, infaq/sedekah, kendaraan, mesin cetak, jasa ongkir/bongkar barang, gaji borongan, uang jalan luar kota, bangunan, admin bank, dan lainnya. Pembelian alat produksi juga dicatat sebagai kategori tambahan pada menu dan ledger yang sama, bukan halaman atau ledger baru. Kategori gaji dan marketing/iklan berbeda, sehingga transaksi tercatat satu kali. Riwayat dan jumlah per kategori dapat difilter menurut periode. **Laporan Omset** menampilkan total pengeluaran yang dicatat dan nilai setelah pengeluaran untuk periode yang sama; pembelian alat produksi juga masuk dalam total tersebut. Angka ini bukan laba bersih karena biaya return belum dihitung. Migrasi `0063` menambahkan tabel serta RPC untuk akun aktif; daftar kategori pada migrasi lokal belum diterapkan ke Supabase produksi.
+
+**Pembaruan 4 Desember 2026: gaji karyawan Bulanan kini dihitung dari absensi.** Uraian kategori di atas masih berlaku, tetapi sisi gaji sudah lebih lengkap. Menu **Absensi Karyawan** menyimpan daftar karyawan (**Bulanan** atau **Borongan**, `0066`), kehadiran harian dengan status hadir, tanpa upah, izin dibayar, atau tidak dijadwalkan (keterangan wajib bila tidak masuk), dan lembur dengan tarif per jam per karyawan (`0065`, `0067`, `0068`). Gaji karyawan Bulanan dicatat dari **Biaya Operasional** dengan memilih karyawan dan periode, bukan diketik nominalnya. Jumlah hari absensi pada periode harus sama dengan hari kerja terjadwal. Potongan = gaji bulanan ÷ hari kerja terjadwal × hari tanpa upah, lalu gaji dibayar = gaji bulanan − potongan + lembur. Izin dibayar tidak dipotong, dan gaji untuk nama dan periode yang sama tidak bisa dicatat dua kali. Karyawan Borongan tidak memakai absensi; bayarannya dicatat di kategori gaji borongan. Biaya yang mencakup masa pemakaian (listrik, internet) bisa diberi tanggal awal dan akhir untuk rata-rata harian = nominal ÷ jumlah hari kalender (`0064`); satu pembayaran tetap satu catatan. Status penerapan `0064` sampai `0068` ke Supabase produksi belum diverifikasi.
+
+Laba bersih belum tersedia. Aplikasi belum mencatat seluruh biaya usaha di luar HPP. Pengeluaran packing manual dan rugi tertentu memang tercatat, tetapi itu bukan daftar lengkap semua biaya; menguranginya saja akan menghasilkan laba bersih yang keliru. Packing yang sudah masuk dalam HPP kiriman juga tidak boleh dikurangi untuk kedua kalinya.
+
+### Cara menggunakan poin 23
+
+1. Buka **Biaya Operasional**, pilih tanggal dan kategori, lalu isi nominal. Untuk **Gaji karyawan**, masukkan nama karyawan; untuk **Lainnya** dan **Pembelian alat produksi**, isi keterangannya.
+2. Pada **Rincian biaya operasional**, pilih **7 hari terakhir**, **Bulan ini**, atau **Rentang sendiri** untuk memeriksa total per kategori serta setiap transaksi.
+3. Buka **Laporan Omset** dan pilih periode yang sama. Periksa **Omset**, **HPP barang**, **HPP packing**, **Laba kotor**, dan **Biaya operasional**.
+4. Gaji, marketing/iklan, dan pembelian alat dicatat sebagai kategori berbeda di ledger yang sama, masing-masing satu kali. HPP packing tetap dicatat di Pengeluaran Packing dan tidak dihitung dua kali.
+5. **Setelah biaya tercatat** bukan laba bersih; potongan dan rugi return belum dihitung, dan hanya transaksi yang sudah dicatat yang masuk ke laporan.
+6. **Laba bersih** belum tersedia.
+
+**Gaji karyawan Bulanan dari absensi**
+
+1. Buka **Absensi Karyawan**. Tekan **Tambah Baris** untuk memasukkan beberapa nama, pilih **Bulanan** atau **Borongan**. Untuk karyawan Bulanan, isi gaji, hari kerja sesuai jadwal sebulan, dan tarif lembur per jam.
+2. Pada **Absensi Harian**, pilih tanggal dan **Masuk Kerja**. Cari nama dengan minimal dua huruf, lalu tekan Enter atau Space untuk menambahkannya. Buka **Tidak Masuk** untuk memeriksa sisa karyawan, pilih status, dan isi keterangan untuk setiap orang. Isi jam lembur bila ada.
+3. Buka **Biaya Operasional**, cari karyawan Bulanan (minimal dua huruf), lalu pilih nama dan periode gaji. Jumlah hari kerja pada periode harus cocok dengan absensi.
+4. Simpan gaji satu kali. Nilainya langsung tercatat sebagai biaya usaha, dan rincian lembur per tanggal bisa dibuka dari riwayat. Jangan memasukkan gaji yang sama lagi.
 
 ## 24. Laporan omset bisa dicetak
 
@@ -261,35 +292,37 @@ Rantainya tetap satu arah. Tingkat yang lebih tinggi tidak boleh dipakai di ting
 
 **Analogi.** Seperti laporan bulanan yang dicetak dan disimpan di map untuk pemilik atau pajak.
 
-**Status.** Belum ada. Aplikasi belum punya fitur cetak.
+**Status.** Tersedia di kode/demo. Di **Laporan Omset**, tombol **Cetak laporan** membuka dialog cetak perangkat. Hasil cetak menampilkan periode yang sedang dipilih, ringkasan omset, HPP, biaya operasional, dan nilai setelah biaya tercatat. Gaji, iklan, dan pembelian alat produksi masuk jika dicatat pada periode itu; potongan/rugi return belum dihitung. Nilai ini bukan laba bersih. Navigasi, pengaturan periode, dan kontrol urut tabel tidak ikut dicetak. Tombol tidak mengganti atau mengubah rentang tanggal.
+
+### Cara menggunakan poin 24
+
+1. Buka **Laporan Omset**.
+2. Pilih **Bulan ini** untuk laporan bulan berjalan. Untuk bulan lain, pilih **Rentang sendiri**, lalu masukkan tanggal awal dan akhir bulan.
+3. Pastikan periode yang tercetak di bagian atas laporan sudah benar. Periksa omset, HPP barang, HPP packing, biaya operasional, dan nilai setelah biaya tercatat. Nilai ini bukan laba bersih karena potongan/rugi return belum dihitung.
+4. Tekan **Cetak laporan**. Di dialog perangkat, pilih printer atau **Simpan sebagai PDF** untuk arsip digital.
+
+### Cara menggunakan menu Tutorial 24 poin
+
+1. Buka menu **Tutorial 24 Poin**.
+2. Pilih nomor poin untuk melihat langkah dan status fiturnya.
+3. Jika tombol **Buka ...** tersedia, tekan untuk pindah ke menu yang berkaitan. Tutorial tidak menyimpan, mengubah, atau menghapus data.
+4. Jika statusnya **Sebagian tersedia**, **Perlu diskusi**, atau **Belum tersedia**, baca catatan batasnya. Tutorial tidak menampilkan tombol mencoba fitur yang belum dibuat.
 
 ## Ringkasan status
 
 | Nomor | Inti singkat | Status |
 |-------|--------------|--------|
-| 1 | Hitungan bahan per kemasan | Sudah ada, ukuran bisa lebih dari satu |
-| 2 | Kolom pencarian bahan | Sudah ada, bahan dan packing |
-| 3 | Riwayat dipindah atau disembunyikan | Sudah ada, rincian kedatangan terlipat |
-| 4 | Urut abjad kategori lalu nama | Sudah ada, kategori lewat klik judul |
-| 5 | Satu barang cukup satu entri | Sudah ada, lewat centang penggunaan |
-| 6 | Total nilai aset di tiap daftar | Sudah ada, bahan, packing, stok barang |
-| 7 | Laporan pembelian per periode | Sudah ada, bahan dan packing |
-| 8 | Template barang setengah jadi | Sudah ada, tiga tingkat |
-| 9 | Input banyak barang sekaligus | Sudah ada, empat menu input barang |
-| 10 | Tambah stok barang jadi langsung | Sudah ada, lewat Input Barang Jadi |
-| 11 | Komposisi dari mana saja | Sudah ada, tiap tingkat punya sumber sendiri |
-| 12 | Stock opname dengan nilai rupiah | Sudah ada, SO plus/minus, riwayat, ubah/hapus |
-| 13 | Pengeluaran alat packing plus laporan | Belum ada, perlu keputusan |
-| 14 | Daftar kirim ala nota plus cetak | Sebagian ada |
-| 15 | Info sisa stok saat input keluar | Sebagian ada |
-| 16 | Pengingat stok kurang | Belum ada |
+| 13 | Pengeluaran Packing plus laporan | Selesai, catatan manual dan laporan periode |
+| 14 | Daftar kirim ala nota plus cetak | Selesai di kode/demo dan produksi |
+| 15 | Info sisa stok saat input keluar | Selesai di kode/demo, tanpa migrasi baru |
+| 16 | Pengingat stok kurang | Selesai di kode/demo, migrasi `0054` dan `0055` sudah diterapkan ke produksi |
 | 17 | Posisi menu return | Pertanyaan klien, perlu diskusi |
-| 18 | Return dipecah beberapa tindakan | Sebagian, tindakan per bahan sudah ada |
-| 19 | Return masuk stok jadi atau setengah jadi | Belum ada |
-| 20 | Rijek dari semua jenis barang | Belum ada |
-| 21 | Laporan gabungan plus ekspor Excel | Belum ada |
-| 22 | Tombol refresh | Belum ada |
-| 23 | HPP dan laba dipisah | Sebagian ada, perlu definisi |
-| 24 | Cetak laporan omset | Belum ada |
+| 18 | Return dipecah beberapa tindakan | Selesai di kode/demo |
+| 19 | Return masuk stok jadi/setengah jadi, plus Return Urai | Selesai di kode/demo (utuh dan Return Urai); kiriman lama tanpa snapshot hanya bisa utuh; status di produksi belum diverifikasi |
+| 20 | Rijek dari semua jenis barang | Selesai di kode/demo, migrasi belum diterapkan ke produksi |
+| 21 | Laporan gabungan plus ekspor Excel | Selesai di kode/demo, CSV untuk Excel |
+| 22 | Tombol refresh | Selesai di kode, memakai konfirmasi sebelum memuat ulang |
+| 23 | HPP dan laba dipisah | Sebagian tersedia di kode/demo; laba bersih belum bisa dihitung; gaji kini dari absensi (`0065` sampai `0068`), status di produksi belum diverifikasi |
+| 24 | Cetak laporan omset | Tersedia di kode/demo, mengikuti periode yang dipilih |
 
 Dokumen ini adalah tafsiran saya atas tulisan klien, bukan keputusan akhir. Bagian yang bertanda perlu keputusan sebaiknya dibahas dulu dengan klien sebelum dikerjakan.

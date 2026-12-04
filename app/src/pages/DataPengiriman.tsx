@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   CalendarDays,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   Loader2,
   Package,
   Plus,
+  Printer,
   Trash2,
   Truck,
   Undo2,
@@ -22,7 +24,7 @@ import { useUrut, urutkan } from '../lib/urut'
 import type { Peran } from '../lib/izin'
 import FormatPaket from './FormatPaket'
 
-type Produk = { id: string; nama: string; jual: number }
+type Produk = { id: string; nama: string; jual: number; stok: number }
 type Bekal = { packing_id: string; nama: string; jumlah: number }
 type Format = { id: string; nama: string; muat: number; bekal: Bekal[] }
 /** Paket kedua untuk kelebihan barang yang tidak muat di format pertama. */
@@ -35,6 +37,7 @@ type BarisForm = {
   id: string | null
   template_id: string
   jumlah: string
+  harga_jual: string
   pembeli: string
   paket_id: string
   paket: string
@@ -47,6 +50,7 @@ type Barang = {
   template_id: string
   template_nama: string
   jumlah: number
+  harga_jual: number
   pembeli: string
   balik: number
   paket_id: string
@@ -61,6 +65,7 @@ type Muatan = {
   id: string | null
   template_id: string
   jumlah: number
+  harga_jual: number
   pembeli: string
   paket_id: string | null
   jumlah_paket: number
@@ -104,6 +109,7 @@ function barisKosong(): BarisForm {
     id: null,
     template_id: '',
     jumlah: '',
+    harga_jual: '',
     pembeli: '',
     paket_id: '',
     paket: '',
@@ -146,6 +152,7 @@ function jadiBaris(h?: Hari): BarisForm[] {
       id: b.id,
       template_id: b.template_id,
       jumlah: angka(b.jumlah),
+      harga_jual: angka(b.harga_jual),
       pembeli: b.pembeli,
       paket_id: ketua.paket_id,
       paket: ketua.paket_id ? angka(ketua.jumlah_paket) : '',
@@ -240,12 +247,19 @@ function CariProduk({
                 key={t.id}
                 type="button"
                 onClick={() => pakai(t)}
-                aria-label={`Pilih produk ${t.nama}`}
-                className={`rounded-[8px] px-2.5 py-1.5 text-left font-semibold leading-snug ${
+                aria-label={`Pilih produk ${t.nama}, sisa stok ${angka(t.stok)} buah`}
+                className={`min-h-11 rounded-[8px] px-2.5 py-1.5 text-left font-semibold leading-snug ${
                   i === sorot ? 'bg-[color-mix(in_oklab,var(--color-masuk)_12%,white)]' : ''
                 }`}
               >
-                {t.nama}
+                <span className="saran-produk-nama block">{t.nama}</span>
+                <span
+                  className={`saran-produk-stok block text-[0.75rem] font-normal leading-[1.45] ${
+                    t.stok <= 0 ? 'text-[var(--color-keluar)]' : 'text-[var(--tinta-lembut)]'
+                  }`}
+                >
+                  Sisa stok: {angka(t.stok)} buah
+                </span>
               </button>
             ))
           )}
@@ -273,6 +287,8 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
   // Menghapus satu hari berarti membuang seluruh daftar barang hari itu sekaligus, jadi tombolnya
   // harus ditekan dua kali. Angka ini menyimpan catatan mana yang sudah siap dihapus.
   const [hapusSiap, setHapusSiap] = useState<string | null>(null)
+  const [faktur, setFaktur] = useState<Hari | null>(null)
+  const fakturRef = useRef<HTMLDialogElement>(null)
 
   // Daftar template paket harus bisa disegarkan sendiri supaya tab Template Paket bisa langsung
   // lapor begitu sebuah format dibuat atau dihapus. Memuat ulang seluruh halaman akan menimpa
@@ -312,7 +328,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
   }, [])
 
   const muat = useCallback(async () => {
-    const [hProduk, hHari, hBarang, hBalik, galatFormat] = await Promise.all([
+    const [hProduk, hHari, hBarang, hBalik, hStok, galatFormat] = await Promise.all([
       supabase.from('template').select('id,nama,harga_jual').order('nama', { ascending: true }),
       supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
       // paket_sisa hanya ada di emulator demo; database asli belum punya kolomnya, jadi
@@ -321,27 +337,35 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
         ? supabase.from('pengiriman_barang').select('*')
         : supabase
             .from('pengiriman_barang')
-            .select('id,pengiriman_id,template_id,template_nama,jumlah,pembeli,urutan,paket_id,jumlah_paket,hpp_buah,hpp_total')
+            .select('id,pengiriman_id,template_id,template_nama,jumlah,pembeli,urutan,paket_id,jumlah_paket,hpp_buah,hpp_total,harga_jual')
       ).order('urutan', { ascending: true }),
       supabase.from('return_barang').select('pengiriman_barang_id,jumlah'),
+      supabase.from('v_barang_jadi').select('template_id,stok'),
       muatFormat(),
     ])
     setMemuat(false)
-    const gagal = hProduk.error ?? hHari.error ?? hBarang.error ?? hBalik.error
+    const gagal = hProduk.error ?? hHari.error ?? hBarang.error ?? hBalik.error ?? hStok.error
     if (gagal || galatFormat) {
       setPesan({ nada: 'salah', teks: `Data kirim gagal dimuat: ${galatFormat ?? pesanGalat(gagal, 'baca')}` })
       return null
     }
 
+    const stokProduk = new Map<string, number>(
+      (hStok.data ?? []).map((s: Record<string, unknown>) => [String(s.template_id), Number(s.stok ?? 0)]),
+    )
     setProduk(
       (hProduk.data ?? []).map((t: Record<string, unknown>) => ({
         id: String(t.id),
         nama: String(t.nama ?? ''),
         jual: Number(t.harga_jual ?? 0),
+        stok: stokProduk.get(String(t.id)) ?? 0,
       })),
     )
 
     const balikPerBarang = new Map<string, number>()
+    const hargaProduk = new Map<string, number>(
+      (hProduk.data ?? []).map((t: Record<string, unknown>) => [String(t.id), Number(t.harga_jual ?? 0)]),
+    )
     for (const r of hBalik.data ?? []) {
       const id = String(r.pengiriman_barang_id)
       balikPerBarang.set(id, (balikPerBarang.get(id) ?? 0) + Number(r.jumlah ?? 0))
@@ -354,6 +378,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
         template_id: String(b.template_id ?? ''),
         template_nama: String(b.template_nama ?? ''),
         jumlah: Number(b.jumlah ?? 0),
+        harga_jual: Number(b.harga_jual ?? hargaProduk.get(String(b.template_id)) ?? 0),
         pembeli: String(b.pembeli ?? ''),
         balik: balikPerBarang.get(String(b.id)) ?? 0,
         paket_id: b.paket_id ? String(b.paket_id) : '',
@@ -391,9 +416,12 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
     void muat()
   }, [muat])
 
+  useEffect(() => {
+    if (faktur && fakturRef.current && !fakturRef.current.open) fakturRef.current.showModal()
+  }, [faktur])
+
   const namaProduk = useCallback((id: string) => produk.find((t) => t.id === id)?.nama ?? '', [produk])
   const petaFormat = useMemo(() => new Map(format.map((f) => [f.id, f])), [format])
-  const petaProduk = useMemo(() => new Map(produk.map((p) => [p.id, p])), [produk])
 
   // Jendela tujuh hari dihitung ulang setiap render, bukan ditahan dari saat halaman dibuka,
   // supaya aplikasi yang ditinggal lembur sampai besok pagi tetap menampilkan minggu yang benar.
@@ -416,6 +444,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
     (b) =>
       !b.template_id &&
       !b.jumlah.trim() &&
+      !b.harga_jual.trim() &&
       !b.pembeli.trim() &&
       !b.paket_id &&
       !b.paket.trim() &&
@@ -462,12 +491,9 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
       const sisaF = ketua.paket_sisa ? petaFormat.get(ketua.paket_sisa.paket_id) : undefined
       let hpp = 0
       let omset = 0
-      let lengkap = true
       for (const b of p.baris) {
-        const pr = petaProduk.get(b.template_id)
         hpp += b.hpp_total
-        if (!pr || !(pr.jual > 0)) lengkap = false
-        else omset += pr.jual * b.jumlah
+        omset += b.harga_jual * b.jumlah
       }
       return {
         ketua,
@@ -479,10 +505,9 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
         balik: p.baris.reduce((a, b) => a + b.balik, 0),
         hpp: bulatUang(hpp),
         omset: bulatUang(omset),
-        lengkap,
       }
     })
-  }, [terpilih, petaFormat, petaProduk])
+  }, [terpilih, petaFormat])
 
   // Klik judul kolom mengurutkan ulang; No. mengembalikan urutan seperti ditulis operator.
   const { urut, klikUrut, urutAwal, ariaUrut } = useUrut('urutan')
@@ -506,7 +531,13 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
 
   const totalHppHari = bulatUang(rekapPaket.reduce((a, p) => a + p.hpp, 0))
   const totalOmsetHari = bulatUang(rekapPaket.reduce((a, p) => a + p.omset, 0))
-  const omsetLengkap = rekapPaket.every((p) => p.lengkap)
+  const fakturNomor = faktur ? `NS-${faktur.tanggal.replaceAll('-', '')}` : ''
+  const fakturPembeli = faktur
+    ? [...new Set(faktur.barang.map((b) => b.pembeli.trim()).filter(Boolean))].join(', ')
+    : ''
+  const fakturTotal = faktur
+    ? bulatUang(faktur.barang.reduce((a, b) => a + b.harga_jual * b.jumlah, 0))
+    : 0
 
   // Semua perubahan isian lewat sini, supaya draft milik tanggal yang lagi dibuka yang tertulis,
   // bukan draft tanggal lain yang kebetulan masih tersimpan.
@@ -721,7 +752,10 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
   // ditolak dengan menyebutkan nomor baris/paketnya supaya tidak perlu dicari satu-satu.
   function periksa(): { muatan: Muatan[] } | { galat: string } {
     const terpakai = paketTampil.filter((p) =>
-      p.baris.some(({ b }) => b.template_id || b.jumlah.trim() || b.pembeli.trim() || b.paket_id || b.paket.trim()),
+      p.baris.some(
+        ({ b }) =>
+          b.template_id || b.jumlah.trim() || b.harga_jual.trim() || b.pembeli.trim() || b.paket_id || b.paket.trim(),
+      ),
     )
     if (terpakai.length === 0) return { galat: 'Tulis dulu daftar barang yang dikirim.' }
     const muatan: Muatan[] = []
@@ -734,7 +768,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
       }
       const pembeli = isi[0].b.pembeli.trim()
       let total = 0
-      const rincian: { b: BarisForm; n: number; nomor: number }[] = []
+      const rincian: { b: BarisForm; n: number; harga: number; nomor: number }[] = []
       for (const { b, i } of isi) {
         const nomor = i + 1
         if (!b.template_id) {
@@ -751,13 +785,17 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
             galat: `Jumlah barang "${namaProduk(b.template_id)}" di baris ${nomor} harus utuh. Tulis 3, bukan 2,5.`,
           }
         }
+        const harga = b.harga_jual.trim() ? numerik(b.harga_jual) : 0
+        if (!Number.isFinite(harga) || harga < 0) {
+          return { galat: `Harga jual "${namaProduk(b.template_id)}" di baris ${nomor} harus angka dan tidak minus.` }
+        }
         const tanda = `${b.template_id}|${pembeli.toLowerCase()}`
         if (kunci.has(tanda)) {
           return { galat: `Barang "${namaProduk(b.template_id)}" ditulis dua kali dalam satu hari. Satukan jumlahnya jadi satu baris.` }
         }
         kunci.add(tanda)
         total += ditulis
-        rincian.push({ b, n: ditulis, nomor })
+        rincian.push({ b, n: ditulis, harga: bulatUang(harga), nomor })
       }
 
       const contoh = rincian[0].b
@@ -766,16 +804,19 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
         return { galat: `Paket ${p.nomor}: template paketnya sudah tidak ada di daftar. Buka tab Template Paket, lalu pilih lagi.` }
       }
       const grupDemo = DEMO ? { paket_grup: p.grup } : {}
-      // Baris lama yang belum pernah memakai template paket boleh tetap kosong: stok packing untuk
-      // kejadian itu memang tidak pernah dipotong.
+      // Tanpa template paket, stok packing memang tidak ikut dipotong.
       if (!f) {
-        if (rincian.some(({ b }) => !b.id)) {
-          return {
-            galat: `Pilih dulu template paket untuk paket ${p.nomor}. Kalau daftar templatenya masih kosong, buat di tab Template Paket.`,
-          }
-        }
-        for (const { b, n } of rincian) {
-          muatan.push({ id: b.id, template_id: b.template_id, jumlah: n, pembeli, paket_id: null, jumlah_paket: 1, ...grupDemo })
+        for (const { b, n, harga } of rincian) {
+          muatan.push({
+            id: b.id,
+            template_id: b.template_id,
+            jumlah: n,
+            harga_jual: harga,
+            pembeli,
+            paket_id: null,
+            jumlah_paket: 1,
+            ...grupDemo,
+          })
         }
         continue
       }
@@ -846,11 +887,12 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
           )} paket.`,
         }
       }
-      rincian.forEach(({ b, n }, urut) => {
+      rincian.forEach(({ b, n, harga }, urut) => {
         muatan.push({
           id: b.id,
           template_id: b.template_id,
           jumlah: n,
+          harga_jual: harga,
           pembeli,
           paket_id: urut === 0 ? f.id : null,
           jumlah_paket: urut === 0 ? ke : 1,
@@ -886,6 +928,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
           id: b.id,
           template_id: b.template_id,
           jumlah: b.jumlah,
+          harga_jual: b.harga_jual,
           pembeli: b.pembeli,
           paket_id: b.paket_id || null,
           jumlah_paket: b.jumlah_paket,
@@ -962,6 +1005,11 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
       })
     buangDraft()
     setPesan({ nada: 'ok', teks: `Catatan kirim ${tanggalPendek(pilihTanggal)} dihapus.` })
+  }
+
+  function bukaFaktur() {
+    if (!terpilih) return
+    setFaktur(terpilih)
   }
 
   const beralih = (
@@ -1166,16 +1214,21 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                           key={b.kunci}
                           className="grid items-end gap-3 rounded-[10px] border border-[var(--garis)] px-2.5 py-2.5 sm:grid-cols-12"
                         >
-                          <div className="col-span-12 sm:col-span-5">
+                          <div className="col-span-12 sm:col-span-4">
                             <CariProduk
                               produk={produk}
                               nilai={b.template_id ? namaProduk(b.template_id) : ''}
                               label={`Produk baris ${i + 1}`}
                               caption="Produk"
-                              onPilih={(t) => gantiBaris(i, { template_id: t.id })}
+                              onPilih={(t) =>
+                                gantiBaris(i, {
+                                  template_id: t.id,
+                                  harga_jual: b.template_id === t.id ? b.harga_jual : angka(t.jual),
+                                })
+                              }
                             />
                           </div>
-                          <label className="ruas col-span-6 sm:col-span-3">
+                          <label className="ruas col-span-4 sm:col-span-2">
                             <span className="label">Jumlah barang yang dikirim</span>
                             <input
                               value={b.jumlah}
@@ -1186,7 +1239,18 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                               className="isian angka text-right"
                             />
                           </label>
-                          <div className="col-span-6 flex items-center justify-end gap-1.5 sm:col-span-4">
+                          <label className="ruas col-span-4 sm:col-span-3">
+                            <span className="label">Harga jual per barang (Rp)</span>
+                            <input
+                              value={b.harga_jual}
+                              onChange={(e) => gantiBaris(i, { harga_jual: e.target.value })}
+                              inputMode="decimal"
+                              placeholder="0"
+                              aria-label={`Harga jual per barang baris ${i + 1}`}
+                              className="isian angka text-right"
+                            />
+                          </label>
+                          <div className="col-span-4 flex items-center justify-end gap-1.5 sm:col-span-3">
                             {b.id && (
                               <button
                                 type="button"
@@ -1243,12 +1307,12 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                       <select
                         value={utama.paket_id}
                         onChange={(e) => pilihFormat(p.grup, e.target.value)}
-                        disabled={sibuk || format.length === 0}
+                        disabled={sibuk}
                         aria-label={`Template paket ${p.nomor}`}
                         className="isian"
                       >
                         <option value="">
-                          {format.length === 0 ? 'Belum ada template paket' : 'Pilih template paket'}
+                          {format.length === 0 ? 'Tanpa template paket' : 'Pilih template paket (opsional)'}
                         </option>
                         {format.map((x) => (
                           <option key={x.id} value={x.id}>
@@ -1266,16 +1330,17 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                         placeholder="0"
                         aria-label={`Jumlah paket ${p.nomor}`}
                         className="isian angka text-right"
+                        disabled={sibuk || !utama.paket_id}
                       />
                     </label>
                     <p className="bantuan col-span-12 self-end sm:col-span-5">
                       {!f ? (
                         format.length === 0 ? (
-                          'Buat template paketnya dulu di tab Template Paket supaya stok bahan yang dipilih ikut terpotong.'
+                          'Template paket opsional. Tanpa template, stok packing tidak dipotong.'
                         ) : utama.id ? (
                           'Baris lama tanpa template paket. Stok packing kejadian ini memang tidak pernah terpotong.'
                         ) : (
-                          'Pilih template paketnya; bahan yang dipakai ikut terpotong dari stok masing-masing.'
+                          'Template paket opsional. Pilih jika bahan packingnya perlu ikut dipotong dari stok.'
                         )
                       ) : (
                         <>
@@ -1405,10 +1470,21 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
               <p className="bagian-sub">
                 Isi tanggal {tanggalTampil(pilihTanggal)} apa adanya, termasuk yang sudah di-return. Dihitung per
                 paket. Varian tiap paket ditulis di dalam barisnya. HPP paket sudah termasuk bekal packing; omset
-                memakai harga jual per pcs. Baris terakhir totalnya.
+                memakai harga jual yang disimpan saat barang dikirim. Baris terakhir totalnya.
               </p>
             </div>
           </div>
+          {terpilih && (
+            <button
+              type="button"
+              onClick={bukaFaktur}
+              title="Lihat faktur sebelum dicetak"
+              className="tombol tombol-halus"
+            >
+              <Printer size={15} />
+              Cetak faktur
+            </button>
+          )}
         </div>
 
         {!terpilih ? (
@@ -1471,7 +1547,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                         <td className="angka text-right font-semibold">{angka(p.jumlah)}</td>
                         <td className="angka text-right">Rp {angka(p.hpp)}</td>
                         <td className="angka text-right">
-                          {p.omset === 0 && !p.lengkap ? '—' : `Rp ${angka(p.omset)}${p.lengkap ? '' : '*'}`}
+                          Rp {angka(p.omset)}
                         </td>
                         <td className="text-[0.8rem]">{ketua.pembeli || '—'}</td>
                         <td className={`angka text-right ${p.balik ? 'text-[var(--color-keluar)]' : ''}`}>
@@ -1489,9 +1565,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                     <td className="angka text-right font-semibold">{angka(terpilih.total)}</td>
                     <td className="angka text-right font-semibold">Rp {angka(totalHppHari)}</td>
                     <td className="angka text-right font-semibold">
-                      {totalOmsetHari === 0 && !omsetLengkap
-                        ? '—'
-                        : `Rp ${angka(totalOmsetHari)}${omsetLengkap ? '' : '*'}`}
+                      Rp {angka(totalOmsetHari)}
                     </td>
                     <td />
                     <td className="angka text-right font-semibold">{angka(terpilih.balik)}</td>
@@ -1499,14 +1573,105 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                 </tbody>
               </table>
             </div>
-            {!omsetLengkap && (
-              <p className="bantuan">
-                Tanda * = ada barang yang harga jualnya belum diisi di Catat Produksi, jadi belum ikut dijumlahkan.
-              </p>
-            )}
           </>
         )}
       </section>
+
+      {faktur &&
+        createPortal(
+          <dialog
+            ref={fakturRef}
+            className="faktur-dialog"
+            aria-labelledby="faktur-judul"
+            onCancel={(e) => {
+              e.preventDefault()
+              setFaktur(null)
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setFaktur(null)
+            }}
+          >
+            <div className="faktur-latar">
+              <div className="faktur-aksi">
+                <div>
+                  <h2 className="bagian-judul">Pratinjau faktur</h2>
+                  <p className="bantuan">Periksa barang, pembeli, dan harga sebelum dicetak.</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => setFaktur(null)} className="tombol tombol-halus">
+                    <X size={15} />
+                    Tutup
+                  </button>
+                  <button type="button" onClick={() => window.print()} className="tombol tombol-utama">
+                    <Printer size={15} />
+                    Cetak faktur
+                  </button>
+                </div>
+              </div>
+
+              <article className="faktur-kertas">
+                <header className="faktur-kepala">
+                  <div>
+                    <p className="faktur-merek">Namu Store</p>
+                    <h2 id="faktur-judul">Faktur penjualan</h2>
+                    <p className="faktur-keterangan">Daftar barang keluar {tanggalTampil(faktur.tanggal)}</p>
+                  </div>
+                  <div className="faktur-nomor">
+                    <p>Nomor faktur</p>
+                    <strong className="angka">{fakturNomor}</strong>
+                    <p>{tanggalTampil(faktur.tanggal)}</p>
+                  </div>
+                </header>
+
+                <section className="faktur-pembeli">
+                  <p className="label">Pembeli</p>
+                  <p>{fakturPembeli || 'Tidak dicantumkan'}</p>
+                </section>
+
+                <div className="faktur-tabel-gulir">
+                  <table className="faktur-tabel">
+                    <thead>
+                      <tr>
+                        <th>No.</th>
+                        <th>Produk</th>
+                        <th>Pembeli</th>
+                        <th className="text-right">Jumlah</th>
+                        <th className="text-right">Harga satuan</th>
+                        <th className="text-right">Jumlah harga</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {faktur.barang.map((b, i) => (
+                        <tr key={b.id}>
+                          <td>{i + 1}</td>
+                          <td>{b.template_nama}</td>
+                          <td>{b.pembeli || 'Tidak dicantumkan'}</td>
+                          <td className="angka text-right">{angka(b.jumlah)}</td>
+                          <td className="angka text-right">Rp {angka(b.harga_jual)}</td>
+                          <td className="angka text-right">Rp {angka(b.harga_jual * b.jumlah)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={3}>Total {angka(faktur.total)} barang</td>
+                        <td className="angka text-right">{angka(faktur.total)}</td>
+                        <td />
+                        <td className="angka text-right">Rp {angka(fakturTotal)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                <p className="faktur-catatan">
+                  Faktur ini memuat seluruh barang yang dikirim pada {tanggalTampil(faktur.tanggal)}. Harga satuan
+                  mengikuti harga yang disimpan saat pengiriman.
+                </p>
+              </article>
+            </div>
+          </dialog>,
+          document.body,
+        )}
     </div>
   )
 }

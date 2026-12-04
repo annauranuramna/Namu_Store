@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Calculator, CircleAlert, Loader2 } from 'lucide-react'
+import { Calculator, CircleAlert, Loader2, Printer } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { DEMO } from '../lib/mode'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
+import { totalBiayaOperasional, type BiayaOperasionalPeriode } from '../lib/biaya-operasional'
+import { labelPeriodeOmset, pisahHppKirim, type RentangOmset } from '../lib/laporan-omset'
 import UrutJudul from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
 
-type Rentang = '7hari' | 'bulan' | 'sendiri'
 type Barang = {
   id: string
   template_id: string
@@ -15,17 +16,20 @@ type Barang = {
   paket_id: string
   jumlah_paket: number
   paket_sisa: { paket_id: string; jumlah_paket: number } | null
-  /** HPP yang dibekukan saat barang dikirim; tidak ikut berubah kalau harga bahan naik. */
-  hpp_total: number
+  harga_jual: number | null
+  hpp_buah: number | null
+  hpp_total: number | null
 }
 type Hari = {
   tanggal: string
   paket: number
   barang: number
   balik: number
-  hpp: number
+  hppBarang: number
+  hppPacking: number
   omset: number
-  lengkap: boolean
+  hppLengkap: boolean
+  omsetLengkap: boolean
 }
 
 function hariIni() {
@@ -41,9 +45,10 @@ function tanggalHilang(hari: number) {
 
 export default function LaporanOmset() {
   const [hari, setHari] = useState<Hari[]>([])
+  const [biayaOperasional, setBiayaOperasional] = useState<BiayaOperasionalPeriode[]>([])
   const [memuat, setMemuat] = useState(true)
   const [pesan, setPesan] = useState<string | null>(null)
-  const [rentang, setRentang] = useState<Rentang>('7hari')
+  const [rentang, setRentang] = useState<RentangOmset>('7hari')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
 
@@ -57,33 +62,31 @@ export default function LaporanOmset() {
         : [dari || tanggalHilang(6), sampai || hariIni()]
 
   const muat = useCallback(async () => {
-    const [hHari, hBarang, hBalik, hProduk] = await Promise.all([
+    const [hHari, hBarang, hBalik, hBiaya] = await Promise.all([
       supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
       // paket_sisa hanya ada di emulator demo; database asli belum punya kolomnya.
       DEMO
         ? supabase.from('pengiriman_barang').select('*')
         : supabase
             .from('pengiriman_barang')
-            .select('id,pengiriman_id,template_id,jumlah,paket_id,jumlah_paket,hpp_buah,hpp_total')
+            .select('id,pengiriman_id,template_id,jumlah,paket_id,jumlah_paket,harga_jual,hpp_buah,hpp_total')
             .order('urutan', { ascending: true }),
       supabase.from('return_barang').select('pengiriman_barang_id,jumlah'),
-      supabase.from('template').select('id,nama,harga_jual'),
+      supabase.from('biaya_operasional').select('tanggal,nilai'),
     ])
     setMemuat(false)
-    const gagal = hHari.error ?? hBarang.error ?? hBalik.error ?? hProduk.error
+    const gagal = hHari.error ?? hBarang.error ?? hBalik.error ?? hBiaya.error
     if (gagal) {
       setPesan(`Laporan omset gagal dimuat: ${pesanGalat(gagal, 'baca')}`)
       return
     }
 
-    // Harga jual dipakai untuk omset. HPP tidak dihitung ulang di sini: angkanya sudah
-    // dibekukan di tiap baris kirim, jadi harga bahan yang naik belakangan tidak menggeser
-    // keuntungan hari-hari yang sudah lewat.
-    const jualProduk = new Map<string, number>()
-    for (const t of hProduk.data ?? []) {
-      const row = t as Record<string, unknown>
-      jualProduk.set(String(row.id), Number(row.harga_jual ?? 0))
-    }
+    setBiayaOperasional(
+      ((hBiaya.data ?? []) as Record<string, unknown>[]).map((b) => ({
+        tanggal: String(b.tanggal ?? ''),
+        nilai: Number(b.nilai ?? 0),
+      })),
+    )
 
     const balikPerBarang = new Map<string, number>()
     for (const r of hBalik.data ?? []) {
@@ -107,7 +110,9 @@ export default function LaporanOmset() {
                 jumlah_paket: Number((paketSisa as Record<string, unknown>).jumlah_paket ?? 1),
               }
             : null,
-        hpp_total: Number(b.hpp_total ?? 0),
+        harga_jual: b.harga_jual === null || b.harga_jual === undefined ? null : Number(b.harga_jual),
+        hpp_buah: b.hpp_buah === null || b.hpp_buah === undefined ? null : Number(b.hpp_buah),
+        hpp_total: b.hpp_total === null || b.hpp_total === undefined ? null : Number(b.hpp_total),
       }
       const kunci = String(b.pengiriman_id)
       barangPerHari.set(kunci, [...(barangPerHari.get(kunci) ?? []), barang])
@@ -120,16 +125,26 @@ export default function LaporanOmset() {
       let paket = 0
       let barang = 0
       let balik = 0
-      let hpp = 0
+      let hppBarang = 0
+      let hppPacking = 0
       let omset = 0
-      let lengkap = true
+      let hppLengkap = true
+      let omsetLengkap = true
       for (const b of isi) {
-        const jual = jualProduk.get(b.template_id) ?? 0
+        const hpp = pisahHppKirim(b)
         barang += b.jumlah
         balik += balikPerBarang.get(b.id) ?? 0
-        hpp += b.hpp_total
-        if (jual > 0) omset += jual * b.jumlah
-        else lengkap = false
+        if (hpp) {
+          hppBarang += hpp.barang
+          hppPacking += hpp.packing
+        } else {
+          hppLengkap = false
+        }
+        if (b.harga_jual !== null && Number.isFinite(b.harga_jual) && b.harga_jual > 0) {
+          omset += b.harga_jual * b.jumlah
+        } else {
+          omsetLengkap = false
+        }
         if (b.paket_id) paket += b.jumlah_paket
         if (b.paket_sisa) paket += b.paket_sisa.jumlah_paket
       }
@@ -138,9 +153,11 @@ export default function LaporanOmset() {
         paket,
         barang,
         balik,
-        hpp: bulatUang(hpp),
+        hppBarang: bulatUang(hppBarang),
+        hppPacking: bulatUang(hppPacking),
         omset: bulatUang(omset),
-        lengkap,
+        hppLengkap,
+        omsetLengkap,
       })
     }
     setHari(laporan)
@@ -165,29 +182,39 @@ export default function LaporanOmset() {
         paket: [(h) => h.paket, (h) => h.tanggal],
         barang: [(h) => h.barang, (h) => h.tanggal],
         omset: [(h) => h.omset, (h) => h.tanggal],
-        hpp: [(h) => h.hpp, (h) => h.tanggal],
-        untung: [(h) => h.omset - h.hpp, (h) => h.tanggal],
+        hppBarang: [(h) => h.hppBarang, (h) => h.tanggal],
+        hppPacking: [(h) => h.hppPacking, (h) => h.tanggal],
+        labaKotor: [(h) => h.omset - h.hppBarang - h.hppPacking, (h) => h.tanggal],
       }),
     [tampil, urut],
   )
   const totalPaket = tampil.reduce((a, h) => a + h.paket, 0)
   const totalBarang = tampil.reduce((a, h) => a + h.barang, 0)
   const totalBalik = tampil.reduce((a, h) => a + h.balik, 0)
-  const totalHpp = bulatUang(tampil.reduce((a, h) => a + h.hpp, 0))
+  const totalHppBarang = bulatUang(tampil.reduce((a, h) => a + h.hppBarang, 0))
+  const totalHppPacking = bulatUang(tampil.reduce((a, h) => a + h.hppPacking, 0))
   const totalOmset = bulatUang(tampil.reduce((a, h) => a + h.omset, 0))
-  const totalUntung = bulatUang(totalOmset - totalHpp)
-  const omsetLengkap = tampil.every((h) => h.lengkap)
+  const hppLengkap = tampil.every((h) => h.hppLengkap)
+  const omsetLengkap = tampil.every((h) => h.omsetLengkap)
+  const labaKotorLengkap = hppLengkap && omsetLengkap
+  const totalLabaKotor = bulatUang(totalOmset - totalHppBarang - totalHppPacking)
+  const totalBiayaUsaha = bulatUang(totalBiayaOperasional(biayaOperasional, [batasDari, batasSampai]))
+  const labaSetelahBiayaTercatat = bulatUang(totalLabaKotor - totalBiayaUsaha)
 
-  const labelRentang =
-    rentang === '7hari'
-      ? '7 hari terakhir'
-      : rentang === 'bulan'
-        ? `Bulan ini (${tanggalTampil(batas[0])} s/d ${tanggalTampil(batas[1])})`
-        : `${tanggalTampil(batas[0])} s/d ${tanggalTampil(batas[1])}`
+  const labelRentang = labelPeriodeOmset(rentang, batas, tanggalTampil)
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
+    <div className="laporan-omset flex flex-col gap-4 sm:gap-5">
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+        <header className="laporan-omset-print-only">
+          <h1>Laporan Omset</h1>
+          <p>Periode {labelRentang}</p>
+          {rentang === '7hari' && (
+            <p>
+              Tanggal laporan: {tanggalTampil(batas[0])} s/d {tanggalTampil(batas[1])}
+            </p>
+          )}
+        </header>
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
@@ -196,14 +223,15 @@ export default function LaporanOmset() {
             <div>
               <h2 className="bagian-judul">Omset dari barang yang dikirim</h2>
               <p className="bagian-sub">
-                Pilih periodenya dulu. Omset dihitung dari harga jual barang yang dikirim, sebelum potongan return.
-                HPP-nya sudah termasuk bahan packing yang terpakai.
+                Omset memakai harga jual yang tersimpan saat kirim, sebelum potongan return. HPP barang dan packing
+                dipisah dari HPP kiriman yang dibekukan. Kiriman lama bisa memakai nilai yang diisi saat migrasi,
+                bukan nilai asli pada hari kirim.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="laporan-omset-kontrol flex flex-wrap items-center gap-2.5">
           <div className="segmen" role="group" aria-label="Periode laporan omset">
             <button type="button" onClick={() => setRentang('7hari')} aria-pressed={rentang === '7hari'}>
               7 hari terakhir
@@ -239,31 +267,68 @@ export default function LaporanOmset() {
               </label>
             </div>
           )}
+          <button
+            type="button"
+            className="tombol tombol-utama"
+            onClick={() => window.print()}
+            disabled={memuat || Boolean(pesan)}
+          >
+            <Printer size={15} />
+            Cetak laporan
+          </button>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Omset</p>
             <p className="angka mt-1 text-lg font-semibold text-[var(--color-masuk)]">
-              {totalOmset === 0 && !omsetLengkap ? '—' : `Rp ${angka(totalOmset)}${omsetLengkap ? '' : '*'}`}
+              {totalOmset === 0 && !omsetLengkap ? 'Belum lengkap' : `Rp ${angka(totalOmset)}${omsetLengkap ? '' : '*'}`}
             </p>
             <p className="bantuan mt-0.5">sebelum potongan return</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
-            <p className="label">HPP</p>
-            <p className="angka mt-1 text-lg font-semibold">Rp {angka(totalHpp)}</p>
-            <p className="bantuan mt-0.5">barang + bekal packing</p>
+            <p className="label">HPP barang</p>
+            <p className="angka mt-1 text-lg font-semibold">
+              {hppLengkap ? `Rp ${angka(totalHppBarang)}` : 'Belum lengkap'}
+            </p>
+            <p className="bantuan mt-0.5">HPP per barang × jumlah kirim</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
-            <p className="label">Untung</p>
+            <p className="label">HPP packing</p>
+            <p className="angka mt-1 text-lg font-semibold">
+              {hppLengkap ? `Rp ${angka(totalHppPacking)}` : 'Belum lengkap'}
+            </p>
+            <p className="bantuan mt-0.5">selisih dari HPP total kiriman</p>
+          </div>
+          <div className="kaca-dalam px-3.5 py-3">
+            <p className="label">Laba kotor</p>
             <p
               className={`angka mt-1 text-lg font-semibold ${
-                totalUntung < 0 ? 'text-[var(--color-keluar)]' : 'text-[var(--color-masuk)]'
+                labaKotorLengkap && totalLabaKotor < 0 ? 'text-[var(--color-keluar)]' : 'text-[var(--color-masuk)]'
               }`}
             >
-              {totalOmset === 0 && !omsetLengkap ? '—' : `Rp ${angka(totalUntung)}${omsetLengkap ? '' : '*'}`}
+              {labaKotorLengkap ? `Rp ${angka(totalLabaKotor)}` : 'Belum lengkap'}
             </p>
-            <p className="bantuan mt-0.5">omset − HPP</p>
+            <p className="bantuan mt-0.5">omset − HPP barang − HPP packing</p>
+          </div>
+          <div className="kaca-dalam px-3.5 py-3">
+            <p className="label">Biaya operasional</p>
+            <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp {angka(totalBiayaUsaha)}</p>
+            <p className="bantuan mt-0.5">berdasarkan tanggal transaksi; HPP packing terpisah</p>
+            <p className="bantuan mt-0.5">Rata-rata harian ada di rincian biaya operasional.</p>
+          </div>
+          <div className="kaca-dalam px-3.5 py-3">
+            <p className="label">Setelah biaya tercatat</p>
+            <p
+              className={`angka mt-1 text-lg font-semibold ${
+                labaKotorLengkap && labaSetelahBiayaTercatat < 0
+                  ? 'text-[var(--color-keluar)]'
+                  : 'text-[var(--color-masuk)]'
+              }`}
+            >
+              {labaKotorLengkap ? `Rp ${angka(labaSetelahBiayaTercatat)}` : 'Belum lengkap'}
+            </p>
+            <p className="bantuan mt-0.5">termasuk gaji, iklan, dan alat yang dicatat; rugi return belum dihitung</p>
           </div>
         </div>
 
@@ -293,14 +358,14 @@ export default function LaporanOmset() {
         </div>
 
         {pesan && (
-          <p role="alert" className="pesan pesan-salah">
+          <p role="alert" className="pesan pesan-salah laporan-omset-status">
             <CircleAlert size={15} className="mt-0.5 shrink-0" />
             {pesan}
           </p>
         )}
 
         {memuat ? (
-          <div className="kosong flex-1 justify-center">
+          <div className="kosong flex-1 justify-center laporan-omset-status">
             <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
             <p className="kosong-judul">Memuat laporan omset…</p>
           </div>
@@ -321,39 +386,68 @@ export default function LaporanOmset() {
                 <thead>
                   <tr>
                     <th className="w-28" aria-sort={ariaUrut('tanggal')}>
-                      <UrutJudul label="Tanggal" kunci="tanggal" urut={urut} onKlik={klikUrut} />
+                      <span className="laporan-omset-print-kolom">Tanggal</span>
+                      <span className="laporan-omset-layar-saja">
+                        <UrutJudul label="Tanggal" kunci="tanggal" urut={urut} onKlik={klikUrut} />
+                      </span>
                     </th>
                     <th className="w-20 text-right" aria-sort={ariaUrut('paket')}>
-                      <UrutJudul label="Paket" kunci="paket" urut={urut} onKlik={klikUrut} />
+                      <span className="laporan-omset-print-kolom">Paket</span>
+                      <span className="laporan-omset-layar-saja">
+                        <UrutJudul label="Paket" kunci="paket" urut={urut} onKlik={klikUrut} />
+                      </span>
                     </th>
                     <th className="w-24 text-right" aria-sort={ariaUrut('barang')}>
-                      <UrutJudul label="Barang" kunci="barang" urut={urut} onKlik={klikUrut} />
+                      <span className="laporan-omset-print-kolom">Barang</span>
+                      <span className="laporan-omset-layar-saja">
+                        <UrutJudul label="Barang" kunci="barang" urut={urut} onKlik={klikUrut} />
+                      </span>
                     </th>
                     <th className="text-right" aria-sort={ariaUrut('omset')}>
-                      <UrutJudul label="Omset" kunci="omset" urut={urut} onKlik={klikUrut} />
+                      <span className="laporan-omset-print-kolom">Omset</span>
+                      <span className="laporan-omset-layar-saja">
+                        <UrutJudul label="Omset" kunci="omset" urut={urut} onKlik={klikUrut} />
+                      </span>
                     </th>
-                    <th className="text-right" aria-sort={ariaUrut('hpp')}>
-                      <UrutJudul label="HPP" kunci="hpp" urut={urut} onKlik={klikUrut} />
+                    <th className="text-right" aria-sort={ariaUrut('hppBarang')}>
+                      <span className="laporan-omset-print-kolom">HPP barang</span>
+                      <span className="laporan-omset-layar-saja">
+                        <UrutJudul label="HPP barang" kunci="hppBarang" urut={urut} onKlik={klikUrut} />
+                      </span>
                     </th>
-                    <th className="text-right" aria-sort={ariaUrut('untung')}>
-                      <UrutJudul label="Untung" kunci="untung" urut={urut} onKlik={klikUrut} />
+                    <th className="text-right" aria-sort={ariaUrut('hppPacking')}>
+                      <span className="laporan-omset-print-kolom">HPP packing</span>
+                      <span className="laporan-omset-layar-saja">
+                        <UrutJudul label="HPP packing" kunci="hppPacking" urut={urut} onKlik={klikUrut} />
+                      </span>
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('labaKotor')}>
+                      <span className="laporan-omset-print-kolom">Laba kotor</span>
+                      <span className="laporan-omset-layar-saja">
+                        <UrutJudul label="Laba kotor" kunci="labaKotor" urut={urut} onKlik={klikUrut} />
+                      </span>
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {tampilUrut.map((h) => {
-                    const untung = bulatUang(h.omset - h.hpp)
+                    const labaKotor = bulatUang(h.omset - h.hppBarang - h.hppPacking)
                     return (
                       <tr key={h.tanggal}>
                         <td className="mono text-[0.75rem]">{tanggalTampil(h.tanggal)}</td>
                         <td className="angka text-right">{angka(h.paket)}</td>
                         <td className="angka text-right">{angka(h.barang)}</td>
                         <td className="angka text-right">
-                          {h.omset === 0 && !h.lengkap ? '—' : `Rp ${angka(h.omset)}${h.lengkap ? '' : '*'}`}
+                          {h.omset === 0 && !h.omsetLengkap ? 'Belum lengkap' : `Rp ${angka(h.omset)}${h.omsetLengkap ? '' : '*'}`}
                         </td>
-                        <td className="angka text-right">Rp {angka(h.hpp)}</td>
-                        <td className={`angka text-right font-semibold ${untung < 0 ? 'text-[var(--color-keluar)]' : ''}`}>
-                          {h.omset === 0 && !h.lengkap ? '—' : `Rp ${angka(untung)}${h.lengkap ? '' : '*'}`}
+                        <td className="angka text-right">{h.hppLengkap ? `Rp ${angka(h.hppBarang)}` : 'Belum lengkap'}</td>
+                        <td className="angka text-right">{h.hppLengkap ? `Rp ${angka(h.hppPacking)}` : 'Belum lengkap'}</td>
+                        <td
+                          className={`angka text-right font-semibold ${
+                            h.hppLengkap && h.omsetLengkap && labaKotor < 0 ? 'text-[var(--color-keluar)]' : ''
+                          }`}
+                        >
+                          {h.hppLengkap && h.omsetLengkap ? `Rp ${angka(labaKotor)}` : 'Belum lengkap'}
                         </td>
                       </tr>
                     )
@@ -363,11 +457,16 @@ export default function LaporanOmset() {
                     <td className="angka text-right font-semibold">{angka(totalPaket)}</td>
                     <td className="angka text-right font-semibold">{angka(totalBarang)}</td>
                     <td className="angka text-right font-semibold">
-                      {totalOmset === 0 && !omsetLengkap ? '—' : `Rp ${angka(totalOmset)}${omsetLengkap ? '' : '*'}`}
+                      {totalOmset === 0 && !omsetLengkap ? 'Belum lengkap' : `Rp ${angka(totalOmset)}${omsetLengkap ? '' : '*'}`}
                     </td>
-                    <td className="angka text-right font-semibold">Rp {angka(totalHpp)}</td>
                     <td className="angka text-right font-semibold">
-                      {totalOmset === 0 && !omsetLengkap ? '—' : `Rp ${angka(totalUntung)}${omsetLengkap ? '' : '*'}`}
+                      {hppLengkap ? `Rp ${angka(totalHppBarang)}` : 'Belum lengkap'}
+                    </td>
+                    <td className="angka text-right font-semibold">
+                      {hppLengkap ? `Rp ${angka(totalHppPacking)}` : 'Belum lengkap'}
+                    </td>
+                    <td className="angka text-right font-semibold">
+                      {labaKotorLengkap ? `Rp ${angka(totalLabaKotor)}` : 'Belum lengkap'}
                     </td>
                   </tr>
                 </tbody>
@@ -375,7 +474,13 @@ export default function LaporanOmset() {
             </div>
             {!omsetLengkap && (
               <p className="bantuan">
-                Tanda * = ada barang yang harga jualnya belum diisi di Catat Produksi, jadi belum ikut dijumlahkan.
+                Tanda * berarti ada kiriman tanpa harga jual yang tersimpan. Omset dan laba kotor belum lengkap.
+              </p>
+            )}
+            {!hppLengkap && (
+              <p className="bantuan">
+                HPP belum lengkap atau tidak cocok dengan jumlah barang dan packing. Laba kotor tidak dihitung untuk
+                mencegah angka yang keliru.
               </p>
             )}
           </>
