@@ -10,7 +10,8 @@ supabase/.temp/
 # Hasil build aplikasi desktop
 app/rilis/
 app/rilis-dev/
-app/rilis-demo-baru3/
+app/rilis-demo*/
+app/rilis-candidate/
 tangkapan-layar/
 
 # Kredensial OAuth yang ditanam ke build

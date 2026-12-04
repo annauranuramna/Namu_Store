@@ -54,9 +54,9 @@ Sebelum menyentuh UI, baca `DESIGN.md` bagian **14. Aturan Ketik: Gap, Ikon, Fon
 
 Semua perintah npm di bagian ini dijalankan dari folder `app/`.
 
-- **Aplikasi utama** — installer NSIS untuk rilis GitHub, hanya bila diminta: `npm run app:bangun`, versi di `app/package.json`, artefak di `app/rilis/`.
-- **Demo** — selalu **portable exe saja, tidak pernah installer**. Demo adalah sarana testing developer, bukan produk distribusi. Kalau user bilang "build baru", maksudnya build demo portable (script `app:bangun-demo-portabel`, config `app/electron-builder.demo-portable.json`).
-- Exe demo aktif: `app/rilis-demo-baru3/Namu-Store-Demo.exe`, dibuka lewat shortcut desktop yang menunjuk `app/Namu Store Demo (contoh data).vbs` (menyalakan `NAMI_DEMO_GUDANG=1` supaya data contoh tersimpan antar bukaan).
+- **Satu-satunya build** — installer NSIS untuk rilis GitHub: `npm run app:bangun`, versi di `app/package.json`, artefak di `app/rilis/`. Tidak ada build demo, portable, atau config electron-builder tambahan.
+- **Demo tidak dibuild jadi exe.** Demo dijalankan langsung dari source lewat `app/Luncurkan Demo Lokal.bat` (menjalankan `build:demo` lalu Electron `dist` dengan `NAMI_DEMO_GUDANG=1`, data di `%LOCALAPPDATA%\namu-demo-lokal`).
+- **Rilis + pembaruan** — `app/rilis/` menghasilkan `Namu-Store-Setup-<versi>.exe`, `.exe.blockmap`, dan `latest.yml`. Unggah ketiganya ke GitHub Release `annauranuramna/Namu_Store`; aplikasi terpasang memeriksa `latest.yml` sejak dibuka dan tiap 6 jam lewat `electron-updater` (build demo dan smoke tidak pernah menyentuh jaringan rilis). Naikkan `version` di `app/package.json` sebelum build rilis.
 - **Build di dalam workspace bisa gagal** (EBUSY/EPERM): Qoder memegang `default_app.asar` lewat pemantau folder. Jalankan electron-builder dengan output di luar workspace (`-c.directories.output="C:/Users/<user>/AppData/Local/Temp/namu-build"`) lalu salin hasilnya masuk.
 
 ## Verifikasi
