@@ -676,6 +676,22 @@ export default function App() {
     try {
       const hasil = await window.namuDemo?.restore?.()
       if (hasil?.ok && hasil.data) {
+        // Buang data contoh bawaan dari backup lama, agar yang dipulihkan hanya input pengguna.
+        const saring = (baris: any[]) =>
+          Array.isArray(baris)
+            ? baris.filter((b) => !b || typeof b.id !== 'string' || /^[a-z]+-\d{4,}$/.test(b.id))
+            : baris
+        const kunciArray = [
+          'bahan', 'bahan_pecahan', 'kategori_bahan', 'lapisan_bahan',
+          'packing', 'packing_pecahan', 'kategori_packing', 'lapisan_packing',
+          'pengeluaran_packing', 'template_packing', 'template_packing_bagian',
+          'template', 'template_bahan',
+        ]
+        for (const k of kunciArray) {
+          if (Array.isArray((hasil.data as any)[k])) {
+            (hasil.data as any)[k] = saring((hasil.data as any)[k])
+          }
+        }
         localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
       }
     } catch {}

@@ -955,6 +955,13 @@ export function buatKlienDemo() {
     }
   }
 
+  // Di mode demo kosong: simpanan lama mungkin masih membawa data contoh bawaan.
+  // Setelah disaring di atas, simpan ulang agar localStorage dan backup D: hanya
+  // berisi input asli pengguna, bukan data demo dari versi sebelumnya.
+  if (typeof window !== 'undefined' && window.namuDemo?.kosong === true && simpanan) {
+    simpanDemo()
+  }
+
   // Kiriman yang tersimpan sebelum fitur HPP beku ada belum punya angkanya. Lengkapi sekali
   // dari rata-rata produksi yang tercatat, sama seperti backfill di migrasi 0022.
   for (const b of pengirimanBarang) {
