@@ -1312,7 +1312,7 @@ export default function DataReturn({
                   Stok barang jadi
                 </option>
                 {bisaPilihSetengah && <option value="urai_setengah">Bahan setengah jadi</option>}
-                {bisaPilihUrai && <option value="urai">Bahan Kemasan</option>}
+
                 {!bisaPilihSetengah && <option value="setengah">Barang setengah jadi</option>}
               </select>
             </label>
