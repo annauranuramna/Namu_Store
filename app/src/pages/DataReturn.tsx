@@ -1312,7 +1312,7 @@ export default function DataReturn({
                   Stok barang jadi
                 </option>
                 {bisaPilihSetengah && <option value="urai_setengah">Bahan setengah jadi</option>}
-                {bisaPilihUrai && <option value="urai">Bahan & kemasan, diurai sampai bahan</option>}
+                {bisaPilihUrai && <option value="urai">Bahan Kemasan</option>}
                 {!bisaPilihSetengah && <option value="setengah">Barang setengah jadi</option>}
               </select>
             </label>
@@ -1384,7 +1384,11 @@ export default function DataReturn({
                 )}
               </div>
 
-              {!pilih ? (
+              {form.hasil_tipe === 'urai' ? (
+                <p className="bantuan">
+                  Komponen produk diurai otomatis masuk stok. Rincian pengemasan ada di bawah.
+                </p>
+              ) : !pilih ? (
                 <p className="bantuan">Pilih kirimannya dulu supaya komposisi bahannya muncul di sini.</p>
               ) : komposisi.length === 0 ? (
                 <p className="bantuan">
