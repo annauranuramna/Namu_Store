@@ -1219,7 +1219,9 @@ export default function DataReturn({
                   Stok barang jadi
                 </option>
                 <option value={hasilSetengah} disabled={hasilSetengah === 'urai' && !bisaPilihUrai}>
-                  Barang setengah jadi
+                  {hasilSetengah === 'urai'
+                    ? 'Bahan & kemasan, diurai sampai bahan'
+                    : 'Barang setengah jadi'}
                 </option>
               </select>
             </label>

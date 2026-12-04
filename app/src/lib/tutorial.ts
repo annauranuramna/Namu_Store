@@ -219,13 +219,13 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     status: 'Tersedia',
     langkah: [
       'Buka Data Return, pilih kiriman dan jumlah barang yang diretur. Jumlahnya tidak boleh melebihi sisa kiriman.',
-      'Pilih Barang setengah jadi untuk membuka tabel Detail Return Barang.',
+      'Pilih Bahan & kemasan (diurai sampai bahan) untuk membuka tabel Detail Return Barang. Barang setengah jadi di resep ikut digelar sampai bahannya.',
       'Untuk tiap komponen, bagi jumlah tersedia ke Baik, Rusak, atau Buang. Totalnya harus sama dengan jumlah yang tersedia.',
       'Bagi Detail Return Kemasan dengan cara yang sama. Jumlah kemasan mengikuti catatan kiriman dan jumlah barang yang diretur.',
       'Tekan Simpan return. Baik masuk stok dengan HPP komponen yang tersimpan, Rusak menunggu perbaikan, dan Buang tercatat sebagai rejeck.',
     ],
     catatan:
-      'Penguraian hanya tersedia jika komposisi lengkap tersimpan saat kiriman dicatat. Kiriman lama tanpa catatan itu hanya dapat diretur utuh. HPP komponen memakai catatan produksi terakhir saat kiriman dicatat. Jumlah kemasan harus terbagi tepat sampai 0,001; sistem tidak membulatkan.',
+      'Penguraian hanya tersedia jika komposisi lengkap tersimpan saat kiriman dicatat; tanpa itu pilihan yang tersisa hanya Barang setengah jadi (kiriman lama) atau barang jadi utuh. HPP komponen memakai catatan produksi terakhir saat kiriman dicatat. Jumlah kemasan harus terbagi tepat sampai 0,001; sistem tidak membulatkan.',
     tujuan: { tab: 'return', label: 'Data Return' },
   },
   {

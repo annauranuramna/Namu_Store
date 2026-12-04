@@ -8475,8 +8475,10 @@ async function ujiReturnUrai(jendela, keluar) {
       setNilai.call(jumlahInput(), String(jumlahParsial));
       jumlahInput().dispatchEvent(new Event('input', { bubbles: true }));
       jumlahInput().dispatchEvent(new Event('change', { bubbles: true }));
-      const opsiUrai = [...tujuan.options].find((o) => o.textContent.trim() === 'Barang setengah jadi');
-      if (!opsiUrai || opsiUrai.value !== 'urai') throw new Error('Barang setengah jadi tidak membuka mode penguraian');
+      const opsiUrai = [...tujuan.options].find((o) => o.value === 'urai');
+      if (!opsiUrai || !opsiUrai.textContent.includes('Bahan')) {
+        throw new Error('pilihan penguraian bahan tidak muncul untuk kiriman bersnapshot lengkap');
+      }
       if (opsiUrai.disabled) throw new Error('opsi Urai tidak aktif untuk retur sebagian dengan snapshot lengkap');
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(tujuan, opsiUrai.value);
       tujuan.dispatchEvent(new Event('change', { bubbles: true }));
