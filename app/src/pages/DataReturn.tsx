@@ -1511,10 +1511,10 @@ export default function DataReturn({
                       <h3 className="bagian-judul">Detail Return Kemasan</h3>
                       <p className="bantuan">
                         {paketUrai.length === 0
-                          ? 'Bekal hanya bisa dipilah jika snapshot paket tersimpan lengkap.'
+                          ? 'Kemasan hanya bisa dipilah jika snapshot paket tersimpan lengkap.'
                           : bisaUraiPaket
-                            ? 'Jumlah kemasan dihitung dari snapshot sesuai jumlah barang yang diretur. Bagi seluruh jumlah tersedia ke Baik, Rusak, atau Buang.'
-                            : 'Bekal hanya dapat dipilah jika jumlah return tidak melebihi sisa kiriman dan snapshot paket lengkap.'}
+                                                         ? 'Jumlah kemasan dihitung dari snapshot sesuai jumlah barang yang diretur. Bagi seluruh jumlah tersedia ke Baik, Rusak, atau Buang. Kolom aktif setelah jumlah return diisi.'
+                            : 'Kemasan hanya dapat dipilah jika jumlah return diisi, tidak melebihi sisa kiriman, dan snapshot paket lengkap.'}
                       </p>
                     </div>
                   </div>
