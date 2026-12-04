@@ -128,6 +128,7 @@ type Bagian = {
   tindakan: Tindakan
   rugi: number
   paket_nama?: string
+  kembali?: boolean
 }
 type Catatan = {
   id: string
@@ -292,7 +293,7 @@ export default function DataReturn({
         .order('template_nama', { ascending: true }),
       supabase
         .from('return_packing_bagian')
-        .select('return_id,paket_id,paket_nama,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan')
+        .select('return_id,paket_id,paket_nama,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan,kembali')
         .order('urutan', { ascending: true }),
     ])
     setMemuat(false)
@@ -420,6 +421,7 @@ export default function DataReturn({
         tindakan: (String(row.tindakan ?? 'stok') as Tindakan) || 'stok',
         rugi: Number(row.rugi ?? 0),
         paket_nama: String(row.paket_nama ?? ''),
+        kembali: Boolean(row.kembali),
       }
       const id = String(row.return_id ?? '')
       paketPerCatatan[id] = [...(paketPerCatatan[id] ?? []), item]

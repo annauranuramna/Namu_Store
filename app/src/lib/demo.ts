@@ -4080,7 +4080,7 @@ export function buatKlienDemo() {
           ) {
             throw buatGalat(`Pembagian bekal pada paket "${paket.nama}" harus sama dengan jumlah ${angkaId(jumlahMaksimum)}.`)
           }
-          rincianPacking.push({ paket, item, porsi: porsi.porsi, stok: stokRow })
+          rincianPacking.push({ paket, item, porsi: porsi.porsi, stok: stokRow, sumber: porsi.sumber })
         }
       }
     }
@@ -4114,6 +4114,7 @@ export function buatKlienDemo() {
       jenis: JenisStok,
       urutan: number,
       paket?: Baris,
+      kembali?: boolean,
     ) => {
       const nama = String(sumber.nama ?? stok.nama)
       const satuan = String(sumber.satuan ?? stok.satuan ?? '')
@@ -4141,6 +4142,7 @@ export function buatKlienDemo() {
           lapisan_id: null,
           rugi: 0,
           urutan,
+          kembali: Boolean(kembali),
         }
         if (tindakanTeks === 'perbaiki') {
           sasaran.push(catatan)
@@ -4246,7 +4248,7 @@ export function buatKlienDemo() {
         jenis === 'packing' ? { paket_id: null, nama: 'Packing produksi' } : undefined,
       )
     }
-    for (const { paket, item, porsi, stok } of rincianPacking) {
+    for (const { paket, item, porsi, stok, sumber } of rincianPacking) {
       simpanBagian(
         returnPackingBagian,
         item,
@@ -4257,6 +4259,7 @@ export function buatKlienDemo() {
         item.jenis,
         returnPackingBagian.filter((x) => String(x.return_id) === row.id).length + 1,
         paket,
+        Boolean(sumber?.kembali),
       )
     }
     row.rugi = rugi
