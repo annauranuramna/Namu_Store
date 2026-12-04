@@ -929,7 +929,7 @@ export default function DataReturn({
           teks:
             salahPaket.jumlah === null
               ? `Snapshot "${salahPaket.nama}" tidak terbagi tepat sampai 0,001 untuk jumlah return ini.`
-              : `Periksa pembagian bekal "${salahPaket.nama}" pada paket "${salahPaket.paket_nama}": ${pesanSisa(salahPaket)}`,
+              : `Periksa pembagian kemasan "${salahPaket.nama}" pada paket "${salahPaket.paket_nama}": ${pesanSisa(salahPaket)}`,
         })
       }
     } else if (form.hasil_tipe === 'barang_jadi' && pilih?.jenis !== 'jadi') {
@@ -1021,7 +1021,7 @@ export default function DataReturn({
         rows.reduce((a, r) => a + r.porsi[t], 0)
       setPesan({
         nada: 'ok',
-        teks: `Return ${angka(n)} barang ${form.hasil_tipe === 'urai_setengah' ? 'masuk stok komponen ½ jadi' : 'diurai sampai bahan'} dari catatan yang tersimpan saat kiriman dicatat. Baik ${angka(sum(dihitung, 'stok'))} komponen${bisaUraiPaket ? ` dan ${angka(sum(paketUrai, 'stok'))} bekal` : ''} masuk stok; Rusak ${angka(sum(dihitung, 'perbaiki') + sum(paketUrai, 'perbaiki'))} menunggu perbaikan; Buang ${angka(sum(dihitung, 'buang') + sum(paketUrai, 'buang'))}.`,
+        teks: `Return ${angka(n)} barang ${form.hasil_tipe === 'urai_setengah' ? 'masuk stok komponen ½ jadi' : 'diurai sampai bahan'} dari catatan yang tersimpan saat kiriman dicatat. Baik ${angka(sum(dihitung, 'stok'))} komponen${bisaUraiPaket ? ` dan ${angka(sum(paketUrai, 'stok'))} kemasan` : ''} masuk stok; Rusak ${angka(sum(dihitung, 'perbaiki') + sum(paketUrai, 'perbaiki'))} menunggu perbaikan; Buang ${angka(sum(dihitung, 'buang') + sum(paketUrai, 'buang'))}.`,
       })
     } else {
       const tujuan =
@@ -1513,32 +1513,32 @@ export default function DataReturn({
                         {paketUrai.length === 0
                           ? 'Bekal hanya bisa dipilah jika snapshot paket tersimpan lengkap.'
                           : bisaUraiPaket
-                            ? 'Jumlah bekal dihitung dari snapshot sesuai jumlah barang yang diretur. Bagi seluruh jumlah tersedia ke Baik, Rusak, atau Buang.'
+                            ? 'Jumlah kemasan dihitung dari snapshot sesuai jumlah barang yang diretur. Bagi seluruh jumlah tersedia ke Baik, Rusak, atau Buang.'
                             : 'Bekal hanya dapat dipilah jika jumlah return tidak melebihi sisa kiriman dan snapshot paket lengkap.'}
                       </p>
                     </div>
                   </div>
-                  {paketUrai.length > 0 && <span className="chip chip-kaca">{paketUrai.length} jenis bekal</span>}
+                  {paketUrai.length > 0 && <span className="chip chip-kaca">{paketUrai.length} jenis kemasan</span>}
                 </div>
                 {paketUrai.length === 0 ? (
                   <p className="bantuan">
                     {!pilih?.paket_snapshot?.lengkap
-                      ? 'Snapshot bekal paket belum lengkap. Bekal tidak ditambahkan ke stok.'
+                      ? 'Snapshot kemasan paket belum lengkap. Kemasan tidak ditambahkan ke stok.'
                       : pilih.paket_snapshot.paket.length === 0
                         ? 'Snapshot kiriman ini tidak memakai template paket.'
-                      : 'Tidak ada rincian bekal pada snapshot paket.'}
+                      : 'Tidak ada rincian kemasan pada snapshot paket.'}
                   </p>
                 ) : (
                   <div className="tabel-gulir">
                     <table className="tabel return-komposisi">
                       <thead>
                         <tr>
-                          <th>Paket dan bekal</th>
+                          <th>Paket dan kemasan</th>
                           <th className="w-28 text-right">Jumlah tersedia</th>
                           <th className="w-32 text-right">{LABEL_URAI.stok}</th>
                           <th className="w-32 text-right">{LABEL_URAI.perbaiki}</th>
                           <th className="w-32 text-right">{LABEL_URAI.buang}</th>
-                          <th className="w-24 text-center">Kemasan kembali</th>
+                          <th className="w-24 text-center">Bisa dipakai ulang</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1604,7 +1604,7 @@ export default function DataReturn({
                   </span>
                   <div>
                     <h3 className="bagian-judul">
-                      {modeKomponen ? 'Hasil klasifikasi komponen dan bekal' : 'Jumlah bahan hasil return'}
+                      {modeKomponen ? 'Hasil klasifikasi komponen dan kemasan' : 'Jumlah bahan hasil return'}
                     </h3>
                     <p className="bantuan">
                       {modeKomponen
