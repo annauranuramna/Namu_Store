@@ -759,9 +759,13 @@ export function buatKlienDemo() {
   // `idBaru`) dipertahankan. Id kustom pengguna (mis. 'bhn-pengguna') juga dipertahankan.
   const adalahSeed = (id: string) =>
     /^[a-z]+-\d{1,3}$/.test(id) || (id.match(/-/g) || []).length >= 2
+  // Bersihkan data contoh bawaan dari simpanan lama (update) di mode kosong (installer)
+  // maupun di "Coba demo" aplikasi terpasang. Mode gudang/contoh (pratinjau) tetap
+  // menampilkan data contoh, jadi tidak dibersihkan.
   const hanyaInputPengguna = (baris: Baris[]) => {
-    const kosong = typeof window !== 'undefined' && window.namuDemo?.kosong === true
-    if (!kosong) return baris
+    const gudang = typeof window !== 'undefined' && window.namuDemo?.gudang === true
+    const contoh = typeof window !== 'undefined' && window.namuDemo?.contoh === true
+    if (gudang || contoh) return baris
     return baris.filter((b) => {
       if (!b || typeof b.id !== 'string') return true
       return !adalahSeed(b.id)
@@ -956,10 +960,14 @@ export function buatKlienDemo() {
     }
   }
 
-  // Di mode demo kosong: simpanan lama mungkin masih membawa data contoh bawaan.
+  // Simpanan lama mungkin masih membawa data contoh bawaan (versi sebelumnya).
   // Setelah disaring di atas, simpan ulang agar localStorage dan backup D: hanya
-  // berisi input asli pengguna, bukan data demo dari versi sebelumnya.
-  if (typeof window !== 'undefined' && window.namuDemo?.kosong === true && simpanan) {
+  // berisi input asli pengguna, bukan data demo dari versi sebelumnya. Berlaku di
+  // mode kosong (installer) maupun "Coba demo" aplikasi terpasang; mode gudang/
+  // contoh (pratinjau) tidak dibersihkan.
+  const gudangPersist = typeof window !== 'undefined' && window.namuDemo?.gudang === true
+  const contohPersist = typeof window !== 'undefined' && window.namuDemo?.contoh === true
+  if (!gudangPersist && !contohPersist && simpanan) {
     simpanDemo()
   }
 
