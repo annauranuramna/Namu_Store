@@ -679,7 +679,11 @@ export default function App() {
         // Buang data contoh bawaan dari backup lama, agar yang dipulihkan hanya input pengguna.
         const saring = (baris: any[]) =>
           Array.isArray(baris)
-            ? baris.filter((b) => !b || typeof b.id !== 'string' || /^[a-z]+-\d{4,}$/.test(b.id))
+            ? baris.filter((b) => {
+                if (!b || typeof b.id !== 'string') return true
+                const seed = /^[a-z]+-\d{1,3}$/.test(b.id) || (b.id.match(/-/g) || []).length >= 2
+                return !seed
+              })
             : baris
         const kunciArray = [
           'bahan', 'bahan_pecahan', 'kategori_bahan', 'lapisan_bahan',

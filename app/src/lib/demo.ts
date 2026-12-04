@@ -755,15 +755,16 @@ export function buatKlienDemo() {
     profil.splice(2)
   }
 
-  // Di mode demo kosong (installer), data contoh bawaan tidak boleh ikut tersimpan.
-  // Saat memuat simpanan dari versi lama, buang baris-baris bawaan (id pendek/berhuruf)
-  // agar yang tersisa hanya input asli pengguna.
+  // Seed id heuristic: id bawaan (pendek/berhuruf) tidak match, id pengguna (4+ digit dari
+  // `idBaru`) dipertahankan. Id kustom pengguna (mis. 'bhn-pengguna') juga dipertahankan.
+  const adalahSeed = (id: string) =>
+    /^[a-z]+-\d{1,3}$/.test(id) || (id.match(/-/g) || []).length >= 2
   const hanyaInputPengguna = (baris: Baris[]) => {
     const kosong = typeof window !== 'undefined' && window.namuDemo?.kosong === true
     if (!kosong) return baris
     return baris.filter((b) => {
       if (!b || typeof b.id !== 'string') return true
-      return /^[a-z]+-\d{4,}$/.test(b.id)
+      return !adalahSeed(b.id)
     })
   }
 
