@@ -1,7 +1,8 @@
 # Audit Sistem Namu Store
 
-**Tanggal:** 21 November 2026
+**Tanggal:** 21 November 2026, dipindai ulang 4 Desember 2026
 **Versi kode yang diaudit:** 0.3.9 (migrasi terakhir `0038_penyesuaian_stok_barang_jadi.sql`)
+**Versi saat scan ulang:** 0.4.5 (migrasi terakhir `0068_absensi_kolektif_tarif_lembur.sql`). Hasilnya di §8.
 **Sifat tugas:** audit + analisa + perbaikan bug. Tidak menambah fitur poin 13–24.
 **Rujukan:** `penjelasan-revisi-sistem.md` (24 poin klien), `CATATAN-PROYEK.md`, `HANDOFF.md`, `AGENTS.md`.
 
@@ -114,7 +115,7 @@ Rincian yang diverifikasi di kode:
 
 ## 3. Aturan hitung yang dibaca dari kode (jangan diubah tanpa keputusan)
 
-1. Stok barang jadi = produksi (`sumber='buat'`) + masuk (`sumber='beli'`) − kirim − terpakai ½ jadi + penyesuaian SO.
+1. Stok barang jadi = produksi (`sumber='buat'`) + masuk (`sumber='beli'`) − kirim − terpakai ½ jadi ± penyesuaian SO ± rejeck + return yang masuk stok. Rejeck dan return masuk rumus sejak `0056` dan `0057`.
 2. Stok bahan/packing = jumlah lapisan tersisa; pemakaian memotong lapisan tertua lebih dulu.
 3. HPP bertingkat: HPP ½ jadi dari produksi terakhirnya; kalau belum pernah, dari perkiraan resep; ada penjaga siklus.
 4. Bekal packing dibekukan saat kirim, bukan dihitung dengan harga hari ini.
@@ -131,13 +132,13 @@ Tingkat: **T** = tinggi (fitur tidak bisa dipakai), **S** = sedang (angka/lapora
 | B1 | **T** | Di mode demo, tombol **Catat SO** selalu gagal: emulator tidak punya fungsi `tambah_stok_barang_jadi`, tabel `penyesuaian_stok_barang` tidak terdaftar, dan `v_barang_jadi`/`v_stok_harian` demo tidak menghitung penyesuaian. Artinya poin 12 tidak bisa dipakai atau diuji di exe demo. | `app/src/lib/demo.ts` — `jalankanRpc`, `tabelData`, `simpanDemo`, `barangJadi`, `stokHarian` | **DIPERBAIKI** |
 | B2 | S | Tab **Stok barang → Keluar-masuk barang per hari** tidak memilih kolom `penyesuaian` dari `v_stok_harian`. Hari yang hanya punya SO tampil sebagai baris penuh tanda `—`, dan total periode tidak memuat SO. | `0038` (view punya kolom `penyesuaian`), `Produksi.tsx` (`type StokHarian`, select `v_stok_harian`) | **DIPERBAIKI** |
 | B3 | S | Proses Barang 1 tidak menampilkan pemilih **bahan packing** di wizard, padahal migrasi 0034 menyatakan P1 = bahan + packing, dan pesan validasi P1 sendiri berbunyi “Centang bahan atau packing”. Akibatnya ½ jadi yang sudah termasuk dus/lakban tidak bisa disusun. | `Produksi.tsx:2398` (`jenisTab !== 'setengah' && …`), `0034` baris 5, `CATATAN-PROYEK.md` §3.2 | **DIPERBAIKI**: pemilih packing kini tampil di semua tab; hanya pemilih komponen ½ jadi yang tetap disembunyikan di P1 |
-| B4 | S | Omset di **Laporan Omset** memakai `template.harga_jual` **saat ini**, bukan harga saat barang dikirim. Menaikkan harga jual hari ini ikut mengubah omset dan untung periode lama, sedangkan HPP-nya tetap beku. | `LaporanOmset.tsx:85`; `0017` tabel `pengiriman_barang` tidak punya kolom `harga_jual` | Belum — butuh migrasi |
+| B4 | S | Omset di **Laporan Omset** memakai `template.harga_jual` **saat ini**, bukan harga saat barang dikirim. Menaikkan harga jual hari ini ikut mengubah omset dan untung periode lama, sedangkan HPP-nya tetap beku. | `LaporanOmset.tsx:85`; `0017` tabel `pengiriman_barang` tidak punya kolom `harga_jual` | **DIPERBAIKI** di luar audit ini: kolom `harga_jual` dibekukan saat kirim oleh `0053_faktur_pengiriman.sql` |
 | B5 | S | **Barang Keluar** tidak memuat penyesuaian SO sama sekali (hanya kiriman, produksi, rejeck), padahal `CATATAN-PROYEK.md` §3.7 mengklaim “penyesuaian SO negatif” ikut. Laporan keluar jadi tidak menangkap SO minus maupun plus. | `LaporanKeluar.tsx:160` dst. (tidak ada `penyesuaian_stok_barang`) | **DIPERBAIKI** |
 | B6 | R | Riwayat SO hanya bisa ditambah. Tidak ada tombol ubah/hapus di UI, padahal tabel dan policy-nya mengizinkan keduanya. Salah input SO = stok dan nominal permanen. | `Produksi.tsx` (hanya `simpanSo`), `0038` (policy update/delete ada) | **DIPERBAIKI** |
 | B7 | R | Form SO tidak mengirim `p_catatan` walau RPC menerimanya, jadi kolom catatan SO tidak pernah terisi. | `Produksi.tsx` `simpanSo` vs `0038` parameter `p_catatan` | **DIPERBAIKI** |
 | B8 | R | **Laporan Pembelian** baru memuat bahan dan packing; pembelian barang jadi belum masuk (batas ini sudah tertulis di dokumen, bukan regresi). Setelah poin 12, pembelian barang jadi makin sering dipakai, jadi selisih ini makin terasa. | `LaporanPembelian.tsx` (hanya `lapisan_bahan`/`lapisan_packing`) | Sesuai dokumen, perlu keputusan |
 | B9 | S | Wizard Proses Barang 3 menawarkan **barang jadi hasil produksi sendiri** sebagai komponen, padahal `fun.jaga_komposisi_template()` menolaknya. Pilihan itu berujung galat saat komposisi disimpan. | `Produksi.tsx` `kandidatKomponen` (`daftarJadi` di cabang `setengah3`), `0040` baris 52–56 | **DIPERBAIKI**: kandidat P3 kini hanya hasil P2 dan barang jadi beli, sama seperti trigger |
-| B10 | S | Centang **Penggunaan barang** (P1/P2/P3/Template Packing) hanya ada di mode demo. Di mode asli kolom `pakai_p1`, `pakai_p2`, `pakai_p3`, `pakai_template_kemasan` tidak ada di tabel `bahan`, form tidak mengirimnya, dan daftar bahan di wizard tidak menyaringnya. Artinya poin 5 baru berlaku di demo; di aplikasi asli bahan tetap muncul di semua tingkat dan bahan yang dipakai sebagai packing masih perlu entri terpisah. | `InputBahanBarang.tsx` (`{DEMO && (` pada fieldset, select tanpa kolom `pakai_*`), `Produksi.tsx` (`!DEMO ||`), `FormatPaket.tsx` (`DEMO ? bahan : []`), pemeriksaan produksi: tidak ada kolom `pakai%` di tabel `bahan` | Belum — butuh migrasi dan izin |
+| B10 | S | Centang **Penggunaan barang** (P1/P2/P3/Template Packing) hanya ada di mode demo. Di mode asli kolom `pakai_p1`, `pakai_p2`, `pakai_p3`, `pakai_template_kemasan` tidak ada di tabel `bahan`, form tidak mengirimnya, dan daftar bahan di wizard tidak menyaringnya. Artinya poin 5 baru berlaku di demo; di aplikasi asli bahan tetap muncul di semua tingkat dan bahan yang dipakai sebagai packing masih perlu entri terpisah. | `InputBahanBarang.tsx` (`{DEMO && (` pada fieldset, select tanpa kolom `pakai_*`), `Produksi.tsx` (`!DEMO ||`), `FormatPaket.tsx` (`DEMO ? bahan : []`), pemeriksaan produksi: tidak ada kolom `pakai%` di tabel `bahan` | **DIPERBAIKI** di luar audit ini: kolom `pakai_p1`, `pakai_p2`, `pakai_p3`, dan penanda template packing ditambahkan oleh `0043_penggunaan_bahan.sql` |
 
 ### Catatan pola (akar masalahnya)
 
@@ -283,3 +284,53 @@ Belum ada yang dikerjakan pada audit ini. Urutan yang paling murah dan tidak men
    Data Rejeck (bagian simpan), Input Barang Jadi (bagian simpan), tiga laporan, Tambah Stok, emulator demo.
    Layar yang dibaca lebih ringkas: `FormatPaket`, `InputBahanBarang`, `InputBahanPacking` (bagian form & tabel).
    Temuan tambahan di tiga layar itu masih mungkin ada.
+
+---
+
+## 8. Scan ulang 4 Desember 2026
+
+Audit §1–§7 di atas menggambarkan versi 0.3.9. Sejak itu aplikasi bertambah besar: **12 menu**, **16 halaman**,
+dan migrasi sampai **0068**. Bagian ini mencatat hasil pemindaian pada kondisi 0.4.5, bukan mengulang audit lama.
+
+Yang diperiksa: isi kode dan migrasi, kesehatan seluruh pemeriksaan yang tersedia, serta keadaan git.
+Yang **tidak** dilakukan: klik manual UI, uji kontensi dua koneksi, dan apa pun yang menyentuh Supabase produksi.
+
+### 8.1 Kesehatan pemeriksaan (semua dijalankan dari `app/`)
+
+| Perintah | Hasil |
+|---|---|
+| `npx tsc --noEmit` | Lulus, tanpa keluaran (exit 0) |
+| `npm run uji:lokal` | **117 uji, 117 lulus, 0 gagal** (exit 0) |
+| `npm run uji:galat` | **25 uji, 25 lulus** (exit 0) |
+| `node scripts/cek-seed-demo.mjs` | `SEMUA LULUS` (exit 0) |
+| 7 uji khusus: `uji-biaya-operasional`, `uji-laporan-gabungan`, `uji-laporan-omset`, `uji-rejeck-rentang`, `uji-return-provenance`, `uji-return-snapshot-demo`, `uji-tutorial-refresh` | Ketujuhnya LULUS, exit 0 |
+| `npm run build:demo` | Lulus, 13,12 detik (hanya peringatan ukuran chunk) |
+| `node scripts/uji-desktop.mjs --demo` | **`SMOKE_DEMO_OK`**, exit 0; 12 menu, 6 tab produksi, layar sempit `bocor:false` |
+
+Artinya kode, migrasi, emulator demo, dan build demo sehat. Tidak ada regresi yang tertangkap pemeriksaan otomatis.
+
+### 8.2 Status temuan lama
+
+| Temuan | Sekarang | Bukti |
+|---|---|---|
+| B1, B2, B3, B5, B6, B7, B9 | Tetap **DIPERBAIKI** | perubahan audit 21 Nov masih ada di kode |
+| B4 (harga jual tidak beku) | **DIPERBAIKI** | `0053_faktur_pengiriman.sql` menyimpan `harga_jual` saat kirim; `LaporanOmset` membacanya |
+| B10 (penanda pakai bahan hanya di demo) | **DIPERBAIKI** | `0043_penggunaan_bahan.sql` menambah `pakai_p1/p2/p3` dan penanda template packing di tabel `bahan` |
+| B8 (pembelian barang jadi belum masuk Laporan Pembelian) | **Masih terbuka** | `CATATAN-PROYEK.md` §3.9 menyebut batas ini; `LaporanPembelian.tsx` hanya membaca `lapisan_bahan` dan `lapisan_packing` |
+
+### 8.3 Temuan baru
+
+| # | Tingkat | Temuan | Bukti |
+|---|---|---|---|
+| S1 | **T** | Seluruh pekerjaan sejak 27 Nov belum masuk git: **19 migrasi `0051`–`0069`**, **4 halaman baru** (`PengeluaranPacking`, `AbsensiKaryawan`, `BiayaOperasional`, `Tutorial`), 9 modul `src/lib`, 7 skrip uji, dan sekitar 30 berkas lain hanya ada di folder kerja. Installer 0.4.5 sudah dirilis, tetapi sumbernya belum tercatat di riwayat. Kalau folder ini rusak, fitur yang sudah dipakai di toko hilang tanpa jejak. | `git log` berhenti di `4c63d00` (versi 0.4.1); `git status` menampilkan berkas-berkas itu sebagai `??`. **DIPERBAIKI pada scan ini**: 71 berkas dicatat di commit `ab39f01` sesudah semua pemeriksaan lulus |
+| S2 | R | `.gitignore` belum menutup `.qoder/`, `app/rilis-demo-portabel/` (berisi exe besar), `app/Namu Store Demo.lnk`, dan `system tambahan.docx`. Semuanya muncul sebagai untracked dan mudah ikut ter-commit, padahal `AGENTS.md` melarang folder alat agent, berkas cadangan, dan dokumen biner masuk riwayat. | `git check-ignore` tidak menemukan aturan untuk keempat path itu |
+| S3 | S | Data contoh demo untuk modul baru kosong: `pengeluaran_packing`, `biaya_operasional`, `absensi_karyawan`, dan `karyawan` mulai dari nol. Operator demo membuka empat menu baru dan melihat halaman kosong, dan seed tidak menguji isinya; yang menguji hanya `uji-*` khusus. | tangkapan `SMOKE_DEMO_PACKING_MANUAL` sebelum simpan: keempat tabel `[]` dan `contoh_operasional_payroll: false` |
+| S4 | S | Penerapan migrasi ke Supabase produksi belum dapat dipastikan. Catatan terakhir menyebut `0051`–`0055` terpasang (30 Nov); `0056`–`0068` belum pernah diverifikasi. Installer 0.4.5 yang dipasang ke database setengah jadi akan gagal di Return Urai, rejeck stok, absensi, dan biaya operasional. | `CATATAN-PROYEK.md` §8 dan `penjelasan-revisi-sistem.md` kepala |
+| S5 | R | Dokumen audit ini kedaluwarsa sampai scan ini: kepala berkas masih menyebut 0.3.9/`0038`, dan B4/B10 masih berstatus belum padahal sudah ditutup migrasi 0043 dan 0053. | berkas ini sebelum §8 ditulis |
+
+### 8.4 Yang tetap menjadi batas
+
+1. Tidak ada layar yang diklik manual pada scan ini. Bukti UI hanya dari smoke Electron yang berjalan otomatis.
+2. Uji kontensi dua koneksi (`for update`, `pg_advisory_xact_lock`) tetap belum dijalankan; PGlite hanya satu koneksi.
+3. Status migrasi produksi hanya bisa dipastikan dengan membaca tabel `public.migrasi` lewat jalur resmi, dan itu menulis/membaca database produksi sehingga menunggu izin pemilik.
+4. B8 dan poin 17 serta 23 masih menunggu keputusan pemilik, bukan cacat kode.
