@@ -2556,86 +2556,98 @@ export function buatKlienDemo() {
     let lengkap = true
     const items = new Map<string, Baris>()
     const produk = String(templateId ?? '')
-    const sumber = templateBahan
-      .filter((x) => String(x.template_id) === produk)
-      .sort((a, b) => Number(a.urutan) - Number(b.urutan))
-    if (sumber.length === 0) lengkap = false
 
-    for (const m of sumber) {
-      const terisi = [m.bahan_id, m.komponen_id, m.packing_id].filter(
-        (x) => x !== null && x !== undefined && String(x) !== '',
-      )
-      if (terisi.length !== 1) {
+    const telusuri = (id: string, pengali: number, jalur: Set<string>, top: boolean) => {
+      const sumber = templateBahan
+        .filter((x) => String(x.template_id) === id)
+        .sort((a, b) => Number(a.urutan) - Number(b.urutan))
+      if (sumber.length === 0) {
         lengkap = false
-        continue
+        return
       }
+      for (const m of sumber) {
+        const terisi = [m.bahan_id, m.komponen_id, m.packing_id].filter(
+          (x) => x !== null && x !== undefined && String(x) !== '',
+        )
+        if (terisi.length !== 1) {
+          lengkap = false
+          continue
+        }
 
-      if (m.komponen_id) {
-        const komponenId = String(m.komponen_id)
-        const komponen = template.find((x) => String(x.id) === komponenId)
-        const jumlah = Number(m.jumlah ?? 0)
-        if (!komponen || !String(komponen.jenis).startsWith('setengah') || !(jumlah > 0)) {
+        if (m.komponen_id) {
+          const komponenId = String(m.komponen_id)
+          const komponen = template.find((x) => String(x.id) === komponenId)
+          const jumlah = Number(m.jumlah ?? 0)
+          if (!komponen || !String(komponen.jenis).startsWith('setengah') || !(jumlah > 0) || jalur.has(komponenId)) {
+            lengkap = false
+            continue
+          }
+          const harga = hppKomponenBeku(komponenId)
+          if (!Number.isFinite(harga) || harga < 0) {
+            lengkap = false
+            continue
+          }
+          const key = `setengah|${komponenId}`
+          const awal = items.get(key)
+          items.set(key, {
+            jenis: 'setengah',
+            stok_id: komponenId,
+            nama: String(komponen.nama ?? ''),
+            satuan: String(komponen.satuan ?? 'buah'),
+            jumlah_per_barang: bulat(Number(awal?.jumlah_per_barang ?? 0) + pengali * jumlah),
+            harga,
+            proses: komponen.jenis === 'setengah2' ? 2 : komponen.jenis === 'setengah3' ? 3 : 1,
+          })
+          // Turun satu tingkat untuk menangkap komponen ½ jadi pada proses sebelumnya.
+          telusuri(komponenId, pengali * jumlah, new Set([...jalur, komponenId]), false)
+          continue
+        }
+
+        // Bahan/packing langsung hanya dicatat untuk produk akhir (top-level),
+        // supaya ½ jadi tetap tampil sebagai komponen, bukan diurai sampai bahan.
+        if (!top) continue
+
+        const bahanId = String(m.bahan_id ?? '')
+        const packingId = String(m.packing_id ?? '')
+        const jenis: JenisStok = bahanId ? 'bahan' : 'packing'
+        const stokId = bahanId || packingId
+        const stok = tabelStok(jenis).find((x) => String(x.id) === stokId)
+        const cara = String(stok?.cara_hitung ?? '')
+        const perKemasan = Number(
+          m.per_kemasan ?? (jenis === 'bahan' ? stok?.produk_per_kemasan : stok?.paket_per_kemasan) ?? 0,
+        )
+        const pemakaian = Number(m.jumlah ?? 0)
+        const harga = Number(stok?.harga)
+        if (
+          !stok ||
+          !Number.isFinite(harga) ||
+          harga < 0 ||
+          (cara === 'kemasan' ? !(perKemasan > 0) : !(pemakaian > 0))
+        ) {
           lengkap = false
           continue
         }
-        const harga = hppKomponenBeku(komponenId)
-        if (!Number.isFinite(harga) || harga < 0) {
+        const jumlah = bulat(jenis === 'bahan' ? perluBahan(stok, m, 1) : perluPacking(stok, m, 1))
+        if (!(jumlah > 0)) {
           lengkap = false
           continue
         }
-        const key = `setengah|${komponenId}`
+        const key = `${jenis}|${stokId}`
         const awal = items.get(key)
         items.set(key, {
-          jenis: 'setengah',
-          stok_id: komponenId,
-          nama: String(komponen.nama ?? ''),
-          satuan: String(komponen.satuan ?? 'buah'),
-          jumlah_per_barang: bulat(Number(awal?.jumlah_per_barang ?? 0) + jumlah),
+          jenis,
+          stok_id: stokId,
+          nama: String(stok.nama ?? ''),
+          satuan: String(stok.satuan ?? ''),
+          jumlah_per_barang: bulat(Number(awal?.jumlah_per_barang ?? 0) + pengali * jumlah),
           harga,
-          proses: komponen.jenis === 'setengah2' ? 2 : komponen.jenis === 'setengah3' ? 3 : 1,
+          proses: 3,
+          ...(jenis === 'bahan' ? { isi_per_kemasan: Number(stok.isi_per_kemasan ?? 0) } : {}),
         })
-        continue
       }
-
-      const bahanId = String(m.bahan_id ?? '')
-      const packingId = String(m.packing_id ?? '')
-      const jenis: JenisStok = bahanId ? 'bahan' : 'packing'
-      const stokId = bahanId || packingId
-      const stok = tabelStok(jenis).find((x) => String(x.id) === stokId)
-      const cara = String(stok?.cara_hitung ?? '')
-      const perKemasan = Number(
-        m.per_kemasan ?? (jenis === 'bahan' ? stok?.produk_per_kemasan : stok?.paket_per_kemasan) ?? 0,
-      )
-      const pemakaian = Number(m.jumlah ?? 0)
-      const harga = Number(stok?.harga)
-      if (
-        !stok ||
-        !Number.isFinite(harga) ||
-        harga < 0 ||
-        (cara === 'kemasan' ? !(perKemasan > 0) : !(pemakaian > 0))
-      ) {
-        lengkap = false
-        continue
-      }
-      const jumlah = bulat(jenis === 'bahan' ? perluBahan(stok, m, 1) : perluPacking(stok, m, 1))
-      if (!(jumlah > 0)) {
-        lengkap = false
-        continue
-      }
-      const key = `${jenis}|${stokId}`
-      const awal = items.get(key)
-      items.set(key, {
-        jenis,
-        stok_id: stokId,
-        nama: String(stok.nama ?? ''),
-        satuan: String(stok.satuan ?? ''),
-        jumlah_per_barang: bulat(Number(awal?.jumlah_per_barang ?? 0) + jumlah),
-        harga,
-        proses: 3,
-        ...(jenis === 'bahan' ? { isi_per_kemasan: Number(stok.isi_per_kemasan ?? 0) } : {}),
-      })
     }
 
+    telusuri(produk, 1, new Set([produk]), true)
     const daftar = [...items.values()]
     if (daftar.length === 0) lengkap = false
     return { versi: 1, items: daftar, lengkap }
