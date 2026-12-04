@@ -18,7 +18,6 @@ import {
   STATUS_ABSENSI_KARYAWAN,
 } from './biaya-operasional'
 import {
-  bandingProduksiTerbaru,
   bahanReturnDidukung,
   jumlahMili,
   jumlahSnapshotPerReturn,
@@ -2554,12 +2553,9 @@ export function buatKlienDemo() {
 
   function simpanSnapshotKirim(
     baris: Baris,
-    sebelumnya?: Pick<Baris, 'komposisi_snapshot' | 'paket_snapshot'>,
+    sebelumnya?: Pick<Baris, 'template_id' | 'komposisi_snapshot' | 'paket_snapshot'>,
   ) {
-    if (
-      !sebelumnya ||
-      (sebelumnya.komposisi_snapshot?.versi === 2 && sebelumnya.komposisi_snapshot?.lengkap === true)
-    ) {
+    if (!sebelumnya || String(sebelumnya.template_id) !== String(baris.template_id)) {
       baris.komposisi_snapshot = snapshotKomposisiKirim(baris.template_id)
     } else {
       baris.komposisi_snapshot = sebelumnya.komposisi_snapshot
@@ -2968,6 +2964,7 @@ export function buatKlienDemo() {
       // asalnya baru yang baru dipotong.
       if (bedaBekalKirim(lama, b)) {
         const snapshotSebelumnya = {
+          template_id: lama.template_id,
           komposisi_snapshot: lama.komposisi_snapshot,
           paket_snapshot: lama.paket_snapshot,
         }
@@ -3950,7 +3947,7 @@ export function buatKlienDemo() {
       jumlahBaik: number,
       jumlahPerbaiki: number,
       jumlahBuang: number,
-      jenis: JenisStok | 'setengah',
+      jenis: JenisStok,
       urutan: number,
       paket?: Baris,
     ) => {

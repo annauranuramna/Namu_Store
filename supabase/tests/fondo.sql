@@ -6309,9 +6309,11 @@ begin
   v_stok_bahan_return := (select kuantitas from public.bahan where id = v_bahan);
   v_stok_setengah_return := (select stok from public.v_barang_jadi where template_id = v_setengah);
   v_packing_return := (select kuantitas from public.packing where id = v_packing);
-  select count(*) into v_n_rejeck from public.rejeck_stok
-   where return_urai_bagian_id in (select id from public.return_urai_bagian where return_id = v_return_1.id);
-  select count(*) into v_n_urai from public.return_urai_bagian
+  select count(*) into v_n_rejeck
+    from public.rejeck_bahan r
+    join public.return_bagian b on b.rejeck_id = r.id
+   where b.return_id = v_return_1.id;
+  select count(*) into v_n_urai from public.return_bagian
    where return_id = v_return_1.id and tindakan = 'perbaiki';
   select count(*) into v_n_packing from public.return_packing_bagian
    where return_id = v_return_1.id and tindakan = 'buang' and harga = 2500;
@@ -6352,9 +6354,11 @@ begin
   perform public.hapus_return(v_return_1.id);
   v_stok_setengah_hapus := (select stok from public.v_barang_jadi where template_id = v_setengah);
   select kuantitas into v_packing_return from public.packing where id = v_packing;
-  select count(*) into v_n_rejeck from public.rejeck_stok
-   where template_id = v_setengah;
-  select count(*) into v_n_urai from public.return_urai_bagian
+  select count(*) into v_n_rejeck
+    from public.rejeck_bahan r
+    join public.return_bagian b on b.rejeck_id = r.id
+   where b.return_id in (v_return_1.id, v_return_2.id);
+  select count(*) into v_n_urai from public.return_bagian
    where return_id in (v_return_1.id, v_return_2.id);
   select count(*) into v_n_packing from public.return_packing_bagian
    where return_id in (v_return_1.id, v_return_2.id);
@@ -6416,6 +6420,107 @@ exception when others then
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
   values ('112. Return Urai menyimpan HPP komponen, membatasi kuantitas, dan menggerakkan stok tanpa hitung ganda',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
+-- === 112b. Return Urai mencatat packing resep produk sebagai daun stok ===
+
+do $$
+declare
+  v_packing uuid := gen_random_uuid();
+  v_produk uuid := gen_random_uuid();
+  v_kirim public.pengiriman;
+  v_baris uuid;
+  v_return public.return_barang;
+  v_snapshot jsonb;
+  v_snapshot_update jsonb;
+  v_stok_kirim numeric := -1;
+  v_stok_return numeric := -1;
+  v_stok_hapus numeric := -1;
+  v_stok_jadi_kirim numeric := -1;
+  v_stok_jadi_return numeric := -1;
+  v_jumlah_detail int := 0;
+  v_n_antara int := 0;
+begin
+  insert into public.packing
+    (id, pemilik, kategori, nama, kode, satuan, harga, kuantitas)
+  values
+    (v_packing, '00000000-0000-4000-8000-000000000031', 'Uji Return Packing Produk',
+     'Packing Resep Produk Uji', 'PKG-UJI-URAI-PRODUK', 'buah', 2500, 0);
+  insert into public.lapisan_packing (pemilik, packing_id, tanggal, jumlah_awal, sisa, harga)
+  values ('00000000-0000-4000-8000-000000000031', v_packing, date '2099-12-01', 10, 10, 2500);
+  perform fun.sinkron_packing(v_packing);
+
+  insert into public.template (id, pemilik, nama, jenis, harga_jual)
+  values
+    (v_produk, '00000000-0000-4000-8000-000000000031',
+     'Produk Uji Packing Resep', 'jadi', 10000);
+  insert into public.template_bahan (template_id, packing_id, jumlah, urutan)
+  values (v_produk, v_packing, 2, 1);
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  perform public.catat_produksi(v_produk, 2, date '2099-12-10', 'Produksi uji packing daun');
+  v_kirim := public.catat_pengiriman(date '2099-12-28', jsonb_build_array(
+    jsonb_build_object('template_id', v_produk, 'jumlah', 1, 'pembeli', 'Uji packing resep produk')));
+  select b.id, b.komposisi_snapshot
+    into v_baris, v_snapshot
+    from public.pengiriman_barang b where b.pengiriman_id = v_kirim.id;
+  reset role;
+  update public.template_bahan set jumlah = 3 where template_id = v_produk;
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  perform public.ubah_pengiriman(v_kirim.id, date '2099-12-28', jsonb_build_array(
+    jsonb_build_object('id', v_baris, 'template_id', v_produk, 'jumlah', 2,
+                       'pembeli', 'Uji packing resep produk')));
+  select komposisi_snapshot into v_snapshot_update
+    from public.pengiriman_barang where id = v_baris;
+  reset role;
+  update public.template_bahan set jumlah = 2 where template_id = v_produk;
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  select kuantitas into v_stok_kirim from public.packing where id = v_packing;
+  select stok into v_stok_jadi_kirim from public.v_barang_jadi where template_id = v_produk;
+
+  v_return := public.catat_return_urai(v_baris, 1,
+    jsonb_build_array(jsonb_build_object(
+      'jenis', 'packing', 'stok_id', v_packing, 'baik', 2, 'perbaiki', 0, 'buang', 0)),
+    '[]'::jsonb);
+
+  select kuantitas into v_stok_return from public.packing where id = v_packing;
+  select stok into v_stok_jadi_return from public.v_barang_jadi where template_id = v_produk;
+  select count(*) into v_jumlah_detail from public.return_packing_bagian
+   where return_id = v_return.id and paket_id is null and packing_id = v_packing
+     and tindakan = 'stok' and jumlah = 2 and harga = 2500;
+  select count(*) into v_n_antara from public.return_urai_bagian where return_id = v_return.id;
+
+  perform public.hapus_return(v_return.id);
+  select kuantitas into v_stok_hapus from public.packing where id = v_packing;
+  perform public.hapus_pengiriman(v_kirim.id);
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('112b. Return Urai mencatat packing resep produk sebagai daun stok',
+    v_snapshot ->> 'versi' = '2'
+    and v_snapshot ->> 'lengkap' = 'true'
+    and v_snapshot_update = v_snapshot
+    and v_snapshot #>> '{items,0,jenis}' = 'packing'
+    and v_snapshot #>> '{items,0,stok_id}' = v_packing::text
+    and (v_snapshot #>> '{items,0,jumlah_per_barang}')::numeric = 2
+    and v_stok_return = v_stok_kirim + 2
+    and v_stok_jadi_return = v_stok_jadi_kirim
+    and v_jumlah_detail = 1 and v_n_antara = 0
+    and v_stok_hapus = v_stok_kirim,
+    'snapshot=' || coalesce(v_snapshot::text, 'null')
+      || ', packing=' || v_stok_kirim || '->' || v_stok_return
+      || ', barang jadi=' || v_stok_jadi_kirim || '->' || v_stok_jadi_return
+      || ', rincian packing=' || v_jumlah_detail || ', antara=' || v_n_antara
+      || ', packing setelah hapus=' || v_stok_hapus);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('112b. Return Urai mencatat packing resep produk sebagai daun stok',
           false, 'galat: ' || sqlerrm);
 end $$;
 

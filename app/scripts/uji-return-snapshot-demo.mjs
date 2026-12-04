@@ -213,11 +213,51 @@ try {
   assert.ok(resepDiubah, 'baris resep contoh ditemukan')
   const paketDiubah = bagianPaket.find((x) => x.paket_id === paketTersedia.id)
   assert.ok(paketDiubah, 'baris template paket ditemukan')
+  const jumlahResepAsli = Number(resepDiubah.jumlah)
+  const jumlahPaketAsli = Number(paketDiubah.jumlah)
   await db.from('template_bahan').update({ jumlah: Number(resepDiubah.jumlah) + 1 }).eq('id', resepDiubah.id)
   await db.from('template_packing_bagian').update({ jumlah: Number(paketDiubah.jumlah) + 1 }).eq('id', paketDiubah.id)
   const kirimanSetelahTemplateDiubah = (await pilih('pengiriman_barang')).find((x) => x.id === barisKirim.id)
   assert.deepEqual(kirimanSetelahTemplateDiubah.komposisi_snapshot, snapshotKomposisi, 'snapshot produk tidak ikut resep terbaru')
   assert.deepEqual(kirimanSetelahTemplateDiubah.paket_snapshot, snapshotPaket, 'snapshot paket tidak ikut template terbaru')
+  const ubahJumlahSetelahResep = await rpc('ubah_pengiriman', {
+    p_id: kirim.data.id,
+    p_tanggal: '2099-12-29',
+    p_barang: [{
+      id: barisKirim.id,
+      template_id: barisKirim.template_id,
+      jumlah: 4,
+      harga_jual: barisKirim.harga_jual,
+      pembeli: barisKirim.pembeli,
+      paket_id: barisKirim.paket_id,
+      jumlah_paket: 4,
+    }],
+  })
+  assert.equal(ubahJumlahSetelahResep.error, null, ubahJumlahSetelahResep.error?.message)
+  assert.deepEqual(
+    (await pilih('pengiriman_barang')).find((x) => x.id === barisKirim.id).komposisi_snapshot,
+    snapshotKomposisi,
+    'koreksi jumlah kiriman tidak membangun ulang snapshot produk dari resep terbaru',
+  )
+  await db.from('template_bahan').update({ jumlah: jumlahResepAsli }).eq('id', resepDiubah.id)
+  await db.from('template_packing_bagian').update({ jumlah: jumlahPaketAsli }).eq('id', paketDiubah.id)
+  const pulihkanJumlahSetelahResep = await rpc('ubah_pengiriman', {
+    p_id: kirim.data.id,
+    p_tanggal: '2099-12-29',
+    p_barang: [{
+      id: barisKirim.id,
+      template_id: barisKirim.template_id,
+      jumlah: 5,
+      harga_jual: barisKirim.harga_jual,
+      pembeli: barisKirim.pembeli,
+      paket_id: barisKirim.paket_id,
+      jumlah_paket: 5,
+    }],
+  })
+  assert.equal(pulihkanJumlahSetelahResep.error, null, pulihkanJumlahSetelahResep.error?.message)
+  const kirimanSetelahJumlahPulih = (await pilih('pengiriman_barang')).find((x) => x.id === barisKirim.id)
+  assert.deepEqual(kirimanSetelahJumlahPulih.komposisi_snapshot, snapshotKomposisi, 'snapshot daun tetap beku setelah koreksi jumlah')
+  assert.deepEqual(kirimanSetelahJumlahPulih.paket_snapshot, snapshotPaket, 'snapshot paket kembali sesuai jumlah kiriman')
 
   const komponenUntukDipecah = snapshotKomposisi.items.find((x) => x.jumlah_per_barang * 5 >= 3)
   assert.ok(komponenUntukDipecah, 'ada komponen yang cukup untuk uji tiga tindakan')
@@ -383,16 +423,17 @@ try {
   assert.ok(
     (await pilih('return_packing_bagian'))
       .filter((x) => x.return_id === hasil.data.id)
-      .every((x) =>
-        x.paket_id === null
+      .every((x) => {
+        const packingId = x.packing_id ?? x.stok_id
+        return x.paket_id === null
           ? snapshotKomposisi.items.some((item) =>
-              item.jenis === 'packing' && item.stok_id === x.packing_id && item.harga === x.harga,
+              item.jenis === 'packing' && item.stok_id === packingId && item.harga === x.harga,
             )
           : snapshotPaket.paket.some((paket) =>
               paket.paket_id === x.paket_id &&
-              paket.items.some((item) => item.stok_id === x.packing_id && item.harga === x.harga),
-            ),
-      ),
+              paket.items.some((item) => item.stok_id === packingId && item.harga === x.harga),
+            )
+      }),
     'packing produksi dan bekal kirim menyimpan HPP dari snapshot masing-masing',
   )
   assert.equal(

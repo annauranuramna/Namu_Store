@@ -120,11 +120,20 @@ as $$
            ) as items,
            coalesce(
              count(*) > 0
-             and bool_and(valid)
-             and count(*) filter (where komponen_id is null and jumlah_per_barang > 0) > 0,
+             and (
+               select coalesce(
+                        count(*) > 0
+                        and bool_and(valid)
+                        and count(*) filter (
+                          where komponen_id is null and jumlah_per_barang > 0
+                        ) > 0,
+                        false
+                      )
+                 from tervalidasi
+             ),
              false
            ) as lengkap
-      from tervalidasi
+      from daun
   )
   select jsonb_build_object('versi', 2, 'items', hasil.items, 'lengkap', hasil.lengkap)
     from hasil;
@@ -148,11 +157,13 @@ declare
   v_tahan_paket boolean := false;
 begin
   if tg_op = 'UPDATE' then
-    v_tahan_komposisi := old.komposisi_snapshot is null
-      or coalesce(old.komposisi_snapshot ->> 'versi', '0') <> '2'
-      or coalesce(old.komposisi_snapshot ->> 'lengkap', 'false') <> 'true';
-    v_tahan_paket := old.paket_snapshot is null
-      or coalesce(old.paket_snapshot ->> 'lengkap', 'false') <> 'true';
+    v_tahan_komposisi := old.template_id is not distinct from new.template_id;
+    v_tahan_paket := old.paket_id is not distinct from new.paket_id
+      and (
+        old.paket_snapshot is null
+        or coalesce(old.paket_snapshot ->> 'lengkap', 'false') <> 'true'
+        or old.jumlah_paket is not distinct from new.jumlah_paket
+      );
   end if;
 
   if not v_tahan_komposisi then
