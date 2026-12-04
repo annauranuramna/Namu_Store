@@ -623,7 +623,7 @@ export default function DataReturn({
         const simpan = balikan[key]
         const jumlah = bulat(item.jumlah_per_barang * n)
         const teks: Record<Tindakan, string> = {
-          stok: simpan?.stok ?? angka(jumlah),
+          stok: simpan?.stok ?? '0',
           buang: simpan?.buang ?? '0',
           perbaiki: simpan?.perbaiki ?? '0',
         }
@@ -673,7 +673,7 @@ export default function DataReturn({
         // Secara bawaan seluruh bahan masuk stok. Operator mengubah porsi tindakan saja;
         // jumlah total tetap berasal dari komposisi produk dan jumlah barang return.
         const teks: Record<Tindakan, string> = {
-          stok: simpan?.stok ?? angka(jumlah),
+          stok: simpan?.stok ?? '0',
           buang: simpan?.buang ?? '0',
           perbaiki: simpan?.perbaiki ?? '0',
         }
@@ -712,7 +712,7 @@ export default function DataReturn({
         const jumlah = pilih ? jumlahSnapshotPerReturn(Number(item.jumlah), jumlahUrai, pilih.jumlah) : null
         const teks: Record<Tindakan, string> = bisaUraiPaket && jumlah !== null
           ? {
-              stok: simpan?.stok ?? angka(jumlah),
+              stok: simpan?.stok ?? '0',
               buang: simpan?.buang ?? '0',
               perbaiki: simpan?.perbaiki ?? '0',
             }
@@ -1373,7 +1373,7 @@ export default function DataReturn({
                         ? form.hasil_tipe === 'urai_setengah'
                           ? 'Bagi jumlah setiap komponen ½ jadi ke Baik, Rusak, atau Buang. Jumlahnya harus sama dengan total. Komposisinya dari snapshot kiriman, dan bahan di dalam komponen itu tidak diurai lagi.'
                           : 'Bagi jumlah setiap komponen ke Baik, Rusak, atau Buang. Jumlahnya harus sama dengan total. Komposisi berasal dari snapshot kiriman, bukan bukti batch fisik.'
-                        : 'Jumlah total dihitung dari komposisi produksi dikali jumlah barang return. Isi kolom tindakan sampai jumlahnya sama dengan total. Secara bawaan, semua bahan masuk Simpan stok.'}
+                        : 'Jumlah total dihitung dari komposisi produksi dikali jumlah barang return. Isi kolom tindakan sampai jumlahnya sama dengan total. Secara bawaan, semua kolom bernilai 0.'}
                     </p>
                   </div>
                 </div>
