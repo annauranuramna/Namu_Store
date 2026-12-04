@@ -881,6 +881,7 @@ export default function DataReturn({
       baik: r.porsi.stok,
       perbaiki: r.porsi.perbaiki,
       buang: r.porsi.buang,
+      kembali: kembaliPaket[r.key] ?? false,
     }))
 
     setSibuk(true)
@@ -1430,6 +1431,7 @@ export default function DataReturn({
                           <th className="w-32 text-right">{LABEL_URAI.stok}</th>
                           <th className="w-32 text-right">{LABEL_URAI.perbaiki}</th>
                           <th className="w-32 text-right">{LABEL_URAI.buang}</th>
+                          <th className="w-24 text-center">Kemasan kembali</th>
                         </tr>
                       </thead>
                       <tbody>
