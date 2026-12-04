@@ -52,6 +52,7 @@ type SnapshotKomposisi = {
     satuan: string
     jumlah_per_barang: number
     harga: number | null
+    proses?: number
   }>
 }
 type SnapshotPaket = {
@@ -90,6 +91,7 @@ type Balikan = Partial<Record<Tindakan, string>>
 type Rencana = {
   bahan_id: string
   jenis?: string
+  proses?: number
   stok_id?: string
   nama: string
   satuan: string
@@ -638,6 +640,7 @@ export default function DataReturn({
         return {
           bahan_id: key,
           jenis: item.jenis,
+          proses: item.proses,
           stok_id: item.stok_id,
           nama: item.nama,
           satuan: item.satuan || 'satuan',
@@ -808,6 +811,52 @@ export default function DataReturn({
         nilai: [(r) => rugiSatuan(r), (r) => r.nama],
       }),
     [komposisi, urutKomposisi.urut],
+  )
+
+  const groupedByProses = modeKomponen && form.hasil_tipe === 'urai_setengah'
+  const prosesList = [1, 2, 3] as const
+
+  const renderBarisKomponen = (r: Rencana) => (
+    <tr key={`${r.bahan_id}-${r.urutan}`} className={r.seimbang ? undefined : 'baris-salah'}>
+      <td>
+        <p className="font-semibold leading-snug">{r.nama}</p>
+        <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
+          {r.jenis === 'packing'
+            ? 'Packing produksi'
+            : r.jenis === 'setengah'
+              ? 'Komponen ½ jadi'
+              : petaBahan.get(r.bahan_id)?.kode ?? 'Tanpa kode'}
+        </p>
+        {!r.seimbang && (
+          <p id={`return-sisa-${r.bahan_id}-${r.urutan}`} className="return-salah">
+            {pesanSisa(r)}
+          </p>
+        )}
+      </td>
+      <td className="text-right">
+        <p className="isian return-total angka text-right" aria-label={`Jumlah total ${r.nama}`}>
+          {angka(r.jumlah)}
+        </p>
+      </td>
+      {(modeKomponen
+        ? (['stok', 'perbaiki', 'buang'] as Tindakan[])
+        : (['stok', 'buang', 'perbaiki'] as Tindakan[])
+      ).map((t) => (
+        <td key={t} className="text-right">
+          <input
+            value={r.teks[t]}
+            onChange={(e) => gantiPorsi(r.bahan_id, t, e.target.value)}
+            inputMode="decimal"
+            placeholder="0"
+            disabled={r.jumlah <= 0}
+            aria-label={`${modeKomponen ? LABEL_URAI[t] : TINDAKAN[t].label} ${r.nama}`}
+            aria-invalid={!r.seimbang}
+            aria-describedby={!r.seimbang ? `return-sisa-${r.bahan_id}-${r.urutan}` : undefined}
+            className="isian angka text-right"
+          />
+        </td>
+      ))}
+    </tr>
   )
 
   const urutHasil = useUrut('tindakan')
@@ -1343,6 +1392,34 @@ export default function DataReturn({
                     ? `Jumlah barang return “${pilih.template_nama}” belum ditulis, jadi komposisinya belum bisa dihitung.`
                     : `Komposisi “${pilih.template_nama}” belum ada di Template barang. Isi komposisinya dulu di menu Produksi, baru return produk ini bisa dicatat per bahan.`}
                 </p>
+              ) : groupedByProses ? (
+                <div className="flex flex-col gap-3">
+                  {prosesList.map((p) => {
+                    const baris = komposisiUrut.filter((r) => (r.proses ?? 3) === p)
+                    if (baris.length === 0) return null
+                    return (
+                      <div key={p} className="kaca-dalam flex flex-col gap-2 px-3 py-3">
+                        <h4 className="bagian-judul">Proses {p}</h4>
+                        <div className="tabel-gulir">
+                          <table className="tabel return-komposisi">
+                            <thead>
+                              <tr>
+                                <th>Komponen</th>
+                                <th className="w-32 text-right">Jumlah total</th>
+                                <th className="w-36 text-right">{LABEL_URAI.stok}</th>
+                                <th className="w-32 text-right">{LABEL_URAI.perbaiki}</th>
+                                <th className="w-32 text-right">{LABEL_URAI.buang}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {baris.map(renderBarisKomponen)}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
               ) : (
                 <div className="tabel-gulir">
                   <table className="tabel return-komposisi">

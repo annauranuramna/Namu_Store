@@ -2592,6 +2592,7 @@ export function buatKlienDemo() {
           satuan: String(komponen.satuan ?? 'buah'),
           jumlah_per_barang: bulat(Number(awal?.jumlah_per_barang ?? 0) + jumlah),
           harga,
+          proses: komponen.jenis === 'setengah2' ? 2 : komponen.jenis === 'setengah3' ? 3 : 1,
         })
         continue
       }
@@ -2630,6 +2631,7 @@ export function buatKlienDemo() {
         satuan: String(stok.satuan ?? ''),
         jumlah_per_barang: bulat(Number(awal?.jumlah_per_barang ?? 0) + jumlah),
         harga,
+        proses: 3,
         ...(jenis === 'bahan' ? { isi_per_kemasan: Number(stok.isi_per_kemasan ?? 0) } : {}),
       })
     }
