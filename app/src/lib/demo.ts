@@ -755,6 +755,18 @@ export function buatKlienDemo() {
     profil.splice(2)
   }
 
+  // Di mode demo kosong (installer), data contoh bawaan tidak boleh ikut tersimpan.
+  // Saat memuat simpanan dari versi lama, buang baris-baris bawaan (id pendek/berhuruf)
+  // agar yang tersisa hanya input asli pengguna.
+  const hanyaInputPengguna = (baris: Baris[]) => {
+    const kosong = typeof window !== 'undefined' && window.namuDemo?.kosong === true
+    if (!kosong) return baris
+    return baris.filter((b) => {
+      if (!b || typeof b.id !== 'string') return true
+      return /^[a-z]+-\d{4,}$/.test(b.id)
+    })
+  }
+
   const simpanan = bacaSimpananDemo()
   const simpananKosongUntukLatihan = Boolean(
     demoAwalDenganData &&
@@ -806,29 +818,29 @@ export function buatKlienDemo() {
     profil.splice(0, profil.length, ...simpanan.profil)
     if (!simpananKosongUntukLatihan) {
     // Simpanan lama belum kenal bahan; kalau kuncinya tidak ada, biarkan contoh awal terpakai.
-    if (Array.isArray(simpanan.bahan)) bahan.splice(0, bahan.length, ...simpanan.bahan)
+    if (Array.isArray(simpanan.bahan)) bahan.splice(0, bahan.length, ...hanyaInputPengguna(simpanan.bahan))
     if (Array.isArray(simpanan.bahan_pecahan)) {
-      bahanPecahan.splice(0, bahanPecahan.length, ...simpanan.bahan_pecahan)
+      bahanPecahan.splice(0, bahanPecahan.length, ...hanyaInputPengguna(simpanan.bahan_pecahan))
     }
     if (Array.isArray(simpanan.kategori_bahan)) {
-      kategoriBahan.splice(0, kategoriBahan.length, ...simpanan.kategori_bahan)
+      kategoriBahan.splice(0, kategoriBahan.length, ...hanyaInputPengguna(simpanan.kategori_bahan))
     }
-    if (Array.isArray(simpanan.packing)) packing.splice(0, packing.length, ...simpanan.packing)
+    if (Array.isArray(simpanan.packing)) packing.splice(0, packing.length, ...hanyaInputPengguna(simpanan.packing))
     if (Array.isArray(simpanan.packing_pecahan)) {
-      packingPecahan.splice(0, packingPecahan.length, ...simpanan.packing_pecahan)
+      packingPecahan.splice(0, packingPecahan.length, ...hanyaInputPengguna(simpanan.packing_pecahan))
     }
     if (Array.isArray(simpanan.kategori_packing)) {
-      kategoriPacking.splice(0, kategoriPacking.length, ...simpanan.kategori_packing)
+      kategoriPacking.splice(0, kategoriPacking.length, ...hanyaInputPengguna(simpanan.kategori_packing))
     }
     if (Array.isArray(simpanan.template_packing)) {
-      templatePacking.splice(0, templatePacking.length, ...simpanan.template_packing)
+      templatePacking.splice(0, templatePacking.length, ...hanyaInputPengguna(simpanan.template_packing))
     }
     if (Array.isArray(simpanan.template_packing_bagian)) {
-      paketBagian.splice(0, paketBagian.length, ...simpanan.template_packing_bagian)
+      paketBagian.splice(0, paketBagian.length, ...hanyaInputPengguna(simpanan.template_packing_bagian))
     }
-    if (Array.isArray(simpanan.template)) template.splice(0, template.length, ...simpanan.template)
+    if (Array.isArray(simpanan.template)) template.splice(0, template.length, ...hanyaInputPengguna(simpanan.template))
     if (Array.isArray(simpanan.template_bahan)) {
-      templateBahan.splice(0, templateBahan.length, ...simpanan.template_bahan)
+      templateBahan.splice(0, templateBahan.length, ...hanyaInputPengguna(simpanan.template_bahan))
     }
     if (Array.isArray(simpanan.produksi)) produksi.splice(0, produksi.length, ...simpanan.produksi)
     if (Array.isArray(simpanan.produksi_bahan)) {
@@ -874,7 +886,7 @@ export function buatKlienDemo() {
   // sedang tampil, sama seperti backfill di migrasi 0023; sesudah itu semua stok bergerak lewat
   // lapisan, jadi barang lama tetap bisa dipakai dan angkanya tidak berubah sendiri.
   if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.lapisan_bahan)) {
-    lapisanBahan.splice(0, lapisanBahan.length, ...simpanan.lapisan_bahan)
+    lapisanBahan.splice(0, lapisanBahan.length, ...hanyaInputPengguna(simpanan.lapisan_bahan))
   } else {
     for (const b of bahan) {
       if (Number(b.kuantitas ?? 0) > 0) {
@@ -891,7 +903,7 @@ export function buatKlienDemo() {
     }
   }
   if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.lapisan_packing)) {
-    lapisanPacking.splice(0, lapisanPacking.length, ...simpanan.lapisan_packing)
+    lapisanPacking.splice(0, lapisanPacking.length, ...hanyaInputPengguna(simpanan.lapisan_packing))
   } else {
     for (const p of packing) {
       if (Number(p.kuantitas ?? 0) > 0) {
@@ -909,7 +921,7 @@ export function buatKlienDemo() {
   }
 
   if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.pengeluaran_packing)) {
-    pengeluaranPacking.splice(0, pengeluaranPacking.length, ...simpanan.pengeluaran_packing)
+    pengeluaranPacking.splice(0, pengeluaranPacking.length, ...hanyaInputPengguna(simpanan.pengeluaran_packing))
   }
   if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.biaya_operasional)) {
     biayaOperasional.splice(0, biayaOperasional.length, ...simpanan.biaya_operasional)
