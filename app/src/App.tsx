@@ -19,6 +19,7 @@ import {
   Receipt,
   RotateCcw,
   Search,
+  Trash2,
   ShieldCheck,
   Truck,
   Undo2,
@@ -676,22 +677,8 @@ export default function App() {
     try {
       const hasil = await window.namuDemo?.restore?.()
       if (hasil?.ok && hasil.data) {
-        const d = hasil.data as any
-        // Buang data contoh bawaan dari backup lama, agar yang dipulihkan hanya input pengguna.
-        const adalahSeed = (id: any) =>
-          typeof id === 'string' &&
-          (/^[a-z]+-\d{1,3}$/.test(id) || (id.match(/-/g) || []).length >= 2)
-        const saringId = (baris: any[]) =>
-          Array.isArray(baris)
-            ? baris.filter((b) => !b || typeof b.id !== 'string' || !adalahSeed(b.id))
-            : baris
-        for (const k of Object.keys(d)) {
-          if (!Array.isArray(d[k])) continue
-          if (k === 'profil' || k === 'karyawan' || k === 'absensi_karyawan' || k === 'biaya_operasional') continue
-          d[k] = saringId(d[k])
-        }
-        // Hanya data barang yang dibersihkan; data akun (profil, karyawan, absensi, biaya) tetap.
-        localStorage.setItem(KUNCI_DEMO, JSON.stringify(d))
+        // Pulihkan dari cadangan apa adanya (tanpa menyaring), lalu muat ulang.
+        localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
       }
     } catch {}
     window.location.reload()
@@ -716,6 +703,20 @@ export default function App() {
         ),
       () => window.location.reload(),
     )
+  }
+
+  function resetDataDemo() {
+    if (
+      !window.confirm(
+        'Reset data demo? Semua data bawaan (barang, karyawan, operasional, pengiriman, dll.) akan dikosongkan. Data yang Anda input tetap bisa dipulihkan lewat "Restore data". Lanjutkan?',
+      )
+    )
+      return
+    try {
+      localStorage.setItem('namu-demo-kosong', '1')
+      localStorage.removeItem(KUNCI_DEMO)
+    } catch {}
+    window.location.reload()
   }
 
   return (
@@ -831,6 +832,9 @@ export default function App() {
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="tombol tombol-halus min-h-11" onClick={muatUlangAplikasi}>
               <RefreshCw size={16} /> Muat ulang
+            </button>
+            <button type="button" className="tombol tombol-halus min-h-11" onClick={resetDataDemo}>
+              <Trash2 size={16} /> Reset data
             </button>
             <p className="chip-tanggal tanggal-kepala">
               <CalendarDays size={14} /> {tanggalHariIni}

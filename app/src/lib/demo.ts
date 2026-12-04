@@ -694,9 +694,16 @@ export function buatKlienDemo() {
     { id: 'demo-pending', nama: 'Nadia Putri', peran: 'staff', aktif: false },
   ]
 
+  // Mode kosong bisa diaktifkan permanen oleh tombol "Reset Data" lewat flag localStorage,
+  // selain dari flag window.namuDemo.kosong (build installer tanpa contoh-data.flag).
+  const kosongMode =
+    window.namuDemo?.kosong === true ||
+    (typeof localStorage !== 'undefined' &&
+      typeof localStorage.getItem === 'function' &&
+      localStorage.getItem('namu-demo-kosong') === '1')
   const demoAwalDenganData =
-    (DEMO_BAWAAN && window.namuDemo?.contoh !== true && window.namuDemo?.kosong !== true) ||
-    (!DEMO_BAWAAN && DEMO && window.namuDemo?.contoh !== true && window.namuDemo?.kosong !== true)
+    (DEMO_BAWAAN && window.namuDemo?.contoh !== true && !kosongMode) ||
+    (!DEMO_BAWAAN && DEMO && window.namuDemo?.contoh !== true && !kosongMode)
   if (demoAwalDenganData) {
     template[0] = {
       ...template[0],
@@ -741,7 +748,7 @@ export function buatKlienDemo() {
       { id: 'tbp-35', template_id: 'tpl-10', bahan_id: 'bhn-tl-01', komponen_id: null, jumlah: 1, urutan: 3 },
       { id: 'tbp-36', template_id: 'tpl-10', bahan_id: 'bhn-sk-02', komponen_id: null, jumlah: 1, urutan: 4 },
     )
-  } else if (window.namuDemo?.contoh !== true || window.namuDemo?.kosong === true) {
+  } else if (window.namuDemo?.contoh !== true || kosongMode) {
     kategoriBahan.length = 0
     kategoriPacking.length = 0
     bahan.length = 0
