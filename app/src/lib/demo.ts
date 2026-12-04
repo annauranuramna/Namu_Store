@@ -52,7 +52,7 @@ function salin(baris: Baris) {
   if (hasil.paket_sisa && typeof hasil.paket_sisa === 'object') {
     hasil.paket_sisa = { ...hasil.paket_sisa }
   }
-  for (const kunci of ['komposisi_snapshot', 'paket_snapshot']) {
+  for (const kunci of ['komposisi_snapshot', 'komposisi_setengah_snapshot', 'paket_snapshot']) {
     if (Array.isArray(hasil[kunci])) hasil[kunci] = hasil[kunci].map((isi: Baris) => ({ ...isi }))
   }
   return hasil
@@ -2497,6 +2497,109 @@ export function buatKlienDemo() {
     return { versi: 2, items, lengkap }
   }
 
+  // HPP ½ jadi yang dibekukan saat kiriman dicatat: catatan produksi terakhir komponen itu.
+  // Kalau komponennya belum pernah diproduksi, fun.hpp_komponen dihitung sebagai cadangan.
+  function hppKomponenBeku(templateId: string) {
+    const terakhir = produksi
+      .filter((p) => String(p.template_id) === templateId)
+      .sort(
+        (a, b) =>
+          String(b.tanggal ?? '').localeCompare(String(a.tanggal ?? '')) ||
+          String(b.dibuat_pada ?? '').localeCompare(String(a.dibuat_pada ?? '')),
+      )
+    if (terakhir.length > 0) return uang(Number(terakhir[0].hpp_buah ?? 0))
+    return uang(hppKomponen(templateId, 10))
+  }
+
+  // Resep produk digelar satu tingkat saja: komponen ½ jadinya dibekukan apa adanya, jadi return
+  // bisa masuk ke stok ½ jadi tanpa harus diurai lagi sampai bahannya.
+  function snapshotSetengahKirim(templateId: unknown) {
+    let lengkap = true
+    const items = new Map<string, Baris>()
+    const produk = String(templateId ?? '')
+    const sumber = templateBahan
+      .filter((x) => String(x.template_id) === produk)
+      .sort((a, b) => Number(a.urutan) - Number(b.urutan))
+    if (sumber.length === 0) lengkap = false
+
+    for (const m of sumber) {
+      const terisi = [m.bahan_id, m.komponen_id, m.packing_id].filter(
+        (x) => x !== null && x !== undefined && String(x) !== '',
+      )
+      if (terisi.length !== 1) {
+        lengkap = false
+        continue
+      }
+
+      if (m.komponen_id) {
+        const komponenId = String(m.komponen_id)
+        const komponen = template.find((x) => String(x.id) === komponenId)
+        const jumlah = Number(m.jumlah ?? 0)
+        if (!komponen || !String(komponen.jenis).startsWith('setengah') || !(jumlah > 0)) {
+          lengkap = false
+          continue
+        }
+        const harga = hppKomponenBeku(komponenId)
+        if (!Number.isFinite(harga) || harga < 0) {
+          lengkap = false
+          continue
+        }
+        const key = `setengah|${komponenId}`
+        const awal = items.get(key)
+        items.set(key, {
+          jenis: 'setengah',
+          stok_id: komponenId,
+          nama: String(komponen.nama ?? ''),
+          satuan: String(komponen.satuan ?? 'buah'),
+          jumlah_per_barang: bulat(Number(awal?.jumlah_per_barang ?? 0) + jumlah),
+          harga,
+        })
+        continue
+      }
+
+      const bahanId = String(m.bahan_id ?? '')
+      const packingId = String(m.packing_id ?? '')
+      const jenis: JenisStok = bahanId ? 'bahan' : 'packing'
+      const stokId = bahanId || packingId
+      const stok = tabelStok(jenis).find((x) => String(x.id) === stokId)
+      const cara = String(stok?.cara_hitung ?? '')
+      const perKemasan = Number(
+        m.per_kemasan ?? (jenis === 'bahan' ? stok?.produk_per_kemasan : stok?.paket_per_kemasan) ?? 0,
+      )
+      const pemakaian = Number(m.jumlah ?? 0)
+      const harga = Number(stok?.harga)
+      if (
+        !stok ||
+        !Number.isFinite(harga) ||
+        harga < 0 ||
+        (cara === 'kemasan' ? !(perKemasan > 0) : !(pemakaian > 0))
+      ) {
+        lengkap = false
+        continue
+      }
+      const jumlah = bulat(jenis === 'bahan' ? perluBahan(stok, m, 1) : perluPacking(stok, m, 1))
+      if (!(jumlah > 0)) {
+        lengkap = false
+        continue
+      }
+      const key = `${jenis}|${stokId}`
+      const awal = items.get(key)
+      items.set(key, {
+        jenis,
+        stok_id: stokId,
+        nama: String(stok.nama ?? ''),
+        satuan: String(stok.satuan ?? ''),
+        jumlah_per_barang: bulat(Number(awal?.jumlah_per_barang ?? 0) + jumlah),
+        harga,
+        ...(jenis === 'bahan' ? { isi_per_kemasan: Number(stok.isi_per_kemasan ?? 0) } : {}),
+      })
+    }
+
+    const daftar = [...items.values()]
+    if (daftar.length === 0) lengkap = false
+    return { versi: 1, items: daftar, lengkap }
+  }
+
   function snapshotPaketKirim(baris: Baris) {
     const dipakai = new Map<string, number>()
     if (baris.paket_id) {
@@ -2553,12 +2656,17 @@ export function buatKlienDemo() {
 
   function simpanSnapshotKirim(
     baris: Baris,
-    sebelumnya?: Pick<Baris, 'template_id' | 'komposisi_snapshot' | 'paket_snapshot'>,
+    sebelumnya?: Pick<
+      Baris,
+      'template_id' | 'komposisi_snapshot' | 'komposisi_setengah_snapshot' | 'paket_snapshot'
+    >,
   ) {
     if (!sebelumnya || String(sebelumnya.template_id) !== String(baris.template_id)) {
       baris.komposisi_snapshot = snapshotKomposisiKirim(baris.template_id)
+      baris.komposisi_setengah_snapshot = snapshotSetengahKirim(baris.template_id)
     } else {
       baris.komposisi_snapshot = sebelumnya.komposisi_snapshot
+      baris.komposisi_setengah_snapshot = sebelumnya.komposisi_setengah_snapshot
     }
     if (!sebelumnya || sebelumnya.paket_snapshot?.lengkap === true) {
       baris.paket_snapshot = snapshotPaketKirim(baris)
@@ -2966,6 +3074,7 @@ export function buatKlienDemo() {
         const snapshotSebelumnya = {
           template_id: lama.template_id,
           komposisi_snapshot: lama.komposisi_snapshot,
+          komposisi_setengah_snapshot: lama.komposisi_setengah_snapshot,
           paket_snapshot: lama.paket_snapshot,
         }
         kembalikanBekalKirim(lama)
@@ -3765,7 +3874,9 @@ export function buatKlienDemo() {
     return salin(row)
   }
 
-  function catatReturnUrai(args: Record<string, any>) {
+  // Satu jalur untuk dua tingkat penguraian: 'bahan' menggelar resep sampai daunnya, 'setengah'
+  // berhenti di komponen ½ jadi. Batas jumlah, bekal, dan pembagiannya sama persis.
+  function catatReturnKomponen(args: Record<string, any>, tingkat: 'bahan' | 'setengah') {
     const barisId = String(args.p_pengiriman_barang_id ?? '')
     const jumlah = Number(args.p_jumlah ?? Number.NaN)
     const kiriman = pengirimanBarang.find((x) => String(x.id) === barisId)
@@ -3783,15 +3894,20 @@ export function buatKlienDemo() {
       throw buatGalat(`Jumlah return harus berupa bilangan utuh yang tidak melebihi sisa ${angkaId(Math.max(0, sisaKiriman))} barang.`)
     }
 
-    const komposisi = kiriman.komposisi_snapshot
+    const setengah = tingkat === 'setengah'
+    const komposisi = setengah ? kiriman.komposisi_setengah_snapshot : kiriman.komposisi_snapshot
     const snapshotPaket = kiriman.paket_snapshot
     if (
-      komposisi?.versi !== 2 ||
+      komposisi?.versi !== (setengah ? 1 : 2) ||
       !komposisi.lengkap ||
       !Array.isArray(komposisi.items) ||
       komposisi.items.length === 0
     ) {
-      throw buatGalat('Snapshot daun produk belum lengkap. Catat return barang jadi utuh.')
+      throw buatGalat(
+        setengah
+          ? 'Snapshot komponen ½ jadi belum lengkap. Catat return barang jadi utuh.'
+          : 'Snapshot daun produk belum lengkap. Catat return barang jadi utuh.',
+      )
     }
     if (snapshotPaket?.lengkap !== true || !Array.isArray(snapshotPaket.paket)) {
       throw buatGalat('Snapshot kemasan belum lengkap. Catat return barang jadi utuh.')
@@ -3824,18 +3940,27 @@ export function buatKlienDemo() {
       const jenis = String(x.jenis ?? '')
       const id = String(x.stok_id ?? '')
       const kunci = `${jenis}|${id}`
-      if ((jenis !== 'bahan' && jenis !== 'packing') || !id || porsiBahan.has(kunci)) {
+      const jenisDikenal =
+        jenis === 'bahan' || jenis === 'packing' || (setengah && jenis === 'setengah')
+      if (!jenisDikenal || !id || porsiBahan.has(kunci)) {
         throw buatGalat('Daun produk return terduplikasi atau tidak dikenal.')
       }
       porsiBahan.set(kunci, { sumber: x, porsi: tindakan(x, 'komponen') })
     }
     const komponenTeruji = komposisi.items.map((item: Baris) => {
-      const jenis = item.jenis === 'bahan' || item.jenis === 'packing' ? item.jenis : null
+      const jenis =
+        item.jenis === 'bahan' || item.jenis === 'packing' || (setengah && item.jenis === 'setengah')
+          ? item.jenis
+          : null
       const id = String(item.stok_id ?? '')
       if (!jenis) throw buatGalat('Jenis stok komponen tidak dikenal. Catat return barang jadi utuh.')
       const porsi = porsiBahan.get(`${jenis}|${id}`)
       const jumlahHarus = bulat(Number(item.jumlah_per_barang) * jumlah)
-      const stok = tabelStok(jenis).find((x) => String(x.id) === id)
+      // Komponen ½ jadi diambil dari daftar template, bahan dan packing dari tabel stoknya.
+      const stok =
+        jenis === 'setengah'
+          ? template.find((x) => String(x.id) === id && String(x.jenis).startsWith('setengah'))
+          : tabelStok(jenis).find((x) => String(x.id) === id)
       if (!stok || !Number.isFinite(Number(item.harga)) || Number(item.harga) < 0 || !(jumlahHarus > 0)) {
         throw buatGalat('Snapshot komponen tidak lagi cocok dengan daftar bahan. Catat return barang jadi utuh.')
       }
@@ -4016,7 +4141,59 @@ export function buatKlienDemo() {
     }
 
     returnBarang.push(row)
+    // Komponen ½ jadi masuk lewat return_urai_bagian: stoknya bertambah dari catatan itu, dan
+    // bagian yang dibuang tercatat sebagai rejeck barang dengan HPP beku yang sama.
+    const simpanSetengah = (
+      sumber: Baris,
+      komponen: Baris,
+      porsi: { stok: number; perbaiki: number; buang: number },
+    ) => {
+      const templateId = String(komponen.id)
+      const harga = Number(sumber.harga)
+      for (const [tindakanTeks, banyak] of [
+        ['stok', porsi.stok],
+        ['perbaiki', porsi.perbaiki],
+        ['buang', porsi.buang],
+      ] as const) {
+        if (!(banyak > 0)) continue
+        const catatan: Baris = {
+          id: idBaru('ruk'),
+          return_id: row.id,
+          template_id: templateId,
+          template_nama: String(komponen.nama ?? ''),
+          template_satuan: String(komponen.satuan ?? 'buah'),
+          template_jenis: String(komponen.jenis),
+          harga,
+          jumlah: banyak,
+          tindakan: tindakanTeks,
+          urutan: returnUraiBagian.filter((x) => String(x.return_id) === row.id).length + 1,
+        }
+        returnUraiBagian.push(catatan)
+        if (tindakanTeks !== 'buang') continue
+        const rugiBagian = uang(banyak * harga)
+        rejeckStok.push({
+          id: idBaru('rjs'),
+          pemilik: uidSekarang,
+          template_id: templateId,
+          template_nama: String(komponen.nama ?? ''),
+          template_jenis: String(komponen.jenis),
+          tanggal,
+          jumlah: banyak,
+          harga,
+          rugi: rugiBagian,
+          alasan: `Bagian dari return ${kiriman.template_nama}`,
+          pencatat_id: uidSekarang,
+          return_urai_bagian_id: catatan.id,
+          dibuat_pada: new Date().toISOString(),
+        })
+        rugi = uang(rugi + rugiBagian)
+      }
+    }
     for (const { item, porsi, stok, jenis } of komponenTeruji) {
+      if (jenis === 'setengah') {
+        simpanSetengah(item, stok, porsi)
+        continue
+      }
       simpanBagian(
         jenis === 'bahan' ? returnBagian : returnPackingBagian,
         item,
@@ -4833,7 +5010,12 @@ export function buatKlienDemo() {
         return { data: hasil, error: null }
       }
       if (nama === 'catat_return_urai') {
-        const hasil = catatReturnUrai(args)
+        const hasil = catatReturnKomponen(args, 'bahan')
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_return_setengah') {
+        const hasil = catatReturnKomponen(args, 'setengah')
         simpanDemo()
         return { data: hasil, error: null }
       }
@@ -5373,14 +5555,17 @@ export function buatKlienDemo() {
         }
       }),
     )
-    catatReturnUrai({
-      p_pengiriman_barang_id: kirimKaleng.id,
-      p_jumlah: jumlahUrai,
-      p_bagian: bagianUrai,
-      p_packing: bekalUrai,
-      p_tanggal: hariIni(),
-      p_catatan: 'Contoh return urai; pembagian mengikuti snapshot barang dan bekal kiriman.',
-    })
+    catatReturnKomponen(
+      {
+        p_pengiriman_barang_id: kirimKaleng.id,
+        p_jumlah: jumlahUrai,
+        p_bagian: bagianUrai,
+        p_packing: bekalUrai,
+        p_tanggal: hariIni(),
+        p_catatan: 'Contoh return urai; pembagian mengikuti snapshot barang dan bekal kiriman.',
+      },
+      'bahan',
+    )
     const kirimKayu = pengirimanBarang.find(
       (b) => String(b.template_id) === 'tpl-2' && String(b.pembeli) === 'Bu Rina',
     )

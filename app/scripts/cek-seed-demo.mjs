@@ -136,6 +136,66 @@ cek('return urai: daun dan bekal berasal dari snapshot kiriman',
   `daun ${daunUrai.length}/${daunSnapshot.length}, antara ${bagianUrai.length}, ` +
     `bekal ${rinciBekalUrai.length}/${jumlahBekalSnapshot}`)
 
+// Resep yang sama juga dibekukan satu tingkat: komponen ½ jadi apa adanya, tanpa daun di dalamnya.
+const setengahSnapshot = kirimUrai?.komposisi_setengah_snapshot?.items ?? []
+cek('return setengah jadi: snapshot berhenti di komponen ½ jadi, bukan daun bahan',
+  !!returnUrai
+  && kirimUrai?.komposisi_setengah_snapshot?.versi === 1
+  && kirimUrai?.komposisi_setengah_snapshot?.lengkap === true
+  && setengahSnapshot.length > 0
+  && setengahSnapshot.length < daunSnapshot.length
+  && setengahSnapshot.every((i) => i.jenis === 'setengah' && Number(i.harga) > 0)
+  && daunSnapshot.every((i) => i.jenis !== 'setengah'),
+  `½ jadi ${setengahSnapshot.length} (${setengahSnapshot.map((i) => i.nama).join(', ')}), ` +
+    `daun ${daunSnapshot.length}`)
+
+const bulat3 = (n) => Math.round(n * 1000) / 1000
+const kirimSetengah = kirim.find((b) => b.pembeli === 'Pak Hendra')
+const isiSetengah = kirimSetengah?.komposisi_setengah_snapshot?.items ?? []
+const stokSetengahAwal = (await ambil('v_barang_jadi'))
+  .find((b) => String(b.template_id) === String(setengahSnapshot[0]?.stok_id))?.stok
+const bahanDaun = daunSnapshot.find((i) => i.jenis === 'bahan')
+const bahanAwal = (await ambil('bahan')).find((b) => String(b.id) === String(bahanDaun?.stok_id))?.kuantitas
+const kembaliSetengah = isiSetengah.length
+  ? await klien.rpc('catat_return_setengah', {
+      p_pengiriman_barang_id: kirimSetengah.id,
+      p_jumlah: Number(kirimSetengah.jumlah),
+      p_bagian: isiSetengah.map((i) => ({
+        jenis: i.jenis,
+        stok_id: i.stok_id,
+        baik: bulat3(Number(i.jumlah_per_barang) * Number(kirimSetengah.jumlah)),
+        perbaiki: 0,
+        buang: 0,
+      })),
+      p_packing: (kirimSetengah.paket_snapshot?.paket ?? []).flatMap((p) =>
+        (p.items ?? []).map((i) => ({
+          paket_id: p.paket_id,
+          jenis: i.jenis,
+          stok_id: i.stok_id,
+          baik: Number(i.jumlah),
+          perbaiki: 0,
+          buang: 0,
+        })),
+      ),
+      p_tanggal: '2026-12-04',
+      p_catatan: 'Uji return ½ jadi',
+    })
+  : { data: null, error: { message: 'snapshot ½ jadi kosong' } }
+const stokSetengahSesudah = (await ambil('v_barang_jadi'))
+  .find((b) => String(b.template_id) === String(setengahSnapshot[0]?.stok_id))?.stok
+const bahanSesudah = (await ambil('bahan')).find((b) => String(b.id) === String(bahanDaun?.stok_id))?.kuantitas
+const rinciSetengah = (await ambil('return_urai_bagian'))
+  .filter((r) => String(r.return_id) === String(kembaliSetengah.data?.id))
+cek('return setengah jadi: stok ½ jadi bertambah, bahan di dalamnya tidak bergerak',
+  !kembaliSetengah.error
+  && rinciSetengah.length === isiSetengah.length
+  && rinciSetengah.every((r) => r.tindakan === 'stok' && Number(r.harga) > 0)
+  && Number(stokSetengahSesudah) === Number(stokSetengahAwal) + Number(kirimSetengah?.jumlah)
+  && Number(bahanSesudah) === Number(bahanAwal),
+  `${kembaliSetengah.error?.message ?? 'ok'}; ½ jadi ${stokSetengahAwal} -> ${stokSetengahSesudah}, ` +
+    `bahan ${bahanAwal} -> ${bahanSesudah}, baris ${rinciSetengah.length}/${isiSetengah.length}`)
+if (kembaliSetengah.data) await klien.rpc('hapus_return', { p_id: kembaliSetengah.data.id })
+
 cek('rejeck: 5 catatan contoh bahan', rejeck.length === 5, `${rejeck.length} baris`)
 const paku = rejeck.find((r) => Number(r.biji) === 30)
 cek('rejeck paku: 30 biji jadi 0,094 kg', Number(paku?.biji) === 30 && Math.abs(Number(paku?.jumlah) - 0.094) < 1e-9,

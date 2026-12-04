@@ -7195,6 +7195,123 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 118. Return ½ jadi berhenti di komponennya, bahan di dalamnya tidak diurai ===
+
+do $$
+declare
+  v_uid uuid := '00000000-0000-4000-8000-000000000031';
+  v_bahan uuid := gen_random_uuid();
+  v_setengah uuid := gen_random_uuid();
+  v_jadi uuid := gen_random_uuid();
+  v_kirim public.pengiriman;
+  v_baris uuid;
+  v_snapshot jsonb;
+  v_hpp numeric := 0;
+  v_hpp_snapshot numeric := -1;
+  v_setengah_kirim numeric := -1;
+  v_setengah_return numeric := -1;
+  v_setengah_hapus numeric := -1;
+  v_bahan_kirim numeric := -1;
+  v_bahan_return numeric := -1;
+  v_n_urai int := 0;
+  v_n_bahan int := 0;
+  v_n_awal int := -1;
+  v_lebih_ditolak boolean := false;
+  v_return public.return_barang;
+  v_msg text := '';
+begin
+  insert into public.bahan
+    (id, pemilik, kategori, nama, kode, harga, kuantitas, satuan, cara_hitung,
+     produk_per_kemasan, isi_per_kemasan)
+  values
+    (v_bahan, v_uid, 'Uji Return Setengah', 'Bahan Uji Return Setengah',
+     'BHN-UJI-SETENGAH-118', 2000, 0, 'buah', 'piece', 0, 0);
+  insert into public.lapisan_bahan (pemilik, bahan_id, tanggal, jumlah_awal, sisa, harga)
+  values (v_uid, v_bahan, date '2097-12-01', 40, 40, 2000);
+  perform fun.sinkron_bahan(v_bahan);
+
+  insert into public.template (id, pemilik, nama, jenis, harga_jual)
+  values
+    (v_setengah, v_uid, 'Komponen Uji Return Setengah', 'setengah3', 0),
+    (v_jadi, v_uid, 'Produk Uji Return Setengah', 'jadi', 12000);
+  insert into public.template_bahan (template_id, bahan_id, jumlah, urutan)
+  values (v_setengah, v_bahan, 2, 1);
+  insert into public.template_bahan (template_id, komponen_id, jumlah, urutan)
+  values (v_jadi, v_setengah, 1, 1);
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  perform public.catat_produksi(v_setengah, 10, date '2097-12-10', 'Komponen ½ jadi uji');
+  perform public.catat_produksi(v_jadi, 4, date '2097-12-11', 'Produk jadi uji');
+
+  v_kirim := public.catat_pengiriman(date '2097-12-20', jsonb_build_array(
+    jsonb_build_object('template_id', v_jadi, 'jumlah', 2, 'pembeli', 'Uji return setengah')));
+  select b.id, b.komposisi_setengah_snapshot
+    into v_baris, v_snapshot
+    from public.pengiriman_barang b where b.pengiriman_id = v_kirim.id;
+  select hpp_buah into v_hpp from public.produksi
+   where template_id = v_setengah order by tanggal desc, dibuat_pada desc limit 1;
+  v_hpp_snapshot := (v_snapshot #>> '{items,0,harga}')::numeric;
+
+  select stok into v_setengah_kirim from public.v_barang_jadi where template_id = v_setengah;
+  select kuantitas into v_bahan_kirim from public.bahan where id = v_bahan;
+
+  begin
+    perform public.catat_return_setengah(v_baris, 2,
+      jsonb_build_array(jsonb_build_object(
+        'jenis', 'setengah', 'stok_id', v_setengah, 'baik', 3, 'perbaiki', 0, 'buang', 0)));
+  exception when raise_exception then
+    v_lebih_ditolak := sqlerrm like '%tidak boleh melebihi%';
+    if not v_lebih_ditolak then v_msg := v_msg || 'komponen berlebih: ' || sqlerrm || '; '; end if;
+  end;
+  select count(*) into v_n_awal from public.return_barang where pengiriman_barang_id = v_baris;
+  if v_n_awal <> 0 then v_msg := v_msg || 'return berlebih sempat tersimpan; '; end if;
+
+  v_return := public.catat_return_setengah(v_baris, 2,
+    jsonb_build_array(jsonb_build_object(
+      'jenis', 'setengah', 'stok_id', v_setengah, 'baik', 1, 'perbaiki', 1, 'buang', 0)));
+  select stok into v_setengah_return from public.v_barang_jadi where template_id = v_setengah;
+  select kuantitas into v_bahan_return from public.bahan where id = v_bahan;
+  select count(*) into v_n_urai from public.return_urai_bagian
+   where return_id = v_return.id and tindakan = 'stok'
+     and template_id = v_setengah and harga = v_hpp;
+  select count(*) into v_n_bahan from public.return_bagian where return_id = v_return.id;
+
+  perform public.hapus_return(v_return.id);
+  select stok into v_setengah_hapus from public.v_barang_jadi where template_id = v_setengah;
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into uji (nama, lulus, catatan)
+  values ('118. Return ½ jadi masuk ke stok komponennya tanpa diurai sampai bahan',
+          coalesce((v_snapshot ->> 'versi') = '1', false)
+          and coalesce((v_snapshot ->> 'lengkap')::boolean, false)
+          and jsonb_array_length(v_snapshot -> 'items') = 1
+          and (v_snapshot #>> '{items,0,jenis}') = 'setengah'
+          and v_hpp_snapshot = v_hpp
+          and v_lebih_ditolak
+          and v_setengah_return = v_setengah_kirim + 1
+          and v_bahan_return = v_bahan_kirim
+          and v_n_urai = 1 and v_n_bahan = 0
+          and v_setengah_hapus = v_setengah_kirim
+          and trim(v_msg) = '',
+          'snapshot versi ' || coalesce(v_snapshot ->> 'versi', 'kosong')
+          || ', lengkap=' || coalesce(v_snapshot ->> 'lengkap', 'kosong')
+          || ', HPP komponen=' || v_hpp_snapshot || '/' || v_hpp
+          || ', stok ½ jadi=' || v_setengah_kirim || '->' || v_setengah_return
+          || ' lalu ' || v_setengah_hapus
+          || ', bahan=' || v_bahan_kirim || '->' || v_bahan_return
+          || ', baris ½ jadi=' || v_n_urai || ', baris bahan=' || v_n_bahan
+          || ', lebih ditolak=' || v_lebih_ditolak
+          || ', ' || coalesce(nullif(v_msg, ''), 'ledger bersih'));
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('118. Return ½ jadi masuk ke stok komponennya tanpa diurai sampai bahan',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;

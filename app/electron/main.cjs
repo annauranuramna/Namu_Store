@@ -8480,6 +8480,10 @@ async function ujiReturnUrai(jendela, keluar) {
         throw new Error('pilihan penguraian bahan tidak muncul untuk kiriman bersnapshot lengkap');
       }
       if (opsiUrai.disabled) throw new Error('opsi Urai tidak aktif untuk retur sebagian dengan snapshot lengkap');
+      const opsiSetengah = [...tujuan.options].find((o) => o.value === 'urai_setengah');
+      if (!opsiSetengah || !opsiSetengah.textContent.includes('Bahan setengah jadi')) {
+        throw new Error('pilihan return ½ jadi tidak muncul untuk kiriman bersnapshot lengkap');
+      }
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(tujuan, opsiUrai.value);
       tujuan.dispatchEvent(new Event('change', { bubbles: true }));
       const tabelKomponen = await sampai(

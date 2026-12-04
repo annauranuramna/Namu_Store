@@ -39,6 +39,7 @@ type Kiriman = {
   jumlah: number
   balik: number
   komposisi_snapshot?: SnapshotKomposisi
+  komposisi_setengah_snapshot?: SnapshotKomposisi
   paket_snapshot?: SnapshotPaket
 }
 type SnapshotKomposisi = {
@@ -141,7 +142,7 @@ type Catatan = {
 }
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
 type Rentang = '7hari' | 'bulan' | 'sendiri'
-type HasilReturn = 'bahan' | 'barang_jadi' | 'setengah' | 'urai'
+type HasilReturn = 'bahan' | 'barang_jadi' | 'setengah' | 'urai' | 'urai_setengah'
 
 const TINDAKAN: Record<Tindakan, { label: string; bantuan: string }> = {
   stok: { label: 'Simpan stok', bantuan: 'Bagiannya masih bagus dan masuk lagi ke stok gudang.' },
@@ -260,7 +261,7 @@ export default function DataReturn({
         .select(
           DEMO
             ? '*'
-            : 'id,pengiriman_id,template_id,template_nama,pembeli,jumlah,urutan,komposisi_snapshot,paket_snapshot',
+            : 'id,pengiriman_id,template_id,template_nama,pembeli,jumlah,urutan,komposisi_snapshot,komposisi_setengah_snapshot,paket_snapshot',
         )
         .order('urutan', { ascending: true }),
       supabase
@@ -356,6 +357,7 @@ export default function DataReturn({
       jumlah: Number(b.jumlah ?? 0),
       balik: 0,
       komposisi_snapshot: b.komposisi_snapshot as SnapshotKomposisi | undefined,
+      komposisi_setengah_snapshot: b.komposisi_setengah_snapshot as SnapshotKomposisi | undefined,
       paket_snapshot: b.paket_snapshot as SnapshotPaket | undefined,
     }))
     const namaPerBarang = new Map(semuaBarang.map((b) => [b.id, b.template_nama]))
@@ -502,17 +504,27 @@ export default function DataReturn({
     pilih.komposisi_snapshot.items.length > 0 &&
     pilih.paket_snapshot?.lengkap === true &&
     Array.isArray(pilih.paket_snapshot.paket)
-  const bisaUrai =
+  // Komponen ½ jadi dibekukan terpisah saat kiriman dicatat, jadi return bisa masuk ke stok ½ jadi
+  // tanpa diurai sampai bahan. Mode daunnya tetap ada untuk yang memang butuh bahan.
+  const bisaPilihSetengah =
+    pilih?.jenis === 'jadi' &&
+    pilih.komposisi_setengah_snapshot?.versi === 1 &&
+    pilih.komposisi_setengah_snapshot.lengkap === true &&
+    Array.isArray(pilih.komposisi_setengah_snapshot.items) &&
+    pilih.komposisi_setengah_snapshot.items.length > 0 &&
+    pilih.paket_snapshot?.lengkap === true &&
+    Array.isArray(pilih.paket_snapshot.paket)
+  const modeKomponen = form.hasil_tipe === 'urai' || form.hasil_tipe === 'urai_setengah'
+  const bisaRinci =
     !!pilih &&
-    bisaPilihUrai &&
+    (form.hasil_tipe === 'urai_setengah' ? bisaPilihSetengah : bisaPilihUrai) &&
     Number.isInteger(jumlahUrai) &&
     jumlahUrai > 0 &&
     jumlahUrai <= pilih.jumlah - pilih.balik
   const bisaUraiPaket =
     !!pilih &&
-    bisaUrai &&
+    bisaRinci &&
     pilih.paket_snapshot?.lengkap === true
-  const hasilSetengah = bisaPilihUrai ? 'urai' : 'setengah'
 
   const kandidatKiriman = useMemo(() => {
     const k = (cariKiriman ?? '').trim().toLowerCase()
@@ -590,9 +602,10 @@ export default function DataReturn({
   const komposisi = useMemo<Rencana[]>(() => {
     const n = Math.round(numerik(form.jumlah))
     if (!pilih || !(n > 0)) return []
-    if (form.hasil_tipe === 'urai') {
-      const snapshot = pilih.komposisi_snapshot
-      if (snapshot?.versi !== 2 || !snapshot.lengkap) return []
+    if (modeKomponen) {
+      const setengah = form.hasil_tipe === 'urai_setengah'
+      const snapshot = setengah ? pilih.komposisi_setengah_snapshot : pilih.komposisi_snapshot
+      if (!snapshot || snapshot.versi !== (setengah ? 1 : 2) || !snapshot.lengkap) return []
       return snapshot.items.map((item, index) => {
         const key = `${item.jenis}:${item.stok_id}`
         const simpan = balikan[key]
@@ -678,7 +691,7 @@ export default function DataReturn({
   const dihitung = useMemo(() => komposisi.filter((r) => r.jumlah > 0), [komposisi])
 
   const paketUrai = useMemo<RencanaPaket[]>(() => {
-    if (form.hasil_tipe !== 'urai' || !pilih?.paket_snapshot?.lengkap) return []
+    if (!modeKomponen || !pilih?.paket_snapshot?.lengkap) return []
     return pilih.paket_snapshot.paket.flatMap((paket) =>
       paket.items.map((item) => {
         const key = `paket:${paket.paket_id}|${item.jenis}|${item.stok_id}`
@@ -729,7 +742,7 @@ export default function DataReturn({
 
   const barisHasil = useMemo<BarisHasil[]>(
     () =>
-      (form.hasil_tipe === 'urai' ? [...dihitung, ...paketUrai] : dihitung).map((r) => ({
+      (modeKomponen ? [...dihitung, ...paketUrai] : dihitung).map((r) => ({
         nama: r.nama,
         satuan: r.satuan,
         harga: r.harga,
@@ -813,7 +826,7 @@ export default function DataReturn({
     if (form.hasil_tipe === 'bahan' && !bahanReturnDidukung(pilih?.jenis)) {
       return setPesan({ nada: 'salah', teks: PESAN_RETURN_TANPA_PROVENANCE })
     }
-    if (form.hasil_tipe === 'urai' && !bisaUrai) {
+    if (modeKomponen && !bisaRinci) {
       return setPesan({
         nada: 'salah',
         teks: 'Jumlah return harus berupa bilangan utuh yang tidak melebihi sisa kiriman, dan snapshot komposisinya harus lengkap.',
@@ -825,16 +838,16 @@ export default function DataReturn({
         teks: `Komposisi “${pilih?.template_nama ?? 'produk ini'}” belum ada di Template barang, jadi bahan returnnya tidak bisa dihitung.`,
       })
     }
-    if ((form.hasil_tipe === 'bahan' || form.hasil_tipe === 'urai') && dihitung.length === 0) {
+    if ((form.hasil_tipe === 'bahan' || modeKomponen) && dihitung.length === 0) {
       return setPesan({ nada: 'salah', teks: 'Semua jumlah bahan 0. Setidaknya satu bahan harus ikut dicatat.' })
     }
-    if (form.hasil_tipe === 'bahan' || form.hasil_tipe === 'urai') {
+    if (form.hasil_tipe === 'bahan' || modeKomponen) {
       const salah = komposisi.find((r) => !r.seimbang)
       if (salah) {
         return setPesan({ nada: 'salah', teks: `Periksa pembagian ${salah.nama}: ${pesanSisa(salah)}` })
       }
       const salahPaket = bisaUraiPaket ? paketUrai.find((r) => !r.valid) : null
-      if (form.hasil_tipe === 'urai' && salahPaket) {
+      if (modeKomponen && salahPaket) {
         return setPesan({
           nada: 'salah',
           teks:
@@ -880,15 +893,18 @@ export default function DataReturn({
             p_tanggal: form.tanggal || hariIni(),
             p_catatan: form.catatan.trim(),
           })
-        : form.hasil_tipe === 'urai'
-          ? await supabase.rpc('catat_return_urai', {
-              p_pengiriman_barang_id: form.pengiriman_barang_id,
-              p_jumlah: n,
-              p_bagian: bagianUrai,
-              p_packing: bagianPaket,
-              p_tanggal: form.tanggal || hariIni(),
-              p_catatan: form.catatan.trim(),
-            })
+        : modeKomponen
+          ? await supabase.rpc(
+              form.hasil_tipe === 'urai_setengah' ? 'catat_return_setengah' : 'catat_return_urai',
+              {
+                p_pengiriman_barang_id: form.pengiriman_barang_id,
+                p_jumlah: n,
+                p_bagian: bagianUrai,
+                p_packing: bagianPaket,
+                p_tanggal: form.tanggal || hariIni(),
+                p_catatan: form.catatan.trim(),
+              },
+            )
         : await supabase.rpc('catat_return_stok', {
             p_pengiriman_barang_id: form.pengiriman_barang_id,
             p_jumlah: n,
@@ -923,12 +939,12 @@ export default function DataReturn({
           (rugiPratinjau > 0 ? ` (rugi Rp ${angka(rugiPratinjau)})` : '') +
           `, ${berapa('perbaiki')} bahan menunggu perbaikan.`,
       })
-    } else if (form.hasil_tipe === 'urai') {
+    } else if (modeKomponen) {
       const sum = (rows: { porsi: Record<Tindakan, number> }[], t: Tindakan) =>
         rows.reduce((a, r) => a + r.porsi[t], 0)
       setPesan({
         nada: 'ok',
-        teks: `Return ${angka(n)} barang diurai dari detail yang tersimpan saat kiriman dicatat. Baik ${angka(sum(dihitung, 'stok'))} komponen${bisaUraiPaket ? ` dan ${angka(sum(paketUrai, 'stok'))} bekal` : ''} masuk stok; Rusak ${angka(sum(dihitung, 'perbaiki') + sum(paketUrai, 'perbaiki'))} menunggu perbaikan; Buang ${angka(sum(dihitung, 'buang') + sum(paketUrai, 'buang'))}.`,
+        teks: `Return ${angka(n)} barang ${form.hasil_tipe === 'urai_setengah' ? 'masuk stok komponen ½ jadi' : 'diurai sampai bahan'} dari catatan yang tersimpan saat kiriman dicatat. Baik ${angka(sum(dihitung, 'stok'))} komponen${bisaUraiPaket ? ` dan ${angka(sum(paketUrai, 'stok'))} bekal` : ''} masuk stok; Rusak ${angka(sum(dihitung, 'perbaiki') + sum(paketUrai, 'perbaiki'))} menunggu perbaikan; Buang ${angka(sum(dihitung, 'buang') + sum(paketUrai, 'buang'))}.`,
       })
     } else {
       const tujuan =
@@ -1218,11 +1234,9 @@ export default function DataReturn({
                 <option value="barang_jadi" disabled={!pilih || pilih.jenis !== 'jadi'}>
                   Stok barang jadi
                 </option>
-                <option value={hasilSetengah} disabled={hasilSetengah === 'urai' && !bisaPilihUrai}>
-                  {hasilSetengah === 'urai'
-                    ? 'Bahan & kemasan, diurai sampai bahan'
-                    : 'Barang setengah jadi'}
-                </option>
+                {bisaPilihSetengah && <option value="urai_setengah">Bahan setengah jadi</option>}
+                {bisaPilihUrai && <option value="urai">Bahan & kemasan, diurai sampai bahan</option>}
+                {!bisaPilihSetengah && <option value="setengah">Barang setengah jadi</option>}
               </select>
             </label>
 
@@ -1248,14 +1262,12 @@ export default function DataReturn({
               </label>
             )}
 
-            {pilih?.jenis === 'jadi' && !bisaPilihUrai && (
+            {pilih?.jenis === 'jadi' && !bisaPilihUrai && !bisaPilihSetengah && (
               <p className="bantuan sm:col-span-12">
-                {!bisaPilihUrai
-                  ? 'Snapshot daun produk atau kemasan belum lengkap. Return ini hanya bisa dicatat sebagai barang jadi utuh.'
-                  : 'Pilih jumlah return yang masih tersisa pada kiriman.'}
+                Snapshot daun produk atau kemasan belum lengkap. Return ini hanya bisa dicatat sebagai barang jadi utuh.
               </p>
             )}
-            {pilih?.jenis === 'jadi' && form.hasil_tipe === 'urai' && bisaPilihUrai && !bisaUrai && (
+            {pilih?.jenis === 'jadi' && modeKomponen && !bisaRinci && (
               <p className="bantuan sm:col-span-12">
                 Isi jumlah barang utuh yang lebih dari 0 dan tidak melebihi sisa kiriman.
               </p>
@@ -1277,18 +1289,20 @@ export default function DataReturn({
                   </span>
                   <div>
                     <h3 className="bagian-judul">
-                      {form.hasil_tipe === 'urai' ? 'Detail Return Barang' : 'Komposisi barang return'}
+                      {modeKomponen ? 'Detail Return Barang' : 'Komposisi barang return'}
                     </h3>
                     <p className="bantuan">
-                      {form.hasil_tipe === 'urai'
-                        ? 'Bagi jumlah setiap komponen ke Baik, Rusak, atau Buang. Jumlahnya harus sama dengan total. Komposisi berasal dari snapshot kiriman, bukan bukti batch fisik.'
+                      {modeKomponen
+                        ? form.hasil_tipe === 'urai_setengah'
+                          ? 'Bagi jumlah setiap komponen ½ jadi ke Baik, Rusak, atau Buang. Jumlahnya harus sama dengan total. Komposisinya dari snapshot kiriman, dan bahan di dalam komponen itu tidak diurai lagi.'
+                          : 'Bagi jumlah setiap komponen ke Baik, Rusak, atau Buang. Jumlahnya harus sama dengan total. Komposisi berasal dari snapshot kiriman, bukan bukti batch fisik.'
                         : 'Jumlah total dihitung dari komposisi produksi dikali jumlah barang return. Isi kolom tindakan sampai jumlahnya sama dengan total. Secara bawaan, semua bahan masuk Simpan stok.'}
                     </p>
                   </div>
                 </div>
                 {komposisi.length > 0 && (
                   <span className="chip chip-kaca">
-                    {komposisi.length} {form.hasil_tipe === 'urai' ? 'komponen' : 'bahan'}
+                    {komposisi.length} {modeKomponen ? 'komponen' : 'bahan'}
                   </span>
                 )}
               </div>
@@ -1308,7 +1322,7 @@ export default function DataReturn({
                       <tr>
                         <th aria-sort={urutKomposisi.ariaUrut('bahan')}>
                           <UrutJudul
-                            label={form.hasil_tipe === 'urai' ? 'Komponen' : 'Bahan'}
+                            label={modeKomponen ? 'Komponen' : 'Bahan'}
                             kunci="bahan"
                             urut={urutKomposisi.urut}
                             onKlik={urutKomposisi.klikUrut}
@@ -1322,9 +1336,9 @@ export default function DataReturn({
                             onKlik={urutKomposisi.klikUrut}
                           />
                         </th>
-                        <th className="w-36 text-right">{form.hasil_tipe === 'urai' ? LABEL_URAI.stok : 'Simpan stok'}</th>
-                        <th className="w-32 text-right">{form.hasil_tipe === 'urai' ? LABEL_URAI.perbaiki : 'Buang'}</th>
-                        <th className="w-32 text-right">{form.hasil_tipe === 'urai' ? LABEL_URAI.buang : 'Perbaiki'}</th>
+                        <th className="w-36 text-right">{modeKomponen ? LABEL_URAI.stok : 'Simpan stok'}</th>
+                        <th className="w-32 text-right">{modeKomponen ? LABEL_URAI.perbaiki : 'Buang'}</th>
+                        <th className="w-32 text-right">{modeKomponen ? LABEL_URAI.buang : 'Perbaiki'}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1335,7 +1349,9 @@ export default function DataReturn({
                             <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
                               {r.jenis === 'packing'
                                 ? 'Packing produksi'
-                                : petaBahan.get(r.bahan_id)?.kode ?? 'Tanpa kode'}
+                                : r.jenis === 'setengah'
+                                  ? 'Komponen ½ jadi'
+                                  : petaBahan.get(r.bahan_id)?.kode ?? 'Tanpa kode'}
                             </p>
                             {!r.seimbang && (
                               <p id={`return-sisa-${r.bahan_id}-${r.urutan}`} className="return-salah">
@@ -1348,7 +1364,7 @@ export default function DataReturn({
                               {angka(r.jumlah)}
                             </p>
                           </td>
-                          {(form.hasil_tipe === 'urai'
+                          {(modeKomponen
                             ? (['stok', 'perbaiki', 'buang'] as Tindakan[])
                             : (['stok', 'buang', 'perbaiki'] as Tindakan[])
                           ).map((t) => (
@@ -1359,7 +1375,7 @@ export default function DataReturn({
                                 inputMode="decimal"
                                 placeholder="0"
                                 disabled={r.jumlah <= 0}
-                                aria-label={`${form.hasil_tipe === 'urai' ? LABEL_URAI[t] : TINDAKAN[t].label} ${r.nama}`}
+                                aria-label={`${modeKomponen ? LABEL_URAI[t] : TINDAKAN[t].label} ${r.nama}`}
                                 aria-invalid={!r.seimbang}
                                 aria-describedby={!r.seimbang ? `return-sisa-${r.bahan_id}-${r.urutan}` : undefined}
                                 title={TINDAKAN[t].bantuan}
@@ -1375,7 +1391,7 @@ export default function DataReturn({
               )}
             </div>
 
-            {form.hasil_tipe === 'urai' && (
+            {modeKomponen && (
               <div className="kaca-dalam flex flex-col gap-2.5 px-3 py-3 sm:col-span-12">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex items-start gap-2.5">
@@ -1468,10 +1484,10 @@ export default function DataReturn({
                   </span>
                   <div>
                     <h3 className="bagian-judul">
-                      {form.hasil_tipe === 'urai' ? 'Hasil klasifikasi komponen dan bekal' : 'Jumlah bahan hasil return'}
+                      {modeKomponen ? 'Hasil klasifikasi komponen dan bekal' : 'Jumlah bahan hasil return'}
                     </h3>
                     <p className="bantuan">
-                      {form.hasil_tipe === 'urai'
+                      {modeKomponen
                         ? 'Bagian yang dibuang menambah nilai rugi. Bahan yang dibuang masuk Data Rejeck. Bagian yang diperbaiki belum tersedia di stok.'
                         : 'Porsi yang Buang langsung tercatat di Data Rejeck Bahan. Porsi yang Perbaiki dicatat tanpa mengubah stok sampai selesai diperbaiki.'}
                     </p>
@@ -1479,8 +1495,8 @@ export default function DataReturn({
                 </div>
                 {dihitung.length > 0 && (
                   <span className="chip chip-kaca">
-                    {form.hasil_tipe === 'urai' ? barisHasil.length : dihitung.length}{' '}
-                    {form.hasil_tipe === 'urai' ? 'komponen' : 'bahan'} · Rp{' '}
+                    {modeKomponen ? barisHasil.length : dihitung.length}{' '}
+                    {modeKomponen ? 'komponen' : 'bahan'} · Rp{' '}
                     {angka(hasil.reduce((a, h) => a + h.nilai, 0))}
                   </span>
                 )}
@@ -1576,9 +1592,9 @@ export default function DataReturn({
                   disabled={
                     sibuk ||
                     !form.pengiriman_barang_id ||
-                    ((form.hasil_tipe === 'bahan' || form.hasil_tipe === 'urai') &&
+                    ((form.hasil_tipe === 'bahan' || modeKomponen) &&
                       ((form.hasil_tipe === 'bahan' && !bahanReturnDidukung(pilih?.jenis)) ||
-                        (form.hasil_tipe === 'urai' && !bisaUrai) ||
+                        (modeKomponen && !bisaRinci) ||
                         komposisi.length === 0 ||
                         dihitung.length === 0 ||
                         tidakSeimbang)) ||
