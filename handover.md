@@ -61,3 +61,7 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.0.
 - Snapshot komposisi memiliki 13 bahan, status `lengkap:false`.
 - Data Return mode "bahan" (urai) meminta pembagian per bahan: Simpan stok (Baik) + Buang + Perbaiki harus sama dengan jumlah bahan dari komposisi × jumlah return.
 - Kebingungan pengguna kemungkinan dari banyak baris bahan dan input tiga kolom. Opsi: gunakan mode "barang jadi" jika produk utuh masuk stok, atau biarkan kolom "Simpan stok" terisi otomatis dari sisa (Buang+Perbaiki) untuk mengurangi input manual.
+
+## Pembagian cepat Data Return (5 Des 2026)
+- Panel "Pembagian cepat (per barang)" + tombol "Bagi ke semua bahan" di Data Return (commit 585307b).
+- Operator memasukkan jumlah barang baik/rusak/buang; sistem membagi setiap bahan/komponen proporsional; hasil tetap bisa disesuaikan per baris.
