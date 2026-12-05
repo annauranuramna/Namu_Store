@@ -77,6 +77,10 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.1.
 - Smoke test tetap memakai seed (flag tidak disetel), jadi tidak terpengaruh.
 - Verifikasi: `npx tsc --noEmit` lulus, `npm run build:demo` lulus.
 
+## Revert Data Return ke versi 0.5.1 (5 Des 2026)
+- Panel "Pembagian cepat (per barang)" + `bagiCepat` di `app/src/pages/DataReturn.tsx` dihapus; cara olah Data Return kembali seperti installer 0.5.1.
+- `npx tsc --noEmit` lulus.
+
 ## Catatan demo lokal & data klien (5 Des 2026)
 - Auto-restore dari D:\Data Namu Store\backup-demo-namu.json berjalan (terverifikasi: localStorage memuat data Celengan).
 - File backup D: saat ini berisi data contoh (Celengan Kaleng/Kayu, dll.), BUKAN data "BRI BESAR KUNCI" yang disebut sebelumnya. Data BRI kemungkinan sudah tertimpa oleh auto-backup demo sebelumnya, atau tidak pernah tersimpan di mesin ini.
