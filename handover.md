@@ -77,6 +77,9 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.1.
 - Smoke test tetap memakai seed (flag tidak disetel), jadi tidak terpengaruh.
 - Verifikasi: `npx tsc --noEmit` lulus, `npm run build:demo` lulus.
 
+## Review lanjutan (5 Des 2026)
+- Ekstraksi helper Supabase generik ditunda: pola query berbeda per halaman, abstraksi tambahan tidak diminta dan berisiko. Tetap ponytail.
+
 ## Review/simplify DataReturn (5 Des 2026)
 - Hapus mode hasil 'urai' yang tidak pernah dipakai (tipe, cabang UI, modeKomponen). Tersisa mode bahan/barang_jadi/setengah/urai_setengah. tsc + build:demo lulus.
 
