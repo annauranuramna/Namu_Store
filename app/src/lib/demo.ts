@@ -2641,6 +2641,202 @@ export function buatKlienDemo() {
     return { versi: 1, items: daftar, lengkap }
   }
 
+  // Pohon return ½ jadi: Proses 3 dari snapshot kiriman, Proses 2/1 dari resep komponennya.
+  // Sama dengan fun.tree_return_setengah: jalur menandai baris, induk menandai baris di atasnya.
+  function treeSetengah(komposisi: Baris, jumlah: number) {
+    const nodes: Baris[] = []
+    const tambah = (baru: Baris) => {
+      const ada = nodes.find((n) => n.jalur === baru.jalur)
+      if (ada) {
+        ada.jumlah_per_barang = Number(ada.jumlah_per_barang) + Number(baru.jumlah_per_barang)
+        return
+      }
+      nodes.push(baru)
+    }
+    const prosesDari = (jenis: unknown) =>
+      jenis === 'setengah2' ? 2 : jenis === 'setengah3' ? 3 : jenis === 'setengah' ? 1 : 3
+
+    for (const item of komposisi.items ?? []) {
+      const jenis = String(item.jenis ?? '')
+      if (jenis !== 'setengah' && jenis !== 'bahan' && jenis !== 'packing') continue
+      const id = String(item.stok_id ?? '')
+      tambah({
+        jalur: `${jenis}|${id}`,
+        induk: null,
+        tingkat: 1,
+        proses:
+          item.proses === undefined || item.proses === null
+            ? prosesDari(template.find((t) => String(t.id) === id)?.jenis)
+            : Number(item.proses),
+        jenis,
+        stok_id: id,
+        nama: String(item.nama ?? ''),
+        satuan: String(item.satuan ?? ''),
+        jumlah_per_barang: Number(item.jumlah_per_barang ?? 0),
+        harga: Number(item.harga ?? 0),
+      })
+    }
+
+    for (let tingkat = 1; tingkat <= 3; tingkat += 1) {
+      for (const induk of nodes.filter((n) => Number(n.tingkat) === tingkat)) {
+        if (induk.jenis !== 'setengah' || Number(induk.proses) < 2 || Number(induk.proses) > 3) continue
+        const id = String(induk.stok_id)
+        for (const { m, k } of susunKomponenTemplate(id)) {
+          tambah({
+            jalur: `${induk.jalur}/setengah|${k.id}`,
+            induk: induk.jalur,
+            tingkat: tingkat + 1,
+            proses: prosesDari(k.jenis),
+            jenis: 'setengah',
+            stok_id: String(k.id),
+            nama: String(k.nama ?? ''),
+            satuan: 'buah',
+            jumlah_per_barang: Number(m.jumlah) > 0 ? Number(m.jumlah) : 1,
+            harga: Number(
+              produksiTerakhir(String(k.id))?.hpp_buah ?? hppKomponen(String(k.id), 10),
+            ),
+          })
+        }
+        for (const { m, b } of susunBahanTemplate(id)) {
+          tambah({
+            jalur: `${induk.jalur}/bahan|${b.id}`,
+            induk: induk.jalur,
+            tingkat: tingkat + 1,
+            proses: Number(induk.proses),
+            jenis: 'bahan',
+            stok_id: String(b.id),
+            nama: String(b.nama ?? ''),
+            satuan: String(b.satuan ?? ''),
+            jumlah_per_barang: perluBahan(b, m, 1),
+            harga: Number(b.harga ?? 0),
+          })
+        }
+        for (const { m, p } of susunPackingTemplate(id)) {
+          tambah({
+            jalur: `${induk.jalur}/packing|${p.id}`,
+            induk: induk.jalur,
+            tingkat: tingkat + 1,
+            proses: Number(induk.proses),
+            jenis: 'packing',
+            stok_id: String(p.id),
+            nama: String(p.nama ?? ''),
+            satuan: String(p.satuan ?? ''),
+            jumlah_per_barang: perluPacking(p, m, 1),
+            harga: Number(p.harga ?? 0),
+          })
+        }
+      }
+    }
+
+    for (const n of nodes) {
+      n.daun = !nodes.some((x) => x.induk === n.jalur)
+      n.masuk = n.induk ? 0 : bulat(Number(n.jumlah_per_barang) * jumlah)
+    }
+    return nodes
+  }
+
+  // Aturan cascade: masuk sebuah proses = sisa proses di atasnya, grade mengurangi, sisa turun.
+  // Baris daun wajib pas karena tidak ada proses di bawahnya.
+  function ujiKomponenBertingkat(
+    komposisi: Baris,
+    jumlah: number,
+    bahanMasuk: Baris[],
+    tindakan: (item: Baris, nama: string) => { stok: number; perbaiki: number; buang: number },
+  ) {
+    const pohon = treeSetengah(komposisi, jumlah)
+    const petaNode = new Map(pohon.map((n) => [String(n.jalur), n]))
+    const porsiPohon = new Map<string, { stok: number; perbaiki: number; buang: number }>()
+    for (const x of bahanMasuk) {
+      const jalur = x.jalur
+        ? String(x.jalur)
+        : `${String(x.jenis ?? '')}|${String(x.stok_id ?? '')}`
+      if (!petaNode.has(jalur) || porsiPohon.has(jalur)) {
+        throw buatGalat('Pembagian komponen tidak sesuai snapshot kiriman.')
+      }
+      porsiPohon.set(jalur, tindakan(x, 'komponen'))
+    }
+    const porsiDari = (jalur: string) => porsiPohon.get(jalur) ?? { stok: 0, perbaiki: 0, buang: 0 }
+    const sisaPohon = new Map<string, number>()
+    for (let tingkat = 1; tingkat <= 3; tingkat += 1) {
+      for (const n of pohon.filter((x) => Number(x.tingkat) === tingkat)) {
+        const p = porsiDari(String(n.jalur))
+        const dibagi = bulat(p.stok + p.perbaiki + p.buang)
+        const masuk = bulat(Number(n.masuk))
+        if (dibagi > masuk) {
+          throw buatGalat(`Jumlah komponen "${n.nama}" tidak boleh melebihi ${angkaId(masuk)}.`)
+        }
+        if (n.daun && dibagi !== masuk) {
+          throw buatGalat(
+            `Pembagian komponen "${n.nama}" harus sama dengan jumlah ${angkaId(masuk)} karena sudah di proses paling bawah.`,
+          )
+        }
+        sisaPohon.set(String(n.jalur), bulat(masuk - dibagi))
+      }
+      for (const n of pohon.filter((x) => Number(x.tingkat) === tingkat + 1)) {
+        n.masuk = bulat((sisaPohon.get(String(n.induk)) ?? 0) * Number(n.jumlah_per_barang))
+      }
+    }
+
+    return pohon
+      .filter((n) => {
+        const p = porsiDari(String(n.jalur))
+        return p.stok + p.perbaiki + p.buang > 0
+      })
+      .map((n) => {
+        const jenis = String(n.jenis)
+        const stok =
+          jenis === 'setengah'
+            ? template.find((x) => String(x.id) === String(n.stok_id) && String(x.jenis).startsWith('setengah'))
+            : tabelStok(jenis as JenisStok).find((x) => String(x.id) === String(n.stok_id))
+        if (!stok) {
+          throw buatGalat('Snapshot komponen tidak lagi cocok dengan daftar bahan. Catat return barang jadi utuh.')
+        }
+        return {
+          item: { nama: n.nama, satuan: n.satuan, harga: n.harga, jenis, stok_id: n.stok_id } as Baris,
+          porsi: porsiDari(String(n.jalur)),
+          stok,
+          jenis,
+          jumlah: bulat(Number(n.masuk)),
+        }
+      })
+  }
+
+  function rincianReturnSetengah(args: Baris) {
+    const barisId = String(args.p_pengiriman_barang_id ?? '')
+    const jumlah = Number(args.p_jumlah ?? Number.NaN)
+    const kiriman = pengirimanBarang.find((x) => String(x.id) === barisId)
+    if (!kiriman) throw buatGalat('Barang kiriman tidak ditemukan di Data Pengiriman.')
+    const tpl = template.find((t) => String(t.id) === String(kiriman.template_id))
+    if (String(tpl?.jenis) !== 'jadi') {
+      throw buatGalat('Penguraian hanya tersedia untuk kiriman barang jadi.')
+    }
+    const komposisi = kiriman.komposisi_setengah_snapshot
+    if (
+      komposisi?.versi !== 1 ||
+      !komposisi.lengkap ||
+      !Array.isArray(komposisi.items) ||
+      komposisi.items.length === 0
+    ) {
+      throw buatGalat('Snapshot komponen ½ jadi belum lengkap. Catat return barang jadi utuh.')
+    }
+    const sudah = returnBarang
+      .filter((x) => String(x.pengiriman_barang_id) === barisId)
+      .reduce((total, x) => total + Number(x.jumlah ?? 0), 0)
+    const sisa = Number(kiriman.jumlah) - sudah
+    if (!Number.isInteger(jumlah) || jumlah <= 0 || jumlah > sisa) {
+      throw buatGalat(
+        `Jumlah return harus bilangan utuh yang tidak melebihi sisa ${angkaId(Math.max(0, sisa))} barang.`,
+      )
+    }
+    return {
+      kirim: Number(kiriman.jumlah),
+      balik: sudah,
+      sisa,
+      jumlah,
+      items: treeSetengah(komposisi, jumlah),
+    }
+  }
+
   function snapshotPaketKirim(baris: Baris) {
     const dipakai = new Map<string, number>()
     if (baris.paket_id) {
@@ -3978,6 +4174,7 @@ export function buatKlienDemo() {
     const bahanMasuk = bacaDaftar(args.p_bagian, 'komponen')
     const porsiBahan = new Map<string, { sumber: Baris; porsi: ReturnType<typeof tindakan> }>()
     for (const x of bahanMasuk) {
+      if (setengah) continue
       const jenis = String(x.jenis ?? '')
       const id = String(x.stok_id ?? '')
       const kunci = `${jenis}|${id}`
@@ -3988,7 +4185,9 @@ export function buatKlienDemo() {
       }
       porsiBahan.set(kunci, { sumber: x, porsi: tindakan(x, 'komponen') })
     }
-    const komponenTeruji = komposisi.items.map((item: Baris) => {
+    const komponenTeruji = setengah
+      ? ujiKomponenBertingkat(komposisi, jumlah, bahanMasuk, tindakan)
+      : komposisi.items.map((item: Baris) => {
       const jenis =
         item.jenis === 'bahan' || item.jenis === 'packing' || (setengah && item.jenis === 'setengah')
           ? item.jenis
@@ -4021,7 +4220,7 @@ export function buatKlienDemo() {
       }
       return { item, porsi: porsi.porsi, stok, jenis, jumlah: jumlahHarus }
     })
-    if (porsiBahan.size !== komposisi.items.length) {
+    if (!setengah && porsiBahan.size !== komposisi.items.length) {
       throw buatGalat('Ada komponen tambahan yang tidak tercatat di snapshot kiriman.')
     }
 
@@ -5057,6 +5256,9 @@ export function buatKlienDemo() {
         const hasil = catatReturnKomponen(args, 'bahan')
         simpanDemo()
         return { data: hasil, error: null }
+      }
+      if (nama === 'rincian_return_setengah') {
+        return { data: rincianReturnSetengah(args), error: null }
       }
       if (nama === 'catat_return_setengah') {
         const hasil = catatReturnKomponen(args, 'setengah')

@@ -196,6 +196,99 @@ cek('return setengah jadi: stok ½ jadi bertambah, bahan di dalamnya tidak berge
     `bahan ${bahanAwal} -> ${bahanSesudah}, baris ${rinciSetengah.length}/${isiSetengah.length}`)
 if (kembaliSetengah.data) await klien.rpc('hapus_return', { p_id: kembaliSetengah.data.id })
 
+// Alur bertingkat: Proses 3 boleh dibongkar sampai bawah, daun wajib pas.
+const nPohon = Number(kirimSetengah?.jumlah ?? 1)
+const rincianPohon = await klien.rpc('rincian_return_setengah', {
+  p_pengiriman_barang_id: kirimSetengah.id,
+  p_jumlah: nPohon,
+})
+const pohon = rincianPohon.data?.items ?? []
+const masukPohon = new Map(pohon.map((i) => [String(i.jalur), Number(i.masuk)]))
+const sisaPohon = new Map()
+for (let tingkat = 1; tingkat <= 3; tingkat += 1) {
+  for (const item of pohon.filter((x) => Number(x.tingkat) === tingkat)) {
+    sisaPohon.set(String(item.jalur), Number(masukPohon.get(String(item.jalur)) ?? 0))
+  }
+  for (const item of pohon.filter((x) => Number(x.tingkat) === tingkat + 1)) {
+    masukPohon.set(
+      String(item.jalur),
+      bulat3(Number(sisaPohon.get(String(item.induk)) ?? 0) * Number(item.jumlah_per_barang)),
+    )
+  }
+}
+cek('rincian bertingkat demo: pohon Proses 3/2/1 berjalur dengan sisa turun',
+  !rincianPohon.error
+    && pohon.length > 0
+    && pohon.every((i) => i.jalur && [1, 2, 3].includes(Number(i.proses)) && Number(i.masuk) >= 0)
+    && pohon.some((i) => i.daun)
+    && pohon.some((i) => Number(i.tingkat) > 1),
+  `${rincianPohon.error?.message ?? 'ok'}; ${pohon.length} baris, ` +
+    `daun ${pohon.filter((i) => i.daun).length}, tingkat maks ${Math.max(...pohon.map((i) => Number(i.tingkat))) }`)
+
+const barisPohon = (isiDaun) =>
+  pohon.map((i) => ({
+    jalur: i.jalur,
+    baik: isiDaun && i.daun ? Number(masukPohon.get(String(i.jalur)) ?? 0) : 0,
+    perbaiki: 0,
+    buang: 0,
+  }))
+const bekalPohon = (kirimSetengah.paket_snapshot?.paket ?? []).flatMap((p) =>
+  (p.items ?? []).map((i) => ({
+    paket_id: p.paket_id,
+    jenis: i.jenis,
+    stok_id: i.stok_id,
+    baik: Number(i.jumlah),
+    perbaiki: 0,
+    buang: 0,
+  })),
+)
+const tolakPohon = await klien.rpc('catat_return_setengah', {
+  p_pengiriman_barang_id: kirimSetengah.id,
+  p_jumlah: nPohon,
+  p_bagian: barisPohon(false),
+  p_packing: bekalPohon,
+  p_tanggal: '2026-12-04',
+  p_catatan: 'Uji bongkar penuh',
+})
+const stokSebelum = new Map((await ambil('v_barang_jadi')).map((b) => [String(b.template_id), Number(b.stok)]))
+const bahanSebelum = new Map((await ambil('bahan')).map((b) => [String(b.id), Number(b.kuantitas)]))
+const bongkar = await klien.rpc('catat_return_setengah', {
+  p_pengiriman_barang_id: kirimSetengah.id,
+  p_jumlah: nPohon,
+  p_bagian: barisPohon(true),
+  p_packing: bekalPohon,
+  p_tanggal: '2026-12-04',
+  p_catatan: 'Uji bongkar penuh',
+})
+const stokSesudah = new Map((await ambil('v_barang_jadi')).map((b) => [String(b.template_id), Number(b.stok)]))
+const bahanSesudah2 = new Map((await ambil('bahan')).map((b) => [String(b.id), Number(b.kuantitas)]))
+const daunCocok = pohon
+  .filter((i) => i.daun && (i.jenis === 'setengah' || i.jenis === 'bahan'))
+  .every((i) => {
+    const masuk = Number(masukPohon.get(String(i.jalur)) ?? 0)
+    const sebelum =
+      i.jenis === 'bahan' ? bahanSebelum.get(String(i.stok_id)) : stokSebelum.get(String(i.stok_id))
+    const sesudah =
+      i.jenis === 'bahan' ? bahanSesudah2.get(String(i.stok_id)) : stokSesudah.get(String(i.stok_id))
+    return Math.abs(Number(sesudah) - Number(sebelum) - masuk) < 1e-6
+  })
+const indukTetap = pohon
+  .filter((i) => !i.daun)
+  .every((i) => {
+    const sebelum = stokSebelum.get(String(i.stok_id)) ?? 0
+    const sesudah = stokSesudah.get(String(i.stok_id)) ?? 0
+    return Math.abs(Number(sesudah) - Number(sebelum)) < 1e-6
+  })
+cek('return bertingkat demo: daun wajib pas, bongkar penuh menambah stok di daun saja',
+  !!tolakPohon.error
+    && String(tolakPohon.error.message).includes('harus sama dengan jumlah')
+    && !bongkar.error
+    && daunCocok
+    && indukTetap,
+  `${tolakPohon.error?.message ?? 'tanpa galat'}; bongkar=${bongkar.error?.message ?? 'ok'}, ` +
+    `daun ${pohon.filter((i) => i.daun).length}, induk ${pohon.filter((i) => !i.daun).length}`)
+if (bongkar.data) await klien.rpc('hapus_return', { p_id: bongkar.data.id })
+
 cek('rejeck: 5 catatan contoh bahan', rejeck.length === 5, `${rejeck.length} baris`)
 const paku = rejeck.find((r) => Number(r.biji) === 30)
 cek('rejeck paku: 30 biji jadi 0,094 kg', Number(paku?.biji) === 30 && Math.abs(Number(paku?.jumlah) - 0.094) < 1e-9,
