@@ -77,6 +77,9 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.1.
 - Smoke test tetap memakai seed (flag tidak disetel), jadi tidak terpengaruh.
 - Verifikasi: `npx tsc --noEmit` lulus, `npm run build:demo` lulus.
 
+## Uji lokal (5 Des 2026)
+- `npm run uji:lokal`: 121/121 lulus (PGlite). Logika input/simpan lokal berjalan.
+
 ## Review lanjutan (5 Des 2026)
 - Ekstraksi helper Supabase generik ditunda: pola query berbeda per halaman, abstraksi tambahan tidak diminta dan berisiko. Tetap ponytail.
 
