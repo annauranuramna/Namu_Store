@@ -50,3 +50,8 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.0.
 
 ## Rilis 0.5.1 (5 Des 2026)
 - Perbaikan backup demo di build produksi (commit `52132d7`), push `master`, rilis `v0.5.1` terbit dengan 3 aset; verifikasi build lulus.
+
+## Alat portable pengumpul data demo (5 Des 2026)
+- Folder `alat-backup-demo/`: `Jalankan-Ambil-Data.bat` + `Ambil-Data-Demo.ps1` + `README.txt`.
+- Mengumpulkan `%APPDATA%\Namu Store`, `%APPDATA%\Namu Store Demo`, backup C/D, dan folder portable `data` ke ZIP di Desktop.
+- Dipakai jika backup otomatis gagal, agar data asli klien bisa dikirim ke pengembang.
