@@ -1172,7 +1172,15 @@ export default function DataReturn({
         buang: teksPorsi(buangMili / 1000),
       }
     }
-    for (const r of komposisi) distribusi(r.jumlah, r.jalur ?? r.bahan_id)
+    // Proses 1-2-3 adalah proses pembuatan 1 produk: keputusan baik/rusak/buang diambil
+    // sekali di tingkat produk (Proses 3). Proses 2 dan 1 hanya menerima sisa yang turun,
+    // jadi tidak dibagi ulang di sini (biar sisa turun mengikuti hasil Proses 3).
+    for (const r of komposisi) {
+      const proses = r.proses ?? 3
+      const tingkatProduk = !r.jalur || proses === 3
+      if (!tingkatProduk) continue
+      distribusi(r.jumlah, r.jalur ?? r.bahan_id)
+    }
     for (const r of paketUrai) if (r.jumlah !== null) distribusi(r.jumlah, r.key)
     setBalikan(baru)
     setTeksKelompok({})
@@ -1701,7 +1709,7 @@ export default function DataReturn({
                 <div className="kaca-dalam flex flex-col gap-2 px-3 py-3">
                   <h4 className="bagian-judul">Pembagian cepat (per barang)</h4>
                   <p className="bantuan">
-                    Tulis jumlah barang yang baik, rusak, dan buang (total harus {angka(Math.round(numerik(form.jumlah)))} barang), lalu tekan “Bagi ke semua bahan”. Sistem membagi setiap bahan/komponen secara proporsional; hasilnya tetap bisa disesuaikan per baris.
+                    Tulis jumlah barang yang baik, rusak, dan buang (total harus {angka(Math.round(numerik(form.jumlah)))} barang), lalu tekan “Bagi ke semua bahan”. Sistem membagi hanya di Proses 3 (produk jadi); Proses 1 dan 2 mengikuti sisa yang turun. Hasilnya tetap bisa disesuaikan per baris.
                   </p>
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="flex flex-col gap-1">
