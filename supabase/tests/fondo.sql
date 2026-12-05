@@ -7462,6 +7462,114 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 120. Barang dibuang dari return tampil sebagai kerugian, termasuk packing ===
+
+do $$
+declare
+  v_uid uuid := '00000000-0000-4000-8000-000000000031';
+  v_bahan uuid := gen_random_uuid();
+  v_packing uuid := gen_random_uuid();
+  v_p1 uuid := gen_random_uuid();
+  v_p2 uuid := gen_random_uuid();
+  v_p3 uuid := gen_random_uuid();
+  v_jadi uuid := gen_random_uuid();
+  v_kirim public.pengiriman;
+  v_baris uuid;
+  v_return public.return_barang;
+  v_rincian jsonb;
+  v_j_p1 text;
+  v_j_pk text;
+  v_n_view int := 0;
+  v_rugi_view numeric := 0;
+  v_rugi_packing numeric := -1;
+  v_bahan_awal numeric := 0;
+  v_bahan_akhir numeric := 0;
+  v_msg text := '';
+begin
+  insert into public.bahan
+    (id, pemilik, kategori, nama, kode, harga, kuantitas, satuan, cara_hitung,
+     produk_per_kemasan, isi_per_kemasan)
+  values
+    (v_bahan, v_uid, 'Uji Buang Return', 'Bahan Uji Buang Return', 'BHN-UJI-BUANG-120',
+     1000, 0, 'buah', 'piece', 0, 0);
+  insert into public.lapisan_bahan (pemilik, bahan_id, tanggal, jumlah_awal, sisa, harga)
+  values (v_uid, v_bahan, date '2097-12-01', 50, 50, 1000);
+  perform fun.sinkron_bahan(v_bahan);
+
+  insert into public.packing (id, kategori, nama, kode, satuan, harga, kuantitas)
+  values (v_packing, 'Dus', 'Packing Uji Buang Return', 'PKG-UJI-BUANG-120', 'buah', 500, 20);
+  insert into public.lapisan_packing (pemilik, packing_id, tanggal, jumlah_awal, sisa, harga)
+  values (v_uid, v_packing, date '2097-12-01', 20, 20, 500);
+  perform fun.sinkron_packing(v_packing);
+
+  insert into public.template (id, pemilik, nama, jenis, harga_jual)
+  values
+    (v_p1, v_uid, 'Proses 1 Uji Buang', 'setengah', 0),
+    (v_p2, v_uid, 'Proses 2 Uji Buang', 'setengah2', 0),
+    (v_p3, v_uid, 'Proses 3 Uji Buang', 'setengah3', 0),
+    (v_jadi, v_uid, 'Produk Uji Buang', 'jadi', 9000);
+  insert into public.template_bahan (template_id, bahan_id, jumlah, urutan)
+  values (v_p1, v_bahan, 1, 1);
+  insert into public.template_bahan (template_id, komponen_id, jumlah, urutan)
+  values (v_p2, v_p1, 1, 1),
+         (v_p3, v_p2, 1, 1),
+         (v_jadi, v_p3, 1, 1);
+  insert into public.template_bahan (template_id, packing_id, jumlah, urutan)
+  values (v_jadi, v_packing, 1, 1);
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  perform public.catat_produksi(v_p1, 4, date '2097-12-10', 'Proses 1 uji buang');
+  perform public.catat_produksi(v_p2, 4, date '2097-12-10', 'Proses 2 uji buang');
+  perform public.catat_produksi(v_p3, 4, date '2097-12-11', 'Proses 3 uji buang');
+  perform public.catat_produksi(v_jadi, 2, date '2097-12-11', 'Produk uji buang');
+
+  v_kirim := public.catat_pengiriman(date '2097-12-25', jsonb_build_array(
+    jsonb_build_object('template_id', v_jadi, 'jumlah', 1, 'pembeli', 'Uji buang return')));
+  select b.id into v_baris from public.pengiriman_barang b where b.pengiriman_id = v_kirim.id;
+  select kuantitas into v_bahan_awal from public.bahan where id = v_bahan;
+
+  v_rincian := public.rincian_return_setengah(v_baris, 1);
+  select x.jalur into v_j_p1
+    from jsonb_to_recordset(v_rincian -> 'items') as x(jalur text, jenis text, tingkat int)
+   where x.jenis = 'setengah' and x.tingkat = 1;
+  select x.jalur into v_j_pk
+    from jsonb_to_recordset(v_rincian -> 'items') as x(jalur text, jenis text)
+   where x.jenis = 'packing';
+  if v_j_p1 is null or v_j_pk is null then v_msg := v_msg || 'jalur pohon kosong; '; end if;
+
+  v_return := public.catat_return_setengah(v_baris, 1, jsonb_build_array(
+    jsonb_build_object('jalur', v_j_p1, 'baik', 0, 'perbaiki', 0, 'buang', 1),
+    jsonb_build_object('jalur', v_j_pk, 'baik', 0, 'perbaiki', 0, 'buang', 1)));
+
+  select kuantitas into v_bahan_akhir from public.bahan where id = v_bahan;
+  select count(*), coalesce(sum(rugi), 0) into v_n_view, v_rugi_view
+    from public.v_return_buang where return_id = v_return.id;
+  select coalesce(sum(rugi), 0) into v_rugi_packing
+    from public.v_return_buang where return_id = v_return.id and jenis = 'packing';
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into uji (nama, lulus, catatan)
+  values ('120. Barang dibuang dari return tercatat sebagai kerugian, termasuk packing',
+          v_n_view = 2
+          and v_rugi_view = 1500
+          and v_rugi_packing = 500
+          and v_return.rugi = v_rugi_view
+          and v_bahan_akhir = v_bahan_awal
+          and trim(v_msg) = '',
+          'baris buang=' || v_n_view || ', rugi view=' || v_rugi_view
+          || ', rugi packing=' || v_rugi_packing || ', rugi return=' || v_return.rugi
+          || ', bahan=' || v_bahan_awal || '->' || v_bahan_akhir
+          || ', ' || coalesce(nullif(v_msg, ''), 'sesuai'));
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('120. Barang dibuang dari return tercatat sebagai kerugian, termasuk packing',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;
