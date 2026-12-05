@@ -76,3 +76,10 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.1.
 - `app/src/lib/mode.ts`: tambah `pakaiBackup?` di tipe Window.
 - Smoke test tetap memakai seed (flag tidak disetel), jadi tidak terpengaruh.
 - Verifikasi: `npx tsc --noEmit` lulus, `npm run build:demo` lulus.
+
+## Catatan demo lokal & data klien (5 Des 2026)
+- Auto-restore dari D:\Data Namu Store\backup-demo-namu.json berjalan (terverifikasi: localStorage memuat data Celengan).
+- File backup D: saat ini berisi data contoh (Celengan Kaleng/Kayu, dll.), BUKAN data "BRI BESAR KUNCI" yang disebut sebelumnya. Data BRI kemungkinan sudah tertimpa oleh auto-backup demo sebelumnya, atau tidak pernah tersimpan di mesin ini.
+- Untuk memuat data BRI, user perlu menyediakan file backup asli (backup-demo-namu.json berisi BRI) — taruh di D:\Data Namu Store\ (timpa file sekarang), lalu Reset data + muat ulang, atau hapus folder %LOCALAPPDATA%\namu-demo-lokal.
+- Perlindungan: mode pakaiBackup sekarang TIDAK menimpa file D: saat data diedit (simpanDemo tidak memanggil backup() dalam mode pakaiBackup). Ini mencegah data klien tertimpa lagi.
+- Verifikasi: tsc --noEmit lulus, build:demo lulus.

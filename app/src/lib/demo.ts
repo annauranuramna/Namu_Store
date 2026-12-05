@@ -1031,9 +1031,13 @@ export function buatKlienDemo() {
       }
       localStorage.setItem(KUNCI_DEMO, JSON.stringify(data))
       // Backup otomatis ke D: drive setiap data disimpan, agar tidak hilang saat uninstall.
-      try {
-        window.namuDemo?.backup?.(data)
-      } catch {}
+      // Mode pakaiBackup (launcher demo lokal) memakai D: sebagai SUMBER data klien;
+      // jangan timpa file sumber itu dengan data demo yang diedit.
+      if (!window.namuDemo?.pakaiBackup) {
+        try {
+          window.namuDemo?.backup?.(data)
+        } catch {}
+      }
     } catch {}
   }
 
