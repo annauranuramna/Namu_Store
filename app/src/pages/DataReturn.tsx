@@ -87,9 +87,26 @@ type Isi = {
 type Tindakan = 'stok' | 'buang' | 'perbaiki'
 /** Bahan yang sudah dipilih operator, disimpan mentah supaya angkanya tidak berubah sendiri. */
 type Balikan = Partial<Record<Tindakan, string>>
+/** Satu baris pohon rincian_return_setengah: Proses 3 dari snapshot, 2/1 dari resep. */
+type RincianNode = {
+  jalur: string
+  induk: string | null
+  tingkat: number
+  proses: number
+  jenis: string
+  stok_id: string
+  nama: string
+  satuan: string
+  jumlah_per_barang: number
+  harga: number
+  masuk: number
+  daun: boolean
+}
 /** Baris komposisi yang siap ditulis ke layar dan ke catat_return. */
 type Rencana = {
   bahan_id: string
+  jalur?: string
+  daun?: boolean
   jenis?: string
   proses?: number
   stok_id?: string
@@ -538,6 +555,39 @@ export default function DataReturn({
     bisaRinci &&
     pilih.paket_snapshot?.lengkap === true
 
+  // Rincian bertingkat Proses 3 → 2 → 1 dihitung server lewat rincian_return_setengah. Kalau
+  // fungsi itu belum ada di database (atau mode demo), layar kembali memakai snapshot satu
+  // tingkat seperti sebelumnya, jadi pemakaian lama tetap jalan.
+  const kunciRincian =
+    form.hasil_tipe === 'urai_setengah' && bisaRinci && pilih
+      ? `${pilih.id}|${Math.round(jumlahUrai)}`
+      : ''
+  const [rincianSetengah, setRincianSetengah] = useState<{ kunci: string; items: RincianNode[] } | null>(null)
+  useEffect(() => {
+    if (!kunciRincian || !pilih) {
+      setRincianSetengah(null)
+      return
+    }
+    let hidup = true
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('rincian_return_setengah', {
+          p_pengiriman_barang_id: pilih.id,
+          p_jumlah: Math.round(jumlahUrai),
+        })
+        if (!hidup) return
+        const daftar = (data as { items?: RincianNode[] } | null)?.items
+        const items = !error && Array.isArray(daftar) ? daftar : null
+        setRincianSetengah(items && items.length > 0 ? { kunci: kunciRincian, items } : null)
+      } catch {
+        if (hidup) setRincianSetengah(null)
+      }
+    })()
+    return () => {
+      hidup = false
+    }
+  }, [kunciRincian])
+
   const kandidatKiriman = useMemo(() => {
     const k = (cariKiriman ?? '').trim().toLowerCase()
     if (k.length < 2) return []
@@ -616,6 +666,55 @@ export default function DataReturn({
     if (!pilih || !(n > 0)) return []
     if (modeKomponen) {
       const setengah = form.hasil_tipe === 'urai_setengah'
+      if (setengah && rincianSetengah && rincianSetengah.kunci === `${pilih.id}|${n}`) {
+        // Sisa tiap baris turun ke baris di bawahnya, sama seperti catat_return_setengah:
+        // baris yang masih punya proses di bawah boleh menyisakan barang, daun wajib pas.
+        const urut = [...rincianSetengah.items].sort(
+          (a, b) => a.tingkat - b.tingkat || a.jalur.localeCompare(b.jalur),
+        )
+        const sisaTurun = new Map<string, number>()
+        const hasil: Rencana[] = []
+        for (const item of urut) {
+          const masuk = item.induk
+            ? bulat((sisaTurun.get(item.induk) ?? 0) * Number(item.jumlah_per_barang))
+            : bulat(Number(item.masuk ?? 0))
+          const simpan = balikan[item.jalur]
+          const teks: Record<Tindakan, string> = {
+            stok: simpan?.stok ?? '0',
+            buang: simpan?.buang ?? '0',
+            perbaiki: simpan?.perbaiki ?? '0',
+          }
+          const baca = (t: Tindakan) => {
+            const nilai = numerik(teks[t])
+            return Number.isFinite(nilai) ? bulat(nilai) : 0
+          }
+          const porsi: Record<Tindakan, number> = {
+            stok: baca('stok'),
+            buang: baca('buang'),
+            perbaiki: baca('perbaiki'),
+          }
+          const selisih = bulat(porsi.stok + porsi.perbaiki + porsi.buang - masuk)
+          sisaTurun.set(item.jalur, Math.max(0, -selisih))
+          hasil.push({
+            bahan_id: item.jalur,
+            jalur: item.jalur,
+            daun: Boolean(item.daun),
+            jenis: item.jenis,
+            proses: Number(item.proses),
+            stok_id: item.stok_id,
+            nama: item.nama,
+            satuan: item.satuan || 'satuan',
+            harga: Number(item.harga ?? 0),
+            jumlah: masuk,
+            porsi,
+            teks,
+            sisa: selisih,
+            seimbang: item.daun ? selisih === 0 : selisih <= 0,
+            urutan: hasil.length + 1,
+          })
+        }
+        return hasil
+      }
       const snapshot = setengah ? pilih.komposisi_setengah_snapshot : pilih.komposisi_snapshot
       if (!snapshot || snapshot.versi !== (setengah ? 1 : 2) || !snapshot.lengkap) return []
       return snapshot.items.map((item, index) => {
@@ -702,6 +801,7 @@ export default function DataReturn({
   }, [pilih, form.jumlah, form.hasil_tipe, petaIsi, petaBahan, balikan])
 
   const dihitung = useMemo(() => komposisi.filter((r) => r.jumlah > 0), [komposisi])
+  const pakaiCascade = modeKomponen && komposisi.some((r) => Boolean(r.jalur))
 
   const paketUrai = useMemo<RencanaPaket[]>(() => {
     if (!modeKomponen || !pilih?.paket_snapshot?.lengkap) return []
@@ -856,6 +956,13 @@ export default function DataReturn({
           />
         </td>
       ))}
+      {r.jalur && (
+        <td className="text-right">
+          <p className="isian return-total angka text-right" aria-label={`Sisa turun ${r.nama}`}>
+            {angka(Math.max(0, -r.sisa))}
+          </p>
+        </td>
+      )}
     </tr>
   )
 
@@ -942,13 +1049,18 @@ export default function DataReturn({
         .filter((t) => r.porsi[t] > 0)
         .map((t) => ({ bahan_id: r.bahan_id, jumlah: r.porsi[t], tindakan: t })),
     ) : []
-    const bagianUrai = dihitung.map((r) => ({
-      jenis: r.jenis,
-      stok_id: r.stok_id,
-      baik: r.porsi.stok,
-      perbaiki: r.porsi.perbaiki,
-      buang: r.porsi.buang,
-    }))
+    // Baris bertingkat dikirim ber-jalur (catat_return_setengah), baris lama tetap jenis/stok_id.
+    const bagianUrai = dihitung.map((r) =>
+      r.jalur
+        ? { jalur: r.jalur, baik: r.porsi.stok, perbaiki: r.porsi.perbaiki, buang: r.porsi.buang }
+        : {
+            jenis: r.jenis,
+            stok_id: r.stok_id,
+            baik: r.porsi.stok,
+            perbaiki: r.porsi.perbaiki,
+            buang: r.porsi.buang,
+          },
+    )
     const bagianPaket = (bisaUraiPaket ? paketUrai.filter((r) => r.jumlah !== null) : []).map((r) => ({
       paket_id: r.paket_id,
       jenis: r.jenis,
@@ -1409,10 +1521,11 @@ export default function DataReturn({
                             <thead>
                               <tr>
                                 <th>Komponen</th>
-                                <th className="w-32 text-right">Jumlah total</th>
+                                <th className="w-32 text-right">Masuk</th>
                                 <th className="w-36 text-right">{LABEL_URAI.stok}</th>
                                 <th className="w-32 text-right">{LABEL_URAI.perbaiki}</th>
                                 <th className="w-32 text-right">{LABEL_URAI.buang}</th>
+                                {pakaiCascade && <th className="w-32 text-right">Sisa turun</th>}
                               </tr>
                             </thead>
                             <tbody>
