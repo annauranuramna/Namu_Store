@@ -47,3 +47,6 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.0.
 - Migrasi ke Supabase produksi hanya lewat izin eksplisit. `.env` hanya punya `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_REF`, jadi migrasi dikirim lewat `POST https://api.supabase.com/v1/projects/{ref}/database/query`.
 - `HANDOFF.md` di akar repo adalah arsip 17 Nov 2026 dan tidak berlaku; `CATATAN-PROYEK.md` yang lebih baru.
 - Aturan Delivery Gate dan antislop ada di `AGENTS.md` dan `skills/antislop/SKILL.md`.
+
+## Rilis 0.5.1 (5 Des 2026)
+- Perbaikan backup demo di build produksi (commit `52132d7`), push `master`, rilis `v0.5.1` terbit dengan 3 aset; verifikasi build lulus.
