@@ -120,6 +120,23 @@ type Rencana = {
   seimbang: boolean
   urutan: number
 }
+// Baris tampilan: beberapa jalur pohon yang menunjuk barang sama di proses yang sama digabung.
+type Kelompok = {
+  kunci: string
+  proses: number
+  jenis: string
+  nama: string
+  satuan: string
+  harga: number
+  jalur: string[]
+  jumlah: number
+  porsi: Record<Tindakan, number>
+  sisa: number
+  seimbang: boolean
+  daun: boolean
+  urutan: number
+}
+const TINDAKAN_URUT: Tindakan[] = ['stok', 'perbaiki', 'buang']
 type RencanaPaket = {
   bahan_id: string
   key: string
@@ -187,6 +204,13 @@ function tanggalHilang(hari: number) {
 
 function bulat(n: number) {
   return Math.round(n * 1000) / 1000
+}
+
+// Angka porsi ditulis dengan koma desimal, sama seperti yang diketik operator, supaya bisa
+// dibaca balik oleh numerik() tanpa tertukar dengan pemisah ribuan.
+function teksPorsi(n: number) {
+  if (!Number.isFinite(n) || n === 0) return '0'
+  return String(bulat(n)).replace('.', ',')
 }
 
 function uang(n: number) {
@@ -913,11 +937,149 @@ export default function DataReturn({
     [komposisi, urutKomposisi.urut],
   )
 
+  // Satu barang bisa dipakai dua jalur komponen berbeda, dan pohon return menggelarnya sekali
+  // per jalur. Di layar baris dengan barang sama dalam satu proses digabung jadi satu baris
+  // supaya tidak tampil dobel. Waktu disimpan, angka yang diketik dibagi lagi ke tiap jalur
+  // sesuai kebutuhan jalur itu, jadi catatan di database tetap per jalur seperti semula.
+  const [teksKelompok, setTeksKelompok] = useState<Record<string, string>>({})
+  useEffect(() => setTeksKelompok({}), [kunciRincian])
+
+  const komposisiKelompok = useMemo<Kelompok[]>(() => {
+    const peta = new Map<string, Kelompok>()
+    for (const r of komposisiUrut) {
+      if (!r.jalur) continue
+      const proses = r.proses ?? 3
+      const kunci = `${proses}|${r.jenis ?? ''}|${r.stok_id ?? r.jalur}`
+      const ada = peta.get(kunci)
+      if (!ada) {
+        peta.set(kunci, {
+          kunci,
+          proses,
+          jenis: r.jenis ?? '',
+          nama: r.nama,
+          satuan: r.satuan,
+          harga: r.harga,
+          jalur: [r.jalur],
+          jumlah: r.jumlah,
+          porsi: { ...r.porsi },
+          sisa: r.sisa,
+          seimbang: r.seimbang,
+          daun: Boolean(r.daun),
+          urutan: r.urutan,
+        })
+        continue
+      }
+      ada.jalur.push(r.jalur)
+      ada.jumlah = bulat(ada.jumlah + r.jumlah)
+      ada.sisa = bulat(ada.sisa + r.sisa)
+      ada.daun = ada.daun && Boolean(r.daun)
+      ada.urutan = Math.min(ada.urutan, r.urutan)
+      for (const t of TINDAKAN_URUT) ada.porsi[t] = bulat(ada.porsi[t] + r.porsi[t])
+      ada.seimbang = ada.daun ? ada.sisa === 0 : ada.sisa <= 0
+    }
+    return [...peta.values()]
+  }, [komposisiUrut])
+
+  // Angka yang diketik untuk satu baris gabungan dibagi ke jalurnya menurut jumlah masuk tiap
+  // jalur. Sisa pembulatan ditaruh di jalur yang masih punya ruang supaya tidak ada jalur yang
+  // kelebihan 0,001 dan ditolak database.
+  function bagiPorsiKelompok(k: Kelompok, tindakan: Tindakan, teks: string) {
+    const ketik = numerik(teks)
+    const total = Number.isFinite(ketik) && ketik > 0 ? Math.round(ketik * 1000) : 0
+    const anggota = k.jalur
+      .map((jalur) => komposisi.find((r) => r.jalur === jalur))
+      .filter((r): r is Rencana => Boolean(r))
+    const kebutuhan = Math.round(anggota.reduce((a, r) => a + r.jumlah, 0) * 1000)
+    const mili = anggota.map(() => 0)
+    if (anggota.length > 0 && total > 0) {
+      if (kebutuhan > 0) {
+        let sisaMili = total
+        anggota.forEach((r, i) => {
+          mili[i] = Math.floor((total * Math.round(r.jumlah * 1000)) / kebutuhan)
+          sisaMili -= mili[i]
+        })
+        const urutRuang = anggota
+          .map((r, i) => ({ i, ruang: Math.max(0, Math.round(r.jumlah * 1000) - mili[i]) }))
+          .sort((a, b) => b.ruang - a.ruang)
+        for (const { i, ruang } of urutRuang) {
+          if (sisaMili <= 0) break
+          const tambah = Math.min(ruang, sisaMili)
+          mili[i] += tambah
+          sisaMili -= tambah
+        }
+        if (sisaMili > 0) mili[anggota.length - 1] += sisaMili
+      } else {
+        mili[0] = total
+      }
+    }
+    setBalikan((lama) => {
+      const baru = { ...lama }
+      anggota.forEach((r, i) => {
+        const jalur = String(r.jalur)
+        baru[jalur] = { ...baru[jalur], [tindakan]: teksPorsi(mili[i] / 1000) }
+      })
+      return baru
+    })
+  }
+
+  function gantiPorsiKelompok(k: Kelompok, tindakan: Tindakan, teks: string) {
+    setTeksKelompok((lama) => ({ ...lama, [`${k.kunci}|${tindakan}`]: teks }))
+    bagiPorsiKelompok(k, tindakan, teks)
+  }
+
+  const renderBarisKelompok = (k: Kelompok) => (
+    <tr key={k.kunci} className={k.seimbang ? undefined : 'baris-salah'}>
+      <td>
+        <p className="font-semibold leading-snug">{k.nama}</p>
+        <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
+          {k.jenis === 'packing'
+            ? 'Packing produksi'
+            : k.jenis === 'setengah'
+              ? 'Komponen ½ jadi'
+              : petaBahan.get(k.jalur[0])?.kode ?? 'Tanpa kode'}
+        </p>
+        {!k.seimbang && (
+          <p id={`return-sisa-${k.kunci}`} className="return-salah">
+            {pesanSisa(k)}
+          </p>
+        )}
+      </td>
+      <td className="text-right">
+        <p className="isian return-total angka text-right" aria-label={`Jumlah total ${k.nama}`}>
+          {angka(k.jumlah)}
+        </p>
+      </td>
+      {TINDAKAN_URUT.map((t) => (
+        <td key={t} className="text-right">
+          <input
+            value={teksKelompok[`${k.kunci}|${t}`] ?? teksPorsi(k.porsi[t])}
+            onChange={(e) => gantiPorsiKelompok(k, t, e.target.value)}
+            inputMode="decimal"
+            placeholder="0"
+            disabled={k.jumlah <= 0}
+            aria-label={`${LABEL_URAI[t]} ${k.nama}`}
+            aria-invalid={!k.seimbang}
+            aria-describedby={!k.seimbang ? `return-sisa-${k.kunci}` : undefined}
+            title={TINDAKAN[t].bantuan}
+            className="isian angka text-right"
+          />
+        </td>
+      ))}
+      <td className="text-right">
+        <p className="isian return-total angka text-right" aria-label={`Sisa turun ${k.nama}`}>
+          {angka(Math.max(0, -k.sisa))}
+        </p>
+      </td>
+    </tr>
+  )
+
   const groupedByProses = modeKomponen && form.hasil_tipe === 'urai_setengah'
   // Ditampilkan dari Proses 3 turun ke Proses 1, mengikuti arah pembongkaran barang.
   const prosesList = [3, 2, 1] as const
 
-  const renderBarisKomponen = (r: Rencana) => (
+  // Selama rincian bertingkat belum datang, layar masih memakai snapshot satu tingkat yang
+  // tidak punya jalur, jadi barisnya digambar apa adanya tanpa penggabungan.
+  const renderBarisRencana = (r: Rencana) => (
     <tr key={`${r.bahan_id}-${r.urutan}`} className={r.seimbang ? undefined : 'baris-salah'}>
       <td>
         <p className="font-semibold leading-snug">{r.nama}</p>
@@ -939,10 +1101,7 @@ export default function DataReturn({
           {angka(r.jumlah)}
         </p>
       </td>
-      {(modeKomponen
-        ? (['stok', 'perbaiki', 'buang'] as Tindakan[])
-        : (['stok', 'buang', 'perbaiki'] as Tindakan[])
-      ).map((t) => (
+      {TINDAKAN_URUT.map((t) => (
         <td key={t} className="text-right">
           <input
             value={r.teks[t]}
@@ -950,20 +1109,19 @@ export default function DataReturn({
             inputMode="decimal"
             placeholder="0"
             disabled={r.jumlah <= 0}
-            aria-label={`${modeKomponen ? LABEL_URAI[t] : TINDAKAN[t].label} ${r.nama}`}
+            aria-label={`${LABEL_URAI[t]} ${r.nama}`}
             aria-invalid={!r.seimbang}
             aria-describedby={!r.seimbang ? `return-sisa-${r.bahan_id}-${r.urutan}` : undefined}
+            title={TINDAKAN[t].bantuan}
             className="isian angka text-right"
           />
         </td>
       ))}
-      {r.jalur && (
-        <td className="text-right">
-          <p className="isian return-total angka text-right" aria-label={`Sisa turun ${r.nama}`}>
-            {angka(Math.max(0, -r.sisa))}
-          </p>
-        </td>
-      )}
+      <td className="text-right">
+        <p className="isian return-total angka text-right" aria-label={`Sisa turun ${r.nama}`}>
+          {angka(Math.max(0, -r.sisa))}
+        </p>
+      </td>
     </tr>
   )
 
@@ -1492,7 +1650,8 @@ export default function DataReturn({
                 </div>
                 {komposisi.length > 0 && (
                   <span className="chip chip-kaca">
-                    {komposisi.length} {modeKomponen ? 'komponen' : 'bahan'}
+                    {pakaiCascade ? komposisiKelompok.length : komposisi.length}{' '}
+                    {modeKomponen ? 'komponen' : 'bahan'}
                   </span>
                 )}
               </div>
@@ -1512,7 +1671,9 @@ export default function DataReturn({
               ) : groupedByProses ? (
                 <div className="flex flex-col gap-3">
                   {prosesList.map((p) => {
-                    const baris = komposisiUrut.filter((r) => (r.proses ?? 3) === p)
+                    const baris = (pakaiCascade ? komposisiKelompok : komposisiUrut).filter(
+                      (r) => (r.proses ?? 3) === p,
+                    )
                     if (baris.length === 0) return null
                     return (
                       <div key={p} className="kaca-dalam flex flex-col gap-2 px-3 py-3">
@@ -1530,7 +1691,9 @@ export default function DataReturn({
                               </tr>
                             </thead>
                             <tbody>
-                              {baris.map(renderBarisKomponen)}
+                              {pakaiCascade
+                                ? baris.map((r) => renderBarisKelompok(r as Kelompok))
+                                : baris.map((r) => renderBarisRencana(r as Rencana))}
                             </tbody>
                           </table>
                         </div>
