@@ -2550,8 +2550,9 @@ export function buatKlienDemo() {
     return uang(hppKomponen(templateId, 10))
   }
 
-  // Resep produk digelar satu tingkat saja: komponen ½ jadinya dibekukan apa adanya, jadi return
-  // bisa masuk ke stok ½ jadi tanpa harus diurai lagi sampai bahannya.
+  // Komponen ½ jadi dibekukan apa adanya (tidak diurai sampai bahannya), tetapi rantainya
+  // ditelusuri semua tingkat: Proses 3 → 2 → 1, masing-masing berlabel `proses` supaya Data
+  // Return bisa memisahkan tabel per proses. Sama dengan fun.snapshot_return_setengah (0072).
   function snapshotSetengahKirim(templateId: unknown) {
     let lengkap = true
     const items = new Map<string, Baris>()

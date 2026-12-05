@@ -136,17 +136,20 @@ cek('return urai: daun dan bekal berasal dari snapshot kiriman',
   `daun ${daunUrai.length}/${daunSnapshot.length}, antara ${bagianUrai.length}, ` +
     `bekal ${rinciBekalUrai.length}/${jumlahBekalSnapshot}`)
 
-// Resep yang sama juga dibekukan satu tingkat: komponen ½ jadi apa adanya, tanpa daun di dalamnya.
+// Resep produk dibekukan sampai komponen ½ jadi tiap proses, tanpa daun di dalamnya, dan tiap
+// barisnya berlabel proses supaya Data Return punya tabel Proses 1, 2, dan 3.
 const setengahSnapshot = kirimUrai?.komposisi_setengah_snapshot?.items ?? []
-cek('return setengah jadi: snapshot berhenti di komponen ½ jadi, bukan daun bahan',
+const prosesSnapshot = new Set(setengahSnapshot.map((i) => Number(i.proses ?? 3)))
+cek('return setengah jadi: snapshot memuat komponen ½ jadi Proses 1/2/3, bukan daun bahan',
   !!returnUrai
   && kirimUrai?.komposisi_setengah_snapshot?.versi === 1
   && kirimUrai?.komposisi_setengah_snapshot?.lengkap === true
   && setengahSnapshot.length > 0
   && setengahSnapshot.length < daunSnapshot.length
   && setengahSnapshot.every((i) => i.jenis === 'setengah' && Number(i.harga) > 0)
+  && [1, 2, 3].every((p) => prosesSnapshot.has(p))
   && daunSnapshot.every((i) => i.jenis !== 'setengah'),
-  `½ jadi ${setengahSnapshot.length} (${setengahSnapshot.map((i) => i.nama).join(', ')}), ` +
+  `½ jadi ${setengahSnapshot.length} (${setengahSnapshot.map((i) => `P${i.proses ?? 3} ${i.nama}`).join(', ')}), ` +
     `daun ${daunSnapshot.length}`)
 
 const bulat3 = (n) => Math.round(n * 1000) / 1000
