@@ -283,6 +283,7 @@ export default function DataReturn({
   const [paketBagianPerCatatan, setPaketBagianPerCatatan] = useState<Record<string, Bagian[]>>({})
   const [form, setForm] = useState<IsiForm>(formKosong)
   const [balikan, setBalikan] = useState<Record<string, Balikan>>({})
+  const [cepat, setCepat] = useState({ baik: '', rusak: '', buang: '' })
   const [kembaliPaket, setKembaliPaket] = useState<Record<string, boolean>>({})
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
@@ -1141,6 +1142,46 @@ export default function DataReturn({
     setBalikan((lama) => ({ ...lama, [id]: { ...lama[id], [tindakan]: teks } }))
   }
 
+  // Pembagian cepat: operator menulis jumlah barang yang baik/rusak/buang (satuan produk),
+  // lalu sistem membagi setiap bahan/komponen secara proporsional. Mengurangi input manual
+  // per bahan yang membingungkan. Hasil tetap bisa disesuaikan per bahan bila perlu.
+  function bagiCepat() {
+    const n = Math.round(numerik(form.jumlah))
+    const baik = Math.round(numerik(cepat.baik) * 1000)
+    const rusak = Math.round(numerik(cepat.rusak) * 1000)
+    const buang = Math.round(numerik(cepat.buang) * 1000)
+    if (!(n > 0)) {
+      return setPesan({ nada: 'salah', teks: 'Tulis jumlah barang return dulu (misalnya 5).' })
+    }
+    if (baik + rusak + buang !== n * 1000) {
+      return setPesan({
+        nada: 'salah',
+        teks: `Jumlah pembagian (${angka((baik + rusak + buang) / 1000)}) harus sama dengan jumlah return (${angka(n)}).`,
+      })
+    }
+    const baru: Record<string, Balikan> = {}
+    const distribusi = (total: number, kunci: string) => {
+      if (total <= 0) return
+      const totMili = Math.round(total * 1000)
+      const baikMili = Math.round((totMili * baik) / (n * 1000))
+      const rusakMili = Math.round((totMili * rusak) / (n * 1000))
+      const buangMili = totMili - baikMili - rusakMili
+      baru[kunci] = {
+        stok: teksPorsi(baikMili / 1000),
+        perbaiki: teksPorsi(rusakMili / 1000),
+        buang: teksPorsi(buangMili / 1000),
+      }
+    }
+    for (const r of komposisi) distribusi(r.jumlah, r.jalur ?? r.bahan_id)
+    for (const r of paketUrai) if (r.jumlah !== null) distribusi(r.jumlah, r.key)
+    setBalikan(baru)
+    setTeksKelompok({})
+    setPesan({
+      nada: 'ok',
+      teks: `Pembagian diterapkan: ${cepat.baik || '0'} baik, ${cepat.rusak || '0'} rusak, ${cepat.buang || '0'} buang. Silakan sesuaikan per bahan bila perlu.`,
+    })
+  }
+
   function batal() {
     setForm(formKosong())
     setBalikan({})
@@ -1655,6 +1696,50 @@ export default function DataReturn({
                   </span>
                 )}
               </div>
+
+              {pilih && komposisi.length > 0 && (form.hasil_tipe === 'bahan' || modeKomponen) && (
+                <div className="kaca-dalam flex flex-col gap-2 px-3 py-3">
+                  <h4 className="bagian-judul">Pembagian cepat (per barang)</h4>
+                  <p className="bantuan">
+                    Tulis jumlah barang yang baik, rusak, dan buang (total harus {angka(Math.round(numerik(form.jumlah)))} barang), lalu tekan “Bagi ke semua bahan”. Sistem membagi setiap bahan/komponen secara proporsional; hasilnya tetap bisa disesuaikan per baris.
+                  </p>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[0.75rem]">Baik (stok)</span>
+                      <input
+                        value={cepat.baik}
+                        onChange={(e) => setCepat((l) => ({ ...l, baik: e.target.value }))}
+                        inputMode="decimal"
+                        className="isian angka w-24 text-right"
+                        placeholder="0"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[0.75rem]">Rusak (perbaiki)</span>
+                      <input
+                        value={cepat.rusak}
+                        onChange={(e) => setCepat((l) => ({ ...l, rusak: e.target.value }))}
+                        inputMode="decimal"
+                        className="isian angka w-24 text-right"
+                        placeholder="0"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[0.75rem]">Buang</span>
+                      <input
+                        value={cepat.buang}
+                        onChange={(e) => setCepat((l) => ({ ...l, buang: e.target.value }))}
+                        inputMode="decimal"
+                        className="isian angka w-24 text-right"
+                        placeholder="0"
+                      />
+                    </label>
+                    <button type="button" className="tombol-sekunder" onClick={bagiCepat}>
+                      Bagi ke semua bahan
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {form.hasil_tipe === 'urai' ? (
                 <p className="bantuan">
