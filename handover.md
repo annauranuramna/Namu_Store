@@ -1,0 +1,48 @@
+# Handover Namu Store
+
+Terakhir diperbarui: 5 Des 2026, versi 0.5.0.
+
+## Sedang dikerjakan
+
+- Laporan pemilik produk: di Data Return, barang yang sama tampil dua baris di Proses 1 dan 2 (bukti gambar `tangkapan-layar/double.jpg`, TUTUP BESAR LUBANG KUNCI: BODI BESAR, PEMBATAS BESAR, TUTUP BESAR KUNCI masing-masing muncul dua kali dengan Masuk 3 dan 4).
+- Perbaikan sudah ditulis di commit setelah `0dd91ad`: baris dengan barang sama dalam satu proses digabung di layar, lalu angka yang diketik dibagi ke tiap jalur saat disimpan. `npx tsc --noEmit` bersih, `npm run build:demo` lulus, `node scripts/cek-seed-demo.mjs` SEMUA LULUS.
+- Belum dilihat langsung di layar, karena data contoh seed dan Supabase produksi tidak punya komponen yang dipakai dua induk. Perlu data seperti punya pemilik produk untuk memastikan tampilannya.
+
+## Selesai
+
+### Rilis 0.5.0
+
+- `app/package.json` dan `app/package-lock.json` naik dari 0.4.9 ke 0.5.0 (commit `0dd91ad`).
+- Build `npm run app:bangun` lulus, `verifikasi:build` lulus: exe 122.128.530 byte, sha512 `latest.yml` cocok dengan exe.
+- Push ke `origin/master` (dari `d988aee` ke `0dd91ad`).
+- Rilis GitHub `v0.5.0` terbit di https://github.com/annauranuramna/Namu_Store/releases/tag/v0.5.0 dengan tiga aset: `Namu-Store-Setup-0.5.0.exe`, `.exe.blockmap`, `latest.yml`. Dicek ulang: `latest.yml` di GitHub identik dengan yang lokal, exe menjawab 200 dengan panjang 122.128.530 byte.
+
+### Fitur return ½ jadi bertingkat (0.5.0)
+
+- Commit `20fa3d3`: migrasi `0072_return_setengah_bertingkat.sql` (fungsi `fun.tree_return_setengah`, tabel `public.rincian_return_setengah`, `catat_return_setengah` cascade sisa turun).
+- Commit `23b5b22`: migrasi `0073_return_buang_keuangan.sql` (`v_return_buang`, pelebaran constraint `rejeck_stok_template_jenis_check` ke `setengah2`/`setengah3`).
+- Commit `241cbd5`: `app/src/pages/DataReturn.tsx` memakai `rincian_return_setengah`; kolom Masuk, Baik, Rusak, Buang, Sisa turun; fallback ke snapshot satu tingkat bila RPC tidak ada.
+- Commit `af63415`: emulator demo (`treeSetengah`, `ujiKomponenBertingkat`, `rincianReturnSetengah`, cabang setengah di `catatReturnKomponen`).
+- Commit `717e2d5`: bagian "Dibuang dari return" di `DataRejeck.tsx` membaca `v_return_buang`.
+- Commit `a35b30e`: urutan grup proses di layar Data Return dibalik jadi Proses 3, 2, 1.
+- Migrasi `0071`, `0072`, `0073` sudah terpasang di Supabase produksi (`public.migrasi` 72 baris, terakhir `0073`, tabel bisnis masih kosong).
+
+## Status pemeriksaan
+
+- `npm run uji:lokal` (PGlite): 121/121 lulus, terakhir sebelum rilis 0.5.0.
+- `npm run build:demo`: lulus.
+- `node scripts/cek-seed-demo.mjs`: SEMUA LULUS, terakhir sebelum rilis 0.5.0.
+- `node scripts/uji-desktop.mjs --demo`: **GAGAL** pada langkah reset, 5 Des 2026. Pesan: `kategori uji masih ada setelah reset: +tambah,Bahan Baku,Cat,Cetak,Kaleng,Kayu,Smoke`. Data bahan kembali ke 18 baris dan bahan uji hilang, hanya kategori `Smoke` tersisa di pilihan kategori bahan. Belum ditelusuri akar masalahnya. Dugaan awal: tombol di banner demo sekarang bernama "Restore data" (skrip smoke mencari teks itu) dan pemulihan cadangan membawa kategori buatan pengguna, sementara skrip smoke mengharapkan kategori persis seed.
+- Folder data demo lama dipindahkan ke `%LOCALAPPDATA%\namu-demo-lokal-cadangan-<tanggal>` saat menelusuri galat di atas, isinya bisa dibuang.
+
+## Langkah berikutnya
+
+- Minta pemilik produk mencoba ulang return yang tadi dobel, lalu pastikan tiap barang muncul sekali per proses dan angkanya tetap pas setelah disimpan.
+- Kalau masih dobel, periksa apakah `rincian_return_setengah` mengembalikan `stok_id` berbeda untuk barang yang namanya sama (dua template kembar), karena penggabungan memakai `jenis` + `stok_id`.
+
+## Catatan untuk AI berikutnya
+
+- `dist/` saat ini berisi build demo. Untuk rilis wajib `npm run app:bangun` dari `app/`, yang membangun ulang `dist` mode produksi.
+- Migrasi ke Supabase produksi hanya lewat izin eksplisit. `.env` hanya punya `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_REF`, jadi migrasi dikirim lewat `POST https://api.supabase.com/v1/projects/{ref}/database/query`.
+- `HANDOFF.md` di akar repo adalah arsip 17 Nov 2026 dan tidak berlaku; `CATATAN-PROYEK.md` yang lebih baru.
+- Aturan Delivery Gate dan antislop ada di `AGENTS.md` dan `skills/antislop/SKILL.md`.
