@@ -77,6 +77,12 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.1.
 - Smoke test tetap memakai seed (flag tidak disetel), jadi tidak terpengaruh.
 - Verifikasi: `npx tsc --noEmit` lulus, `npm run build:demo` lulus.
 
+## Review/simplify DataReturn (5 Des 2026)
+- Hapus mode hasil 'urai' yang tidak pernah dipakai (tipe, cabang UI, modeKomponen). Tersisa mode bahan/barang_jadi/setengah/urai_setengah. tsc + build:demo lulus.
+
+## Audit bloat (5 Des 2026)
+- Audit seluruh project: 3 file terbesar `lib/demo.ts` (6.151), `pages/Produksi.tsx` (4.881), `pages/DataReturn.tsx` (2.138). Tidak ada console.log/TODO/impur tak terpakai. Laporan di artifact "Audit Bloat Project Namu Store". Tidak ada perubahan kode.
+
 ## Revert Data Return ke versi 0.5.1 (5 Des 2026)
 - Panel "Pembagian cepat (per barang)" + `bagiCepat` di `app/src/pages/DataReturn.tsx` dihapus; cara olah Data Return kembali seperti installer 0.5.1.
 - `npx tsc --noEmit` lulus.

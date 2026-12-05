@@ -174,12 +174,12 @@ type Catatan = {
   jumlah: number
   rugi: number
   catatan: string
-  hasil_tipe: 'bahan' | 'barang_jadi' | 'setengah' | 'urai'
+  hasil_tipe: 'bahan' | 'barang_jadi' | 'setengah'
   hasil_template_nama: string
 }
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
 type Rentang = '7hari' | 'bulan' | 'sendiri'
-type HasilReturn = 'bahan' | 'barang_jadi' | 'setengah' | 'urai' | 'urai_setengah'
+type HasilReturn = 'bahan' | 'barang_jadi' | 'setengah' | 'urai_setengah'
 
 const TINDAKAN: Record<Tindakan, { label: string; bantuan: string }> = {
   stok: { label: 'Simpan stok', bantuan: 'Bagiannya masih bagus dan masuk lagi ke stok gudang.' },
@@ -423,7 +423,7 @@ export default function DataReturn({
       rugi: Number(r.rugi ?? 0),
       catatan: String(r.catatan ?? ''),
       hasil_tipe:
-        r.hasil_tipe === 'barang_jadi' || r.hasil_tipe === 'setengah' || r.hasil_tipe === 'urai'
+        r.hasil_tipe === 'barang_jadi' || r.hasil_tipe === 'setengah'
           ? r.hasil_tipe
           : 'bahan',
       hasil_template_nama: String(r.hasil_template_nama ?? ''),
@@ -567,7 +567,7 @@ export default function DataReturn({
     pilih.komposisi_setengah_snapshot.items.length > 0 &&
     pilih.paket_snapshot?.lengkap === true &&
     Array.isArray(pilih.paket_snapshot.paket)
-  const modeKomponen = form.hasil_tipe === 'urai' || form.hasil_tipe === 'urai_setengah'
+  const modeKomponen = form.hasil_tipe === 'urai_setengah'
   const bisaRinci =
     !!pilih &&
     (form.hasil_tipe === 'urai_setengah' ? bisaPilihSetengah : bisaPilihUrai) &&
@@ -1656,11 +1656,7 @@ export default function DataReturn({
                 )}
               </div>
 
-              {form.hasil_tipe === 'urai' ? (
-                <p className="bantuan">
-                  Komponen produk diurai otomatis masuk stok. Rincian pengemasan ada di bawah.
-                </p>
-              ) : !pilih ? (
+              {!pilih ? (
                 <p className="bantuan">Pilih kirimannya dulu supaya komposisi bahannya muncul di sini.</p>
               ) : komposisi.length === 0 ? (
                 <p className="bantuan">
@@ -2097,7 +2093,7 @@ export default function DataReturn({
                             title={TINDAKAN[b.tindakan].bantuan}
                           >
                             {b.paket_nama ? `${b.paket_nama}: ` : ''}
-                            {b.bahan_nama} · {angka(b.jumlah)} {b.bahan_satuan} · {r.hasil_tipe === 'urai' ? LABEL_URAI[b.tindakan] : TINDAKAN[b.tindakan].label}
+                            {b.bahan_nama} · {angka(b.jumlah)} {b.bahan_satuan} · {TINDAKAN[b.tindakan].label}
                           </span>
                         ))}
                         {[...(bagianPerCatatan[r.id] ?? []), ...(paketBagianPerCatatan[r.id] ?? [])].length === 0 && r.hasil_template_nama && (
@@ -2108,7 +2104,7 @@ export default function DataReturn({
                         )}
                         {[...(bagianPerCatatan[r.id] ?? []), ...(paketBagianPerCatatan[r.id] ?? [])].length === 0 && !r.hasil_template_nama && (
                           <span className="text-[0.72rem] text-[var(--tinta-lembut)]">
-                            {r.hasil_tipe === 'urai' ? 'Barang diurai' : 'tanpa bagian'}
+                            'tanpa bagian'
                           </span>
                         )}
                       </div>
