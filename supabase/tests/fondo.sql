@@ -7312,6 +7312,156 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 119. Return ½ jadi bertingkat: Proses 3 → 2 → 1 tanpa hitung ganda ===
+
+do $$
+declare
+  v_uid uuid := '00000000-0000-4000-8000-000000000031';
+  v_bahan uuid := gen_random_uuid();
+  v_p1 uuid := gen_random_uuid();
+  v_p2 uuid := gen_random_uuid();
+  v_p3 uuid := gen_random_uuid();
+  v_jadi uuid := gen_random_uuid();
+  v_kirim public.pengiriman;
+  v_kirim2 public.pengiriman;
+  v_baris uuid;
+  v_baris2 uuid;
+  v_rincian jsonb;
+  v_return public.return_barang;
+  v_j3 text;
+  v_j1 text;
+  v_n_tingkat int := 0;
+  v_masuk_akar numeric := -1;
+  v_p1_awal numeric := 0;
+  v_p2_awal numeric := 0;
+  v_p3_awal numeric := 0;
+  v_p1_akhir numeric := 0;
+  v_p2_akhir numeric := 0;
+  v_p3_akhir numeric := 0;
+  v_bahan_awal numeric := 0;
+  v_bahan_akhir numeric := 0;
+  v_daun_ditolak boolean := false;
+  v_lebih_ditolak boolean := false;
+  v_msg text := '';
+begin
+  insert into public.bahan
+    (id, pemilik, kategori, nama, kode, harga, kuantitas, satuan, cara_hitung,
+     produk_per_kemasan, isi_per_kemasan)
+  values
+    (v_bahan, v_uid, 'Uji Return Bertingkat', 'Bahan Uji Return Bertingkat',
+     'BHN-UJI-BERTINGKAT-119', 1000, 0, 'buah', 'piece', 0, 0);
+  insert into public.lapisan_bahan (pemilik, bahan_id, tanggal, jumlah_awal, sisa, harga)
+  values (v_uid, v_bahan, date '2097-12-01', 100, 100, 1000);
+  perform fun.sinkron_bahan(v_bahan);
+
+  insert into public.template (id, pemilik, nama, jenis, harga_jual)
+  values
+    (v_p1, v_uid, 'Proses 1 Uji Bertingkat', 'setengah', 0),
+    (v_p2, v_uid, 'Proses 2 Uji Bertingkat', 'setengah2', 0),
+    (v_p3, v_uid, 'Proses 3 Uji Bertingkat', 'setengah3', 0),
+    (v_jadi, v_uid, 'Produk Uji Bertingkat', 'jadi', 20000);
+  insert into public.template_bahan (template_id, bahan_id, jumlah, urutan)
+  values (v_p1, v_bahan, 1, 1);
+  insert into public.template_bahan (template_id, komponen_id, jumlah, urutan)
+  values (v_p2, v_p1, 1, 1),
+         (v_p3, v_p2, 1, 1),
+         (v_jadi, v_p3, 1, 1);
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  perform public.catat_produksi(v_p1, 10, date '2097-12-10', 'Proses 1 bertingkat');
+  perform public.catat_produksi(v_p2, 10, date '2097-12-11', 'Proses 2 bertingkat');
+  perform public.catat_produksi(v_p3, 10, date '2097-12-12', 'Proses 3 bertingkat');
+  perform public.catat_produksi(v_jadi, 4, date '2097-12-13', 'Produk bertingkat');
+
+  v_kirim := public.catat_pengiriman(date '2097-12-23', jsonb_build_array(
+    jsonb_build_object('template_id', v_jadi, 'jumlah', 2, 'pembeli', 'Uji bertingkat 1')));
+  select b.id into v_baris from public.pengiriman_barang b where b.pengiriman_id = v_kirim.id;
+  v_kirim2 := public.catat_pengiriman(date '2097-12-24', jsonb_build_array(
+    jsonb_build_object('template_id', v_jadi, 'jumlah', 2, 'pembeli', 'Uji bertingkat 2')));
+  select b.id into v_baris2 from public.pengiriman_barang b where b.pengiriman_id = v_kirim2.id;
+
+  select stok into v_p1_awal from public.v_barang_jadi where template_id = v_p1;
+  select stok into v_p2_awal from public.v_barang_jadi where template_id = v_p2;
+  select stok into v_p3_awal from public.v_barang_jadi where template_id = v_p3;
+  select kuantitas into v_bahan_awal from public.bahan where id = v_bahan;
+
+  v_rincian := public.rincian_return_setengah(v_baris, 2);
+  select count(*), max(case when tingkat = 1 then masuk end)
+    into v_n_tingkat, v_masuk_akar
+    from jsonb_to_recordset(v_rincian -> 'items') as x(tingkat int, masuk numeric);
+  select x.jalur into v_j3
+    from jsonb_to_recordset(v_rincian -> 'items') as x(jalur text, tingkat int, proses int, daun boolean)
+   where x.tingkat = 1 and x.proses = 3 and not x.daun;
+  select x.jalur into v_j1
+    from jsonb_to_recordset(v_rincian -> 'items') as x(jalur text, tingkat int, proses int, daun boolean)
+   where x.tingkat = 3 and x.proses = 1 and x.daun;
+  if v_j3 is null or v_j1 is null then v_msg := v_msg || 'jalur pohon kosong; '; end if;
+
+  -- Sisa Proses 3 harus diisi sampai Proses 1 karena tidak ada proses di bawahnya.
+  begin
+    perform public.catat_return_setengah(v_baris, 2,
+      jsonb_build_array(jsonb_build_object('jalur', v_j3, 'baik', 1)));
+  exception when raise_exception then
+    v_daun_ditolak := sqlerrm like '%harus sama dengan jumlah%';
+    if not v_daun_ditolak then v_msg := v_msg || 'daun: ' || sqlerrm || '; '; end if;
+  end;
+
+  -- 2 barang: 1 baik di Proses 3, 1 turun sampai Proses 1.
+  v_return := public.catat_return_setengah(v_baris, 2, jsonb_build_array(
+    jsonb_build_object('jalur', v_j3, 'baik', 1, 'perbaiki', 0, 'buang', 0),
+    jsonb_build_object('jalur', v_j1, 'baik', 1, 'perbaiki', 0, 'buang', 0)));
+
+  select stok into v_p1_akhir from public.v_barang_jadi where template_id = v_p1;
+  select stok into v_p2_akhir from public.v_barang_jadi where template_id = v_p2;
+  select stok into v_p3_akhir from public.v_barang_jadi where template_id = v_p3;
+  select kuantitas into v_bahan_akhir from public.bahan where id = v_bahan;
+
+  -- Grade melebihi jumlah masuk ditolak dan tidak menyisakan return.
+  begin
+    perform public.catat_return_setengah(v_baris2, 2,
+      jsonb_build_array(jsonb_build_object('jalur', v_j3, 'baik', 3)));
+  exception when raise_exception then
+    v_lebih_ditolak := sqlerrm like '%tidak boleh melebihi%';
+    if not v_lebih_ditolak then v_msg := v_msg || 'lebih: ' || sqlerrm || '; '; end if;
+  end;
+  if exists (select 1 from public.return_barang where pengiriman_barang_id = v_baris2) then
+    v_msg := v_msg || 'return berlebih sempat tersimpan; ';
+  end if;
+
+  perform public.catat_return_setengah(v_baris2, 2,
+    jsonb_build_array(jsonb_build_object('jalur', v_j3, 'baik', 2, 'perbaiki', 0, 'buang', 0)));
+  select stok into v_p3_akhir from public.v_barang_jadi where template_id = v_p3;
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into uji (nama, lulus, catatan)
+  values ('119. Return ½ jadi bertingkat: Proses 3 → 2 → 1 tanpa hitung ganda',
+          v_n_tingkat = 3
+          and v_masuk_akar = 2
+          and v_daun_ditolak
+          and v_lebih_ditolak
+          and v_p3_akhir = v_p3_awal + 3
+          and v_p2_akhir = v_p2_awal
+          and v_p1_akhir = v_p1_awal + 1
+          and v_bahan_akhir = v_bahan_awal
+          and v_return.rugi = 0
+          and trim(v_msg) = '',
+          'baris pohon=' || v_n_tingkat || ', masuk akar=' || v_masuk_akar
+          || ', Proses 3=' || v_p3_awal || '->' || v_p3_akhir
+          || ', Proses 2=' || v_p2_awal || '->' || v_p2_akhir
+          || ', Proses 1=' || v_p1_awal || '->' || v_p1_akhir
+          || ', bahan=' || v_bahan_awal || '->' || v_bahan_akhir
+          || ', daun ditolak=' || v_daun_ditolak || ', lebih ditolak=' || v_lebih_ditolak
+          || ', ' || coalesce(nullif(v_msg, ''), 'ledger bersih'));
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('119. Return ½ jadi bertingkat: Proses 3 → 2 → 1 tanpa hitung ganda',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;
