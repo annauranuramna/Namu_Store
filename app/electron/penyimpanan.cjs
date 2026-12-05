@@ -67,12 +67,15 @@ async function bisaDipakai(akar) {
 
 async function akarData(userData, opsi = {}) {
   const { buat = true } = opsi
+  // Halaman foto memanggil ini untuk tiap gambar; lokasi yang sudah dipilih cukup dipakai
+  // ulang selama prosesnya hidup.
+  if (buat && akarIngat && profilIngat === userData) return akarIngat
+
   const kandidat = []
   const tambah = (akar) => {
     if (akar && !kandidat.includes(akar)) kandidat.push(akar)
   }
   const uji = String(process.env.NAMI_AKAR_DATA || '').trim()
-  const disimpan = String(bacaSetelan(userData).akar_data || '').trim()
   if (uji) {
     tambah(uji)
     tambah(akarIngat)
@@ -81,76 +84,73 @@ async function akarData(userData, opsi = {}) {
     // sendiri dan tidak boleh menyentuh data asli di D:\Data Namu Store.
     tambah(path.join(userData, 'data-demo'))
   } else {
-    // Akar yang sudah pernah dipakai didahulukan: mencabut-pasang flashdisk D: tidak
-    // boleh membuat foto pindah folder.
-    tambah(akarIngat)
-    tambah(disimpan)
+    // Drive D dipakai kalau ada. Tanpa D, data disimpan di drive sistem supaya tetap satu
+    // folder yang gampang dicari dan tidak ikut hilang saat aplikasi di-uninstall.
     if (driveDTersedia()) tambah(AKAR_BAWAAN)
     tambah(AKAR_CADANGAN)
   }
   tambah(path.join(userData, 'data'))
 
-  if (!buat) {
-    akarIngat = kandidat[0]
-    return akarIngat
-  }
+  if (!buat) return kandidat[0]
 
   for (const akar of kandidat) {
     if (!(await bisaDipakai(akar))) continue
-    akarIngat = akar
-    if (!uji && !modeDemo() && disimpan !== akar) {
-      await adopsiDataLama(userData, akar)
-      await simpanSetelan(userData, { akar_data: akar })
+    if (!uji && !modeDemo() && !adopsiSelesai) {
+      adopsiSelesai = true
+      await adopsiDataLama(akar, kandidat)
     }
+    akarIngat = akar
+    profilIngat = userData
     return akar
   }
   akarIngat = kandidat[kandidat.length - 1]
+  profilIngat = userData
   await pastikanFolder(akarIngat)
   return akarIngat
 }
 
-// Isi komputer ini: catatan toko (barang, produksi, dan seterusnya) ada di Supabase,
-// sedangkan folder data menyimpan foto barang dan cadangan. Saat akar data pindah — mis.
-// dari %APPDATA%\Namu Store\data ke C:\Data Namu Store pada pembaruan — foto dan cadangan
-// lama disalin sekali supaya tetap terbaca di lokasi baru.
+// Catatan toko ada di Supabase; folder data hanya menyimpan foto barang dan cadangan.
+// Foto dan cadangan bisa tertinggal di lokasi lain: sebelum pembaruan isinya ada di
+// %APPDATA%\Namu Store\data, dan saat drive D dicabut-pasang lokasinya berpindah antara
+// D:\ dan C:\. Berkas yang belum ada di lokasi aktif disalin dari lokasi lain sekali per
+// proses, jadi tidak ada foto yang hilang hanya karena foldernya berganti.
 async function adopsiFolder(sumber, tujuan) {
-  try {
-    if ((await fsp.readdir(tujuan)).length > 0) return
-  } catch {}
   try {
     await fsp.cp(sumber, tujuan, { recursive: true, force: false, errorOnExist: false })
   } catch {}
 }
 
-async function adopsiDataLama(userData, akar) {
-  const lama = path.join(userData, 'data')
-  if (path.resolve(lama) === path.resolve(akar)) return
-  for (const nama of ['foto', 'cadangan']) {
-    await adopsiFolder(path.join(lama, nama), path.join(akar, nama))
+// Urutan kandidat menentukan berkas mana yang dipertahankan kalau namanya sama: folder
+// drive lain lebih dulu, %APPDATA%\Namu Store\data (sisa versi lama) paling akhir.
+async function adopsiDataLama(akar, kandidat) {
+  const sudah = new Set()
+  for (const dari of kandidat) {
+    const kunci = path.resolve(dari)
+    if (kunci === path.resolve(akar) || sudah.has(kunci)) continue
+    sudah.add(kunci)
+    for (const nama of ['foto', 'cadangan']) {
+      await adopsiFolder(path.join(dari, nama), path.join(akar, nama))
+    }
   }
 }
+
+let adopsiSelesai = false
+let profilIngat = ''
 
 async function akarAtauGagal(userData) {
   return akarData(userData)
 }
 
 // --- Backup demo: satu berkas JSON di drive D, atau di drive C kalau D tidak ada ---
-const FOLDER_BACKUP_D = 'D:\\Data Namu Store'
-const FOLDER_BACKUP_C = 'C:\\Data Namu Store'
 const BERKAS_BACKUP_DEMO = 'backup-demo-namu.json'
 
-function folderBackupDemo() {
-  return driveDTersedia() ? FOLDER_BACKUP_D : FOLDER_BACKUP_C
-}
-
-// Folder utama dulu, lalu folder satunya: berkas dari versi lama tetap terbaca walau
+// Folder aktif dulu, lalu folder satunya: berkas dari versi lama tetap terbaca walau
 // drive D sudah tidak dipasang, dan penulisan tetap jalan kalau satu folder terkunci.
 function kandidatBackupDemo() {
-  const utama = folderBackupDemo()
-  return [utama, utama === FOLDER_BACKUP_D ? FOLDER_BACKUP_C : FOLDER_BACKUP_D]
+  return driveDTersedia() ? [AKAR_BAWAAN, AKAR_CADANGAN] : [AKAR_CADANGAN, AKAR_BAWAAN]
 }
 
-function pathBackupDemo(folder = folderBackupDemo()) {
+function pathBackupDemo(folder = kandidatBackupDemo()[0]) {
   return path.join(folder, BERKAS_BACKUP_DEMO)
 }
 
@@ -175,19 +175,25 @@ async function demoBackupTulis(muatan) {
 }
 
 async function demoBackupBaca() {
-  let pesan = ''
+  // Yang dipakai berkas paling baru, supaya isi yang dipulihkan sama dengan yang
+  // dilaporkan demoBackupStatus saat backup pernah ditulis di dua folder.
+  let terbaru = null
   for (const folder of kandidatBackupDemo()) {
     try {
-      const mentah = await fsp.readFile(pathBackupDemo(folder), 'utf8')
-      const envelope = JSON.parse(mentah)
-      // Mendukung format lama (tanpa envelope) maupun format baru.
-      const data = envelope && envelope.data ? envelope.data : envelope
-      return { ok: true, data, folder }
-    } catch (e) {
-      pesan = String(e?.message ?? e)
-    }
+      const stat = await fsp.stat(pathBackupDemo(folder))
+      if (!terbaru || stat.mtimeMs > terbaru.mtimeMs) terbaru = { folder, mtimeMs: stat.mtimeMs }
+    } catch {}
   }
-  return { ok: false, pesan, data: null }
+  if (!terbaru) return { ok: false, pesan: 'Belum ada backup demo.', data: null }
+  try {
+    const mentah = await fsp.readFile(pathBackupDemo(terbaru.folder), 'utf8')
+    const envelope = JSON.parse(mentah)
+    // Mendukung format lama (tanpa envelope) maupun format baru.
+    const data = envelope && envelope.data ? envelope.data : envelope
+    return { ok: true, data, folder: terbaru.folder }
+  } catch (e) {
+    return { ok: false, pesan: String(e?.message ?? e), data: null }
+  }
 }
 
 function demoBackupStatus() {
@@ -212,7 +218,6 @@ module.exports = {
   pastikanFolder,
   akarData,
   akarAtauGagal,
-  adopsiDataLama,
   demoBackupTulis,
   demoBackupBaca,
   demoBackupStatus,
