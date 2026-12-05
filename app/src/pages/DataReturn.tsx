@@ -914,7 +914,8 @@ export default function DataReturn({
   )
 
   const groupedByProses = modeKomponen && form.hasil_tipe === 'urai_setengah'
-  const prosesList = [1, 2, 3] as const
+  // Ditampilkan dari Proses 3 turun ke Proses 1, mengikuti arah pembongkaran barang.
+  const prosesList = [3, 2, 1] as const
 
   const renderBarisKomponen = (r: Rencana) => (
     <tr key={`${r.bahan_id}-${r.urutan}`} className={r.seimbang ? undefined : 'baris-salah'}>
