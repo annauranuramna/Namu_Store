@@ -38,6 +38,7 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.0.
 ## Langkah berikutnya
 
 - Minta pemilik produk mencoba ulang return yang tadi dobel, lalu pastikan tiap barang muncul sekali per proses dan angkanya tetap pas setelah disimpan.
+- Perbaikan cadangan demo: `demo:backup`, `demo:restore`, dan `demo:backup-status` di `app/electron/main.cjs` tidak lagi diblokir oleh flag build-time `DEMO`, sehingga "Coba demo" di build asli (instalasi produksi) ikut menulis `backup-demo-namu.json` ke `C:\Data Namu Store` / `D:\Data Namu Store` dan bisa dipulihkan. `demo:reset` tetap dibatasi agar data toko asli tidak ikut terhapus.
 - Kalau masih dobel, periksa apakah `rincian_return_setengah` mengembalikan `stok_id` berbeda untuk barang yang namanya sama (dua template kembar), karena penggabungan memakai `jenis` + `stok_id`.
 
 ## Catatan untuk AI berikutnya

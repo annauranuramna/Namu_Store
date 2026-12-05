@@ -9966,19 +9966,16 @@ app.whenReady().then(async () => {
 
   // --- Backup demo ke D: drive ---
   tangani('demo:backup', async (_e, muatan) => {
-    if (!DEMO) return { ok: false, pesan: 'Bukan mode demo' }
     const penyimpanan = require('./penyimpanan.cjs')
     return penyimpanan.demoBackupTulis(muatan)
   })
 
   tangani('demo:restore', async () => {
-    if (!DEMO) return { ok: false, pesan: 'Bukan mode demo', data: null }
     const penyimpanan = require('./penyimpanan.cjs')
     return penyimpanan.demoBackupBaca()
   })
 
   tangani('demo:backup-status', async () => {
-    if (!DEMO) return { ok: false, ada: false }
     const penyimpanan = require('./penyimpanan.cjs')
     return penyimpanan.demoBackupStatus()
   })
