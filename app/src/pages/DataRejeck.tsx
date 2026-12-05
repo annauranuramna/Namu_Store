@@ -50,6 +50,16 @@ type Catatan = {
   rugi: number
   alasan: string
 }
+/** Barang yang dibuang saat return (v_return_buang), termasuk packing yang tidak punya rejeck. */
+type BuangReturn = {
+  return_id: string
+  tanggal: string
+  jenis: string
+  nama: string
+  satuan: string
+  jumlah: number
+  rugi: number
+}
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
 type Rentang = '7hari' | 'bulan' | 'sendiri'
 
@@ -93,6 +103,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
   const [bahan, setBahan] = useState<Bahan[]>([])
   const [barangStok, setBarangStok] = useState<BarangStok[]>([])
   const [daftar, setDaftar] = useState<Catatan[]>([])
+  const [buangReturn, setBuangReturn] = useState<BuangReturn[]>([])
   const [form, setForm] = useState<IsiForm>(formKosong)
   const [ubahId, setUbahId] = useState<string | null>(null)
   const [ubahAsal, setUbahAsal] = useState<'bahan' | 'barang' | null>(null)
@@ -124,7 +135,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
         : `${tanggalTampil(batas[0])} s/d ${tanggalTampil(batas[1])}`
 
   const muat = useCallback(async () => {
-    const [hBahan, hStok, hProduksi, hDaftar, hRejeckStok, hReturn] = await Promise.all([
+    const [hBahan, hStok, hProduksi, hDaftar, hRejeckStok, hReturn, hBuang] = await Promise.all([
       supabase
         .from('bahan')
         .select('id,nama,kode,harga,kuantitas,satuan,isi_per_kemasan')
@@ -144,6 +155,10 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
       supabase
         .from('return_barang')
         .select('hasil_template_id,hasil_hpp_buah,jumlah'),
+      supabase
+        .from('v_return_buang')
+        .select('return_id,tanggal,jenis,nama,satuan,jumlah,harga,rugi')
+        .order('tanggal', { ascending: false }),
     ])
     setMemuat(false)
     if (hBahan.error) {
@@ -245,6 +260,18 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
     setDaftar(
       [...bahanRejeck, ...barangRejeck].sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
     )
+    // View ini belum ada sebelum migrasi 0073, jadi galatnya diabaikan: daftar rejeck tetap tampil.
+    setBuangReturn(
+      (hBuang.error ? [] : hBuang.data ?? []).map((r: Record<string, unknown>) => ({
+        return_id: String(r.return_id ?? ''),
+        tanggal: String(r.tanggal ?? ''),
+        jenis: String(r.jenis ?? ''),
+        nama: String(r.nama ?? ''),
+        satuan: String(r.satuan ?? ''),
+        jumlah: Number(r.jumlah ?? 0),
+        rugi: Number(r.rugi ?? 0),
+      })),
+    )
     return true
   }, [])
 
@@ -316,6 +343,11 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
   const rugi = potong === null ? null : uang(potong * harga)
   const bulanIni = hariIni().slice(0, 7)
   const rugiBulan = daftar.filter((r) => r.tanggal.slice(0, 7) === bulanIni).reduce((a, r) => uang(a + r.rugi), 0)
+  const buangBulan = useMemo(
+    () => buangReturn.filter((r) => r.tanggal.slice(0, 7) === bulanIni),
+    [buangReturn, bulanIni],
+  )
+  const rugiBuangBulan = buangBulan.reduce((a, r) => uang(a + r.rugi), 0)
 
   // Filter hanya mengubah riwayat. Chip rugi tetap menghitung seluruh bulan berjalan.
   const kata = cari.trim().toLowerCase()
@@ -843,6 +875,62 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
           </p>
         )}
       </section>
+
+      {buangBulan.length > 0 && (
+        <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+          <div className="bagian-kepala">
+            <div className="flex items-start gap-2.5">
+              <span className="ikon-petak" aria-hidden>
+                <PackageX size={15} />
+              </span>
+              <div>
+                <h2 className="bagian-judul">Dibuang dari return</h2>
+                <p className="bagian-sub">
+                  Barang return yang dibuang saat dibongkar. Setengah dan bahan di sini juga
+                  muncul di daftar rejeck bawah, jadi jangan dijumlah ulang; packing hanya
+                  tercatat di sini.
+                </p>
+              </div>
+            </div>
+            <span className="chip chip-selisih">
+              <TriangleAlert size={13} /> Rugi return bulan ini Rp {angka(rugiBuangBulan)}
+            </span>
+          </div>
+          <div className="tabel-gulir">
+            <table className="tabel">
+              <thead>
+                <tr>
+                  <th className="w-28">Tanggal</th>
+                  <th>Barang</th>
+                  <th className="w-32 text-right">Jumlah</th>
+                  <th className="w-32 text-right">Rugi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {buangBulan.map((r) => (
+                  <tr key={`${r.return_id}-${r.jenis}-${r.nama}-${r.jumlah}`}>
+                    <td className="mono text-[0.75rem]">{tanggalTampil(r.tanggal)}</td>
+                    <td>
+                      <p className="font-semibold leading-snug">{r.nama}</p>
+                      <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
+                        {r.jenis === 'setengah'
+                          ? 'Komponen ½ jadi'
+                          : r.jenis === 'packing'
+                            ? 'Packing produksi'
+                            : 'Bahan'}
+                      </p>
+                    </td>
+                    <td className="text-right">
+                      {angka(r.jumlah)} {r.satuan}
+                    </td>
+                    <td className="text-right">Rp {angka(r.rugi)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div className="bagian-kepala">

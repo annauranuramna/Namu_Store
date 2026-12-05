@@ -289,6 +289,33 @@ cek('return bertingkat demo: daun wajib pas, bongkar penuh menambah stok di daun
     `daun ${pohon.filter((i) => i.daun).length}, induk ${pohon.filter((i) => !i.daun).length}`)
 if (bongkar.data) await klien.rpc('hapus_return', { p_id: bongkar.data.id })
 
+// Barang yang dibuang dari return muncul di v_return_buang beserta nilainya.
+const akarPohon = pohon.filter((i) => !i.induk)
+const buangUji = await klien.rpc('catat_return_setengah', {
+  p_pengiriman_barang_id: kirimSetengah.id,
+  p_jumlah: nPohon,
+  p_bagian: pohon.map((i) => ({
+    jalur: i.jalur,
+    baik: 0,
+    perbaiki: 0,
+    buang: i.induk ? 0 : Number(masukPohon.get(String(i.jalur)) ?? i.masuk),
+  })),
+  p_packing: bekalPohon,
+  p_tanggal: '2026-12-04',
+  p_catatan: 'Uji buang return',
+})
+const viewBuang = (await ambil('v_return_buang')).filter(
+  (r) => String(r.return_id) === String(buangUji.data?.id),
+)
+cek('view buang return demo: baris sesuai grade buang, rugi = jumlah x harga',
+  !buangUji.error
+    && viewBuang.length === akarPohon.length
+    && viewBuang.every(
+      (r) => Number(r.jumlah) > 0 && Math.abs(Number(r.rugi) - Number(r.jumlah) * Number(r.harga)) < 0.01,
+    ),
+  `${buangUji.error?.message ?? 'ok'}; ${viewBuang.length}/${akarPohon.length} baris`)
+if (buangUji.data) await klien.rpc('hapus_return', { p_id: buangUji.data.id })
+
 cek('rejeck: 5 catatan contoh bahan', rejeck.length === 5, `${rejeck.length} baris`)
 const paku = rejeck.find((r) => Number(r.biji) === 30)
 cek('rejeck paku: 30 biji jadi 0,094 kg', Number(paku?.biji) === 30 && Math.abs(Number(paku?.jumlah) - 0.094) < 1e-9,

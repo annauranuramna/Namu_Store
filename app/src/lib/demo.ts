@@ -1144,6 +1144,7 @@ export function buatKlienDemo() {
   function barisDasar(nama: string): Baris[] {
     if (nama === 'v_barang_jadi') return barangJadi()
     if (nama === 'v_stok_harian') return stokHarian()
+    if (nama === 'v_return_buang') return buangReturn()
     return tabelData(nama) ?? []
   }
 
@@ -2271,6 +2272,51 @@ export function buatKlienDemo() {
           (r.tindakan === 'stok' || r.tindakan === 'buang'),
       )
       .reduce((a, r) => a + Number(r.jumlah ?? 0), 0)
+  }
+
+  // Sama seperti v_return_buang: barang yang dibuang saat return, termasuk packing yang tidak
+  // punya tabel rejeck sendiri.
+  function buangReturn(): Baris[] {
+    const hasil: Baris[] = []
+    const tambah = (
+      r: Baris,
+      jenis: string,
+      nama: unknown,
+      satuan: unknown,
+      jumlah: unknown,
+      harga: unknown,
+    ) => {
+      hasil.push({
+        return_id: r.id,
+        tanggal: r.tanggal,
+        catatan: r.catatan,
+        jenis,
+        nama: String(nama ?? ''),
+        satuan: String(satuan ?? ''),
+        jumlah: Number(jumlah ?? 0),
+        harga: Number(harga ?? 0),
+        rugi: uang(Number(jumlah ?? 0) * Number(harga ?? 0)),
+      })
+    }
+    for (const r of returnBarang) {
+      const id = String(r.id)
+      for (const b of returnUraiBagian) {
+        if (String(b.return_id) === id && b.tindakan === 'buang') {
+          tambah(r, 'setengah', b.template_nama, b.template_satuan, b.jumlah, b.harga)
+        }
+      }
+      for (const b of returnBagian) {
+        if (String(b.return_id) === id && b.tindakan === 'buang') {
+          tambah(r, 'bahan', b.bahan_nama, b.bahan_satuan, b.jumlah, b.harga)
+        }
+      }
+      for (const b of returnPackingBagian) {
+        if (String(b.return_id) === id && b.tindakan === 'buang') {
+          tambah(r, 'packing', b.bahan_nama, b.bahan_satuan, b.jumlah, b.harga)
+        }
+      }
+    }
+    return hasil
   }
 
   function barangJadi(): Baris[] {
