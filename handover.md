@@ -77,6 +77,9 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.1.
 - Smoke test tetap memakai seed (flag tidak disetel), jadi tidak terpengaruh.
 - Verifikasi: `npx tsc --noEmit` lulus, `npm run build:demo` lulus.
 
+## Audit sistem (5 Des 2026)
+- Audit alur input bahan → data return; artifact "Audit Sistem Namu Store: Input Bahan → Data Return". Uji lokal 121/121 + uji galat 25/25 lulus; migrasi produksi sampai 0073. E2E/akun asli tidak diuji.
+
 ## Uji lokal (5 Des 2026)
 - `npm run uji:lokal`: 121/121 lulus (PGlite). Logika input/simpan lokal berjalan.
 
