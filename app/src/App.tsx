@@ -244,6 +244,32 @@ export default function App() {
   }, [])
   const kirimanSudahDipakai = useCallback(() => setKirimanAwal(null), [])
 
+  // Launcher demo lokal: muat data dari cadangan D:\Data Namu Store saat pertama kali dibuka.
+  useEffect(() => {
+    if (!DEMO) return
+    if (!window.namuDemo?.pakaiBackup) return
+    try {
+      if (sessionStorage.getItem('namu-demo-pakai-backup') === '1') return
+    } catch {}
+    let adaData = false
+    try {
+      adaData = !!localStorage.getItem(KUNCI_DEMO)
+    } catch {}
+    try {
+      sessionStorage.setItem('namu-demo-pakai-backup', '1')
+    } catch {}
+    if (adaData) return
+    void (async () => {
+      try {
+        const hasil = await window.namuDemo?.restore?.()
+        if (hasil?.ok && hasil.data) {
+          localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
+          window.location.reload()
+        }
+      } catch {}
+    })()
+  }, [])
+
   useEffect(() => {
     if (DEMO) return
     let hidup = true

@@ -1,8 +1,10 @@
 # Handover Namu Store
 
-Terakhir diperbarui: 5 Des 2026, versi 0.5.0.
+Terakhir diperbarui: 5 Des 2026, versi 0.5.1.
 
 ## Sedang dikerjakan
+
+- Perbaikan bagiCepat di Data Return: keputusan baik/rusak/buang hanya di Proses 3 (produk jadi); Proses 1 dan 2 mengikuti sisa turun, karena proses 1-2-3 adalah pembuatan 1 produk. `npx tsc --noEmit` lulus. Belum di-build/rilis.
 
 - Laporan pemilik produk: di Data Return, barang yang sama tampil dua baris di Proses 1 dan 2 (bukti gambar `tangkapan-layar/double.jpg`, TUTUP BESAR LUBANG KUNCI: BODI BESAR, PEMBATAS BESAR, TUTUP BESAR KUNCI masing-masing muncul dua kali dengan Masuk 3 dan 4).
 - Perbaikan sudah ditulis di commit setelah `0dd91ad`: baris dengan barang sama dalam satu proses digabung di layar, lalu angka yang diketik dibagi ke tiap jalur saat disimpan. `npx tsc --noEmit` bersih, `npm run build:demo` lulus, `node scripts/cek-seed-demo.mjs` SEMUA LULUS.
@@ -65,3 +67,12 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.0.
 ## Pembagian cepat Data Return (5 Des 2026)
 - Panel "Pembagian cepat (per barang)" + tombol "Bagi ke semua bahan" di Data Return (commit 585307b).
 - Operator memasukkan jumlah barang baik/rusak/buang; sistem membagi setiap bahan/komponen proporsional; hasil tetap bisa disesuaikan per baris.
+
+## Demo lokal memakai data dari D:\Data Namu Store (5 Des 2026)
+- Launcher `app/Luncurkan Demo Lokal.bat` kini menyetel `NAMI_DEMO_PAKAI_BACKUP=1`.
+- `app/electron/main.cjs`: flag diteruskan lewat argumen `--namu-demo-pakai-backup=1` saat mode demo.
+- `app/electron/preload.cjs`: `window.namuDemo.pakaiBackup` mengekspos flag.
+- `app/src/App.tsx`: saat demo dan flag aktif serta localStorage kosong, otomatis memanggil `restore()` (baca `D:\Data Namu Store\backup-demo-namu.json`), menulis ke localStorage, lalu reload. Guard sessionStorage mencegah loop.
+- `app/src/lib/mode.ts`: tambah `pakaiBackup?` di tipe Window.
+- Smoke test tetap memakai seed (flag tidak disetel), jadi tidak terpengaruh.
+- Verifikasi: `npx tsc --noEmit` lulus, `npm run build:demo` lulus.

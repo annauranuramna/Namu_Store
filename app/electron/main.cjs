@@ -80,6 +80,8 @@ if (DEMO && app.isPackaged && process.env.NAMI_DEMO_GUDANG !== '1' && !SMOKE) {
 // Mutasi process.env di proses utama tidak sampai ke preload renderer, jadi mode pratinjau
 // gudang diteruskan lewat argumen tambahan yang dibaca preload dari process.argv.
 const GUDANG_DEMO = process.env.NAMI_DEMO_GUDANG === '1'
+// Launcher demo lokal: muat data dari cadangan D:\Data Namu Store saat pertama kali dibuka.
+const PAKAI_BACKUP_DEMO = process.env.NAMI_DEMO_PAKAI_BACKUP === '1'
 // Installer demo (terpasang) tanpa contoh-data.flag mulai kosong: client input data sendiri.
 // Mode "Coba demo" di aplikasi utama tetap memakai contoh data.
 const KOSONG_DEMO = DEMO && app.isPackaged && !GUDANG_DEMO
@@ -216,6 +218,7 @@ function buatJendela() {
       preload: path.join(__dirname, 'preload.cjs'),
       additionalArguments: [
         ...(GUDANG_DEMO ? ['--namu-demo-gudang=1'] : []),
+        ...(PAKAI_BACKUP_DEMO ? ['--namu-demo-pakai-backup=1'] : []),
         ...(KOSONG_DEMO ? ['--namu-demo-kosong=1'] : []),
       ],
     },

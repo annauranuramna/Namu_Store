@@ -71,6 +71,7 @@ declare global {
       contoh?: boolean
       gudang?: boolean
       kosong?: boolean
+      pakaiBackup?: boolean
     }
   }
 }
