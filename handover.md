@@ -55,3 +55,9 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.0.
 - Folder `alat-backup-demo/`: `Jalankan-Ambil-Data.bat` + `Ambil-Data-Demo.ps1` + `README.txt`.
 - Mengumpulkan `%APPDATA%\Namu Store`, `%APPDATA%\Namu Store Demo`, backup C/D, dan folder portable `data` ke ZIP di Desktop.
 - Dipakai jika backup otomatis gagal, agar data asli klien bisa dikirim ke pengembang.
+
+## Analisis data backup demo (5 Des 2026)
+- Sumber: `D:\Data Namu Store\backup-demo-namu.json` (1 pengiriman, 25 "BRI BESAR KUNCI" ke BORO).
+- Snapshot komposisi memiliki 13 bahan, status `lengkap:false`.
+- Data Return mode "bahan" (urai) meminta pembagian per bahan: Simpan stok (Baik) + Buang + Perbaiki harus sama dengan jumlah bahan dari komposisi × jumlah return.
+- Kebingungan pengguna kemungkinan dari banyak baris bahan dan input tiga kolom. Opsi: gunakan mode "barang jadi" jika produk utuh masuk stok, atau biarkan kolom "Simpan stok" terisi otomatis dari sisa (Buang+Perbaiki) untuk mengurangi input manual.
