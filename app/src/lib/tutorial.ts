@@ -22,8 +22,9 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     judul: 'Menghitung bahan per kemasan',
     status: 'Tersedia',
     langkah: [
-      'Buka Daftar Bahan → Input Bahan Barang.',
-      'Pada Cara pakai, pilih Dihitung per kemasan. Isi jumlah produk yang dihasilkan dari satu kemasan, lalu simpan.',
+      'Buka Daftar Bahan → Input Bahan Barang. Pilih kategori, isi nama bahan, harga (Rp), kuantitas, dan satuannya.',
+      'Pada Cara pakai, biarkan Dihitung per produk untuk bahan yang dipakai utuh, mis. stiker atau baud. Pilih Dihitung per kemasan untuk bahan yang dipakai sedikit-sedikit, mis. lem, resin, atau tinta.',
+      'Kalau memilih per kemasan, isi kolom 1 [satuan] untuk berapa produk. Contoh: 1 kg resin cukup untuk 150 produk. Lalu tekan Simpan.',
       'Saat menyusun komposisi di Produksi, pilih ukuran kebutuhan bahan yang sesuai.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
@@ -34,7 +35,7 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     status: 'Tersedia',
     langkah: [
       'Buka Daftar Bahan dan pilih Input Bahan Barang.',
-      'Ketik sedikitnya dua huruf pada Cari bahan. Untuk packing, pilih Input Bahan Packing dan gunakan Cari bahan packing.',
+      'Ketik sedikitnya dua huruf pada Cari bahan, dan daftar di bawahnya langsung menyaring. Untuk packing, pilih Input Bahan Packing dan gunakan Cari bahan packing, karena stoknya terpisah.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
@@ -95,9 +96,10 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     judul: 'Membuat barang setengah jadi',
     status: 'Tersedia',
     langkah: [
-      'Buka Produksi dan pilih Proses Barang 1, 2, atau 3.',
-      'Buat nama dan komposisi barang, lalu simpan prosesnya.',
-      'Untuk menambah stok hasilnya, buka Catat produksi, isi tanggal dan jumlah, lalu simpan.',
+      'Buka Produksi, lalu pilih tab Proses Barang 1, 2, atau 3. Berjenjang: Proses 1 dari bahan, Proses 2 dari hasil Proses 1, Proses 3 dari hasil Proses 2.',
+      'Isi nama barangnya, lalu susun komposisi dari panel yang tersedia. Periksa kotak Komposisi 1 produk, lalu simpan. Barangnya langsung masuk daftar di tab itu.',
+      'Untuk merakit hasil Proses 3 menjadi barang siap kirim, buka tab Template Barang.',
+      'Untuk menambah stok hasilnya, buka Catat produksi: pilih barang, isi tanggal, jumlah produk, dan harga jual 1 pcs, lalu simpan. HPP dihitung dari komposisi saat itu.',
     ],
     tujuan: { tab: 'produksi', label: 'Produksi' },
   },
@@ -107,7 +109,7 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     status: 'Tersedia',
     langkah: [
       'Buka Daftar Bahan, lalu pilih Input Bahan Barang, Input Bahan Packing, atau Input Barang Jadi.',
-      'Isi satu barang. Tekan Tambah baris untuk menyiapkan barang berikutnya, lalu simpan.',
+      'Isi satu barang. Tekan Tambah baris untuk menyiapkan barang berikutnya. Satu tanggal dipakai untuk semua baris, dan tombol simpan menyebut jumlahnya, mis. Simpan 3 barang.',
     ],
     catatan: 'Impor langsung dari Excel belum tersedia. Tambah stok untuk bahan atau packing tetap mencatat satu barang setiap kali.',
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
@@ -118,7 +120,8 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     status: 'Tersedia',
     langkah: [
       'Buka Daftar Bahan → Input Barang Jadi.',
-      'Isi tanggal beli, nama, jumlah, harga beli/HPP, dan harga jual. Tekan Simpan.',
+      'Isi tanggal beli, nama barang, varian (boleh kosong), jumlah, satuan, harga beli/HPP, dan harga jual. Stok minimum boleh dikosongkan. Tekan Simpan.',
+      'Satu nota bisa memuat beberapa barang: isi satu barang, tekan Tambah baris, lalu simpan sekaligus. Nama dan varian yang sama menambah stok barang itu.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
@@ -130,7 +133,8 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
       'Buka Produksi dan pilih tingkat proses yang akan dibuat.',
       'Pilih komponen yang tersedia untuk tingkat itu, isi kebutuhannya, lalu periksa Komposisi 1 produk sebelum menyimpan.',
     ],
-    catatan: 'Jenis komponen mengikuti tingkat proses; tidak semua sumber tersedia di setiap tingkat.',
+    catatan:
+      'Pilihan komponen mengikuti tab: Proses 1 hanya bahan, Proses 2 memakai hasil Proses 1 atau barang jadi yang dibeli, Proses 3 memakai hasil Proses 2, dan Template Barang memakai hasil Proses 3 atau barang jadi yang dibeli.',
     tujuan: { tab: 'produksi', label: 'Produksi' },
   },
   {
@@ -150,8 +154,8 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     judul: 'Mencatat pengeluaran packing',
     status: 'Aktif di aplikasi utama',
     langkah: [
-      'Buka Pengeluaran Packing.',
-      'Isi tanggal dan catatan, lalu pilih bahan serta jumlah pada tiap baris. Tekan Tambah baris untuk bahan lain.',
+      'Buka Pengeluaran Packing. Kalau daftarnya masih kosong, tambahkan dulu bahannya di Daftar Bahan → Input Bahan Packing.',
+      'Pada Catat packing terpakai, isi tanggal pemakaian dan catatan, lalu pilih bahan serta jumlah yang dipakai pada tiap baris. Tekan Tambah baris untuk bahan lain.',
       'Tekan Simpan pemakaian. Jika ada baris gagal, periksa pesan dan riwayat sebelum mencoba lagi.',
     ],
     catatan: 'Bahan yang sama harus digabung dalam satu baris. Jangan catat ulang packing yang sudah dipotong otomatis.',
@@ -162,7 +166,9 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     judul: 'Mencatat kiriman dan mencetak faktur',
     status: 'Aktif di aplikasi utama',
     langkah: [
-      'Buka Data Pengiriman → Daftar Kirim. Isi pembeli, produk, jumlah, harga jual, dan template paket bila dipakai.',
+      'Buka Data Pengiriman, pilih tab Daftar Kirim, lalu tekan tanggal kirimnya di Tujuh hari terakhir atau isi Buka tanggal lain.',
+      'Isi pembeli. Pada Produk, ketik dua huruf nama barang lalu pilih dari saran; sisa stoknya ikut tampil. Isi jumlah barang yang dikirim dan harga jual per barang.',
+      'Template paket opsional: pilih kalau bahan packingnya perlu ikut terpotong, lalu isi jumlah paket.',
       'Tekan Simpan data kirim. Pada Rekap kirim, tekan Cetak faktur untuk melihat pratinjau dan mencetaknya.',
     ],
     catatan: 'Template paket opsional. Tanpa template, stok packing tidak dipotong.',
@@ -193,12 +199,13 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
   {
     nomor: 17,
     judul: 'Menemukan menu untuk return',
-    status: 'Perlu diskusi',
+    status: 'Tersedia',
     langkah: [
-      'Untuk mencatat barang kembali, buka Data Return.',
-      'Pilih kiriman dan jumlah barang return pada halaman tersebut.',
+      'Untuk mencatat barang kembali, buka Data Return. Dari Data Pengiriman juga bisa: tekan ikon panah balik di baris kiriman yang diretur.',
+      'Pilih kiriman, isi tanggal return dan jumlah barang return, lalu lanjutkan di Catat return.',
     ],
-    catatan: 'Pertanyaan poin ini tentang posisi menu. Saat ini return tersedia di menu tersendiri, Data Return.',
+    catatan:
+      'Return punya menu sendiri karena satu kiriman bisa diretur berkali-kali dan jumlahnya bisa sebagian. Sisa kiriman yang belum diretur terlihat saat memilih kiriman.',
     tujuan: { tab: 'return', label: 'Data Return' },
   },
   {
@@ -207,7 +214,7 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     status: 'Tersedia',
     langkah: [
       'Buka Data Return, pilih kiriman dan jumlah barang return.',
-      'Untuk tiap bahan, bagi jumlahnya ke Simpan stok, Buang, atau Perbaiki. Pastikan total pembagian sama dengan jumlah total.',
+      'Untuk tiap barang, bagi jumlahnya ke Simpan stok, Perbaiki, atau Buang. Pastikan total pembagian sama dengan jumlah total.',
       'Tekan Simpan return dan periksa rincian tindakannya.',
     ],
     catatan: 'Alokasi tindakan return tersedia di demo dan aplikasi utama.',
