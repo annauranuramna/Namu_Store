@@ -2265,7 +2265,13 @@ export function buatKlienDemo() {
   function jumlahReturnStok(templateId: string) {
     return returnBarang
       .filter((r) => String(r.hasil_template_id ?? '') === templateId)
-      .reduce((a, r) => a + Number(r.jumlah ?? 0), 0)
+      .reduce((a, r) => {
+        const tambah =
+          String(r.hasil_tipe ?? '') === 'barang_jadi'
+            ? Number(r.baik == null ? r.jumlah : r.baik ?? 0)
+            : Number(r.jumlah ?? 0)
+        return a + tambah
+      }, 0)
   }
 
   function jumlahReturnUrai(templateId: string) {
@@ -3739,6 +3745,78 @@ export function buatKlienDemo() {
 
   // Satukan dengan fun.biji_ke_satuan() di database: biji yang cacat dinilai dengan takaran
   // "1 satuan beli isi berapa biji" yang disimpan lewat menu Data Rejeck Bahan.
+  function catatReturnBarangJadi(args: Record<string, any>) {
+    const barisId = String(args.p_pengiriman_barang_id ?? '')
+    const baik = Number(args.p_baik ?? 0)
+    const rusak = Number(args.p_rusak ?? 0)
+    const buang = Number(args.p_buang ?? 0)
+    if (![baik, rusak, buang].every((n) => Number.isInteger(n) && n >= 0)) {
+      throw buatGalat('Jumlah Baik, Rusak, dan Buang harus angka utuh dan tidak minus.')
+    }
+    const total = baik + rusak + buang
+    if (total <= 0) throw buatGalat('Tulis dulu jumlah yang di-return.')
+
+    const k = pengirimanBarang.find((x) => String(x.id) === barisId)
+    if (!k) throw buatGalat('Barang kiriman tidak ditemukan di Data Pengiriman.')
+    const tpl = template.find((t) => String(t.id) === String(k.template_id))
+    if (String(tpl?.jenis) !== 'jadi')
+      throw buatGalat('Pembagian Baik/Rusak/Buang hanya untuk kiriman barang jadi.')
+
+    const sudah = returnBarang
+      .filter((r) => String(r.pengiriman_barang_id) === barisId)
+      .reduce((a, r) => a + Number(r.jumlah), 0)
+    const sisa = Number(k.jumlah) - sudah
+    if (total > sisa) {
+      throw buatGalat(
+        `Pengiriman ini ${angkaId(Number(k.jumlah))} buah, sudah dicatat return ${angkaId(sudah)} buah, ` +
+          `sisa yang bisa di-return ${angkaId(sisa)} buah.`,
+      )
+    }
+
+    const hpp = Number(k.hpp_buah ?? 0)
+    let rejeckId: string | null = null
+    if (buang > 0) {
+      const rowRejeck = {
+        id: idBaru('rjk'),
+        pemilik: k.pemilik ?? uidSekarang,
+        template_id: k.template_id,
+        template_nama: String(tpl?.nama ?? k.template_nama ?? ''),
+        template_jenis: 'jadi',
+        tanggal: args.p_tanggal ? String(args.p_tanggal) : hariIni(),
+        jumlah: buang,
+        harga: hpp,
+        rugi: bulat(buang * hpp),
+        alasan:
+          String(args.p_catatan ?? '').trim() || `Bagian dari return ${String(tpl?.nama ?? '')}`,
+        pencatat_id: uidSekarang,
+        dibuat_pada: new Date().toISOString(),
+      }
+      rejeckStok.push(rowRejeck)
+      rejeckId = rowRejeck.id
+    }
+
+    const row: Baris = {
+      id: idBaru('rtm'),
+      tanggal: args.p_tanggal ? String(args.p_tanggal) : hariIni(),
+      pengiriman_barang_id: k.id,
+      jumlah: total,
+      rugi: bulat(buang * hpp),
+      catatan: String(args.p_catatan ?? '').trim(),
+      pencatat_id: uidSekarang,
+      dibuat_pada: new Date().toISOString(),
+      hasil_tipe: 'barang_jadi',
+      hasil_template_id: k.template_id,
+      hasil_template_nama: String(tpl?.nama ?? k.template_nama ?? ''),
+      hasil_hpp_buah: hpp,
+      baik,
+      rusak,
+      buang,
+      rejeck_stok_id: rejeckId,
+    }
+    returnBarang.push(row)
+    return salin(row)
+  }
+
   function bijiKeSatuan(biji: number, isi: number, nama: string, satuan: string) {
     if (!(isi > 0)) {
       throw buatGalat(
@@ -4523,15 +4601,20 @@ export function buatKlienDemo() {
     const id = String(args.p_id ?? '')
     const row = returnBarang.find((r) => String(r.id) === id)
     if (!row) throw buatGalat('Catatan return tidak ditemukan.')
-    if (row.hasil_template_id) {
+    const baikHapus = Number(row.baik == null ? row.jumlah : row.baik ?? 0)
+    if (row.hasil_template_id && baikHapus > 0) {
       const stok = barangJadi().find((r) => String(r.template_id) === String(row.hasil_template_id))?.stok
       if (stok === undefined) throw buatGalat('Barang tujuan return sudah tidak ada di stok gudang.')
-      if (Number(stok) - Number(row.jumlah) < 0) {
+      if (Number(stok) - baikHapus < 0) {
         throw buatGalat(
           `Stok "${row.hasil_template_nama}" tinggal ${angkaId(Number(stok))}, ` +
-            `barang return ini ${angkaId(Number(row.jumlah))} sudah dipakai atau dikirim. Tambahkan stoknya dulu sebelum menghapus catatan.`,
+            `barang return ini ${angkaId(baikHapus)} sudah dipakai atau dikirim. Tambahkan stoknya dulu sebelum menghapus catatan.`,
         )
       }
+    }
+    if (row.rejeck_stok_id) {
+      const posisiRejeck = rejeckStok.findIndex((x) => String(x.id) === String(row.rejeck_stok_id))
+      if (posisiRejeck >= 0) rejeckStok.splice(posisiRejeck, 1)
     }
 
     const bagian = returnBagian
@@ -5317,6 +5400,11 @@ export function buatKlienDemo() {
       }
       if (nama === 'catat_return_stok') {
         const hasil = catatReturnStok(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_return_barang_jadi') {
+        const hasil = catatReturnBarangJadi(args)
         simpanDemo()
         return { data: hasil, error: null }
       }

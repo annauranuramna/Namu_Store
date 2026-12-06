@@ -282,6 +282,9 @@ export default function DataReturn({
   const [bagianPerCatatan, setBagianPerCatatan] = useState<Record<string, Bagian[]>>({})
   const [paketBagianPerCatatan, setPaketBagianPerCatatan] = useState<Record<string, Bagian[]>>({})
   const [form, setForm] = useState<IsiForm>(formKosong)
+  const [baikInput, setBaikInput] = useState('')
+  const [rusakInput, setRusakInput] = useState('')
+  const [buangInput, setBuangInput] = useState('')
   const [balikan, setBalikan] = useState<Record<string, Balikan>>({})
   const [kembaliPaket, setKembaliPaket] = useState<Record<string, boolean>>({})
   const [pesan, setPesan] = useState<Pesan | null>(null)
@@ -652,6 +655,9 @@ export default function DataReturn({
     ganti('template_tujuan_id', '')
     setBalikan({})
     setPesan(null)
+    setBaikInput('')
+    setRusakInput('')
+    setBuangInput('')
   }
 
   function tombolKiriman(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -1147,6 +1153,9 @@ export default function DataReturn({
     setKembaliPaket({})
     setCariKiriman(null)
     setPesan(null)
+    setBaikInput('')
+    setRusakInput('')
+    setBuangInput('')
   }
 
   async function simpan(e: React.FormEvent) {
@@ -1202,6 +1211,16 @@ export default function DataReturn({
       return setPesan({ nada: 'salah', teks: 'Stok barang jadi hanya untuk kiriman barang jadi.' })
     } else if (form.hasil_tipe === 'setengah' && !form.template_tujuan_id) {
       return setPesan({ nada: 'salah', teks: 'Pilih barang setengah jadi tujuan.' })
+    } else if (form.hasil_tipe === 'barang_jadi' && pilih?.jenis === 'jadi') {
+      const b = numerik(baikInput) || 0
+      const r = numerik(rusakInput) || 0
+      const g = numerik(buangInput) || 0
+      if (![b, r, g].every((x) => Number.isInteger(x) && x >= 0)) {
+        return setPesan({ nada: 'salah', teks: 'Baik, Rusak, dan Buang harus angka utuh dan tidak minus.' })
+      }
+      if (b + r + g !== n) {
+        return setPesan({ nada: 'salah', teks: 'Total Baik + Rusak + Buang harus sama dengan jumlah barang return.' })
+      }
     }
     const bagian = form.hasil_tipe === 'bahan' ? dihitung.flatMap((r) =>
       (['stok', 'buang', 'perbaiki'] as Tindakan[])
@@ -1253,14 +1272,23 @@ export default function DataReturn({
                 p_catatan: form.catatan.trim(),
               },
             )
-        : await supabase.rpc('catat_return_stok', {
-            p_pengiriman_barang_id: form.pengiriman_barang_id,
-            p_jumlah: n,
-            p_hasil_tipe: form.hasil_tipe,
-            p_template_tujuan: form.hasil_tipe === 'setengah' ? form.template_tujuan_id : null,
-            p_tanggal: form.tanggal || hariIni(),
-            p_catatan: form.catatan.trim(),
-          })
+        : form.hasil_tipe === 'barang_jadi'
+          ? await supabase.rpc('catat_return_barang_jadi', {
+              p_pengiriman_barang_id: form.pengiriman_barang_id,
+              p_baik: numerik(baikInput) || 0,
+              p_rusak: numerik(rusakInput) || 0,
+              p_buang: numerik(buangInput) || 0,
+              p_tanggal: form.tanggal || hariIni(),
+              p_catatan: form.catatan.trim(),
+            })
+          : await supabase.rpc('catat_return_stok', {
+              p_pengiriman_barang_id: form.pengiriman_barang_id,
+              p_jumlah: n,
+              p_hasil_tipe: form.hasil_tipe,
+              p_template_tujuan: form.hasil_tipe === 'setengah' ? form.template_tujuan_id : null,
+              p_tanggal: form.tanggal || hariIni(),
+              p_catatan: form.catatan.trim(),
+            })
     if (error) {
       setSibuk(false)
       return setPesan({ nada: 'salah', teks: pesanGalat(error) })
@@ -1301,7 +1329,9 @@ export default function DataReturn({
           : tujuanStok.find((t) => t.id === form.template_tujuan_id)?.nama ?? 'barang setengah jadi'
       setPesan({
         nada: 'ok',
-        teks: `Return ${angka(n)} barang tercatat. Stok “${tujuan}” bertambah ${angka(n)} barang.`,
+        teks: `Return ${angka(n)} barang tercatat. Stok “${tujuan}” bertambah ${angka(form.hasil_tipe === 'barang_jadi' ? (numerik(baikInput) || 0) : n)} barang.` +
+          (numerik(buangInput) > 0 ? ' Buang dicatat sebagai cost reject.' : '') +
+          (numerik(rusakInput) > 0 ? ` ${angka(numerik(rusakInput))} barang menunggu perbaikan.` : ''),
       })
     }
   }
@@ -1572,6 +1602,9 @@ export default function DataReturn({
                   ganti('hasil_tipe', e.target.value as IsiForm['hasil_tipe'])
                   ganti('template_tujuan_id', '')
                   setBalikan({})
+                  setBaikInput('')
+                  setRusakInput('')
+                  setBuangInput('')
                 }}
                 aria-label="Barang return masuk ke"
                 className="isian"
@@ -1587,6 +1620,50 @@ export default function DataReturn({
                 {!bisaPilihSetengah && <option value="setengah">Barang setengah jadi</option>}
               </select>
             </label>
+
+            {form.hasil_tipe === 'barang_jadi' && pilih?.jenis === 'jadi' && (
+              <div className="kaca-dalam flex flex-col gap-2.5 px-3 py-3 sm:col-span-12">
+                <p className="bantuan">
+                  Bagi jumlah return ({angka(jumlahUrai)}) menjadi Baik (masuk stok), Rusak (menunggu
+                  perbaikan), dan Buang (cost reject). Totalnya harus sama dengan jumlah barang return.
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  <label className="ruas">
+                    <span className="label">Baik (masuk stok)</span>
+                    <input
+                      value={baikInput}
+                      onChange={(e) => setBaikInput(e.target.value)}
+                      inputMode="numeric"
+                      placeholder="0"
+                      aria-label="Jumlah barang return yang baik"
+                      className="isian angka text-right"
+                    />
+                  </label>
+                  <label className="ruas">
+                    <span className="label">Rusak (perbaiki)</span>
+                    <input
+                      value={rusakInput}
+                      onChange={(e) => setRusakInput(e.target.value)}
+                      inputMode="numeric"
+                      placeholder="0"
+                      aria-label="Jumlah barang return yang rusak"
+                      className="isian angka text-right"
+                    />
+                  </label>
+                  <label className="ruas">
+                    <span className="label">Buang (cost reject)</span>
+                    <input
+                      value={buangInput}
+                      onChange={(e) => setBuangInput(e.target.value)}
+                      inputMode="numeric"
+                      placeholder="0"
+                      aria-label="Jumlah barang return yang dibuang"
+                      className="isian angka text-right"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
 
             {form.hasil_tipe === 'setengah' && (
               <label className="ruas sm:col-span-5">
