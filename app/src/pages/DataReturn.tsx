@@ -1580,8 +1580,8 @@ export default function DataReturn({
             </label>
 
             <div className="ruas sm:col-span-2">
-              <span className="label">Jumlah Barang terkirim</span>
-              <p className="isian angka text-right" aria-label="Jumlah Barang terkirim">
+              <span className="label">Jumlah barang terkirim</span>
+              <p className="isian angka text-right" aria-label="Jumlah barang terkirim">
                 {pilih ? angka(pilih.jumlah) : 'Belum dipilih'}
               </p>
               <p className="bantuan">Jumlah barang yang dikirim, sebelum dikurangi return</p>
