@@ -4273,7 +4273,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                     return (
                       <div
                         key={b.kunci}
-                        className="grid items-end gap-3 rounded-[10px] border border-[var(--garis)] p-3 sm:grid-cols-12"
+                        className="grid gap-3 rounded-[10px] border border-[var(--garis)] p-3 sm:grid-cols-12"
                       >
                         <label className="ruas sm:col-span-5">
                           <span className="label">Barang · baris {i + 1}</span>
@@ -4339,6 +4339,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                           )}
                         </div>
                         <div className="sm:col-span-1">
+                          <span className="label invisible" aria-hidden>
+                            Hapus
+                          </span>
                           <button
                             type="button"
                             className="tombol tombol-halus w-full"

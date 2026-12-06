@@ -348,7 +348,7 @@ export default function PengeluaranPacking() {
             {baris.map((b, i) => {
               const terpilih = packing.find((p) => p.id === b.packing_id)
               return (
-                <div key={b.kunci} className="grid items-end gap-3 rounded-[10px] border border-[var(--garis)] p-3 sm:grid-cols-12">
+                <div key={b.kunci} className="grid gap-3 rounded-[10px] border border-[var(--garis)] p-3 sm:grid-cols-12">
                   <label className="ruas sm:col-span-6">
                     <span className="label">Bahan packing · baris {i + 1}</span>
                     <select
@@ -394,6 +394,9 @@ export default function PengeluaranPacking() {
                     )}
                   </label>
                   <div className="sm:col-span-2">
+                    <span className="label invisible" aria-hidden>
+                      Hapus
+                    </span>
                     <button
                       type="button"
                       className="tombol tombol-halus w-full"
