@@ -524,10 +524,12 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [centangPPer, setCentangPPer] = useState<Record<string, number>>({})
   // Centang barang ½ jadi di pemilih komponen, terpisah dari centang bahan.
   const [centangK, setCentangK] = useState<Record<string, string>>({})
+  const [centangKPer, setCentangKPer] = useState<Record<string, number>>({})
   // Ketikan di kotak cari daftar komponen. Daftar P1/P2 bisa panjang, jadi dicari dulu baru dicentang.
   const [cariKomponen, setCariKomponen] = useState('')
   const [semuaPecahan, setSemuaPecahan] = useState<Pecahan[]>([])
   const [semuaPecahanP, setSemuaPecahanP] = useState<PecahanPacking[]>([])
+  const [semuaPecahanK, setSemuaPecahanK] = useState<{ id: string; template_id: string; jumlah_bagian: number }[]>([])
   const [susun, setSusun] = useState<Susun[]>([])
   // Bahan packing yang sudah dipakai di Format Paket. Dipakai hanya untuk mengingatkan supaya
   // satu packing tidak terpotong stok dan biayanya dua kali.
@@ -554,7 +556,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         ? supabase.from('bahan').select('*')
         : supabase.from('bahan').select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan')
     ).order('nama', { ascending: true })
-    const [hBahan, hPacking, hTemplate, hIsi, hRiwayat, hReturnHpp, hStok, hStokHari, hPecahan, hPecahanP, hFormat] =
+    const [hBahan, hPacking, hTemplate, hIsi, hRiwayat, hReturnHpp, hStok, hStokHari, hPecahan, hPecahanP, hPecahanK, hFormat] =
       await Promise.all([
       kueriBahan,
       supabase
@@ -585,6 +587,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         .order('tanggal', { ascending: false }),
       supabase.from('bahan_pecahan').select('id,bahan_id,jumlah_bagian'),
       supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
+      supabase.from('setengah_pecahan').select('id,template_id,jumlah_bagian'),
       supabase.from('template_packing_bagian').select('packing_id'),
     ])
     setMemuat(false)
@@ -684,6 +687,15 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         : (hPecahanP.data ?? []).map((p: Record<string, unknown>) => ({
             id: String(p.id),
             packing_id: String(p.packing_id),
+            jumlah_bagian: Number(p.jumlah_bagian ?? 0),
+          })),
+    )
+    setSemuaPecahanK(
+      hPecahanK.error
+        ? []
+        : (hPecahanK.data ?? []).map((p: Record<string, unknown>) => ({
+            id: String(p.id),
+            template_id: String(p.template_id),
             jumlah_bagian: Number(p.jumlah_bagian ?? 0),
           })),
     )
@@ -1029,7 +1041,8 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       if (m.komponen_id) {
         const beku = hppTerakhir.get(m.komponen_id)
         const satuan = beku !== undefined ? beku : sisa > 1 ? hppKomponen(m.komponen_id, sisa - 1) : 0
-        total += uang(m.jumlah * satuan)
+        const per = m.per_kemasan ?? 0
+        total += uang((per > 0 ? m.jumlah / per : m.jumlah) * satuan)
       } else if (m.packing_id) {
         total += biayaPacking(petaPacking.get(m.packing_id), m.jumlah, 1, m.per_kemasan)
       } else {
@@ -1194,6 +1207,17 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     return peta
   }, [semuaPecahanP])
 
+  const pecahanPerK = useMemo(() => {
+    const peta = new Map<string, number[]>()
+    for (const p of semuaPecahanK) {
+      const isi = peta.get(p.template_id)
+      if (isi) isi.push(p.jumlah_bagian)
+      else peta.set(p.template_id, [p.jumlah_bagian])
+    }
+    for (const isi of peta.values()) isi.sort((a, b) => a - b)
+    return peta
+  }, [semuaPecahanK])
+
   const sudahSusun = useMemo(() => new Set(susun.map(susunKunci)), [susun])
 
   const calonList = useMemo(
@@ -1325,7 +1349,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   // Biaya untuk 1 produk, angka yang sama dengan yang nanti dihitung database.
   const biayaSusun = (s: Susun) =>
     s.komponen_id
-      ? uang(s.jumlah * hppSatuanSusun(s))
+      ? uang((s.per && s.per > 0 ? s.jumlah / s.per : s.jumlah) * hppSatuanSusun(s))
       : s.packing_id
         ? biayaPacking(petaPacking.get(s.packing_id), s.jumlah, 1, s.per)
         : biayaDari(petaBahan.get(s.bahan_id), s.jumlah, 1, s.per)
@@ -1403,6 +1427,13 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       }
       return baru
     })
+    if (!aktif) {
+      setCentangKPer((lamaPer) => {
+        const bersih = { ...lamaPer }
+        delete bersih[id]
+        return bersih
+      })
+    }
   }
 
   function centangPacking(id: string, aktif: boolean) {
@@ -1485,10 +1516,11 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         packing_id: '',
         jumlah: bulat(numerik(centangK[id])),
         teks: centangK[id],
-        per: 0,
+        per: centangKPer[id] ?? 0,
       }))
     setSusun((lama) => [...lama, ...baru])
     setCentangK({})
+    setCentangKPer({})
     setPesan({ nada: 'ok', teks: `${baru.length} barang ${labelTingkatKomponen} masuk komposisi.` })
   }
 
@@ -1556,6 +1588,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setCentangP({})
     setCentangPPer({})
     setCentangK({})
+    setCentangKPer({})
     setCariKomponen('')
     setSusun([])
   }
@@ -1627,12 +1660,13 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     ) => {
       const per = s.per ?? s.per_kemasan ?? 0
       if (s.komponen_id) {
+        const per = s.per ?? s.per_kemasan ?? 0
         return {
           bahan_id: null,
           komponen_id: s.komponen_id,
           packing_id: null,
           jumlah: s.jumlah > 0 ? s.jumlah : null,
-          per_kemasan: null,
+          per_kemasan: per > 0 ? per : null,
           urutan: i + 1,
         }
       }
@@ -1789,6 +1823,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setCentang({})
     setCentangP({})
     setCentangK({})
+    setCentangKPer({})
     setFormT({ nama: t.nama, catatan: t.catatan, stok_minimum: angka(t.stok_minimum) })
     setSusun(
       isiUrut(t.id).map((m) => {
@@ -1800,7 +1835,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
             packing_id: '',
             jumlah,
             teks: angka(jumlah),
-            per: 0,
+            per: m.per_kemasan ?? 0,
           }
         }
         if (m.packing_id) {
@@ -2856,6 +2891,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               <th className="w-32 text-right">HPP 1 buah (Rp)</th>
                               <th className="w-24 text-right">Stok</th>
                               <th className="w-44 text-right">Butuh untuk 1 produk</th>
+                              <th className="w-44 text-right">Ukuran potongan</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -2889,6 +2925,30 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                       nilai={centangK[t.id] ?? ''}
                                       onNilai={(v) => setCentangK((lama) => ({ ...lama, [t.id]: v }))}
                                     />
+                                  </td>
+                                  <td className="text-right">
+                                    {(pecahanPerK.get(t.id)?.length ?? 0) > 0 ? (
+                                      <select
+                                        value={String(centangKPer[t.id] ?? 0)}
+                                        onChange={(e) =>
+                                          setCentangKPer((lama) => ({ ...lama, [t.id]: Number(e.target.value) }))
+                                        }
+                                        disabled={!aktif}
+                                        aria-label={`Ukuran potongan ${t.nama}`}
+                                        className="isian isian-ringkas"
+                                      >
+                                        <option value="0">1 unit = 1 produk (bawaan)</option>
+                                        {(pecahanPerK.get(t.id) ?? []).map((n) => (
+                                          <option key={n} value={String(n)}>
+                                            1 unit = {angka(n)} produk
+                                          </option>
+                                        ))}
+                                      </select>
+                                    ) : (
+                                      <span className="text-[0.75rem] text-[var(--tinta-samar)]">
+                                        1 unit = 1 produk (bawaan)
+                                      </span>
+                                    )}
                                   </td>
                                 </tr>
                               )
