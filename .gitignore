@@ -38,3 +38,13 @@ cadangan-demo/
 
 # Bundel sementara yang dibuat skrip simulasi
 app/scripts/.*.cjs
+
+# Alat agent dan berkas cadangan (AGENTS.md: jangan masuk riwayat)
+.qoder/
+*.bak
+*.bak-*
+*.graphify-bak
+
+# Dokumen sumber biner dan arsip alat
+system tambahan.docx
+alat-backup-demo/*.zip
