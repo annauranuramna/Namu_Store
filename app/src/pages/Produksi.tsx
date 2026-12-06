@@ -1483,7 +1483,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         bahan_id: '',
         komponen_id: id,
         packing_id: '',
-        jumlah: bulat(numerik(centangK[id])),
+        jumlah: (() => {
+          const n = numerik(centangK[id])
+          return n > 0 ? 1 / n : 0
+        })(),
         teks: centangK[id],
         per: 0,
       }))
@@ -2855,7 +2858,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               <th>{labelTingkatKomponen} di gudang</th>
                               <th className="w-32 text-right">HPP 1 buah (Rp)</th>
                               <th className="w-24 text-right">Stok</th>
-                              <th className="w-44 text-right">Butuh untuk 1 produk (boleh desimal)</th>
+                              <th className="w-44 text-right">1 unit untuk N produk</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -2885,7 +2888,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                   </td>
                                   <td className="text-right">
                                     <Penghitung
-                                      label={`Butuh ${t.nama}`}
+                                      label={`1 unit ${t.nama} untuk N produk`}
                                       nilai={centangK[t.id] ?? ''}
                                       onNilai={(v) => setCentangK((lama) => ({ ...lama, [t.id]: v }))}
                                     />
