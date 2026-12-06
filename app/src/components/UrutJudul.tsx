@@ -21,7 +21,7 @@ export default function UrutJudul({ label, kunci, urut, onKlik }: Props) {
       className={`urut-judul${sedang ? ' urut-judul-aktif' : ''}`}
     >
       {label}
-      {sedang ? (urut.arah === 1 ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />) : null}
+      {sedang ? (urut.arah === 1 ? <ArrowUp size={13} aria-hidden /> : <ArrowDown size={13} aria-hidden />) : null}
     </button>
   )
 }

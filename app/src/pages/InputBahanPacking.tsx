@@ -1444,9 +1444,9 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                               aria-expanded={buka}
                               className="chip chip-kaca mt-1"
                             >
-                              <Layers size={12} />
+                              <Layers size={13} />
                               {lapis.length} harga
-                              {buka ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                              {buka ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                             </button>
                           )}
                         </td>
@@ -1510,7 +1510,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                               <td />
                               <td className="text-[0.75rem]">
                                 <span className="flex items-center gap-1.5">
-                                  <CornerDownRight size={12} className="shrink-0" aria-hidden />
+                                  <CornerDownRight size={13} className="shrink-0" aria-hidden />
                                   Lapisan {tanggalTampil(l.tanggal)} · masuk {angka(l.jumlah_awal)}
                                 </span>
                               </td>

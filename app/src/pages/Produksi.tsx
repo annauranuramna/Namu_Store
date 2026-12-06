@@ -4549,7 +4549,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                 {peran === 'staff' ? (
                                   petaIzin.has(r.id) ? (
                                     <span className="chip chip-kaca">
-                                      <Lock size={12} /> Menunggu izin
+                                      <Lock size={13} /> Menunggu izin
                                     </span>
                                   ) : (
                                     <>
