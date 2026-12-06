@@ -128,6 +128,7 @@ type SimpananDemo = {
   return_bagian?: Baris[]
   return_urai_bagian?: Baris[]
   return_packing_bagian?: Baris[]
+  return_packing?: Baris[]
   // Catatan stock opname (migrasi 0038). Simpanan lama belum punya kuncinya.
   penyesuaian_stok_barang?: Baris[]
   // Permintaan izin ubah/hapus SO (migrasi 0044). Simpanan lama belum punya kuncinya.
@@ -669,6 +670,7 @@ export function buatKlienDemo() {
   const returnBagian: Baris[] = []
   const returnUraiBagian: Baris[] = []
   const returnPackingBagian: Baris[] = []
+  const returnPacking: Baris[] = []
   // Catatan stock opname barang jadi dan ½ jadi: jumlah bertanda plus nominalnya, sama
   // seperti tabel penyesuaian_stok_barang di database.
   const penyesuaianStok: Baris[] = []
@@ -812,6 +814,7 @@ export function buatKlienDemo() {
         simpanan.return_bagian,
         simpanan.return_urai_bagian,
         simpanan.return_packing_bagian,
+        simpanan.return_packing,
         simpanan.penyesuaian_stok_barang,
         simpanan.permintaan_ubah_so,
         simpanan.permintaan_izin_tabel,
@@ -881,6 +884,9 @@ export function buatKlienDemo() {
     }
     if (Array.isArray(simpanan.return_packing_bagian)) {
       returnPackingBagian.splice(0, returnPackingBagian.length, ...simpanan.return_packing_bagian)
+    }
+    if (Array.isArray(simpanan.return_packing)) {
+      returnPacking.splice(0, returnPacking.length, ...simpanan.return_packing)
     }
     if (Array.isArray(simpanan.penyesuaian_stok_barang)) {
       penyesuaianStok.splice(0, penyesuaianStok.length, ...simpanan.penyesuaian_stok_barang)
@@ -1025,6 +1031,7 @@ export function buatKlienDemo() {
         return_bagian: returnBagian,
         return_urai_bagian: returnUraiBagian,
         return_packing_bagian: returnPackingBagian,
+        return_packing: returnPacking,
         penyesuaian_stok_barang: penyesuaianStok,
         permintaan_ubah_so: permintaanUbahSo,
         permintaan_izin_tabel: permintaanIzinTabel,
@@ -1138,6 +1145,7 @@ export function buatKlienDemo() {
     if (nama === 'return_bagian') return returnBagian
     if (nama === 'return_urai_bagian') return returnUraiBagian
     if (nama === 'return_packing_bagian') return returnPackingBagian
+    if (nama === 'return_packing') return returnPacking
     if (nama === 'penyesuaian_stok_barang') return penyesuaianStok
     if (nama === 'permintaan_ubah_so') return permintaanUbahSo
     if (nama === 'permintaan_izin_tabel') return permintaanIzinTabel
@@ -3817,6 +3825,66 @@ export function buatKlienDemo() {
     return salin(row)
   }
 
+  function catatReturnPacking(args: Record<string, any>) {
+    const packingId = String(args.p_packing_id ?? '')
+    const baik = Number(args.p_baik ?? 0)
+    const rusak = Number(args.p_rusak ?? 0)
+    const buang = Number(args.p_buang ?? 0)
+    if (![baik, rusak, buang].every((n) => Number.isInteger(n) && n >= 0)) {
+      throw buatGalat('Jumlah Baik, Rusak, dan Buang harus angka utuh dan tidak minus.')
+    }
+    const total = baik + rusak + buang
+    if (total <= 0) throw buatGalat('Tulis dulu jumlah yang di-return.')
+
+    const p = packing.find((x) => String(x.id) === packingId)
+    if (!p) throw buatGalat('Kemasan tidak ditemukan di Daftar Bahan Packing.')
+
+    if (baik > 0) {
+      p.kuantitas = Number(p.kuantitas ?? 0) + baik
+    }
+
+    const row: Baris = {
+      id: idBaru('rpk'),
+      tanggal: args.p_tanggal ? String(args.p_tanggal) : hariIni(),
+      packing_id: p.id,
+      packing_nama: String(p.nama ?? ''),
+      satuan: String(p.satuan ?? ''),
+      harga: Number(p.harga ?? 0),
+      jumlah: total,
+      baik,
+      rusak,
+      buang,
+      rugi: bulat(buang * Number(p.harga ?? 0)),
+      catatan: String(args.p_catatan ?? '').trim(),
+      pencatat_id: uidSekarang,
+      pemilik: uidSekarang,
+      dibuat_pada: new Date().toISOString(),
+    }
+    returnPacking.push(row)
+    return salin(row)
+  }
+
+  function hapusReturnPacking(args: Record<string, any>) {
+    const id = String(args.p_id ?? '')
+    const row = returnPacking.find((r) => String(r.id) === id)
+    if (!row) throw buatGalat('Catatan return kemasan tidak ditemukan.')
+    const baikHapus = Number(row.baik ?? 0)
+    if (baikHapus > 0) {
+      const p = packing.find((x) => String(x.id) === String(row.packing_id))
+      if (!p) throw buatGalat('Kemasan sudah tidak ada di daftar.')
+      const stok = Number(p.kuantitas ?? 0)
+      if (stok - baikHapus < 0) {
+        throw buatGalat(
+          `Stok kemasan "${row.packing_nama}" tinggal ${angkaId(stok)}, ` +
+            `bagian Baik ${angkaId(baikHapus)} sudah dipakai. Tambahkan stoknya dulu sebelum menghapus catatan.`,
+        )
+      }
+      p.kuantitas = stok - baikHapus
+    }
+    const posisi = returnPacking.findIndex((x) => String(x.id) === id)
+    if (posisi >= 0) returnPacking.splice(posisi, 1)
+  }
+
   function bijiKeSatuan(biji: number, isi: number, nama: string, satuan: string) {
     if (!(isi > 0)) {
       throw buatGalat(
@@ -5407,6 +5475,16 @@ export function buatKlienDemo() {
         const hasil = catatReturnBarangJadi(args)
         simpanDemo()
         return { data: hasil, error: null }
+      }
+      if (nama === 'catat_return_packing') {
+        const hasil = catatReturnPacking(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'hapus_return_packing') {
+        hapusReturnPacking(args)
+        simpanDemo()
+        return { data: null, error: null }
       }
       if (nama === 'hapus_return') {
         hapusReturn(args)

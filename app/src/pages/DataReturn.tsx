@@ -299,6 +299,15 @@ export default function DataReturn({
   const [cariKiriman, setCariKiriman] = useState<string | null>(null)
   const [kandidatKirimanBuka, setKandidatKirimanBuka] = useState(false)
   const [sorotKiriman, setSorotKiriman] = useState(0)
+  const [packingDaftar, setPackingDaftar] = useState<Array<{ id: string; nama: string; satuan: string; harga: number; kuantitas: number }>>([])
+  const [returnPackingDaftar, setReturnPackingDaftar] = useState<Array<{ id: string; tanggal: string; packing_id: string; packing_nama: string; satuan: string; harga: number; jumlah: number; baik: number; rusak: number; buang: number; rugi: number; catatan: string }>>([])
+  const [packingPilihId, setPackingPilihId] = useState('')
+  const [packingJumlah, setPackingJumlah] = useState('')
+  const [packingTanggal, setPackingTanggal] = useState('')
+  const [packingCatatan, setPackingCatatan] = useState('')
+  const [packingBaik, setPackingBaik] = useState('')
+  const [packingRusak, setPackingRusak] = useState('')
+  const [packingBuang, setPackingBuang] = useState('')
 
   // Jendela tanggal dihitung ulang tiap render, bukan ditahan dari saat halaman dibuka:
   // aplikasi gudang ditinggal menyala melewati tengah malam, dan "7 hari terakhir" harus ikut
@@ -312,7 +321,7 @@ export default function DataReturn({
         : [dari || tanggalHilang(6), sampai || hariIni()]
 
   const muat = useCallback(async () => {
-    const [hHari, hBarang, hBahan, hIsi, hBalik, hBagian, hUrai, hTemplate, hPaket] = await Promise.all([
+    const [hHari, hBarang, hBahan, hIsi, hBalik, hBagian, hUrai, hTemplate, hPaket, hPacking, hReturnPacking] = await Promise.all([
       supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
       supabase
         .from('pengiriman_barang')
@@ -351,6 +360,15 @@ export default function DataReturn({
         .from('return_packing_bagian')
         .select('return_id,paket_id,paket_nama,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan,kembali')
         .order('urutan', { ascending: true }),
+      supabase
+        .from('packing')
+        .select('id,nama,satuan,harga,kuantitas')
+        .order('nama', { ascending: true }),
+      supabase
+        .from('return_packing')
+        .select('id,tanggal,packing_id,packing_nama,satuan,harga,jumlah,baik,rusak,buang,rugi,catatan')
+        .order('tanggal', { ascending: false })
+        .order('dibuat_pada', { ascending: false }),
     ])
     setMemuat(false)
     if (hHari.error) {
@@ -387,6 +405,14 @@ export default function DataReturn({
     }
     if (hPaket.error) {
       setPesan({ nada: 'salah', teks: `Bekal kirim return gagal dimuat: ${pesanGalat(hPaket.error, 'baca')}` })
+      return false
+    }
+    if (hPacking.error) {
+      setPesan({ nada: 'salah', teks: `Daftar kemasan gagal dimuat: ${pesanGalat(hPacking.error, 'baca')}` })
+      return false
+    }
+    if (hReturnPacking.error) {
+      setPesan({ nada: 'salah', teks: `Catatan return kemasan gagal dimuat: ${pesanGalat(hReturnPacking.error, 'baca')}` })
       return false
     }
 
@@ -486,6 +512,31 @@ export default function DataReturn({
       paketPerCatatan[id] = [...(paketPerCatatan[id] ?? []), item]
     }
     setPaketBagianPerCatatan(paketPerCatatan)
+    setPackingDaftar(
+      (hPacking.data ?? []).map((p: Record<string, unknown>) => ({
+        id: String(p.id ?? ''),
+        nama: String(p.nama ?? ''),
+        satuan: String(p.satuan ?? ''),
+        harga: Number(p.harga ?? 0),
+        kuantitas: Number(p.kuantitas ?? 0),
+      })),
+    )
+    setReturnPackingDaftar(
+      (hReturnPacking.data ?? []).map((r: Record<string, unknown>) => ({
+        id: String(r.id ?? ''),
+        tanggal: String(r.tanggal ?? ''),
+        packing_id: String(r.packing_id ?? ''),
+        packing_nama: String(r.packing_nama ?? ''),
+        satuan: String(r.satuan ?? ''),
+        harga: Number(r.harga ?? 0),
+        jumlah: Number(r.jumlah ?? 0),
+        baik: Number(r.baik ?? 0),
+        rusak: Number(r.rusak ?? 0),
+        buang: Number(r.buang ?? 0),
+        rugi: Number(r.rugi ?? 0),
+        catatan: String(r.catatan ?? ''),
+      })),
+    )
 
     const balikPerBarang = new Map<string, number>()
     for (const r of semuaBalik) {
@@ -1363,6 +1414,67 @@ export default function DataReturn({
     setPesan({ nada: 'ok', teks: `Return “${r.template_nama}” dihapus. Stok dan rugi rejecknya kembali seperti semula.` })
   }
 
+  async function simpanPackingReturn(e: React.FormEvent) {
+    e.preventDefault()
+    if (sibuk) return
+    if (!packingPilihId) return setPesan({ nada: 'salah', teks: 'Pilih kemasan yang diretur.' })
+    const b = numerik(packingBaik) || 0
+    const r = numerik(packingRusak) || 0
+    const g = numerik(packingBuang) || 0
+    if (![b, r, g].every((x) => Number.isInteger(x) && x >= 0)) {
+      return setPesan({ nada: 'salah', teks: 'Baik, Rusak, dan Buang harus angka utuh dan tidak minus.' })
+    }
+    const n = numerik(packingJumlah)
+    if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) {
+      return setPesan({ nada: 'salah', teks: 'Tulis jumlah kemasan return, misalnya 2.' })
+    }
+    if (b + r + g !== n) {
+      return setPesan({ nada: 'salah', teks: 'Total Baik + Rusak + Buang harus sama dengan jumlah kemasan return.' })
+    }
+    setSibuk(true)
+    setPesan(null)
+    const { error } = await supabase.rpc('catat_return_packing', {
+      p_packing_id: packingPilihId,
+      p_baik: b,
+      p_rusak: r,
+      p_buang: g,
+      p_tanggal: packingTanggal || hariIni(),
+      p_catatan: packingCatatan.trim(),
+    })
+    if (error) {
+      setSibuk(false)
+      return setPesan({ nada: 'salah', teks: pesanGalat(error) })
+    }
+    const terisi = await muat()
+    setSibuk(false)
+    if (!terisi) {
+      return setPesan({ nada: 'salah', teks: 'Return kemasan tercatat, tapi daftarnya belum berhasil dimuat ulang.' })
+    }
+    setPackingPilihId('')
+    setPackingJumlah('')
+    setPackingTanggal('')
+    setPackingCatatan('')
+    setPackingBaik('')
+    setPackingRusak('')
+    setPackingBuang('')
+    setPesan({ nada: 'ok', teks: `Return kemasan ${n} buah tercatat.` + (g > 0 ? ' Buang dicatat sebagai rugi.' : '') })
+  }
+
+  async function hapusReturnPacking(r: { id: string; packing_nama: string }) {
+    if (sibuk) return
+    setSibuk(true)
+    setPesan(null)
+    const { error } = await supabase.rpc('hapus_return_packing', { p_id: r.id })
+    if (error) {
+      setSibuk(false)
+      return setPesan({ nada: 'salah', teks: `Catatan return kemasan gagal dihapus: ${pesanGalat(error)}` })
+    }
+    const terisi = await muat()
+    setSibuk(false)
+    if (!terisi) return
+    setPesan({ nada: 'ok', teks: `Return kemasan “${r.packing_nama}” dihapus.` })
+  }
+
   const [batasDari, batasSampai] = batas
   const kirimTampil = useMemo(
     () => kiriman.filter((k) => k.tanggal >= batasDari && k.tanggal <= batasSampai),
@@ -2224,6 +2336,169 @@ export default function DataReturn({
                         disabled={sibuk}
                         title="Hapus catatan return, stok dan rugi kembali"
                         aria-label={`Hapus return ${r.template_nama}`}
+                        className="tautan-ikon tautan-bahaya"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
+        <div className="bagian-kepala">
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              <Boxes size={15} />
+            </span>
+            <div>
+              <h2 className="bagian-judul">Return kemasan</h2>
+              <p className="bagian-sub">
+                Catat kemasan (dus, box, dan lainnya) yang kembali dari pembeli. Bagian Baik masuk lagi ke stok kemasan,
+                Rusak menunggu perbaikan, Buang dicatat sebagai rugi.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <form className="grid gap-3.5 sm:grid-cols-12" onSubmit={simpanPackingReturn}>
+          <label className="ruas sm:col-span-4">
+            <span className="label">Kemasan</span>
+            <select
+              value={packingPilihId}
+              onChange={(e) => setPackingPilihId(e.target.value)}
+              aria-label="Kemasan yang diretur"
+              className="isian"
+            >
+              <option value="">Pilih kemasan</option>
+              {packingDaftar.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nama} · sisa {angka(p.kuantitas)} {p.satuan}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="ruas sm:col-span-2">
+            <span className="label">Tanggal return</span>
+            <input
+              type="date"
+              value={packingTanggal || hariIni()}
+              onChange={(e) => setPackingTanggal(e.target.value)}
+              aria-label="Tanggal return kemasan"
+              className="isian"
+            />
+          </label>
+          <label className="ruas sm:col-span-2">
+            <span className="label">Jumlah kemasan return</span>
+            <input
+              value={packingJumlah}
+              onChange={(e) => setPackingJumlah(e.target.value)}
+              inputMode="numeric"
+              placeholder="0"
+              aria-label="Jumlah kemasan return"
+              className="isian angka text-right"
+            />
+          </label>
+          <label className="ruas sm:col-span-12">
+            <span className="label">Catatan</span>
+            <input
+              value={packingCatatan}
+              onChange={(e) => setPackingCatatan(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Mis. dus kembali dari pembeli"
+              aria-label="Catatan return kemasan"
+              className="isian"
+            />
+          </label>
+          <div className="kaca-dalam flex flex-col gap-2.5 px-3 py-3 sm:col-span-12">
+            <p className="bantuan">
+              Bagi jumlah return ({angka(numerik(packingJumlah) || 0)}) menjadi Baik (masuk stok), Rusak (menunggu
+              perbaikan), dan Buang (rugi). Totalnya harus sama dengan jumlah kemasan return.
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <label className="ruas">
+                <span className="label">Baik (masuk stok)</span>
+                <input
+                  value={packingBaik}
+                  onChange={(e) => setPackingBaik(e.target.value)}
+                  inputMode="numeric"
+                  placeholder="0"
+                  aria-label="Jumlah kemasan return yang baik"
+                  className="isian angka text-right"
+                />
+              </label>
+              <label className="ruas">
+                <span className="label">Rusak (perbaiki)</span>
+                <input
+                  value={packingRusak}
+                  onChange={(e) => setPackingRusak(e.target.value)}
+                  inputMode="numeric"
+                  placeholder="0"
+                  aria-label="Jumlah kemasan return yang rusak"
+                  className="isian angka text-right"
+                />
+              </label>
+              <label className="ruas">
+                <span className="label">Buang (rugi)</span>
+                <input
+                  value={packingBuang}
+                  onChange={(e) => setPackingBuang(e.target.value)}
+                  inputMode="numeric"
+                  placeholder="0"
+                  aria-label="Jumlah kemasan return yang dibuang"
+                  className="isian angka text-right"
+                />
+              </label>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2.5 sm:col-span-12">
+            <button type="submit" className="tombol tombol-utama" disabled={sibuk || !packingPilihId}>
+              {sibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+              {sibuk ? 'Menyimpan…' : 'Simpan return kemasan'}
+            </button>
+          </div>
+        </form>
+
+        {returnPackingDaftar.length > 0 && (
+          <div className="tabel-gulir">
+            <table className="tabel">
+              <thead>
+                <tr>
+                  <th className="w-28">Tanggal</th>
+                  <th>Kemasan</th>
+                  <th className="w-20 text-right">Jumlah</th>
+                  <th className="w-20 text-right">Baik</th>
+                  <th className="w-20 text-right">Rusak</th>
+                  <th className="w-20 text-right">Buang</th>
+                  <th className="w-24 text-right">Rugi</th>
+                  <th className="w-12 text-right">Hapus</th>
+                </tr>
+              </thead>
+              <tbody>
+                {returnPackingDaftar.map((r) => (
+                  <tr key={r.id}>
+                    <td className="mono text-[0.75rem]">{tanggalTampil(r.tanggal)}</td>
+                    <td>
+                      <p className="font-semibold leading-snug">{r.packing_nama}</p>
+                      {r.catatan && <p className="text-[0.72rem] text-[var(--tinta-samar)]">{r.catatan}</p>}
+                    </td>
+                    <td className="angka text-right font-semibold">{angka(r.jumlah)}</td>
+                    <td className="angka text-right">{angka(r.baik)}</td>
+                    <td className="angka text-right">{angka(r.rusak)}</td>
+                    <td className="angka text-right">{angka(r.buang)}</td>
+                    <td className="angka text-right font-semibold">Rp {angka(r.rugi)}</td>
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        onClick={() => void hapusReturnPacking(r)}
+                        disabled={sibuk}
+                        title="Hapus catatan return kemasan"
+                        aria-label={`Hapus return kemasan ${r.packing_nama}`}
                         className="tautan-ikon tautan-bahaya"
                       >
                         <Trash2 size={14} />
