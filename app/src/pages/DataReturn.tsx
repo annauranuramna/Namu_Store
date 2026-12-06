@@ -176,6 +176,9 @@ type Catatan = {
   catatan: string
   hasil_tipe: 'bahan' | 'barang_jadi' | 'setengah'
   hasil_template_nama: string
+  baik?: number
+  rusak?: number
+  buang?: number
 }
 type Pesan = { nada: 'ok' | 'salah'; teks: string }
 type Rentang = '7hari' | 'bulan' | 'sendiri'
@@ -329,7 +332,7 @@ export default function DataReturn({
         .order('urutan', { ascending: true }),
       supabase
         .from('return_barang')
-        .select('id,tanggal,pengiriman_barang_id,jumlah,rugi,catatan,hasil_tipe,hasil_template_id,hasil_template_nama')
+        .select('id,tanggal,pengiriman_barang_id,jumlah,rugi,catatan,hasil_tipe,hasil_template_id,hasil_template_nama,baik,rusak,buang')
         .order('tanggal', { ascending: false })
         .order('dibuat_pada', { ascending: false }),
       supabase
@@ -430,6 +433,9 @@ export default function DataReturn({
           ? r.hasil_tipe
           : 'bahan',
       hasil_template_nama: String(r.hasil_template_nama ?? ''),
+      baik: r.baik === null || r.baik === undefined ? undefined : Number(r.baik),
+      rusak: r.rusak === null || r.rusak === undefined ? undefined : Number(r.rusak),
+      buang: r.buang === null || r.buang === undefined ? undefined : Number(r.buang),
     }))
 
     const perCatatan: Record<string, Bagian[]> = {}
@@ -1627,7 +1633,7 @@ export default function DataReturn({
                   Bagi jumlah return ({angka(jumlahUrai)}) menjadi Baik (masuk stok), Rusak (menunggu
                   perbaikan), dan Buang (cost reject). Totalnya harus sama dengan jumlah barang return.
                 </p>
-                <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="grid items-end gap-2.5 sm:grid-cols-3">
                   <label className="ruas">
                     <span className="label">Baik (masuk stok)</span>
                     <input
@@ -2174,10 +2180,34 @@ export default function DataReturn({
                           </span>
                         ))}
                         {[...(bagianPerCatatan[r.id] ?? []), ...(paketBagianPerCatatan[r.id] ?? [])].length === 0 && r.hasil_template_nama && (
-                          <span className="chip chip-kaca">
-                            Masuk stok {r.hasil_tipe === 'barang_jadi' ? 'barang jadi' : 'setengah jadi'} ·{' '}
-                            {r.hasil_template_nama}
-                          </span>
+                          r.hasil_tipe === 'barang_jadi' ? (
+                            <>
+                              {(r.baik ?? 0) > 0 && (
+                                <span className="chip chip-kaca">
+                                  Baik {angka(r.baik ?? 0)} · {r.hasil_template_nama}
+                                </span>
+                              )}
+                              {(r.rusak ?? 0) > 0 && (
+                                <span className="chip chip-kaca">
+                                  Rusak {angka(r.rusak ?? 0)} · {r.hasil_template_nama}
+                                </span>
+                              )}
+                              {(r.buang ?? 0) > 0 && (
+                                <span className="chip chip-selisih">
+                                  Buang {angka(r.buang ?? 0)} · {r.hasil_template_nama}
+                                </span>
+                              )}
+                              {(r.baik ?? 0) === 0 && (r.rusak ?? 0) === 0 && (r.buang ?? 0) === 0 && (
+                                <span className="chip chip-kaca">
+                                  Masuk stok barang jadi · {r.hasil_template_nama}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="chip chip-kaca">
+                              Masuk stok setengah jadi · {r.hasil_template_nama}
+                            </span>
+                          )
                         )}
                         {[...(bagianPerCatatan[r.id] ?? []), ...(paketBagianPerCatatan[r.id] ?? [])].length === 0 && !r.hasil_template_nama && (
                           <span className="text-[0.72rem] text-[var(--tinta-lembut)]">
