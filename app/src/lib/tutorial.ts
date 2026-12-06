@@ -58,7 +58,6 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
       'Buka Input Bahan Barang atau Input Bahan Packing.',
       'Klik judul kolom untuk mengubah urutan. Klik No. untuk kembali ke urutan awal.',
       'Ikon pensil di ujung baris membuka isian bahan itu untuk diubah. Ikon tempat sampah menghapusnya. Bahan yang sudah dipakai di komposisi, template packing, produksi, rejeck, atau return tidak bisa dihapus, dan pesannya menyebut alasan itu.',
-      'Kalau akunmu staff, simpan dan hapus dikirim sebagai permintaan izin ke pemilik. Tunggu disetujui sebelum mencatat ulang.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
