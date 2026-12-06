@@ -220,7 +220,9 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     langkah: [
       'Buka Data Return, pilih kiriman dan jumlah barang yang diretur. Jumlahnya tidak boleh melebihi sisa kiriman.',
       'Pilih Bahan setengah jadi bila barangnya cukup dicatat sebagai komponen ½ jadi, atau Bahan & kemasan (diurai sampai bahan) bila bahannya juga harus ikut tercatat. Keduanya membuka tabel Detail Return Barang.',
-      'Untuk tiap komponen, bagi jumlah tersedia ke Baik, Rusak, atau Buang. Totalnya harus sama dengan jumlah yang tersedia.',
+      'Contoh sederhana: kirim 3 Celengan Kaleng, semuanya balik. Di baris Celengan Kaleng isi Masuk 3, lalu bagi Baik 2, Buang 1, Sisa turun 0. Simpan. Isi di bawahnya tidak perlu diisi karena barangnya disimpan utuh.',
+      'Kalau isinya juga mau dibuang, sisakan barangnya. Isi Baik 1, Buang 1, Sisa turun 1. Baris isi barang itu lalu muncul di bawah: 2 kaleng tipis dan 1 lem. Bagi lagi di baris itu, misalnya kaleng tipis Baik 2 dan lem Buang 1.',
+      'Aturannya cuma dua: barang yang belum diputuskan turun satu tingkat ke bawah, dan tingkat paling bawah (bahan) wajib pas. Total Baik + Rusak + Buang harus sama dengan jumlah yang tersedia.',
       'Bagi Detail Return Kemasan dengan cara yang sama. Jumlah kemasan mengikuti catatan kiriman dan jumlah barang yang diretur.',
       'Tekan Simpan return. Baik masuk stok dengan HPP komponen yang tersimpan, Rusak menunggu perbaikan, dan Buang tercatat sebagai rejeck.',
     ],
