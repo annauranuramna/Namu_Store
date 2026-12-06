@@ -497,7 +497,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
           <span className="chip chip-kaca">{daftar.length} barang</span>
         </div>
 
-        <form className="grid items-end gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
+        <form className="grid gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
           <fieldset className="contents" disabled={bukaStok}>
           <label className="ruas sm:col-span-3">
             <span className="label">Tanggal beli</span>
