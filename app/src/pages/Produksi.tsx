@@ -2855,7 +2855,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               <th>{labelTingkatKomponen} di gudang</th>
                               <th className="w-32 text-right">HPP 1 buah (Rp)</th>
                               <th className="w-24 text-right">Stok</th>
-                              <th className="w-44 text-right">Butuh untuk 1 produk</th>
+                              <th className="w-44 text-right">Butuh untuk 1 produk (boleh desimal)</th>
                             </tr>
                           </thead>
                           <tbody>
