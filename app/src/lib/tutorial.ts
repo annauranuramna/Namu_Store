@@ -25,6 +25,7 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
       'Buka Daftar Bahan → Input Bahan Barang. Pilih kategori, isi nama bahan, harga (Rp), kuantitas, dan satuannya.',
       'Pada Cara pakai, biarkan Dihitung per produk untuk bahan yang dipakai utuh, mis. stiker atau baud. Pilih Dihitung per kemasan untuk bahan yang dipakai sedikit-sedikit, mis. lem, resin, atau tinta.',
       'Kalau memilih per kemasan, isi kolom 1 [satuan] untuk berapa produk. Contoh: 1 kg resin cukup untuk 150 produk. Lalu tekan Simpan.',
+      'Kalau satu kemasan juga dipotong jadi ukuran lain, isi Potongan lain (kalau ada) lewat Tambah potongan lain. Contoh: 1 lembar triplek juga bisa dipakai untuk 5 produk. Nanti di Produksi tinggal pilih ukuran yang dipakai.',
       'Saat menyusun komposisi di Produksi, pilih ukuran kebutuhan bahan yang sesuai.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
@@ -56,6 +57,8 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     langkah: [
       'Buka Input Bahan Barang atau Input Bahan Packing.',
       'Klik judul kolom untuk mengubah urutan. Klik No. untuk kembali ke urutan awal.',
+      'Ikon pensil di ujung baris membuka isian bahan itu untuk diubah. Ikon tempat sampah menghapusnya. Bahan yang sudah dipakai di komposisi, template packing, produksi, rejeck, atau return tidak bisa dihapus, dan pesannya menyebut alasan itu.',
+      'Kalau akunmu staff, simpan dan hapus dikirim sebagai permintaan izin ke pemilik. Tunggu disetujui sebelum mencatat ulang.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
@@ -64,8 +67,9 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     judul: 'Memakai satu entri untuk beberapa fungsi',
     status: 'Tersedia',
     langkah: [
-      'Buka Daftar Bahan → Input Bahan Barang dan pilih lokasi pemakaian di bagian Penggunaan barang.',
-      'Gunakan entri bahan yang sama di komposisi produksi dan Template Paket jika stoknya harus menyatu.',
+      'Buka Daftar Bahan → Input Bahan Barang dan pilih lokasi pemakaian di bagian Penggunaan barang. Pilihannya: Proses Barang 1, Proses Barang 2, Proses Barang 3, dan Template Packing.',
+      'Bahan baru mulai dengan semua centang kosong, jadi centang dulu lokasi yang memakainya. Tanpa centang, bahan itu tidak muncul saat menyusun komposisi.',
+      'Gunakan entri bahan yang sama di komposisi produksi dan template packing jika stoknya harus menyatu.',
     ],
     catatan: 'Bahan yang dimasukkan terpisah di Input Bahan Packing memiliki saldo sendiri.',
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
@@ -96,7 +100,8 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     judul: 'Membuat barang setengah jadi',
     status: 'Tersedia',
     langkah: [
-      'Buka Produksi, lalu pilih tab Proses Barang 1, 2, atau 3. Berjenjang: Proses 1 dari bahan, Proses 2 dari hasil Proses 1, Proses 3 dari hasil Proses 2.',
+      'Istilahnya dulu: bahan mentah diolah bertahap sampai jadi. Contoh celengan: bahan (kaleng, cat) → Proses Barang 1 menghasilkan badan celengan → Proses 2 menghasilkan badan bertutup → Proses 3 menghasilkan yang sudah dicat → Template Barang merakitnya jadi celengan siap kirim.',
+      'Buka Produksi, lalu pilih tab Proses Barang 1, 2, atau 3. Berjenjang: Proses 1 dari bahan, Proses 2 dari hasil Proses 1, Proses 3 dari hasil Proses 2. Setiap tahap punya stok dan HPP sendiri.',
       'Isi nama barangnya, lalu susun komposisi dari panel yang tersedia. Periksa kotak Komposisi 1 produk, lalu simpan. Barangnya langsung masuk daftar di tab itu.',
       'Untuk merakit hasil Proses 3 menjadi barang siap kirim, buka tab Template Barang.',
       'Untuk menambah stok hasilnya, buka Catat produksi: pilih barang, isi tanggal, jumlah produk, dan harga jual 1 pcs, lalu simpan. HPP dihitung dari komposisi saat itu.',
@@ -110,8 +115,10 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     langkah: [
       'Buka Daftar Bahan, lalu pilih Input Bahan Barang, Input Bahan Packing, atau Input Barang Jadi.',
       'Isi satu barang. Tekan Tambah baris untuk menyiapkan barang berikutnya. Satu tanggal dipakai untuk semua baris, dan tombol simpan menyebut jumlahnya, mis. Simpan 3 barang.',
+      'Kalau barangnya sudah terdaftar dan cuma stoknya bertambah, pakai Tambah stok di kepala halaman. Muncul bagian Barang datang: isi tanggal beli, cari barang dengan dua huruf nama atau kode, isi jumlah datang dan harga beli, lalu tekan Tambah stok.',
+      'Cara itu membuat lapisan harga baru. Stok lama tetap di harga lamanya, dan pemakaian mengambil lapisan paling tua dulu.',
     ],
-    catatan: 'Impor langsung dari Excel belum tersedia. Tambah stok untuk bahan atau packing tetap mencatat satu barang setiap kali.',
+    catatan: 'Impor langsung dari Excel belum tersedia, jadi semua baris diketik manual, satu baris satu barang.',
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
   {
