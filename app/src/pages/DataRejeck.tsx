@@ -876,26 +876,34 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
         )}
       </section>
 
-      {buangBulan.length > 0 && (
-        <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-          <div className="bagian-kepala">
-            <div className="flex items-start gap-2.5">
-              <span className="ikon-petak" aria-hidden>
-                <PackageX size={15} />
-              </span>
-              <div>
-                <h2 className="bagian-judul">Dibuang dari return</h2>
-                <p className="bagian-sub">
-                  Barang return yang dibuang saat dibongkar. Setengah dan bahan di sini juga
-                  muncul di daftar rejeck bawah, jadi jangan dijumlah ulang; packing hanya
-                  tercatat di sini.
-                </p>
-              </div>
-            </div>
-            <span className="chip chip-selisih">
-              <TriangleAlert size={13} /> Rugi return bulan ini Rp {angka(rugiBuangBulan)}
+      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+        <div className="bagian-kepala">
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              <PackageX size={15} />
             </span>
+            <div>
+              <h2 className="bagian-judul">Dibuang dari return</h2>
+              <p className="bagian-sub">
+                Barang return yang dibuang saat dibongkar. Setengah dan bahan di sini juga
+                muncul di daftar rejeck bawah, jadi jangan dijumlah ulang; packing hanya
+                tercatat di sini.
+              </p>
+            </div>
           </div>
+          <span className="chip chip-selisih">
+            <TriangleAlert size={13} /> Rugi return bulan ini Rp {angka(rugiBuangBulan)}
+          </span>
+        </div>
+        {buangBulan.length === 0 ? (
+          <div className="kosong flex-1 justify-center">
+            <span className="kosong-ikon">
+              <PackageX size={20} />
+            </span>
+            <p className="kosong-judul">Belum ada barang dibuang dari return bulan ini</p>
+            <p className="kosong-teks">Return dengan bagian Buang akan muncul di sini.</p>
+          </div>
+        ) : (
           <div className="tabel-gulir">
             <table className="tabel">
               <thead>
@@ -929,8 +937,8 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
               </tbody>
             </table>
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div className="bagian-kepala">
