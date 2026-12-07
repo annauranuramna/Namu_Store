@@ -201,7 +201,7 @@ const PENJELASAN_MODE: Record<HasilReturn, string> = {
   setengah:
     'Barang kembali utuh dan masuk ke stok setengah jadi yang dipilih. Komponennya tidak ditambah lagi.',
   urai_setengah:
-    'Barang diurai per komponen mulai dari Proses 3: yang tidak dinilai turun ke Proses 2, lalu ke Proses 1. Proses 1 dan bahan harus pas.',
+    'Barang diurai per komponen dari Proses 3. Baik di Proses 3 berarti barangnya disimpan utuh; yang tidak dinilai turun ke Proses 2, lalu ke Proses 1. Proses 1 dan bahan harus pas.'
 }
 
 // Urutan tetap tindakan di tabel hasil return, juga dipakai saat kolom Tindakan diurutkan.
@@ -1853,7 +1853,7 @@ export default function DataReturn({
                     <p className="bantuan">
                       {modeKomponen
                         ? form.hasil_tipe === 'urai_setengah'
-                          ? 'Bagi jumlah setiap komponen ½ jadi ke Baik, Rusak, atau Buang. Jumlahnya harus sama dengan total. Komposisinya dari snapshot kiriman, dan bahan di dalam komponen itu tidak diurai lagi.'
+                          ? 'Komponen diurai bertingkat dari Proses 3 ke Proses 2 lalu Proses 1. Sisa yang tidak dinilai pada satu tingkat turun ke tingkat bawahnya, dan Proses 1 serta bahan harus pas.'
                           : 'Bagi jumlah setiap komponen ke Baik, Rusak, atau Buang. Jumlahnya harus sama dengan total. Komposisi berasal dari snapshot kiriman, bukan bukti batch fisik.'
                         : 'Jumlah total dihitung dari komposisi produksi dikali jumlah barang return. Isi kolom tindakan sampai jumlahnya sama dengan total. Secara bawaan, semua kolom bernilai 0.'}
                     </p>
@@ -1885,6 +1885,12 @@ export default function DataReturn({
                     return (
                       <div key={p} className="kaca-dalam flex flex-col gap-2 px-3 py-3">
                         <h4 className="bagian-judul">Proses {p}</h4>
+                        {p === 3 && pakaiCascade && (
+                          <p className="bantuan">
+                            Baik di Proses 3 berarti barangnya disimpan utuh. Kurangi angka Baik
+                            untuk membongkar satu barang, lalu bagiannya mengisi Proses 2.
+                          </p>
+                        )}
                         <div className="tabel-gulir">
                           <table className="tabel return-komposisi">
                             <thead>
