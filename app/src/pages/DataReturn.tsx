@@ -998,6 +998,9 @@ export default function DataReturn({
   const rugiPratinjau = uang(hasil.find((h) => h.tindakan === 'buang')?.nilai ?? 0)
   const tidakSeimbang =
     komposisi.some((r) => !r.seimbang) || (bisaUraiPaket && paketUrai.some((r) => !r.valid))
+  // Tombol Simpan return mati selama masih ada baris yang pembagiannya belum pas. Angkanya
+  // ditampilkan supaya operator tahu apa yang kurang, bukan menebak kenapa tombolnya mati.
+  const barisBelumPas = komposisi.filter((r) => !r.seimbang)
 
   // Klik judul kolom mengurutkan ulang; urutan awal tetap mengikuti komposisi template.
   const urutKomposisi = useUrut('urutan')
@@ -1861,8 +1864,11 @@ export default function DataReturn({
                 </div>
                 {komposisi.length > 0 && (
                   <span className="chip chip-kaca">
-                    {pakaiCascade ? komposisiKelompok.length : komposisi.length}{' '}
-                    {modeKomponen ? 'komponen' : 'bahan'}
+                    {modeKomponen
+                      ? pakaiCascade
+                        ? `${komposisiKelompok.length} komponen · ${komposisi.length} baris`
+                        : `${komposisi.length} komponen`
+                      : `${komposisi.length} bahan`}
                   </span>
                 )}
               </div>
@@ -2190,6 +2196,13 @@ export default function DataReturn({
                 )}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2.5">
+                {modeKomponen && barisBelumPas.length > 0 && (
+                  <p className="bantuan max-w-xs text-right">
+                    Masih {barisBelumPas.length} baris belum pas. Isi Baik/Rusak/Buang sampai
+                    jumlahnya sama dengan Masuk di baris bahan, dan tidak melebihi Masuk di baris
+                    komponen.
+                  </p>
+                )}
                 {(form.pengiriman_barang_id || Object.keys(balikan).length > 0) && (
                   <button type="button" onClick={batal} className="tombol tombol-batal">
                     <X size={15} />
