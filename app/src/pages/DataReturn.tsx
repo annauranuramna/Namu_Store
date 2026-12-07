@@ -1002,6 +1002,20 @@ export default function DataReturn({
   // ditampilkan supaya operator tahu apa yang kurang, bukan menebak kenapa tombolnya mati.
   const barisBelumPas = komposisi.filter((r) => !r.seimbang)
 
+  // Satu barang jadi hanya utuh kalau semua komponennya utuh, jadi ringkasannya mengikuti baris
+  // akar yang jumlah utuhnya paling sedikit.
+  const barangUtuh = useMemo(() => {
+    if (!modeKomponen || form.hasil_tipe !== 'urai_setengah' || komposisi.length === 0) return null
+    const unit = Math.round(numerik(form.jumlah))
+    if (!(unit > 0)) return null
+    const akar = komposisi.filter(
+      (r) => r.jalur && !String(r.jalur).includes('/') && r.jenis === 'setengah',
+    )
+    if (akar.length === 0) return null
+    const utuh = Math.max(0, Math.min(bulat(Math.min(...akar.map((r) => r.porsi.stok))), unit))
+    return { unit, utuh, dibongkar: unit - utuh }
+  }, [komposisi, form.hasil_tipe, form.jumlah, modeKomponen])
+
   // Klik judul kolom mengurutkan ulang; urutan awal tetap mengikuti komposisi template.
   const urutKomposisi = useUrut('urutan')
   const komposisiUrut = useMemo(
@@ -1039,6 +1053,60 @@ export default function DataReturn({
     setBalikan(isi)
     setTeksKelompok({})
   }, [rincianSetengah])
+
+  // Menandai satu bagian rusak berarti satu barang jadi tidak utuh lagi. Kalau baris bagian
+  // diminta lebih banyak daripada yang tersedia dari unit yang sudah dibongkar, unit di
+  // Proses 3 dibuka otomatis (Baik turun) sampai bagian itu tertampung.
+  useEffect(() => {
+    if (!rincianSetengah || form.hasil_tipe !== 'urai_setengah') return
+    const petaItem = new Map(rincianSetengah.items.map((i) => [i.jalur, i]))
+    // Satu unit baris akar menghasilkan berapa satuan baris ini, lewat rantai resepnya.
+    function faktor(jalur: string) {
+      let f = 1
+      let item = petaItem.get(jalur)
+      while (item && item.tingkat > 1) {
+        f *= Number(item.jumlah_per_barang ?? 1)
+        item = item.induk ? petaItem.get(item.induk) : undefined
+      }
+      return f
+    }
+    const perlu = new Map<string, number>()
+    for (const r of komposisi) {
+      const jalur = String(r.jalur ?? '')
+      const akar = jalur.split('/')[0]
+      if (!akar || jalur === akar) continue
+      const diminta = r.porsi.stok + r.porsi.perbaiki + r.porsi.buang
+      if (!(diminta > 0)) continue
+      const f = faktor(jalur)
+      if (!(f > 0)) continue
+      perlu.set(akar, Math.max(perlu.get(akar) ?? 0, Math.ceil(diminta / f - 1e-9)))
+    }
+    if (perlu.size === 0) return
+    const turun: { jalur: string; kunci: string; stok: number }[] = []
+    for (const [akar, unit] of perlu) {
+      const item = petaItem.get(akar)
+      if (!item) continue
+      const masuk = bulat(Number(item.masuk ?? 0))
+      const stok = numerik(balikan[akar]?.stok ?? '')
+      const kini = Number.isFinite(stok) ? bulat(stok) : masuk
+      const maks = Math.max(0, masuk - unit)
+      if (kini <= maks) continue
+      turun.push({ jalur: akar, kunci: `${item.proses}|${item.jenis}|${item.stok_id}`, stok: maks })
+    }
+    if (turun.length === 0) return
+    setBalikan((lama) => {
+      const baru = { ...lama }
+      for (const t of turun) baru[t.jalur] = { ...baru[t.jalur], stok: teksPorsi(t.stok) }
+      return baru
+    })
+    // Teks yang sudah diketik operator dihapus supaya kotaknya ikut angka yang sudah turun,
+    // bukan menampilkan angka lama yang tidak berlaku lagi.
+    setTeksKelompok((lama) => {
+      const baru = { ...lama }
+      for (const t of turun) delete baru[`${t.kunci}|stok`]
+      return baru
+    })
+  }, [balikan, komposisi, rincianSetengah, form.hasil_tipe])
 
   const komposisiKelompok = useMemo<Kelompok[]>(() => {
     const peta = new Map<string, Kelompok>()
@@ -1152,7 +1220,7 @@ export default function DataReturn({
             onChange={(e) => gantiPorsiKelompok(k, t, e.target.value)}
             inputMode="decimal"
             placeholder="0"
-            disabled={k.jumlah <= 0}
+            disabled={!pakaiCascade && k.jumlah <= 0}
             aria-label={`${LABEL_URAI[t]} ${k.nama}`}
             aria-invalid={!k.seimbang}
             aria-describedby={!k.seimbang ? `return-sisa-${k.kunci}` : undefined}
@@ -1909,11 +1977,20 @@ export default function DataReturn({
                       <div key={p} className="kaca-dalam flex flex-col gap-2 px-3 py-3">
                         <h4 className="bagian-judul">Proses {p}</h4>
                         {p === 3 && pakaiCascade && (
-                          <p className="bantuan">
-                            Baik sudah terisi sebanyak barang yang kembali, jadi terbaca sebagai
-                            barang utuh. Kalau satu unit tidak utuh (mis. stikernya rusak),
-                            kurangi Baik-nya; bagian unit itu lalu terbuka di bawahnya.
-                          </p>
+                          <>
+                            {barangUtuh && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="chip chip-kirim">{barangUtuh.unit} barang kembali</span>
+                                <span className="chip chip-kaca">{barangUtuh.utuh} utuh</span>
+                                <span className="chip">{barangUtuh.dibongkar} dibongkar</span>
+                              </div>
+                            )}
+                            <p className="bantuan">
+                              Barang yang kembali dianggap utuh sampai ada bagian yang ditandai
+                              Rusak atau Buang. Menandai satu bagian membongkar satu unit dengan
+                              sendirinya, dan bagian unit itu terbuka di bawahnya.
+                            </p>
+                          </>
                         )}
                         <div className="tabel-gulir">
                           <table className="tabel return-komposisi">
