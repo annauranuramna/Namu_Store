@@ -232,7 +232,7 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     status: 'Tersedia',
     langkah: [
       'Buka Data Return, pilih kiriman dan jumlah barang yang diretur. Jumlahnya tidak boleh melebihi sisa kiriman.',
-      'Pilih Bahan setengah jadi bila barangnya cukup dicatat sebagai komponen ½ jadi, atau Bahan & kemasan (diurai sampai bahan) bila bahannya juga harus ikut tercatat. Keduanya membuka tabel Detail Return Barang.',
+      'Pilih Urai ½ jadi (Proses 3 → 2 → 1) bila barangnya cukup dicatat sebagai komponen ½ jadi, atau Urai sampai bahan bila bahannya juga harus ikut tercatat. Keduanya membuka tabel Detail Return Barang.',
       'Contoh sederhana: kirim 3 Celengan Kaleng, semuanya balik. Di baris Celengan Kaleng isi Masuk 3, lalu bagi Baik 2, Buang 1, Sisa turun 0. Simpan. Isi di bawahnya tidak perlu diisi karena barangnya disimpan utuh.',
       'Kalau isinya juga mau dibuang, sisakan barangnya. Isi Baik 1, Buang 1, Sisa turun 1. Baris isi barang itu lalu muncul di bawah: 2 kaleng tipis dan 1 lem. Bagi lagi di baris itu, misalnya kaleng tipis Baik 2 dan lem Buang 1.',
       'Aturannya cuma dua: barang yang belum diputuskan turun satu tingkat ke bawah, dan tingkat paling bawah (bahan) wajib pas. Total Baik + Rusak + Buang harus sama dengan jumlah yang tersedia.',
@@ -240,7 +240,7 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
       'Tekan Simpan return. Baik masuk stok dengan HPP komponen yang tersimpan, Rusak menunggu perbaikan, dan Buang tercatat sebagai rejeck.',
     ],
     catatan:
-      'Penguraian hanya tersedia jika komposisi lengkap tersimpan saat kiriman dicatat; tanpa itu pilihan yang tersisa hanya Barang setengah jadi (kiriman lama) atau barang jadi utuh. HPP komponen memakai catatan produksi terakhir saat kiriman dicatat, dan komponen ½ jadi tidak diurai lagi ke bahannya. Jumlah kemasan harus terbagi tepat sampai 0,001; sistem tidak membulatkan.',
+      'Penguraian hanya tersedia jika komposisi lengkap tersimpan saat kiriman dicatat; tanpa itu pilihan yang tersisa hanya Masuk stok setengah jadi (kiriman lama) atau Barang jadi utuh. HPP komponen memakai catatan produksi terakhir saat kiriman dicatat, dan komponen ½ jadi tidak diurai lagi ke bahannya. Jumlah kemasan harus terbagi tepat sampai 0,001; sistem tidak membulatkan.',
     tujuan: { tab: 'return', label: 'Data Return' },
   },
   {

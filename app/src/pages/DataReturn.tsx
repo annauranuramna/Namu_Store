@@ -191,6 +191,19 @@ const TINDAKAN: Record<Tindakan, { label: string; bantuan: string }> = {
 }
 const LABEL_URAI: Record<Tindakan, string> = { stok: 'Baik', perbaiki: 'Rusak', buang: 'Buang' }
 
+// Penjelasan singkat per pilihan "Barang return masuk ke", supaya operator tidak tertukar
+// antara return utuh dan urai ½ jadi (Proses 3 → 2 → 1).
+const PENJELASAN_MODE: Record<HasilReturn, string> = {
+  bahan:
+    'Barang diurai sampai bahan mentah. Tiap bahan dibagi Baik/Rusak/Buang dan totalnya harus pas, karena bahan sudah paling bawah.',
+  barang_jadi:
+    'Barang kembali utuh. Bagi jadi Baik/Rusak/Buang; yang masuk stok hanya barang jadi ini, komponen di dalamnya tidak ditambah lagi.',
+  setengah:
+    'Barang kembali utuh dan masuk ke stok setengah jadi yang dipilih. Komponennya tidak ditambah lagi.',
+  urai_setengah:
+    'Barang diurai per komponen mulai dari Proses 3: yang tidak dinilai turun ke Proses 2, lalu ke Proses 1. Proses 1 dan bahan harus pas.',
+}
+
 // Urutan tetap tindakan di tabel hasil return, juga dipakai saat kolom Tindakan diurutkan.
 const PERINGKAT_TINDAKAN: Record<Tindakan, number> = { stok: 0, buang: 1, perbaiki: 2 }
 
@@ -1728,15 +1741,18 @@ export default function DataReturn({
                 className="isian"
               >
                 {(!pilih || bahanReturnDidukung(pilih.jenis)) && (
-                  <option value="bahan">Bahan, seperti biasa</option>
+                  <option value="bahan">Urai sampai bahan</option>
                 )}
                 <option value="barang_jadi" disabled={!pilih || pilih.jenis !== 'jadi'}>
-                  Stok barang jadi
+                  Barang jadi utuh (Baik/Rusak/Buang)
                 </option>
-                {bisaPilihSetengah && <option value="urai_setengah">Bahan setengah jadi</option>}
+                {bisaPilihSetengah && (
+                  <option value="urai_setengah">Urai ½ jadi (Proses 3 → 2 → 1)</option>
+                )}
 
-                {!bisaPilihSetengah && <option value="setengah">Barang setengah jadi</option>}
+                {!bisaPilihSetengah && <option value="setengah">Masuk stok setengah jadi</option>}
               </select>
+              <p className="bantuan">{PENJELASAN_MODE[form.hasil_tipe]}</p>
             </label>
 
             {form.hasil_tipe === 'barang_jadi' && pilih?.jenis === 'jadi' && (
