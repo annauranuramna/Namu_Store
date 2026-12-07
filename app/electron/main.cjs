@@ -191,7 +191,10 @@ function pasangProtokolFoto() {
       if (!adaFoto(akar, kode, urutan)) {
         return new Response('Tidak ditemukan', { status: 404 })
       }
-      return net.fetch(pathToFileURL(jalurFoto(akar, kode, urutan)).href)
+      const res = await net.fetch(pathToFileURL(jalurFoto(akar, kode, urutan)).href)
+      const headers = new Headers(res.headers)
+      headers.set('X-Content-Type-Options', 'nosniff')
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
     } catch {
       return new Response('Tidak ditemukan', { status: 404 })
     }
@@ -9757,6 +9760,10 @@ function tangani(kanal, fn) {
     if (!dariAplikasi(e)) throw new Error('Permintaan ditolak: halaman asal tidak dikenal.')
     if (DEMO && /^(drive|cadangan):/.test(kanal)) {
       throw new Error('Fitur ini dimatikan di mode demo.')
+    }
+    // Saluran demo hanya berlaku di build demo; build asli tidak boleh menyentuh cadangan demo.
+    if (!DEMO && /^demo:/.test(kanal)) {
+      throw new Error('Fitur ini dimatikan di build ini.')
     }
     return fn(e, ...args)
   })
