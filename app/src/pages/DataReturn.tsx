@@ -1023,6 +1023,23 @@ export default function DataReturn({
   const [teksKelompok, setTeksKelompok] = useState<Record<string, string>>({})
   useEffect(() => setTeksKelompok({}), [kunciRincian])
 
+  // Barang yang baru kembali dianggap utuh sampai operator menyatakan ada yang dibongkar. Baik
+  // pada baris Proses 3 diisi penuh sekali per rincian, jadi angka barang jadi langsung terbaca
+  // sebagai "utuh" dan turun sendiri ketika Baik dikurangi untuk membongkar satu unit.
+  useEffect(() => {
+    if (!rincianSetengah) return
+    const isi: Record<string, Balikan> = {}
+    for (const item of rincianSetengah.items) {
+      if (Number(item.tingkat) !== 1 || item.jenis !== 'setengah') continue
+      const masuk = bulat(Number(item.masuk ?? 0))
+      if (masuk <= 0) continue
+      isi[item.jalur] = { stok: teksPorsi(masuk), buang: '0', perbaiki: '0' }
+    }
+    if (Object.keys(isi).length === 0) return
+    setBalikan(isi)
+    setTeksKelompok({})
+  }, [rincianSetengah])
+
   const komposisiKelompok = useMemo<Kelompok[]>(() => {
     const peta = new Map<string, Kelompok>()
     for (const r of komposisiUrut) {
@@ -1893,8 +1910,9 @@ export default function DataReturn({
                         <h4 className="bagian-judul">Proses {p}</h4>
                         {p === 3 && pakaiCascade && (
                           <p className="bantuan">
-                            Baik di Proses 3 berarti barangnya disimpan utuh. Kurangi angka Baik
-                            untuk membongkar satu barang, lalu bagiannya mengisi Proses 2.
+                            Baik sudah terisi sebanyak barang yang kembali, jadi terbaca sebagai
+                            barang utuh. Kalau satu unit tidak utuh (mis. stikernya rusak),
+                            kurangi Baik-nya; bagian unit itu lalu terbuka di bawahnya.
                           </p>
                         )}
                         <div className="tabel-gulir">
