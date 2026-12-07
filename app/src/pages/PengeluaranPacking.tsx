@@ -317,7 +317,8 @@ export default function PengeluaranPacking() {
         <p className="kaca-dalam flex items-start gap-2 px-3 py-2.5 text-xs leading-relaxed text-[var(--tinta-lembut)]">
           <CircleAlert size={14} className="mt-0.5 shrink-0" aria-hidden />
           Jangan catat packing yang sudah dipotong otomatis lewat Template Paket atau template produksi. Catat di
-          sini hanya pemakaian manual yang belum tercatat di tempat lain.
+          sini hanya pemakaian manual yang belum tercatat di tempat lain. Stok yang tampil sudah termasuk kemasan yang
+          kembali dalam kondisi Baik dari Data Return.
         </p>
 
         <form className="grid gap-3.5 sm:grid-cols-12" onSubmit={simpan}>
