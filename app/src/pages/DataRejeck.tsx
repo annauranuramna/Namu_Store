@@ -884,11 +884,11 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
             </span>
             <div>
               <h2 className="bagian-judul">Dibuang dari return</h2>
-              <p className="bagian-sub">
-                Barang return yang dibuang saat dibongkar. Setengah dan bahan di sini juga
-                muncul di daftar rejeck bawah, jadi jangan dijumlah ulang; packing hanya
-                tercatat di sini.
-              </p>
+                              <p className="bagian-sub">
+                  Barang return yang dibuang saat dibongkar. Setengah jadi dan bahan di sini juga
+                  tercatat di Daftar rejeck di bawah — jangan dijumlah dua kali. Packing hanya
+                  tercatat di sini.
+                </p>
             </div>
           </div>
           <span className="chip chip-selisih">
