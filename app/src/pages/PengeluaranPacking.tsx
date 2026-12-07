@@ -42,6 +42,15 @@ type BarisLaporan = {
 
 type BarisForm = { kunci: number; packing_id: string; jumlah: string }
 
+type ReturnMasuk = {
+  id: string
+  tanggal: string
+  packing_nama: string
+  satuan: string
+  baik: number
+  catatan: string
+}
+
 const BARIS_KOSONG = (kunci: number): BarisForm => ({ kunci, packing_id: '', jumlah: '' })
 const NAMA_BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
@@ -89,6 +98,7 @@ function kelompokkan(tanggal: string, kelompok: Kelompok): { kunci: string; ment
 export default function PengeluaranPacking() {
   const [packing, setPacking] = useState<Packing[]>([])
   const [riwayat, setRiwayat] = useState<Pemakaian[]>([])
+  const [returnMasuk, setReturnMasuk] = useState<ReturnMasuk[]>([])
   const [baris, setBaris] = useState<BarisForm[]>([BARIS_KOSONG(0)])
   const [tanggal, setTanggal] = useState(hariIni())
   const [catatan, setCatatan] = useState('')
@@ -105,16 +115,21 @@ export default function PengeluaranPacking() {
   const muat = useCallback(async () => {
     setMemuat(true)
     setPesanBaca(null)
-    const [hPacking, hRiwayat] = await Promise.all([
+    const [hPacking, hRiwayat, hReturn] = await Promise.all([
       supabase.from('packing').select('id,nama,satuan,kuantitas').order('nama', { ascending: true }),
       supabase
         .from('pengeluaran_packing')
         .select('id,packing_id,packing_nama,satuan,tanggal,jumlah,nilai,catatan,dibuat_pada')
         .order('tanggal', { ascending: false })
         .order('dibuat_pada', { ascending: false }),
+      supabase
+        .from('return_packing')
+        .select('id,tanggal,packing_nama,satuan,baik,catatan')
+        .gt('baik', 0)
+        .order('tanggal', { ascending: false }),
     ])
     setMemuat(false)
-    const gagal = hPacking.error ?? hRiwayat.error
+    const gagal = hPacking.error ?? hRiwayat.error ?? hReturn.error
     if (gagal) {
       setPesanBaca(`Data pengeluaran packing gagal dimuat: ${pesanGalat(gagal, 'baca')}`)
       return false
@@ -144,6 +159,16 @@ export default function PengeluaranPacking() {
           (a: Pemakaian, b: Pemakaian) =>
             b.tanggal.localeCompare(a.tanggal) || b.dibuat_pada.localeCompare(a.dibuat_pada),
         ),
+    )
+    setReturnMasuk(
+      (hReturn.data ?? []).map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        tanggal: String(r.tanggal ?? ''),
+        packing_nama: String(r.packing_nama ?? ''),
+        satuan: String(r.satuan ?? ''),
+        baik: Number(r.baik ?? 0),
+        catatan: String(r.catatan ?? ''),
+      })),
     )
     return true
   }, [])
@@ -612,6 +637,64 @@ export default function PengeluaranPacking() {
             </table>
           </div>
         ) : null}
+      </section>
+
+      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+        <div className="bagian-kepala">
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              <PackageMinus size={15} />
+            </span>
+            <div>
+              <h2 className="bagian-judul">Stok masuk dari return kemasan</h2>
+              <p className="bagian-sub">
+                Kemasan yang kembali dalam kondisi Baik (dari Data Return) masuk lagi ke stok packing. Angka desimal
+                (pecahan) juga dicatat sesuai jumlah yang masih bisa dipakai.
+              </p>
+            </div>
+          </div>
+          <span className="chip chip-kaca">{angka(returnMasuk.reduce((a, r) => a + r.baik, 0))} masuk</span>
+        </div>
+
+        {memuat ? (
+          <div className="kosong flex-1 justify-center">
+            <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
+            <p className="kosong-judul">Memuat stok masuk…</p>
+          </div>
+        ) : returnMasuk.length === 0 ? (
+          <div className="kosong flex-1 justify-center">
+            <span className="ikon-petak">
+              <PackageMinus size={20} />
+            </span>
+            <p className="kosong-judul">Belum ada kemasan Baik dari return</p>
+            <p className="kosong-teks">Catat return kemasan di Data Return, bagian Baik akan muncul di sini.</p>
+          </div>
+        ) : (
+          <div className="tabel-gulir">
+            <table className="tabel">
+              <thead>
+                <tr>
+                  <th className="w-28">Tanggal</th>
+                  <th>Kemasan</th>
+                  <th className="w-24 text-right">Masuk stok</th>
+                  <th>Catatan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {returnMasuk.map((r) => (
+                  <tr key={r.id}>
+                    <td className="mono text-[0.75rem]">{tanggalTampil(r.tanggal)}</td>
+                    <td className="font-semibold">{r.packing_nama}</td>
+                    <td className="angka text-right">
+                      {angka(r.baik)} {r.satuan}
+                    </td>
+                    <td className="text-[var(--tinta-lembut)]">{r.catatan || 'Tanpa catatan'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
