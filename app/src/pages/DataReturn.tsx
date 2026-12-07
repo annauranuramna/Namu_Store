@@ -1865,9 +1865,9 @@ export default function DataReturn({
                 {komposisi.length > 0 && (
                   <span className="chip chip-kaca">
                     {modeKomponen
-                      ? pakaiCascade
+                      ? pakaiCascade && komposisi.length !== komposisiKelompok.length
                         ? `${komposisiKelompok.length} komponen · ${komposisi.length} baris`
-                        : `${komposisi.length} komponen`
+                        : `${pakaiCascade ? komposisiKelompok.length : komposisi.length} komponen`
                       : `${komposisi.length} bahan`}
                   </span>
                 )}
