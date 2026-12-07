@@ -663,7 +663,7 @@ export default function PengeluaranPacking() {
           </div>
         ) : returnMasuk.length === 0 ? (
           <div className="kosong flex-1 justify-center">
-            <span className="ikon-petak">
+            <span className="kosong-ikon">
               <PackageMinus size={20} />
             </span>
             <p className="kosong-judul">Belum ada kemasan Baik dari return</p>
