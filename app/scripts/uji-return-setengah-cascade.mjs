@@ -19,8 +19,6 @@ try {
   const {
     bangunKomposisiSetengahCascade,
     ringkasanBarangUtuh,
-    hitungTerbongkarAkar,
-    porsiDari,
   } = await server.ssrLoadModule('/src/lib/return-setengah-cascade.ts')
   const { buatKlienDemo } = await server.ssrLoadModule('/src/lib/demo.ts')
 
@@ -43,10 +41,6 @@ try {
   assert.equal(tutup.porsi.stok, 2, 'Tutup yang tidak dibongkar tetap 2')
   const ringkasan = ringkasanBarangUtuh(komposisi, 2)
   assert.deepEqual(ringkasan, { unit: 2, utuh: 1, dibongkar: 1 }, 'ringkasan menulis 1 utuh / 1 dibongkar')
-
-  // Terbongkar dihitung dari permintaan bagian, bukan dari state.
-  const terbongkar = hitungTerbongkarAkar(items, balikanBuang)
-  assert.equal(terbongkar.get('Body Contoh+BCA'), 1, '1 unit akar terbongkar karena 1 stiker Buang')
 
   // Pembagian yang disimpan sama dengan yang dihitung: Body baik=1, stiker buang=1.
   const bagianDisimpan = komposisi

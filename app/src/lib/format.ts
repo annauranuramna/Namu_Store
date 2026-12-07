@@ -1,6 +1,12 @@
 export const angka = (n: number | string | null | undefined) =>
   new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(Number(n ?? 0))
 
+// Pembulatan 3 desimal yang sama dipakai di seluruh perhitungan stok/HPP, supaya angka di
+// layar dan yang dikirim ke database tidak bergeser karena floating point.
+export function bulat(n: number) {
+  return Math.round(n * 1000) / 1000
+}
+
 // Tanggal disimpan sebagai '2026-11-06'. Yang dibaca operator harus '06/11/2026': hari dulu,
 // sama seperti kotak tanggal bawaan. Ditulis manual, bukan Intl, supaya urutannya tidak ikut
 // region komputer yang dipakai.

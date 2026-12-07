@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import { angka, bulat, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import {
   bahanReturnDidukung,
   hasilReturnAwal,
@@ -30,7 +30,6 @@ import type {
   Tindakan,
 } from '../lib/return-setengah-cascade'
 import {
-  bulat,
   bangunKomposisiSetengahCascade,
   pasBaris,
   porsiDari,
