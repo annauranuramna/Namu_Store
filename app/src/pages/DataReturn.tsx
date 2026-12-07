@@ -23,6 +23,19 @@ import {
   PESAN_RETURN_TANPA_PROVENANCE,
 } from '../lib/return-provenance'
 import { DEMO } from '../lib/mode'
+import type {
+  Balikan,
+  Rencana,
+  RincianNode,
+  Tindakan,
+} from '../lib/return-setengah-cascade'
+import {
+  bulat,
+  bangunKomposisiSetengahCascade,
+  pasBaris,
+  porsiDari,
+  ringkasanBarangUtuh,
+} from '../lib/return-setengah-cascade'
 import UrutJudul from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
 
@@ -83,42 +96,6 @@ type Isi = {
   jumlah: number
   urutan: number
   per_kemasan: number
-}
-type Tindakan = 'stok' | 'buang' | 'perbaiki'
-/** Bahan yang sudah dipilih operator, disimpan mentah supaya angkanya tidak berubah sendiri. */
-type Balikan = Partial<Record<Tindakan, string>>
-/** Satu baris pohon rincian_return_setengah: Proses 3 dari snapshot, 2/1 dari resep. */
-type RincianNode = {
-  jalur: string
-  induk: string | null
-  tingkat: number
-  proses: number
-  jenis: string
-  stok_id: string
-  nama: string
-  satuan: string
-  jumlah_per_barang: number
-  harga: number
-  masuk: number
-  daun: boolean
-}
-/** Baris komposisi yang siap ditulis ke layar dan ke catat_return. */
-type Rencana = {
-  bahan_id: string
-  jalur?: string
-  daun?: boolean
-  jenis?: string
-  proses?: number
-  stok_id?: string
-  nama: string
-  satuan: string
-  harga: number
-  jumlah: number
-  porsi: Record<Tindakan, number>
-  teks: Record<Tindakan, string>
-  sisa: number
-  seimbang: boolean
-  urutan: number
 }
 // Baris tampilan: beberapa jalur pohon yang menunjuk barang sama di proses yang sama digabung.
 type Kelompok = {
@@ -218,9 +195,6 @@ function tanggalHilang(hari: number) {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 }
 
-function bulat(n: number) {
-  return Math.round(n * 1000) / 1000
-}
 
 // Angka porsi ditulis dengan koma desimal, sama seperti yang diketik operator, supaya bisa
 // dibaca balik oleh numerik() tanpa tertukar dengan pemisah ribuan.
@@ -769,105 +743,14 @@ export default function DataReturn({
       if (setengah && rincianSetengah && rincianSetengah.kunci === `${pilih.id}|${n}`) {
         // Sisa tiap baris turun ke baris di bawahnya, sama seperti catat_return_setengah:
         // baris yang masih punya proses di bawah boleh menyisakan barang, daun wajib pas.
-        const urut = [...rincianSetengah.items].sort(
-          (a, b) => a.tingkat - b.tingkat || a.jalur.localeCompare(b.jalur),
-        )
-        // Bagian yang ditandai Rusak/Buang membongkar unit di baris akar (Proses 3) sendiri.
-        // Jumlah unit terbongkar dihitung dari permintaan baris turunannya, lalu Baik di baris
-        // akar mengikuti sisa itu. Semuanya dihitung di alur derivasi ini supaya angka yang
-        // tampil dan yang dikirim ke database berasal dari sumber yang sama, bukan dari state
-        // yang ditulis ulang oleh efek.
-        const petaItem = new Map(rincianSetengah.items.map((i) => [i.jalur, i]))
-        const terbongkar = new Map<string, number>()
-        for (const item of rincianSetengah.items) {
-          const simpan = balikan[item.jalur]
-          if (!item.induk || !simpan) continue
-          const bacaMinta = (t: Tindakan) => {
-            const nilai = numerik(simpan[t] ?? '')
-            return Number.isFinite(nilai) ? bulat(nilai) : 0
-          }
-          const diminta = bacaMinta('stok') + bacaMinta('perbaiki') + bacaMinta('buang')
-          if (!(diminta > 0)) continue
-          // Satu unit baris akar menghasilkan berapa satuan baris ini, lewat rantai resepnya.
-          let faktor = 1
-          let naik: RincianNode | undefined = item
-          while (naik && naik.induk) {
-            faktor *= Number(naik.jumlah_per_barang ?? 1)
-            naik = petaItem.get(naik.induk)
-          }
-          if (!(faktor > 0)) continue
-          const akar = String(item.jalur).split('/')[0]
-          terbongkar.set(akar, Math.max(terbongkar.get(akar) ?? 0, Math.ceil(diminta / faktor - 1e-9)))
-        }
-        const sisaTurun = new Map<string, number>()
-        const hasil: Rencana[] = []
-        for (const item of urut) {
-          const masuk = item.induk
-            ? bulat((sisaTurun.get(item.induk) ?? 0) * Number(item.jumlah_per_barang))
-            : bulat(Number(item.masuk ?? 0))
-          const simpan = balikan[item.jalur]
-          const teks: Record<Tindakan, string> = {
-            stok: simpan?.stok ?? '0',
-            buang: simpan?.buang ?? '0',
-            perbaiki: simpan?.perbaiki ?? '0',
-          }
-          const baca = (t: Tindakan) => {
-            const nilai = numerik(teks[t])
-            return Number.isFinite(nilai) ? bulat(nilai) : 0
-          }
-          const porsi: Record<Tindakan, number> = {
-            stok: baca('stok'),
-            buang: baca('buang'),
-            perbaiki: baca('perbaiki'),
-          }
-          if (!item.induk) {
-            // Baris akar: yang utuh = masuk dikurangi unit yang terbongkar dan yang dipilih
-            // Rusak/Buang utuh. Tidak bisa diketik karena angkanya hasil hitungan bagiannya.
-            const bongkar = terbongkar.get(String(item.jalur)) ?? 0
-            porsi.stok = Math.max(0, bulat(masuk - bongkar - porsi.perbaiki - porsi.buang))
-          }
-          const selisih = bulat(porsi.stok + porsi.perbaiki + porsi.buang - masuk)
-          sisaTurun.set(item.jalur, Math.max(0, -selisih))
-          hasil.push({
-            bahan_id: item.jalur,
-            jalur: item.jalur,
-            daun: Boolean(item.daun),
-            jenis: item.jenis,
-            proses: Number(item.proses),
-            stok_id: item.stok_id,
-            nama: item.nama,
-            satuan: item.satuan || 'satuan',
-            harga: Number(item.harga ?? 0),
-            jumlah: masuk,
-            porsi,
-            teks,
-            sisa: selisih,
-            seimbang: item.daun ? selisih === 0 : selisih <= 0,
-            urutan: hasil.length + 1,
-          })
-        }
-        return hasil
+        return bangunKomposisiSetengahCascade(rincianSetengah.items, balikan)
       }
       const snapshot = setengah ? pilih.komposisi_setengah_snapshot : pilih.komposisi_snapshot
       if (!snapshot || snapshot.versi !== (setengah ? 1 : 2) || !snapshot.lengkap) return []
       return snapshot.items.map((item, index) => {
         const key = `${item.jenis}:${item.stok_id}`
-        const simpan = balikan[key]
+        const { teks, porsi } = porsiDari(balikan[key])
         const jumlah = bulat(item.jumlah_per_barang * n)
-        const teks: Record<Tindakan, string> = {
-          stok: simpan?.stok ?? '0',
-          buang: simpan?.buang ?? '0',
-          perbaiki: simpan?.perbaiki ?? '0',
-        }
-        const baca = (t: Tindakan) => {
-          const nilai = numerik(teks[t])
-          return Number.isFinite(nilai) ? bulat(nilai) : 0
-        }
-        const porsi: Record<Tindakan, number> = {
-          stok: baca('stok'),
-          buang: baca('buang'),
-          perbaiki: baca('perbaiki'),
-        }
         const selisih = bulat(porsi.stok + porsi.buang + porsi.perbaiki - jumlah)
         return {
           bahan_id: key,
@@ -897,23 +780,13 @@ export default function DataReturn({
           continue
         }
         const b = petaBahan.get(m.bahan_id)
-        const simpan = balikan[m.bahan_id]
         // Kosong/0 pada bahan berkemasan dibaca sekali pakai, bahan satuan tetap nol.
         // Angka yang sama dipakai fun.perlu_bahan() di database.
         const kali = (m.jumlah > 0 ? m.jumlah : b?.cara_hitung === 'kemasan' ? 1 : 0) * pengali
         const jumlah = perluDari(b, kali, n, m.per_kemasan)
         // Secara bawaan seluruh bahan masuk stok. Operator mengubah porsi tindakan saja;
         // jumlah total tetap berasal dari komposisi produk dan jumlah barang return.
-        const teks: Record<Tindakan, string> = {
-          stok: simpan?.stok ?? '0',
-          buang: simpan?.buang ?? '0',
-          perbaiki: simpan?.perbaiki ?? '0',
-        }
-        const baca = (t: Tindakan) => {
-          const n = numerik(teks[t])
-          return Number.isFinite(n) ? bulat(n) : 0
-        }
-        const porsi: Record<Tindakan, number> = { stok: baca('stok'), buang: baca('buang'), perbaiki: baca('perbaiki') }
+        const { teks, porsi } = porsiDari(balikan[m.bahan_id])
         const selisih = bulat(porsi.stok + porsi.buang + porsi.perbaiki - jumlah)
         hasil.push({
           bahan_id: m.bahan_id,
@@ -933,7 +806,7 @@ export default function DataReturn({
     return hasil
     // rincianSetengah ikut jadi dependensi: pohon bertingkat datang dari server sesudah render
     // pertama, dan tanpa ini komposisi tetap memakai snapshot satu tingkat yang lama.
-  }, [pilih, form.jumlah, form.hasil_tipe, petaIsi, petaBahan, balikan, rincianSetengah, modeKomponen])
+  }, [pilih, form.jumlah, form.hasil_tipe, petaIsi, petaBahan, balikan, rincianSetengah])
 
   const dihitung = useMemo(() => komposisi.filter((r) => r.jumlah > 0), [komposisi])
   const pakaiCascade = modeKomponen && komposisi.some((r) => Boolean(r.jalur))
@@ -1040,15 +913,8 @@ export default function DataReturn({
   // Satu barang jadi hanya utuh kalau semua komponennya utuh, jadi ringkasannya mengikuti baris
   // akar yang jumlah utuhnya paling sedikit.
   const barangUtuh = useMemo(() => {
-    if (!modeKomponen || form.hasil_tipe !== 'urai_setengah' || komposisi.length === 0) return null
-    const unit = Math.round(numerik(form.jumlah))
-    if (!(unit > 0)) return null
-    const akar = komposisi.filter(
-      (r) => r.jalur && !String(r.jalur).includes('/') && r.jenis === 'setengah',
-    )
-    if (akar.length === 0) return null
-    const utuh = Math.max(0, Math.min(bulat(Math.min(...akar.map((r) => r.porsi.stok))), unit))
-    return { unit, utuh, dibongkar: unit - utuh }
+    if (!modeKomponen || form.hasil_tipe !== 'urai_setengah') return null
+    return ringkasanBarangUtuh(komposisi, numerik(form.jumlah))
   }, [komposisi, form.hasil_tipe, form.jumlah, modeKomponen])
 
   // Klik judul kolom mengurutkan ulang; urutan awal tetap mengikuti komposisi template.
@@ -1103,7 +969,7 @@ export default function DataReturn({
       ada.daun = ada.daun && Boolean(r.daun)
       ada.urutan = Math.min(ada.urutan, r.urutan)
       for (const t of TINDAKAN_URUT) ada.porsi[t] = bulat(ada.porsi[t] + r.porsi[t])
-      ada.seimbang = ada.daun ? ada.sisa === 0 : ada.sisa <= 0
+      ada.seimbang = pasBaris(ada.daun, ada.sisa)
     }
     return [...peta.values()]
   }, [komposisiUrut])
