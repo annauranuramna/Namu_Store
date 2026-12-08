@@ -1502,7 +1502,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
           packing_id: '',
           jumlah: n > 0 ? (cara === 'kemasan' ? 1 / n : n) : 0,
           teks: centangK[id],
-          per: 0,
+          per: cara === 'kemasan' ? n : 0,
           caraKomponen: cara,
         }
       })
@@ -1570,7 +1570,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         if (susunKunci(s) !== id || !s.komponen_id) return s
         const j = s.jumlah
         const teks = !(j > 0) ? '1' : cara === 'kemasan' ? angka(bulat(1 / j)) : angka(j)
-        return { ...s, caraKomponen: cara, teks }
+        return { ...s, caraKomponen: cara, teks, per: cara === 'kemasan' ? numerik(teks) : 0 }
       }),
     )
   }
@@ -1646,8 +1646,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     // sebagai ukuran utama di Daftar Bahan / Input Bahan Packing). Baris lama yang kolomnya
     // null ikut ditulis null, bukan 0, supaya CHECK database tidak menolaknya dan komposisi
     // lama tetap utuh. Draf wizard membawa ukurannya di `per`, baris tersimpan di
-    // `per_kemasan`. Baris ½ jadi hanya punya komponen_id dan jumlah, kolom bahan dan packing
-    // dibiarkan null; baris packing hanya punya packing_id. Tepat satu sumber per baris.
+    // `per_kemasan`. Baris ½ jadi hanya punya komponen_id dan jumlah; pilihan Cara pakai-nya
+    // disimpan di per_kemasan (N pada "1 unit untuk N produk", null untuk per produk). Kolom
+    // bahan dan packing dibiarkan null; baris packing hanya punya packing_id. Tepat satu sumber
+    // per baris.
     const barisIsi = (
       s: {
         bahan_id: string
@@ -1666,7 +1668,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
           komponen_id: s.komponen_id,
           packing_id: null,
           jumlah: s.jumlah > 0 ? s.jumlah : null,
-          per_kemasan: null,
+          per_kemasan: per > 0 ? per : null,
           urutan: i + 1,
         }
       }
@@ -1821,24 +1823,26 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setKategori('')
     setKategoriP('')
     setCentang({})
+    setCentangPer({})
     setCentangP({})
+    setCentangPPer({})
     setCentangK({})
+    setCentangKCara({})
     setFormT({ nama: t.nama, catatan: t.catatan, stok_minimum: angka(t.stok_minimum) })
     setSusun(
       isiUrut(t.id).map((m) => {
         if (m.komponen_id) {
           const jumlah = m.jumlah > 0 ? m.jumlah : 1
-          // Data lama hanya menyimpan jumlah per produk. Kalau angkanya di bawah 1 dan
-          // kebalikannya bulat, tampilkan sebagai "1 unit untuk N produk".
-          const kebalikan = 1 / jumlah
-          const kemasan = jumlah < 1 && Math.abs(kebalikan - Math.round(kebalikan)) < 0.02
+          // Pilihan Cara pakai disimpan di per_kemasan: angkanya N pada "1 unit untuk N produk".
+          // Baris lama yang belum punya pilihan dibaca sebagai per produk (jumlah per produk).
+          const kemasan = m.per_kemasan > 0
           return {
             bahan_id: '',
             komponen_id: m.komponen_id,
             packing_id: '',
             jumlah,
-            teks: kemasan ? angka(bulat(kebalikan)) : angka(jumlah),
-            per: 0,
+            teks: kemasan ? angka(m.per_kemasan) : angka(jumlah),
+            per: kemasan ? m.per_kemasan : 0,
             caraKomponen: kemasan ? ('kemasan' as const) : ('produk' as const),
           }
         }
@@ -3286,8 +3290,13 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                         nilai={s.teks}
                                         onNilai={(v) => {
                                           const n = numerik(v)
-                                          const jumlah = !(n > 0) ? 0 : s.caraKomponen === 'kemasan' ? 1 / n : n
-                                          ubahSusun(kunci, { teks: v, jumlah: bulat(jumlah) })
+                                          const kemasan = s.caraKomponen === 'kemasan'
+                                          const jumlah = !(n > 0) ? 0 : kemasan ? 1 / n : n
+                                          ubahSusun(kunci, {
+                                            teks: v,
+                                            jumlah: bulat(jumlah),
+                                            per: kemasan && n > 0 ? bulat(n) : 0,
+                                          })
                                         }}
                                       />
                                     </div>
