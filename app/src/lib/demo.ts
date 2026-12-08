@@ -3497,10 +3497,12 @@ export function buatKlienDemo() {
   // sejumlah produk. Bahan berkemasan memakai angka kali pakai di template (kosong/0
   // dibaca sebagai sekali).
   function perluBahan(b: Baris, m: Baris, jumlah: number) {
-    if (String(b.cara_hitung) === 'kemasan') {
+    const potongan = Number(m.per_kemasan ?? 0)
+    if (String(b.cara_hitung) === 'kemasan' || potongan > 0) {
       // Ukuran potongan yang dipilih template menang atas ukuran utama di Daftar Bahan;
-      // kosong berarti ikut ukuran utama, jadi baris template lama tetap sah.
-      const perKemasan = Number(m.per_kemasan ?? b.produk_per_kemasan ?? 0)
+      // kosong berarti ikut ukuran utama, jadi baris template lama tetap sah. Bahan yang
+      // dihitung per produk pun boleh dipotong lewat angka yang sama.
+      const perKemasan = potongan > 0 ? potongan : Number(b.produk_per_kemasan ?? 0)
       if (!(perKemasan > 0)) {
         throw buatGalat(`Bahan "${b.nama}": tulis dulu 1 kemasan untuk berapa produk di Daftar Bahan.`)
       }

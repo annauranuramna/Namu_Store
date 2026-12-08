@@ -212,7 +212,8 @@ function uang(n: number) {
 // dibekukan di template; kosong/0 artinya ikut ukuran utama bahan di Daftar Bahan.
 function perluDari(b: Bahan | undefined, jumlah: number, pakai: number, per: number = 0) {
   if (!b) return 0
-  if (b.cara_hitung === 'kemasan') {
+  // Potongan juga berlaku untuk bahan yang dihitung per produk, sama seperti di Produksi.
+  if (b.cara_hitung === 'kemasan' || per > 0) {
     const kali = jumlah > 0 ? jumlah : 1
     const takaran = per > 0 ? per : b.produk_per_kemasan
     return takaran > 0 ? bulat((pakai * kali) / takaran) : 0

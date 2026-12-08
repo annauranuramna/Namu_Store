@@ -960,7 +960,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   // (kosong = ukuran utama di Daftar Bahan), dikali "kali pakai" (kosong/0 = sekali).
   function perluDari(b: Bahan | undefined, jumlah: number, pakai: number, per: number = 0) {
     if (!b) return 0
-    if (b.cara_hitung === 'kemasan') {
+    // Potongan berlaku untuk semua bahan: bahan yang dihitung per produk pun bisa dipakai
+    // sebagian (mis. 1 lembar triplek untuk 3 produk). Tanpa potongan, hitungannya tetap utuh.
+    if (b.cara_hitung === 'kemasan' || per > 0) {
       const kali = jumlah > 0 ? jumlah : 1
       const takaran = per > 0 ? per : b.produk_per_kemasan
       return takaran > 0 ? bulat((pakai * kali) / takaran) : 0
@@ -972,7 +974,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   // "1 set untuk 12 produk" terbaca Rp 7.083,33, bukan angka yang dibulatkan.
   function biayaDari(b: Bahan | undefined, jumlah: number, pakai: number, per: number = 0) {
     if (!b || !(pakai > 0)) return 0
-    if (b.cara_hitung === 'kemasan') {
+    if (b.cara_hitung === 'kemasan' || per > 0) {
       const kali = jumlah > 0 ? jumlah : 1
       const takaran = per > 0 ? per : b.produk_per_kemasan
       return takaran > 0 ? uang(((pakai * kali) / takaran) * b.harga) : 0
@@ -3260,6 +3262,20 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                       nilai={s.teks}
                                       onNilai={(v) => ubahSusun(kunci, { teks: v, jumlah: bulat(numerik(v)) || 0 })}
                                     />
+                                  ) : pecahan.length > 0 ? (
+                                    <select
+                                      value={String(s.per ?? 0)}
+                                      onChange={(e) => ubahSusun(kunci, { per: Number(e.target.value) })}
+                                      aria-label={`Potongan ${kode}`}
+                                      className="isian isian-ringkas"
+                                    >
+                                      <option value="0">Utuh</option>
+                                      {pecahan.map((n) => (
+                                        <option key={n} value={String(n)}>
+                                          Jadi {angka(n)} bagian
+                                        </option>
+                                      ))}
+                                    </select>
                                   ) : (
                                     <span className="text-[0.75rem] text-[var(--tinta-samar)]">—</span>
                                   )}

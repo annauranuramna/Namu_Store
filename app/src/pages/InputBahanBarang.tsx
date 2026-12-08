@@ -1210,41 +1210,39 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
             {form.cara_hitung === 'piece' && (
               <p className="bantuan">
                 Dipakai per produk, mis. stiker atau baud. Angka kebutuhannya ditulis di menu Produksi saat
-                menyusun template, bukan di sini.
+                menyusun template, bukan di sini. Kalau bahan ini kadang dibagi, isi Potongan lain di bawah.
               </p>
             )}
           </div>
 
-          {form.cara_hitung === 'kemasan' ? (
-            <>
-              <div className="ruas sm:col-span-4">
-                <label className="label" htmlFor="produk-per-kemasan">1 {satuanLabel} untuk berapa produk</label>
-                <input
-                  id="produk-per-kemasan"
-                  ref={inputTakaran}
-                  value={form.produk_per_kemasan}
-                  onChange={(e) => ganti('produk_per_kemasan', e.target.value)}
-                  inputMode="decimal"
-                  placeholder="Mis. 150"
-                  aria-label="Produk per kemasan"
-                  className="isian angka text-right"
-                />
-                <p className="bantuan">
-                  Dipakai sedikit-sedikit, misalnya lem, resin, atau triplek. Isi jumlah produk yang bisa
-                  dibuat dari satu {satuanLabel}.
-                </p>
-              </div>
-              {pecahanAda && (
-                <PotonganKemasan
-                  daftar={potongan}
-                  setDaftar={setPotongan}
-                  satuan={satuanLabel}
-                  sebutan="produk"
-                  disabled={sibuk}
-                />
-              )}
-            </>
-          ) : null}
+          {form.cara_hitung === 'kemasan' && (
+            <div className="ruas sm:col-span-4">
+              <label className="label" htmlFor="produk-per-kemasan">1 {satuanLabel} untuk berapa produk</label>
+              <input
+                id="produk-per-kemasan"
+                ref={inputTakaran}
+                value={form.produk_per_kemasan}
+                onChange={(e) => ganti('produk_per_kemasan', e.target.value)}
+                inputMode="decimal"
+                placeholder="Mis. 150"
+                aria-label="Produk per kemasan"
+                className="isian angka text-right"
+              />
+              <p className="bantuan">
+                Dipakai sedikit-sedikit, misalnya lem, resin, atau triplek. Isi jumlah produk yang bisa
+                dibuat dari satu {satuanLabel}.
+              </p>
+            </div>
+          )}
+          {pecahanAda && (
+            <PotonganKemasan
+              daftar={potongan}
+              setDaftar={setPotongan}
+              satuan={form.satuan.trim() || 'bahan'}
+              sebutan="produk"
+              disabled={sibuk}
+            />
+          )}
 
           <div className="flex flex-wrap items-end justify-end gap-2.5 sm:col-span-12">
             {ubahId && (

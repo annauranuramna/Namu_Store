@@ -7570,6 +7570,57 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 121. bahan per produk boleh dipotong di satu resep dan utuh di resep lain ===
+
+do $$
+declare
+  p_bagi public.produksi;
+  p_utuh public.produksi;
+  v_sisa numeric := -1;
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into public.bahan
+    (id, kategori, nama, kode, satuan, harga, kuantitas, cara_hitung, produk_per_kemasan, isi_per_kemasan, pakai_p1, pakai_p2, pakai_p3)
+  values
+    ('00000000-0000-4000-8000-0000000ab121', 'Uji Potong', 'Triplek Uji Potong', 'BHN-UJI-POTONG', 'lembar', 12000, 2, 'piece', 0, 0, true, true, true);
+
+  -- Resep A: 1 lembar utuh untuk 1 produk.
+  insert into public.template (id, nama, jenis) values
+    ('00000000-0000-4000-8000-0000000ab122', 'Produk Utuh Uji', 'setengah');
+  insert into public.template_bahan (template_id, bahan_id, jumlah, urutan) values
+    ('00000000-0000-4000-8000-0000000ab122', '00000000-0000-4000-8000-0000000ab121', 1, 1);
+
+  -- Resep B: bahan yang sama, 1 lembar dibagi 3 untuk 3 produk.
+  insert into public.template (id, nama, jenis) values
+    ('00000000-0000-4000-8000-0000000ab123', 'Produk Bagi Tiga Uji', 'setengah');
+  insert into public.template_bahan (template_id, bahan_id, jumlah, per_kemasan, urutan) values
+    ('00000000-0000-4000-8000-0000000ab123', '00000000-0000-4000-8000-0000000ab121', 1, 3, 1);
+
+  -- 3 produk dengan potongan 3 memakai 1 lembar, HPP per produk 4.000.
+  p_bagi := public.catat_produksi('00000000-0000-4000-8000-0000000ab123', 3);
+  select kuantitas into v_sisa from public.bahan where id = '00000000-0000-4000-8000-0000000ab121';
+
+  -- Resep utuh memakai 1 lembar lagi, HPP per produk 12.000, stok habis.
+  p_utuh := public.catat_produksi('00000000-0000-4000-8000-0000000ab122', 1);
+  select kuantitas into v_sisa from public.bahan where id = '00000000-0000-4000-8000-0000000ab121';
+
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into uji (nama, lulus, catatan)
+  values ('121. bahan per produk bisa dipotong di satu resep dan utuh di resep lain',
+          p_bagi.hpp_buah = 4000 and p_utuh.hpp_buah = 12000 and v_sisa = 0,
+          'potongan: HPP=' || p_bagi.hpp_buah || ', utuh: HPP=' || p_utuh.hpp_buah || ', sisa=' || v_sisa);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('121. bahan per produk bisa dipotong di satu resep dan utuh di resep lain',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;
