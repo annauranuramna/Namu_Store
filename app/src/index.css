@@ -1133,6 +1133,27 @@ select.isian {
   vertical-align: middle;
 }
 
+/* Kolom aksi menempel di kanan tabel: saat jendela tidak fullscreen dan tabel perlu
+   digeser ke samping, tombol Ubah/Hapus tetap terlihat. Latarnya dibuat opak supaya isi
+   kolom lain tidak tembus di belakangnya. */
+.tabel th.aksi-lengket,
+.tabel td.aksi-lengket {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: #fff;
+  box-shadow: -6px 0 10px -8px rgba(15, 23, 42, 0.35);
+}
+
+.tabel thead th.aksi-lengket {
+  z-index: 3;
+  background: rgb(247, 250, 248);
+}
+
+.tabel tfoot td.aksi-lengket {
+  background: rgb(247, 250, 248);
+}
+
 /* Centang bahan + penghitung jumlah di wizard template */
 .cek-bahan {
   appearance: none;

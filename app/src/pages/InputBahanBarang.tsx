@@ -1485,8 +1485,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                   <th className="w-32 text-right" aria-sort={ariaUrut('isi')}>
                     <UrutJudul label="Isi per satuan" kunci="isi" urut={urut} onKlik={klikUrut} />
                   </th>
-                  <th className="w-12 text-right">Ubah</th>
-                  <th className="w-12 text-right">Hapus</th>
+                  <th className="w-24 text-right aksi-lengket">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -1554,29 +1553,29 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                         <td className="angka text-right text-[0.78rem]">
                           {b.isi_per_kemasan > 0 ? `${angka(b.isi_per_kemasan)} biji` : '—'}
                         </td>
-                        <td className="text-right">
-                          <button
-                            type="button"
-                            onClick={() => mulaiUbah(b)}
-                            disabled={sibuk || bukaStok}
-                            title="Ubah bahan ini"
-                            aria-label={`Ubah ${b.nama}`}
-                            className="tautan-ikon"
-                          >
-                            <Pencil size={14} />
-                          </button>
-                        </td>
-                        <td className="text-right">
-                          <button
-                            type="button"
-                            onClick={() => void hapus(b)}
-                            disabled={sibuk || bukaStok}
-                            title="Hapus bahan"
-                            aria-label={`Hapus ${b.nama}`}
-                            className="tautan-ikon tautan-bahaya"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                        <td className="text-right aksi-lengket">
+                          <span className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => mulaiUbah(b)}
+                              disabled={sibuk || bukaStok}
+                              title="Ubah bahan ini"
+                              aria-label={`Ubah ${b.nama}`}
+                              className="tautan-ikon"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void hapus(b)}
+                              disabled={sibuk || bukaStok}
+                              title="Hapus bahan"
+                              aria-label={`Hapus ${b.nama}`}
+                              className="tautan-ikon tautan-bahaya"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </span>
                         </td>
                       </tr>
                       {/* Satu baris kecil per harga yang masih tersisa, supaya stok lama dan baru
@@ -1620,44 +1619,44 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                               <td className="text-[0.75rem]">{b.satuan || '—'}</td>
                               <td />
                               <td />
-                              <td className="text-right">
-                                {sunting ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => void simpanHargaLapisan(l)}
-                                    disabled={sibuk}
-                                    title="Simpan harga lapisan"
-                                    aria-label={`Simpan harga lapisan ${tanggalTampil(l.tanggal)}`}
-                                    className="tautan-ikon"
-                                  >
-                                    <Check size={14} />
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => mulaiHargaLapisan(l)}
-                                    disabled={sibuk || bukaStok}
-                                    title="Ubah harga lapisan ini"
-                                    aria-label={`Ubah harga lapisan ${tanggalTampil(l.tanggal)}`}
-                                    className="tautan-ikon"
-                                  >
-                                    <Pencil size={13} />
-                                  </button>
-                                )}
-                              </td>
-                              <td className="text-right">
-                                {sunting && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditLapis(null)}
-                                    disabled={sibuk}
-                                    title="Batal ubah harga lapisan"
-                                    aria-label="Batal ubah harga lapisan"
-                                    className="tautan-ikon"
-                                  >
-                                    <X size={14} />
-                                  </button>
-                                )}
+                              <td className="text-right aksi-lengket">
+                                <span className="inline-flex items-center gap-1">
+                                  {sunting ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => void simpanHargaLapisan(l)}
+                                      disabled={sibuk}
+                                      title="Simpan harga lapisan"
+                                      aria-label={`Simpan harga lapisan ${tanggalTampil(l.tanggal)}`}
+                                      className="tautan-ikon"
+                                    >
+                                      <Check size={14} />
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => mulaiHargaLapisan(l)}
+                                      disabled={sibuk || bukaStok}
+                                      title="Ubah harga lapisan ini"
+                                      aria-label={`Ubah harga lapisan ${tanggalTampil(l.tanggal)}`}
+                                      className="tautan-ikon"
+                                    >
+                                      <Pencil size={13} />
+                                    </button>
+                                  )}
+                                  {sunting && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditLapis(null)}
+                                      disabled={sibuk}
+                                      title="Batal ubah harga lapisan"
+                                      aria-label="Batal ubah harga lapisan"
+                                      className="tautan-ikon"
+                                    >
+                                      <X size={14} />
+                                    </button>
+                                  )}
+                                </span>
                               </td>
                             </tr>
                           )
@@ -1673,7 +1672,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                     Total aset bahan
                   </td>
                   <td className="angka text-right sel-nilai">Rp {angka(totalNilai)}</td>
-                  <td colSpan={5} />
+                  <td colSpan={4} className="aksi-lengket" />
                 </tr>
               </tfoot>
             </table>
