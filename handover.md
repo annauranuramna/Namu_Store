@@ -1,16 +1,35 @@
 # Handover Namu Store
 
-Terakhir diperbarui: 5 Des 2026, versi 0.5.1.
+Terakhir diperbarui: 8 Des 2026, versi 0.5.7.
 
-## Sedang dikerjakan
+## Status 8 Des 2026
 
-- Perbaikan bagiCepat di Data Return: keputusan baik/rusak/buang hanya di Proses 3 (produk jadi); Proses 1 dan 2 mengikuti sisa turun, karena proses 1-2-3 adalah pembuatan 1 produk. `npx tsc --noEmit` lulus. Belum di-build/rilis.
+### Sedang dikerjakan
 
-- Laporan pemilik produk: di Data Return, barang yang sama tampil dua baris di Proses 1 dan 2 (bukti gambar `tangkapan-layar/double.jpg`, TUTUP BESAR LUBANG KUNCI: BODI BESAR, PEMBATAS BESAR, TUTUP BESAR KUNCI masing-masing muncul dua kali dengan Masuk 3 dan 4).
-- Perbaikan sudah ditulis di commit setelah `0dd91ad`: baris dengan barang sama dalam satu proses digabung di layar, lalu angka yang diketik dibagi ke tiap jalur saat disimpan. `npx tsc --noEmit` bersih, `npm run build:demo` lulus, `node scripts/cek-seed-demo.mjs` SEMUA LULUS.
-- Belum dilihat langsung di layar, karena data contoh seed dan Supabase produksi tidak punya komponen yang dipakai dua induk. Perlu data seperti punya pemilik produk untuk memastikan tampilannya.
+- Tidak ada perubahan kode yang setengah jalan. Working tree bersih setelah commit `59244e4`.
+- Rilis 0.5.7 sudah diunggah; yang tersisa hanya memantau update di mesin klien.
 
-## Selesai
+### Selesai (8 Des 2026)
+
+- `ffd0caf`: kolom Ubah/Hapus di Daftar Bahan digabung jadi kolom **Aksi** yang menempel di kanan (`.aksi-lengket`), supaya tetap terlihat saat jendela tidak fullscreen. `npx tsc --noEmit` lulus; belum dilihat langsung di Electron.
+- `3ca92b2`: satu bahan bisa dipakai **utuh** di satu resep dan **dibagi per potongan** di resep lain. Migrasi `0077_potongan_untuk_semua_bahan.sql` memperbarui `fun.hpp_komponen` dan `public.catat_produksi`; `npm run uji:lokal` 122/122 lulus.
+- `9a2d102`: baris **Nama kategori baru** dipindah ke atas grup **Penggunaan barang** di form Daftar Bahan.
+- `dfda1c0`: menu **Cara pakai** (per produk / per kemasan) untuk baris ½ jadi di wizard Proses Barang 2/3, plus **satuan standar** (Lembar, Roll, PCS, Buah, Biji, Set, Kg, Gram, Liter, Ml, Meter, Batang). Satuan lama tetap bisa dipilih; ketik 2 huruf untuk melompat. `npx tsc --noEmit` lulus, `npm run uji:galat` 25/25 lulus.
+- `f49747d`: pilihan **Cara pakai** baris ½ jadi disimpan di `template_bahan.per_kemasan` (N pada "1 unit untuk N produk", kosong untuk per produk), jadi tidak berubah saat template ditutup dan dibuka lagi. Pilihan di daftar centang dikosongkan saat masuk mode **Ubah**. Diuji di dev server: template "Uji Simpan Cara" tersimpan `{jumlah: 0.25, per_kemasan: 4}`, lalu terbaca **Per kemasan / 4** saat dibuka lagi; pilihan lama tidak terbawa.
+- **Supabase produksi**: migrasi `0074`, `0075`, `0076` diterapkan; `0077` sudah terpasang dan diverifikasi. `public.migrasi` sekarang berakhir di `0077_potongan_untuk_semua_bahan.sql`. Objek yang dicek: kolom `return_barang.baik`, tabel `return_packing`, trigger `jaga_akun_aktif`, `hpp_komponen` dan `catat_produksi` versi 0077.
+- **Rilis 0.5.7**: `npm version 0.5.7` (commit `59244e4`), `npm run app:bangun` lulus, `npm run verifikasi:build` lulus. Exe `Namu-Store-Setup-0.5.7.exe` 122.133.943 byte, blockmap 129.939 byte, `latest.yml` 349 byte. Ketiganya terunggah di https://github.com/annauranuramna/Namu_Store/releases/tag/v0.5.7. Installer belum ditandatangani kode, jadi Windows bisa menampilkan peringatan SmartScreen.
+
+### Akan dikerjakan
+
+- Pasang/uji update dari 0.5.6 ke 0.5.7 di mesin klien (auto-update membaca `latest.yml`).
+- Lihat langsung kolom **Aksi** di Electron saat jendela tidak fullscreen; yang ada baru typecheck dan kode.
+- Minta klien mencoba alur **Cara pakai** ½ jadi: buat template Proses 2, simpan, tutup, lalu buka **Ubah**; pilihan harus tetap sama.
+- Selesaikan smoke Electron `node scripts/uji-desktop.mjs --demo` yang gagal di langkah reset (kategori `Smoke` tersisa), belum ditelusuri.
+- Konfirmasi laporan return dobel dari 5 Des 2026 sudah beres atau belum.
+- Kalau perlu perubahan skema berikutnya: buat migrasi `0078`, uji `npm run uji:lokal`, lalu minta izin sebelum menerapkan ke produksi.
+- **Penting:** commit lokal `ffd0caf` sampai `59244e4` belum di-push. Tag `v0.5.7` di GitHub dibuat lewat API dan menunjuk ke HEAD remote `4477791` (0.5.5), jadi arsip source tag belum memuat perubahan 0.5.7. Installer yang diunggah sudah dari build lokal 0.5.7. Push `master` dan pindahkan tag hanya setelah ada izin.
+
+## Selesai (riwayat sampai 5 Des 2026)
 
 ### Rilis 0.5.0
 
@@ -29,7 +48,7 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.1.
 - Commit `a35b30e`: urutan grup proses di layar Data Return dibalik jadi Proses 3, 2, 1.
 - Migrasi `0071`, `0072`, `0073` sudah terpasang di Supabase produksi (`public.migrasi` 72 baris, terakhir `0073`, tabel bisnis masih kosong).
 
-## Status pemeriksaan
+## Status pemeriksaan (5 Des 2026)
 
 - `npm run uji:lokal` (PGlite): 121/121 lulus, terakhir sebelum rilis 0.5.0.
 - `npm run build:demo`: lulus.
@@ -37,7 +56,7 @@ Terakhir diperbarui: 5 Des 2026, versi 0.5.1.
 - `node scripts/uji-desktop.mjs --demo`: **GAGAL** pada langkah reset, 5 Des 2026. Pesan: `kategori uji masih ada setelah reset: +tambah,Bahan Baku,Cat,Cetak,Kaleng,Kayu,Smoke`. Data bahan kembali ke 18 baris dan bahan uji hilang, hanya kategori `Smoke` tersisa di pilihan kategori bahan. Belum ditelusuri akar masalahnya. Dugaan awal: tombol di banner demo sekarang bernama "Restore data" (skrip smoke mencari teks itu) dan pemulihan cadangan membawa kategori buatan pengguna, sementara skrip smoke mengharapkan kategori persis seed.
 - Folder data demo lama dipindahkan ke `%LOCALAPPDATA%\namu-demo-lokal-cadangan-<tanggal>` saat menelusuri galat di atas, isinya bisa dibuang.
 
-## Langkah berikutnya
+## Langkah berikutnya (5 Des 2026, arsip)
 
 - Minta pemilik produk mencoba ulang return yang tadi dobel, lalu pastikan tiap barang muncul sekali per proses dan angkanya tetap pas setelah disimpan.
 - Perbaikan cadangan demo: `demo:backup`, `demo:restore`, dan `demo:backup-status` di `app/electron/main.cjs` tidak lagi diblokir oleh flag build-time `DEMO`, sehingga "Coba demo" di build asli (instalasi produksi) ikut menulis `backup-demo-namu.json` ke `C:\Data Namu Store` / `D:\Data Namu Store` dan bisa dipulihkan. `demo:reset` tetap dibatasi agar data toko asli tidak ikut terhapus.
