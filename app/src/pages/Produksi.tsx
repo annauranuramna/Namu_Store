@@ -26,6 +26,9 @@ import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan, type Urut } from '../lib/urut'
 import { izinMaster, PESAN_IZIN_MASTER, type MintaIzin } from '../lib/izin'
 import PanelIzin from '../components/PanelIzin'
+import SaranSatuan from '../components/SaranSatuan'
+import PotonganKemasan from '../components/PotonganKemasan'
+import { samakanSatuan } from '../lib/satuan'
 
 type Bahan = {
   id: string
@@ -53,7 +56,19 @@ type Packing = {
   cara_hitung: string
   paket_per_kemasan: number
 }
-type Template = { id: string; nama: string; catatan: string; harga_jual: number; stok_minimum: number; jenis: string; dibeli: boolean }
+type Template = {
+  id: string
+  nama: string
+  catatan: string
+  harga_jual: number
+  stok_minimum: number
+  jenis: string
+  dibeli: boolean
+  satuan: string
+  cara_hitung: 'piece' | 'kemasan'
+  produk_per_kemasan: number
+  potongan: number[]
+}
 type Isi = {
   id: string
   template_id: string
@@ -169,7 +184,23 @@ type BarisCatat = {
   catatan: string
 }
 
-const KOSONG_T = { nama: '', catatan: '', stok_minimum: '0' }
+type FormT = {
+  nama: string
+  catatan: string
+  stok_minimum: string
+  satuan: string
+  cara_hitung: 'piece' | 'kemasan'
+  produk_per_kemasan: string
+}
+
+const KOSONG_T: FormT = {
+  nama: '',
+  catatan: '',
+  stok_minimum: '0',
+  satuan: '',
+  cara_hitung: 'piece',
+  produk_per_kemasan: '',
+}
 
 /** Kunci baris komposisi: id komponen ½ jadi, id bahan packing, atau id bahan barang. */
 const kunciBahan = (id: string) => `b:${id}`
@@ -515,7 +546,8 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
 
-  const [formT, setFormT] = useState(KOSONG_T)
+  const [formT, setFormT] = useState<FormT>(KOSONG_T)
+  const [potonganT, setPotonganT] = useState<string[]>([])
   const [ubahT, setUbahT] = useState<string | null>(null)
   const [kategori, setKategori] = useState('')
   const [centang, setCentang] = useState<Record<string, string>>({})
@@ -564,7 +596,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         .from('packing')
         .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan')
         .order('nama', { ascending: true }),
-      supabase.from('template').select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli').order('nama', { ascending: true }),
+      supabase
+        .from('template')
+        .select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli,satuan,cara_hitung,produk_per_kemasan,potongan')
+        .order('nama', { ascending: true }),
       supabase
         .from('template_bahan')
         .select('id,template_id,bahan_id,komponen_id,packing_id,jumlah,urutan,per_kemasan'),
@@ -656,6 +691,12 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
             ? String(t.jenis)
             : 'jadi',
         dibeli: Boolean(t.dibeli),
+        satuan: String(t.satuan ?? 'pcs'),
+        cara_hitung: String(t.cara_hitung ?? 'piece') === 'kemasan' ? 'kemasan' : 'piece',
+        produk_per_kemasan: Number(t.produk_per_kemasan ?? 0),
+        potongan: Array.isArray(t.potongan)
+          ? (t.potongan as unknown[]).map((n) => Number(n)).filter((n) => n > 0)
+          : [],
       })),
     )
     setIsi(
@@ -1199,6 +1240,28 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     return peta
   }, [semuaPecahanP])
 
+  // Satuan yang sudah dipakai di data lain, untuk pilihan cepat di form ½ jadi.
+  const saranSatuanT = useMemo(() => {
+    const hasil = new Set<string>()
+    for (const b of bahan) if (b.satuan.trim()) hasil.add(b.satuan.trim())
+    for (const p of packing) if (p.satuan.trim()) hasil.add(p.satuan.trim())
+    for (const t of daftar) if (t.satuan.trim()) hasil.add(t.satuan.trim())
+    return [...hasil]
+  }, [bahan, packing, daftar])
+
+  // Pilihan ukuran potongan tiap barang ½ jadi yang dipakai sebagai komponen.
+  const pecahanPerT = useMemo(() => {
+    const peta = new Map<string, number[]>()
+    for (const t of daftar) {
+      if (t.cara_hitung !== 'kemasan' || !(t.produk_per_kemasan > 0)) continue
+      peta.set(
+        t.id,
+        [...new Set([t.produk_per_kemasan, ...t.potongan].filter((n) => n > 0))].sort((a, b) => a - b),
+      )
+    }
+    return peta
+  }, [daftar])
+
   const sudahSusun = useMemo(() => new Set(susun.map(susunKunci)), [susun])
 
   const calonList = useMemo(
@@ -1399,10 +1462,12 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   }
 
   function centangKomponen(id: string, aktif: boolean) {
+    const t = petaTemplate.get(id)
+    const kemasan = t !== undefined && t.cara_hitung === 'kemasan' && t.produk_per_kemasan > 0
     setCentangK((lama) => {
       const baru = { ...lama }
       if (aktif) {
-        if (!baru[id]) baru[id] = '1'
+        if (!baru[id]) baru[id] = kemasan ? angka(t!.produk_per_kemasan) : '1'
       } else {
         delete baru[id]
       }
@@ -1411,7 +1476,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setCentangKCara((lama) => {
       const baru = { ...lama }
       if (aktif) {
-        if (!baru[id]) baru[id] = 'produk'
+        if (!baru[id]) baru[id] = kemasan ? 'kemasan' : 'produk'
       } else {
         delete baru[id]
       }
@@ -1581,6 +1646,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
 
   function resetWizard() {
     setFormT(KOSONG_T)
+    setPotonganT([])
     setUbahT(null)
     setKategori('')
     setKategoriP('')
@@ -1620,6 +1686,30 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     if (!Number.isFinite(stokMinimum) || stokMinimum < 0) {
       return setPesan({ nada: 'salah', teks: 'Stok minimum harus angka dan tidak minus.' })
     }
+    const p1p2 = jenisTab === 'setengah' || jenisTab === 'setengah2'
+    const satuan = samakanSatuan(formT.satuan)
+    const cara = formT.cara_hitung === 'kemasan' ? 'kemasan' : 'piece'
+    const perKemasan =
+      cara === 'kemasan' && formT.produk_per_kemasan.trim() ? numerik(formT.produk_per_kemasan) : 0
+    if (p1p2 && !satuan) {
+      return setPesan({ nada: 'salah', teks: 'Satuan barang belum diisi.' })
+    }
+    if (p1p2 && cara === 'kemasan' && !(perKemasan > 0)) {
+      return setPesan({
+        nada: 'salah',
+        teks: `Isi 1 ${satuan || 'satuan'} untuk berapa produk.`,
+      })
+    }
+    const potongan =
+      p1p2 && cara === 'kemasan'
+        ? [
+            ...new Set(
+              potonganT
+                .map((v) => numerik(v))
+                .filter((n) => n > 0 && n !== perKemasan),
+            ),
+          ].sort((a, b) => a - b)
+        : []
     if (!susun.length) {
       return setPesan({
         nada: 'salah',
@@ -1692,7 +1782,20 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       }
     }
     const baris = susun.map(barisIsi)
-    const nilai = { nama, catatan: formT.catatan.trim(), jenis: jenisTab, stok_minimum: stokMinimum }
+    const nilai = {
+      nama,
+      catatan: formT.catatan.trim(),
+      jenis: jenisTab,
+      stok_minimum: stokMinimum,
+      ...(p1p2
+        ? {
+            satuan,
+            cara_hitung: cara,
+            produk_per_kemasan: cara === 'kemasan' ? perKemasan : 0,
+            potongan,
+          }
+        : {}),
+    }
     if (ubah && !izinMaster(peran)) {
       setMinta({
         tabel: 'template',
@@ -1828,7 +1931,15 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setCentangPPer({})
     setCentangK({})
     setCentangKCara({})
-    setFormT({ nama: t.nama, catatan: t.catatan, stok_minimum: angka(t.stok_minimum) })
+    setFormT({
+      nama: t.nama,
+      catatan: t.catatan,
+      stok_minimum: angka(t.stok_minimum),
+      satuan: t.satuan,
+      cara_hitung: t.cara_hitung,
+      produk_per_kemasan: t.produk_per_kemasan > 0 ? angka(t.produk_per_kemasan) : '',
+    })
+    setPotonganT(t.potongan.map((n) => angka(n)))
     setSusun(
       isiUrut(t.id).map((m) => {
         if (m.komponen_id) {
@@ -2649,6 +2760,80 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                   </label>
                 </div>
 
+                {(jenisTab === 'setengah' || jenisTab === 'setengah2') && (
+                  <div className="flex flex-col gap-3.5">
+                    <div className="grid gap-3.5 sm:grid-cols-12">
+                      <SaranSatuan
+                        nilai={formT.satuan}
+                        pilihan={saranSatuanT}
+                        label="Satuan barang"
+                        disabled={sibuk}
+                        onGanti={(v) => setFormT((lama) => ({ ...lama, satuan: v }))}
+                      />
+                      <div className="ruas sm:col-span-4">
+                        <label className="label" htmlFor="cara-pakai-template">
+                          Cara pakai
+                        </label>
+                        <select
+                          id="cara-pakai-template"
+                          value={formT.cara_hitung}
+                          onChange={(e) =>
+                            setFormT((lama) => ({
+                              ...lama,
+                              cara_hitung: e.target.value === 'kemasan' ? 'kemasan' : 'piece',
+                            }))
+                          }
+                          disabled={sibuk}
+                          className="isian"
+                        >
+                          <option value="piece">Dihitung per produk</option>
+                          <option value="kemasan">Dihitung per kemasan</option>
+                        </select>
+                        <p className="bantuan">
+                          Per produk: dipakai utuh untuk satu produk. Per kemasan: satu satuan bisa jadi
+                          beberapa produk.
+                        </p>
+                      </div>
+                      {formT.cara_hitung === 'kemasan' ? (
+                        <div className="ruas sm:col-span-4">
+                          <label className="label" htmlFor="produk-per-kemasan-template">
+                            1 {formT.satuan.trim() || 'satuan'} untuk berapa produk
+                          </label>
+                          <input
+                            id="produk-per-kemasan-template"
+                            value={formT.produk_per_kemasan}
+                            onChange={(e) =>
+                              setFormT((lama) => ({ ...lama, produk_per_kemasan: e.target.value }))
+                            }
+                            inputMode="decimal"
+                            placeholder="Mis. 4"
+                            aria-label="Produk per kemasan template"
+                            className="isian angka text-right"
+                          />
+                          <p className="bantuan">
+                            Isi jumlah produk yang bisa dibuat dari satu {formT.satuan.trim() || 'satuan'}.
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="bantuan self-end sm:col-span-4">
+                          Barang ini dihitung utuh per produk. Pilih per kemasan kalau satu satuan bisa dibagi.
+                        </p>
+                      )}
+                    </div>
+                    {formT.cara_hitung === 'kemasan' && (
+                      <div className="grid gap-3.5 sm:grid-cols-12">
+                        <PotonganKemasan
+                          daftar={potonganT}
+                          setDaftar={setPotonganT}
+                          satuan={formT.satuan.trim() || 'satuan'}
+                          sebutan="produk"
+                          disabled={sibuk}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="kaca-dalam flex flex-col gap-3 p-3">
                   <div className="grid items-end gap-3.5 sm:grid-cols-12">
                     <label className="ruas sm:col-span-4">
@@ -3244,6 +3429,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               ? pecahanPerP.get(s.packing_id) ?? []
                               : pecahanPer.get(s.bahan_id) ?? []
                             const labelTakaran = s.packing_id ? 'paket' : 'produk'
+                            const opsiKomponen = s.komponen_id ? pecahanPerT.get(s.komponen_id) ?? [] : []
                             const perProduk = biayaSusun(s)
                             const sisa = sisaSusun(s)
                             return (
@@ -3281,24 +3467,52 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                         <option value="produk">Per produk</option>
                                         <option value="kemasan">Per kemasan</option>
                                       </select>
-                                      <Penghitung
-                                        label={
-                                          s.caraKomponen === 'kemasan'
-                                            ? `1 unit ${namaSusun(s)} untuk N produk`
-                                            : `Butuh ${namaSusun(s)}`
-                                        }
-                                        nilai={s.teks}
-                                        onNilai={(v) => {
-                                          const n = numerik(v)
-                                          const kemasan = s.caraKomponen === 'kemasan'
-                                          const jumlah = !(n > 0) ? 0 : kemasan ? 1 / n : n
-                                          ubahSusun(kunci, {
-                                            teks: v,
-                                            jumlah: bulat(jumlah),
-                                            per: kemasan && n > 0 ? bulat(n) : 0,
-                                          })
-                                        }}
-                                      />
+                                      {s.caraKomponen === 'kemasan' && opsiKomponen.length > 0 ? (
+                                        <select
+                                          value={String(s.per ?? 0)}
+                                          onChange={(e) => {
+                                            const n = Number(e.target.value)
+                                            ubahSusun(kunci, {
+                                              teks: angka(n),
+                                              per: n,
+                                              jumlah: n > 0 ? bulat(1 / n) : 0,
+                                            })
+                                          }}
+                                          aria-label={`Jumlah ${namaSusun(s)}`}
+                                          className="isian isian-ringkas"
+                                        >
+                                          {opsiKomponen.map((n) => (
+                                            <option key={n} value={String(n)}>
+                                              1 unit untuk {angka(n)} produk
+                                            </option>
+                                          ))}
+                                          {s.per > 0 && !opsiKomponen.includes(s.per) && (
+                                            <option value={String(s.per)}>
+                                              1 unit untuk {angka(s.per)} produk
+                                            </option>
+                                          )}
+                                          {!(s.per > 0) && <option value="0">Pilih ukuran…</option>}
+                                        </select>
+                                      ) : (
+                                        <Penghitung
+                                          label={
+                                            s.caraKomponen === 'kemasan'
+                                              ? `1 unit ${namaSusun(s)} untuk N produk`
+                                              : `Butuh ${namaSusun(s)}`
+                                          }
+                                          nilai={s.teks}
+                                          onNilai={(v) => {
+                                            const n = numerik(v)
+                                            const kemasan = s.caraKomponen === 'kemasan'
+                                            const jumlah = !(n > 0) ? 0 : kemasan ? 1 / n : n
+                                            ubahSusun(kunci, {
+                                              teks: v,
+                                              jumlah: bulat(jumlah),
+                                              per: kemasan && n > 0 ? bulat(n) : 0,
+                                            })
+                                          }}
+                                        />
+                                      )}
                                     </div>
                                   ) : kemasan ? (
                                     takaran > 0 && pecahan.length > 0 ? (
@@ -3374,7 +3588,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                 </td>
                                 <td className="angka text-right font-semibold">Rp {angka(perProduk)}</td>
                                 <td className={`angka text-right ${sisa <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
-                                  {angka(sisa)} {s.komponen_id ? 'buah' : satuan}
+                                  {angka(sisa)} {s.komponen_id ? petaTemplate.get(s.komponen_id)?.satuan || 'buah' : satuan}
                                 </td>
                                 <td className="text-right">
                                   <button
@@ -3819,7 +4033,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                 {barisTabel.map(
                                   ({ m, b: bahanBaris, p: packingBaris, komponen, packing, perlu, sisa, kurang, biaya }) => {
                                     const satuan = komponen
-                                      ? 'buah'
+                                      ? petaTemplate.get(m.komponen_id)?.satuan || 'buah'
                                       : packing
                                         ? packingBaris?.satuan ?? ''
                                         : bahanBaris?.satuan ?? ''

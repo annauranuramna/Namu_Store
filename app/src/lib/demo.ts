@@ -2040,6 +2040,25 @@ export function buatKlienDemo() {
     }
     const teksAtau = (v: unknown, cadangan: string) => (v === null || v === undefined ? cadangan : String(v).trim())
     const satuan = teksAtau(calon.satuan, 'pcs').toLowerCase() || 'pcs'
+    const caraHitung = String(calon.cara_hitung ?? 'piece') === 'kemasan' ? 'kemasan' : 'piece'
+    const mentahProduk = calon.produk_per_kemasan
+    const produkPerKemasan =
+      mentahProduk === null || mentahProduk === undefined || String(mentahProduk).trim() === ''
+        ? 0
+        : Number(String(mentahProduk).replace(',', '.'))
+    if (!Number.isFinite(produkPerKemasan) || produkPerKemasan < 0) {
+      throw buatGalat('Produk per kemasan harus angka dan tidak minus.', '23514')
+    }
+    if (caraHitung === 'kemasan' && !(produkPerKemasan > 0)) {
+      throw buatGalat('Produk per kemasan harus lebih dari nol.', '23514')
+    }
+    const potongan = [
+      ...new Set(
+        (Array.isArray(calon.potongan) ? calon.potongan : [])
+          .map((n) => Number(String(n).replace(',', '.')))
+          .filter((n) => Number.isFinite(n) && n > 0),
+      ),
+    ].sort((a, b) => a - b)
     // Sama dengan fun.jaga_satuan_barang_beli(): stok lama tidak boleh berganti arti satuan.
     if (
       sendiri?.dibeli === true &&
@@ -2058,6 +2077,9 @@ export function buatKlienDemo() {
       nama_barang: teksAtau(calon.nama_barang, dibeli ? nama : ''),
       varian: teksAtau(calon.varian, ''),
       satuan,
+      cara_hitung: caraHitung,
+      produk_per_kemasan: bulat(produkPerKemasan),
+      potongan: potongan.map((n) => bulat(n)),
     }
   }
 
@@ -5274,7 +5296,9 @@ export function buatKlienDemo() {
       }
       jagaLapisan('packing', row.id)
     } else if (q.aksi === 'ubah' && tabel === 'template') {
-      Object.assign(row, templateDibersihkan({ ...row, ...nilai }, row))
+      const calon = { ...row, ...nilai }
+      if ('potongan' in usulan) calon.potongan = usulan.potongan
+      Object.assign(row, templateDibersihkan(calon, row))
       if ('komposisi' in usulan) {
         const sisa = templateBahan.filter((m) => String(m.template_id) !== String(row.id))
         templateBahan.splice(0, templateBahan.length, ...sisa)
