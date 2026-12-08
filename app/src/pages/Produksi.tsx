@@ -74,6 +74,8 @@ type Susun = {
   jumlah: number
   teks: string
   per: number
+  /** Untuk baris ½ jadi: dihitung per produk atau per kemasan. */
+  caraKomponen?: 'produk' | 'kemasan'
 }
 type Catatan = {
   id: string
@@ -524,6 +526,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [centangPPer, setCentangPPer] = useState<Record<string, number>>({})
   // Centang barang ½ jadi di pemilih komponen, terpisah dari centang bahan.
   const [centangK, setCentangK] = useState<Record<string, string>>({})
+  const [centangKCara, setCentangKCara] = useState<Record<string, 'produk' | 'kemasan'>>({})
   // Ketikan di kotak cari daftar komponen. Daftar P1/P2 bisa panjang, jadi dicari dulu baru dicentang.
   const [cariKomponen, setCariKomponen] = useState('')
   const [semuaPecahan, setSemuaPecahan] = useState<Pecahan[]>([])
@@ -1405,6 +1408,15 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       }
       return baru
     })
+    setCentangKCara((lama) => {
+      const baru = { ...lama }
+      if (aktif) {
+        if (!baru[id]) baru[id] = 'produk'
+      } else {
+        delete baru[id]
+      }
+      return baru
+    })
   }
 
   function centangPacking(id: string, aktif: boolean) {
@@ -1476,24 +1488,27 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     if (belum.length) {
       return setPesan({
         nada: 'salah',
-        teks: `Butuh untuk 1 produk ${belum.map((id) => petaTemplate.get(id)?.nama ?? id).join(', ')} belum diisi.`,
+        teks: `Jumlah ${belum.map((id) => petaTemplate.get(id)?.nama ?? id).join(', ')} belum diisi. Tulis butuh untuk 1 produk atau 1 unit untuk berapa produk.`,
       })
     }
     const baru = tercentang
       .filter((id) => !sudahSusun.has(kunciKomponen(id)))
-      .map((id) => ({
-        bahan_id: '',
-        komponen_id: id,
-        packing_id: '',
-        jumlah: (() => {
-          const n = numerik(centangK[id])
-          return n > 0 ? 1 / n : 0
-        })(),
-        teks: centangK[id],
-        per: 0,
-      }))
+      .map((id) => {
+        const cara = centangKCara[id] ?? 'produk'
+        const n = numerik(centangK[id])
+        return {
+          bahan_id: '',
+          komponen_id: id,
+          packing_id: '',
+          jumlah: n > 0 ? (cara === 'kemasan' ? 1 / n : n) : 0,
+          teks: centangK[id],
+          per: 0,
+          caraKomponen: cara,
+        }
+      })
     setSusun((lama) => [...lama, ...baru])
     setCentangK({})
+    setCentangKCara({})
     setPesan({ nada: 'ok', teks: `${baru.length} barang ${labelTingkatKomponen} masuk komposisi.` })
   }
 
@@ -1547,6 +1562,19 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setSusun((lama) => lama.map((s) => (susunKunci(s) === id ? { ...s, ...perubahan } : s)))
   }
 
+  // Ganti cara hitung baris ½ jadi tanpa mengubah jumlah sebenarnya: angka yang ditampilkan
+  // ikut dibalik, jadi 2 unit per produk menjadi "1 unit untuk 0,5 produk" (dan sebaliknya).
+  function ubahCaraKomponen(id: string, cara: 'produk' | 'kemasan') {
+    setSusun((lama) =>
+      lama.map((s) => {
+        if (susunKunci(s) !== id || !s.komponen_id) return s
+        const j = s.jumlah
+        const teks = !(j > 0) ? '1' : cara === 'kemasan' ? angka(bulat(1 / j)) : angka(j)
+        return { ...s, caraKomponen: cara, teks }
+      }),
+    )
+  }
+
   function keluarSusun(id: string) {
     setSusun((lama) => lama.filter((s) => susunKunci(s) !== id))
   }
@@ -1561,6 +1589,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setCentangP({})
     setCentangPPer({})
     setCentangK({})
+    setCentangKCara({})
     setCariKomponen('')
     setSusun([])
   }
@@ -1799,13 +1828,18 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       isiUrut(t.id).map((m) => {
         if (m.komponen_id) {
           const jumlah = m.jumlah > 0 ? m.jumlah : 1
+          // Data lama hanya menyimpan jumlah per produk. Kalau angkanya di bawah 1 dan
+          // kebalikannya bulat, tampilkan sebagai "1 unit untuk N produk".
+          const kebalikan = 1 / jumlah
+          const kemasan = jumlah < 1 && Math.abs(kebalikan - Math.round(kebalikan)) < 0.02
           return {
             bahan_id: '',
             komponen_id: m.komponen_id,
             packing_id: '',
             jumlah,
-            teks: angka(jumlah),
+            teks: kemasan ? angka(bulat(kebalikan)) : angka(jumlah),
             per: 0,
+            caraKomponen: kemasan ? ('kemasan' as const) : ('produk' as const),
           }
         }
         if (m.packing_id) {
@@ -2860,7 +2894,8 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               <th>{labelTingkatKomponen} di gudang</th>
                               <th className="w-32 text-right">HPP 1 buah (Rp)</th>
                               <th className="w-24 text-right">Stok</th>
-                              <th className="w-44 text-right">1 unit untuk N produk</th>
+                              <th className="w-40">Cara pakai</th>
+                              <th className="w-40 text-right">Jumlah</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -2888,11 +2923,33 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                   <td className={`angka text-right ${stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
                                     {angka(stok)} buah
                                   </td>
+                                  <td>
+                                    <select
+                                      value={centangKCara[t.id] ?? 'produk'}
+                                      onChange={(e) =>
+                                        setCentangKCara((lama) => ({
+                                          ...lama,
+                                          [t.id]: e.target.value as 'produk' | 'kemasan',
+                                        }))
+                                      }
+                                      disabled={!aktif}
+                                      aria-label={`Cara pakai ${t.nama}`}
+                                      className="isian isian-ringkas"
+                                    >
+                                      <option value="produk">Per produk</option>
+                                      <option value="kemasan">Per kemasan</option>
+                                    </select>
+                                  </td>
                                   <td className="text-right">
                                     <Penghitung
-                                      label={`1 unit ${t.nama} untuk N produk`}
+                                      label={
+                                        centangKCara[t.id] === 'kemasan'
+                                          ? `1 unit ${t.nama} untuk N produk`
+                                          : `Butuh 1 produk ${t.nama}`
+                                      }
                                       nilai={centangK[t.id] ?? ''}
                                       onNilai={(v) => setCentangK((lama) => ({ ...lama, [t.id]: v }))}
+                                      buta={!aktif}
                                     />
                                   </td>
                                 </tr>
@@ -3208,11 +3265,32 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                 </td>
                                 <td className="text-right">
                                   {s.komponen_id ? (
-                                    <Penghitung
-                                      label={`Butuh ${namaSusun(s)}`}
-                                      nilai={s.teks}
-                                      onNilai={(v) => ubahSusun(kunci, { teks: v, jumlah: bulat(numerik(v)) || 0 })}
-                                    />
+                                    <div className="flex flex-col items-end gap-1">
+                                      <select
+                                        value={s.caraKomponen ?? 'produk'}
+                                        onChange={(e) =>
+                                          ubahCaraKomponen(kunci, e.target.value as 'produk' | 'kemasan')
+                                        }
+                                        aria-label={`Cara pakai ${namaSusun(s)}`}
+                                        className="isian isian-ringkas"
+                                      >
+                                        <option value="produk">Per produk</option>
+                                        <option value="kemasan">Per kemasan</option>
+                                      </select>
+                                      <Penghitung
+                                        label={
+                                          s.caraKomponen === 'kemasan'
+                                            ? `1 unit ${namaSusun(s)} untuk N produk`
+                                            : `Butuh ${namaSusun(s)}`
+                                        }
+                                        nilai={s.teks}
+                                        onNilai={(v) => {
+                                          const n = numerik(v)
+                                          const jumlah = !(n > 0) ? 0 : s.caraKomponen === 'kemasan' ? 1 / n : n
+                                          ubahSusun(kunci, { teks: v, jumlah: bulat(jumlah) })
+                                        }}
+                                      />
+                                    </div>
                                   ) : kemasan ? (
                                     takaran > 0 && pecahan.length > 0 ? (
                                       <select
@@ -3315,7 +3393,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                     dipakai kalau satu produk menghabiskannya lebih dari sekali: lem dua lapis = 2. Bahan yang
                     punya beberapa ukuran potongan (mis. 1 triplek jadi 10 atau 5 bagian) bisa dipilih di kolom
                     kebutuhannya. Dua-duanya memotong stok gudang sebanding jumlah yang dibuat, dan produksi
-                    ditolak kalau stoknya tidak cukup.{jenisTab !== 'setengah' && ` Baris ${labelTingkatKomponen} juga begitu: butuh untuk 1 produk, HPP-nya dari produksi terakhir, dan stoknya ikut terpotong saat produksi dicatat.`}
+                    ditolak kalau stoknya tidak cukup.                    {jenisTab !== 'setengah' && ` Baris ${labelTingkatKomponen} bisa dihitung per produk (butuh berapa unit untuk 1 produk) atau per kemasan (1 unit untuk berapa produk). Pilih di kolom kebutuhannya. HPP-nya dari produksi terakhir, dan stoknya ikut terpotong saat produksi dicatat.`}
                   </p>
                 </div>
 

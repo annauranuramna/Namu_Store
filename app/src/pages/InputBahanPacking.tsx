@@ -5,6 +5,7 @@ import { angka, angkaSaja, galatHapus, numerik, pesanGalat, tanggalTampil } from
 import TambahStok from '../components/TambahStok'
 import PotonganKemasan from '../components/PotonganKemasan'
 import SaranSatuan from '../components/SaranSatuan'
+import { samakanSatuan } from '../lib/satuan'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
 import { izinMaster, PESAN_IZIN_MASTER, type MintaIzin, type Peran } from '../lib/izin'
@@ -411,7 +412,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
     const harga = f.harga.trim() ? numerik(f.harga) : 0
     const kuantitas = f.kuantitas.trim() ? numerik(f.kuantitas) : 0
     const stokMinimum = f.stok_minimum.trim() ? numerik(f.stok_minimum) : 0
-    const satuan = f.satuan.trim()
+    const satuan = samakanSatuan(f.satuan)
     const cara = f.cara_hitung === 'kemasan' ? 'kemasan' : 'paket'
     const perKemasan = cara === 'kemasan' ? (f.paket_per_kemasan.trim() ? numerik(f.paket_per_kemasan) : 0) : 0
 
@@ -1113,7 +1114,6 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
             nilai={form.satuan}
             pilihan={saranSatuan}
             label="Satuan bahan packing"
-            placeholder="roll"
             disabled={sibuk || !bukaSatuan}
             onGanti={(v) => ganti('satuan', v)}
           />

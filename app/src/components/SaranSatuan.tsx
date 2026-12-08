@@ -1,71 +1,51 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { SATUAN_STANDAR } from '../lib/satuan'
 
 type Props = {
   nilai: string
   pilihan: string[]
   label: string
-  placeholder: string
   disabled?: boolean
   onGanti: (nilai: string) => void
 }
 
-// Kotak Satuan yang menawarkan satuan yang sudah pernah dipakai begitu 1 huruf diketik.
-// Mengetik bebas tetap boleh: satuan baru tidak wajib ada di daftar saran.
-export default function SaranSatuan({ nilai, pilihan, label, placeholder, disabled, onGanti }: Props) {
-  const [buka, setBuka] = useState(false)
-
-  const kandidat = useMemo(() => {
-    const k = nilai.trim().toLowerCase()
-    if (!k) return []
-    return pilihan.filter((s) => s.toLowerCase().startsWith(k) && s.toLowerCase() !== k).slice(0, 6)
+// Satuan dipilih dari daftar standar plus satuan yang sudah pernah dipakai. Di kotak select,
+// ketik 2 huruf untuk melompat, mis. "le" ke Lembar, "ro" ke Roll, "pc" ke PCS.
+export default function SaranSatuan({ nilai, pilihan, label, disabled, onGanti }: Props) {
+  const opsi = useMemo(() => {
+    const hasil: string[] = [...SATUAN_STANDAR]
+    for (const s of pilihan) {
+      const bersih = s.trim()
+      if (bersih && !hasil.some((o) => o.toLowerCase() === bersih.toLowerCase())) hasil.push(bersih)
+    }
+    const bersih = nilai.trim()
+    if (bersih && !hasil.some((o) => o.toLowerCase() === bersih.toLowerCase())) hasil.push(bersih)
+    return hasil
   }, [pilihan, nilai])
 
-  const tampil = buka && kandidat.length > 0
+  const terpilih = opsi.find((o) => o.toLowerCase() === nilai.trim().toLowerCase()) ?? ''
 
   return (
-    <div className="ruas relative sm:col-span-4">
+    <div className="ruas sm:col-span-4">
       <label className="label" htmlFor="satuan-saran">
         Satuan
       </label>
-      <input
+      <select
         id="satuan-saran"
-        value={nilai}
-        onChange={(e) => {
-          onGanti(e.target.value)
-          setBuka(true)
-        }}
-        onBlur={() => setBuka(false)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') setBuka(false)
-        }}
-        autoComplete="off"
-        spellCheck={false}
-        placeholder={placeholder}
+        value={terpilih}
+        onChange={(e) => onGanti(e.target.value)}
         aria-label={label}
         disabled={disabled}
         className="isian"
-      />
-      {tampil && (
-        <div
-          className="saran absolute left-0 right-0 top-full z-20 mt-1.5 flex flex-col gap-1 p-1.5"
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          {kandidat.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => {
-                onGanti(s)
-                setBuka(false)
-              }}
-              aria-label={`Pakai satuan ${s}`}
-              className="rounded-[8px] px-2.5 py-1.5 text-left font-semibold leading-snug"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
+      >
+        <option value="">Pilih satuan…</option>
+        {opsi.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </select>
+      <p className="bantuan">Ketik 2 huruf untuk memilih, mis. le = Lembar.</p>
     </div>
   )
 }
