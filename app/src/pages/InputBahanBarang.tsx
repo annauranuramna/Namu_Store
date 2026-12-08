@@ -1014,29 +1014,6 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
             />
           </label>
 
-                     <fieldset className="ruas min-w-0 sm:col-span-12">
-              <legend className="label">Penggunaan barang</legend>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-4">
-                {PILIHAN_PENGGUNAAN.map(({ kunci, label }) => (
-                  <label
-                    key={kunci}
-                    className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg border border-[var(--garis)] px-3 py-2 text-[0.82rem]"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={form[kunci]}
-                      onChange={(e) => gantiPenggunaan(kunci, e.target.checked)}
-                      aria-label={label}
-                      disabled={sibuk || !bukaPakai}
-                      className="cek-bahan"
-                    />
-                    <span>{label}</span>
-                  </label>
-                ))}
-              </div>
-              <p className="bantuan">Centang semua lokasi yang boleh memakai stok barang ini.</p>
-                         </fieldset>
-
            {bukaTambah && (
             <div className="kaca-dalam flex flex-wrap items-center gap-2.5 p-3 sm:col-span-12">
               <span className="label shrink-0">Nama kategori baru</span>
@@ -1073,6 +1050,29 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
               </button>
             </div>
           )}
+
+                     <fieldset className="ruas min-w-0 sm:col-span-12">
+              <legend className="label">Penggunaan barang</legend>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-4">
+                {PILIHAN_PENGGUNAAN.map(({ kunci, label }) => (
+                  <label
+                    key={kunci}
+                    className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg border border-[var(--garis)] px-3 py-2 text-[0.82rem]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={form[kunci]}
+                      onChange={(e) => gantiPenggunaan(kunci, e.target.checked)}
+                      aria-label={label}
+                      disabled={sibuk || !bukaPakai}
+                      className="cek-bahan"
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="bantuan">Centang semua lokasi yang boleh memakai stok barang ini.</p>
+                         </fieldset>
 
           {bukaKelola && (
             <div className="kaca-dalam flex flex-col gap-2 p-3 sm:col-span-12">
