@@ -7621,6 +7621,151 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 122. staff mengubah dan menghapus bundling lewat izin master ===
+
+do $$
+declare
+  v_admin uuid := '00000000-0000-4000-8000-000000000031';
+  v_staff uuid := '00000000-0000-4000-8000-000000000032';
+  v_a uuid := gen_random_uuid();
+  v_b uuid := gen_random_uuid();
+  v_paket uuid := gen_random_uuid();
+  v_ubah public.permintaan_izin_tabel;
+  v_nama_saja public.permintaan_izin_tabel;
+  v_hapus public.permintaan_izin_tabel;
+  v_ditolak boolean := false;
+  v_staff_bisa_minta boolean := false;
+  v_bundling_setelah_ubah boolean := false;
+  v_bundling_setelah_nama boolean := false;
+  v_jenis text := '';
+  v_nama text := '';
+  v_jual numeric := -1;
+  v_isi int := -1;
+  v_jumlah_isi numeric := -1;
+  v_isi_setelah_hapus int := -1;
+  v_masih_ada boolean := true;
+  v_msg text := '';
+begin
+  insert into public.template (id, pemilik, nama, jenis, harga_jual, bundling) values
+    (v_a, v_staff, 'Barang Jadi A Uji Bundling', 'jadi', 0, false),
+    (v_b, v_staff, 'Barang Jadi B Uji Bundling', 'jadi', 0, false),
+    (v_paket, v_staff, 'Paket Uji Izin', 'jadi', 25000, true);
+  insert into public.template_bahan (template_id, komponen_id, jumlah, urutan, pemilik) values
+    (v_paket, v_a, 1, 1, v_staff),
+    (v_paket, v_b, 1, 2, v_staff);
+
+  -- Staff mengirim usulan ubah persis seperti form Bundling: penanda bundling dan harga jual ikut.
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  begin
+    v_ubah := public.minta_izin_tabel(
+      'template', v_paket, 'ubah',
+      jsonb_build_object(
+        'nama', 'Paket Uji Izin Baru',
+        'catatan', 'isi diganti staff',
+        'jenis', 'jadi',
+        'bundling', true,
+        'harga_jual', 31000,
+        'stok_minimum', 0,
+        'satuan', 'paket',
+        'cara_hitung', 'piece',
+        'produk_per_kemasan', 0,
+        'komposisi', jsonb_build_array(
+          jsonb_build_object('bahan_id', null, 'komponen_id', v_a, 'packing_id', null,
+                             'jumlah', 2, 'per_kemasan', null, 'urutan', 1))),
+      'bundling "Paket Uji Izin"', 'Isi dan harga berubah.');
+    v_staff_bisa_minta := v_ubah.status = 'menunggu';
+  exception when others then
+    v_msg := v_msg || 'staff ditolak saat minta ubah: ' || sqlerrm || '; ';
+  end;
+
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  if v_staff_bisa_minta then
+    perform public.putuskan_izin_tabel(v_ubah.id, true, 'Boleh.');
+    select bundling, nama, jenis, harga_jual
+      into v_bundling_setelah_ubah, v_nama, v_jenis, v_jual
+      from public.template where id = v_paket;
+    select count(*), coalesce(max(jumlah), 0)
+      into v_isi, v_jumlah_isi
+      from public.template_bahan where template_id = v_paket;
+  end if;
+
+  -- Permintaan kedua hanya mengubah nama, tanpa kunci bundling: penandanya harus tetap ada.
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  begin
+    v_nama_saja := public.minta_izin_tabel(
+      'template', v_paket, 'ubah',
+      jsonb_build_object(
+        'nama', 'Paket Uji Izin Lagi',
+        'catatan', 'nama saja',
+        'jenis', 'jadi',
+        'stok_minimum', 0),
+      'bundling "Paket Uji Izin Baru"', 'Ganti nama saja.');
+  exception when others then
+    v_msg := v_msg || 'staff ditolak saat minta ubah nama: ' || sqlerrm || '; ';
+  end;
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  if v_nama_saja.id is not null then
+    perform public.putuskan_izin_tabel(v_nama_saja.id, true, 'Silakan.');
+    select bundling, nama into v_bundling_setelah_nama, v_nama from public.template where id = v_paket;
+  end if;
+
+  -- Staff mengajukan hapus bundling, master menyetujui.
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  begin
+    v_hapus := public.minta_izin_tabel(
+      'template', v_paket, 'hapus', '{}'::jsonb,
+      'bundling "Paket Uji Izin Lagi"', 'Salah susun, hapus saja.');
+  exception when others then
+    v_ditolak := true;
+    v_msg := v_msg || 'staff ditolak saat minta hapus: ' || sqlerrm || '; ';
+  end;
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  if v_hapus.id is not null then
+    perform public.putuskan_izin_tabel(v_hapus.id, true, 'Hapus.');
+    select exists (select 1 from public.template where id = v_paket) into v_masih_ada;
+    select count(*) into v_isi_setelah_hapus from public.template_bahan where template_id = v_paket;
+  end if;
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into uji (nama, lulus, catatan)
+  values ('122. staff mengubah lalu menghapus bundling lewat izin master, penanda bundling tetap',
+          v_staff_bisa_minta
+          and not v_ditolak
+          and v_bundling_setelah_ubah
+          and v_bundling_setelah_nama
+          and v_jenis = 'jadi'
+          and v_nama = 'Paket Uji Izin Lagi'
+          and v_jual = 31000
+          and v_isi = 1
+          and v_jumlah_isi = 2
+          and not v_masih_ada
+          and v_isi_setelah_hapus = 0
+          and trim(v_msg) = '',
+          'usulan diterima=' || v_staff_bisa_minta
+          || ', bundling setelah ubah=' || v_bundling_setelah_ubah
+          || ', setelah ubah nama=' || v_bundling_setelah_nama
+          || ', jenis=' || coalesce(v_jenis, 'kosong')
+          || ', nama=' || coalesce(v_nama, 'kosong')
+          || ', harga jual=' || v_jual
+          || ', isi=' || v_isi || ' baris / ' || v_jumlah_isi || ' buah'
+          || ', masih ada setelah hapus=' || v_masih_ada
+          || ', isi sisa=' || v_isi_setelah_hapus
+          || ', ' || coalesce(nullif(v_msg, ''), 'jalan sesuai izin'));
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('122. staff mengubah lalu menghapus bundling lewat izin master, penanda bundling tetap',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;
