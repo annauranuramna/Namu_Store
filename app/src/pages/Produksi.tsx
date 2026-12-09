@@ -465,6 +465,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   // bahan jadi ½ jadi 2 (Proses Barang 2), ½ jadi 2 jadi ½ jadi 3 (Proses Barang 3), lalu
   // ½ jadi 3 dirakit menjadi barang siap kirim (Template Barang).
   const [tab, setTab] = useState<TabProduksi>('proses1')
+  // Database yang belum menerima migrasi 0080 belum punya kolom bundling. Halaman tetap
+  // terbuka, dan tab Bundling baru muncul sesudah kolomnya ada.
+  const [bundlingSiap, setBundlingSiap] = useState(true)
   const [bahan, setBahan] = useState<Bahan[]>([])
   const [packing, setPacking] = useState<Packing[]>([])
   const [daftar, setDaftar] = useState<Template[]>([])
@@ -601,6 +604,34 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const rinciVersi = useRef(0)
 
   const muat = useCallback(async () => {
+    // Kolom bundling baru ada sesudah migrasi 0080. Kalau kueri ditolak karena kolomnya belum
+    // ada, kueri diulang tanpa kolom itu supaya sisa halaman Produksi tetap terbuka.
+    const kueriTemplate = async () => {
+      const hasil = await supabase
+        .from('template')
+        .select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli,bundling,satuan,cara_hitung,produk_per_kemasan,potongan')
+        .order('nama', { ascending: true })
+      if (!hasil.error) return hasil
+      const tanpa = await supabase
+        .from('template')
+        .select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli,satuan,cara_hitung,produk_per_kemasan,potongan')
+        .order('nama', { ascending: true })
+      if (!tanpa.error) setBundlingSiap(false)
+      return tanpa
+    }
+    const kueriStokJadi = async () => {
+      const hasil = await supabase
+        .from('v_barang_jadi')
+        .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis,stok_minimum,bundling')
+        .order('template_nama', { ascending: true })
+      if (!hasil.error) return hasil
+      const tanpa = await supabase
+        .from('v_barang_jadi')
+        .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis,stok_minimum')
+        .order('template_nama', { ascending: true })
+      if (!tanpa.error) setBundlingSiap(false)
+      return tanpa
+    }
     const kueriBahan = (
       DEMO
         ? supabase.from('bahan').select('*')
@@ -613,10 +644,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         .from('packing')
         .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan')
         .order('nama', { ascending: true }),
-      supabase
-        .from('template')
-        .select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli,bundling,satuan,cara_hitung,produk_per_kemasan,potongan')
-        .order('nama', { ascending: true }),
+      kueriTemplate(),
       supabase
         .from('template_bahan')
         .select('id,template_id,bahan_id,komponen_id,packing_id,jumlah,urutan,per_kemasan'),
@@ -630,10 +658,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         .select('tanggal,dibuat_pada,hasil_template_id,hasil_hpp_buah,jumlah')
         .order('tanggal', { ascending: false })
         .order('dibuat_pada', { ascending: false }),
-      supabase
-        .from('v_barang_jadi')
-        .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis,stok_minimum,bundling')
-        .order('template_nama', { ascending: true }),
+      kueriStokJadi(),
       supabase
         .from('v_stok_harian')
         .select('tanggal,template_id,template_nama,diproduksi,masuk,dikirim,terpakai,penyesuaian')
@@ -2899,6 +2924,13 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   // Bundel boleh berisi barang jadi beli saja, jadi form tetap terbuka walau bahan kosong.
   const belumAdaBahan = bahan.length === 0 && daftarBeli.length === 0
 
+  // Kalau database belum punya kolom bundling, tab dan saringan Bundling tidak bisa dipakai.
+  useEffect(() => {
+    if (bundlingSiap) return
+    if (tab === 'bundling') setTab('catat')
+    if (saringStok === 'bundling') setSaringStok('jadi')
+  }, [bundlingSiap, tab, saringStok])
+
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
       <div className="segmen flex-wrap" role="group" aria-label="Bagian produksi">
@@ -2917,9 +2949,11 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         <button type="button" onClick={() => pindahTab('catat')} aria-pressed={tab === 'catat'}>
           <ClipboardList size={15} /> Catat produksi
         </button>
-        <button type="button" onClick={() => pindahTab('bundling')} aria-pressed={tab === 'bundling'}>
-          <Boxes size={15} /> Bundling
-        </button>
+        {bundlingSiap && (
+          <button type="button" onClick={() => pindahTab('bundling')} aria-pressed={tab === 'bundling'}>
+            <Boxes size={15} /> Bundling
+          </button>
+        )}
         <button type="button" onClick={() => pindahTab('stok')} aria-pressed={tab === 'stok'}>
           <Warehouse size={15} /> Stok barang
         </button>
@@ -4955,13 +4989,15 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                   <button type="button" onClick={() => setSaringStok('jadi')} aria-pressed={saringStok === 'jadi'}>
                     Barang jadi
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setSaringStok('bundling')}
-                    aria-pressed={saringStok === 'bundling'}
-                  >
-                    Bundling
-                  </button>
+                  {bundlingSiap && (
+                    <button
+                      type="button"
+                      onClick={() => setSaringStok('bundling')}
+                      aria-pressed={saringStok === 'bundling'}
+                    >
+                      Bundling
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setSaringStok('setengah')}
@@ -5674,15 +5710,17 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                   tampilJenis
                   kosong={kosongProduksi}
                 />
-                <TabelStok
-                  judul="Stok bundling"
-                  sub="Paket barang jadi yang disusun di tab Bundling, siap dikirim seperti barang jadi."
-                  baris={bundlingUrut}
-                  urut={urutBundling}
-                  totalNilai={totalNilaiBundling}
-                  dasarNilai={dasarNilai}
-                  kosong={kosongBundling}
-                />
+                {bundlingSiap && (
+                  <TabelStok
+                    judul="Stok bundling"
+                    sub="Paket barang jadi yang disusun di tab Bundling, siap dikirim seperti barang jadi."
+                    baris={bundlingUrut}
+                    urut={urutBundling}
+                    totalNilai={totalNilaiBundling}
+                    dasarNilai={dasarNilai}
+                    kosong={kosongBundling}
+                  />
+                )}
                 <TabelStok
                   judul="Stok barang jadi dibeli"
                   sub="Barang dari produsen lain yang masuk lewat Input Barang Jadi, bukan hasil produksi."
