@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, CircleAlert, History, Loader2, PackagePlus, Pencil, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import RupiahInput from '../components/RupiahInput'
 import { urutkan, useUrut, type KolomUrut } from '../lib/urut'
 import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
@@ -576,24 +577,18 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
           </label>
           <label className="ruas sm:col-span-3">
             <span className="label">Harga beli / HPP (Rp)</span>
-            <input
-              value={form.harga}
-              onChange={(e) => ganti('harga', e.target.value)}
-              inputMode="decimal"
-              placeholder="Per satuan"
+            <RupiahInput
+              nilai={form.harga}
+              onNilai={(v) => ganti('harga', v)}
               aria-label="Harga beli per satuan"
-              className="isian angka text-right"
             />
           </label>
           <label className="ruas sm:col-span-3">
             <span className="label">Harga jual (Rp)</span>
-            <input
-              value={form.harga_jual}
-              onChange={(e) => ganti('harga_jual', e.target.value)}
-              inputMode="decimal"
-              placeholder="Per satuan"
+            <RupiahInput
+              nilai={form.harga_jual}
+              onNilai={(v) => ganti('harga_jual', v)}
               aria-label="Harga jual per satuan"
-              className="isian angka text-right"
             />
           </label>
           {!kunciUbah && barisForm.slice(1).map((baris, urutan) => (
@@ -673,24 +668,18 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
               </label>
               <label className="ruas sm:col-span-3">
                 <span className="label">Harga beli / HPP (Rp)</span>
-                <input
-                  value={baris.harga}
-                  onChange={(e) => ubahBaris(baris.kunci, 'harga', e.target.value)}
-                  inputMode="decimal"
-                  placeholder="Per satuan"
+                <RupiahInput
+                  nilai={baris.harga}
+                  onNilai={(v) => ubahBaris(baris.kunci, 'harga', v)}
                   aria-label={`Harga beli barang ${urutan + 2}`}
-                  className="isian angka text-right"
                 />
               </label>
               <label className="ruas sm:col-span-3">
                 <span className="label">Harga jual (Rp)</span>
-                <input
-                  value={baris.harga_jual}
-                  onChange={(e) => ubahBaris(baris.kunci, 'harga_jual', e.target.value)}
-                  inputMode="decimal"
-                  placeholder="Per satuan"
+                <RupiahInput
+                  nilai={baris.harga_jual}
+                  onNilai={(v) => ubahBaris(baris.kunci, 'harga_jual', v)}
                   aria-label={`Harga jual barang ${urutan + 2}`}
-                  className="isian angka text-right"
                 />
               </label>
             </fieldset>

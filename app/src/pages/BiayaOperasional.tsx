@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CircleAlert, Loader2, Plus, Receipt, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
+import RupiahInput from '../components/RupiahInput'
 import { bulatUang } from '../lib/hpp'
 import {
   JENIS_BIAYA_OPERASIONAL,
@@ -550,15 +551,11 @@ export default function BiayaOperasional() {
               </label>
               <label className="ruas">
                 <span className="label">Nominal (Rp)</span>
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
+                <RupiahInput
                   required
-                  value={nilai}
-                  onChange={(e) => setNilai(e.target.value)}
+                  nilai={nilai}
+                  onNilai={setNilai}
                   disabled={menyimpan}
-                  className="isian angka"
                 />
               </label>
             </>

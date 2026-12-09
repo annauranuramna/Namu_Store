@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, CircleAlert, Loader2, PackagePlus, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat } from '../lib/format'
+import RupiahInput from './RupiahInput'
 
 export type BarisStok = {
   id: string
@@ -271,13 +272,10 @@ export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props)
 
               <label className="ruas sm:col-span-2">
                 <span className="label">Harga beli per satuan (Rp)</span>
-                <input
-                  value={b.harga}
-                  onChange={(e) => ubahBaris(b.kunci, { harga: e.target.value })}
-                  inputMode="decimal"
-                  placeholder="0"
+                <RupiahInput
+                  nilai={b.harga}
+                  onNilai={(v) => ubahBaris(b.kunci, { harga: v })}
                   aria-label="Harga beli per satuan"
-                  className="isian angka text-right"
                 />
               </label>
             </fieldset>

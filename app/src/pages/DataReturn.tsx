@@ -776,7 +776,14 @@ export default function DataReturn({
       if (sisa <= 0) return
       for (const m of petaIsi.get(templateId) ?? []) {
         if (m.komponen_id) {
-          gelar(m.komponen_id, pengali * (m.jumlah > 0 ? m.jumlah : 1), sisa - 1)
+          // ½ jadi per kemasan: 1 unit melayani N produk, jadi pengali per produk adalah 1/N.
+          const faktor =
+            Number(m.per_kemasan ?? 0) > 0
+              ? 1 / Number(m.per_kemasan)
+              : m.jumlah > 0
+                ? m.jumlah
+                : 1
+          gelar(m.komponen_id, pengali * faktor, sisa - 1)
           continue
         }
         const b = petaBahan.get(m.bahan_id)

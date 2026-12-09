@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CalendarDays, ChevronDown, CircleAlert, Loader2, Pencil, Plus, Save, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
+import RupiahInput from '../components/RupiahInput'
 import { cariKaryawanMasuk, karyawanBelumMasuk } from '../lib/absensi-karyawan'
 import {
   hitungNominalLembur,
@@ -580,16 +581,11 @@ export default function AbsensiKaryawan() {
               <>
                 <label className="ruas min-w-0">
                   <span className="label">Gaji bulanan (Rp)</span>
-                  <input
-                    type="number"
+                  <RupiahInput
                     required
-                    min="0.01"
-                    max="999999999999.99"
-                    step="0.01"
-                    value={formKaryawan.gajiBulanan}
-                    onChange={(e) => setFormKaryawan((form) => ({ ...form, gajiBulanan: e.target.value }))}
+                    nilai={formKaryawan.gajiBulanan}
+                    onNilai={(v) => setFormKaryawan((form) => ({ ...form, gajiBulanan: v }))}
                     disabled={menyimpan || memuatDaftar}
-                    className="isian angka"
                   />
                 </label>
                 <label className="ruas min-w-0">
@@ -611,18 +607,11 @@ export default function AbsensiKaryawan() {
                 </label>
                 <label className="ruas min-w-0">
                   <span className="label">Tarif lembur per jam (Rp)</span>
-                  <input
-                    type="number"
+                  <RupiahInput
                     required
-                    min="0.01"
-                    max="999999999999.99"
-                    step="0.01"
-                    value={formKaryawan.tarifLemburPerJam}
-                    onChange={(e) =>
-                      setFormKaryawan((form) => ({ ...form, tarifLemburPerJam: e.target.value }))
-                    }
+                    nilai={formKaryawan.tarifLemburPerJam}
+                    onNilai={(v) => setFormKaryawan((form) => ({ ...form, tarifLemburPerJam: v }))}
                     disabled={menyimpan || memuatDaftar}
-                    className="isian angka"
                   />
                   <span className="bantuan">Tarif ini dipakai menghitung lembur dari jam yang dicatat.</span>
                 </label>

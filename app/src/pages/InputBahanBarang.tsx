@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Boxes, Check, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, CornerDownRight, Layers, Loader2, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, angkaSaja, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import RupiahInput from '../components/RupiahInput'
 import TambahStok from '../components/TambahStok'
 import PotonganKemasan from '../components/PotonganKemasan'
 import SaranSatuan from '../components/SaranSatuan'
@@ -1136,14 +1137,11 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
 
           <label className="ruas sm:col-span-4">
             <span className="label">Harga (Rp)</span>
-            <input
-              value={form.harga}
-              onChange={(e) => ganti('harga', e.target.value)}
-              inputMode="decimal"
-              placeholder="0"
+            <RupiahInput
+              nilai={form.harga}
+              onNilai={(v) => ganti('harga', v)}
               aria-label="Harga bahan"
               disabled={sibuk || !bukaHarga}
-              className="isian angka text-right"
             />
             {ubahId && (
               <p className="bantuan">
@@ -1594,18 +1592,17 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                               </td>
                               <td className="angka text-right">
                                 {sunting ? (
-                                  <input
-                                    value={editLapis.harga}
-                                    onChange={(e) => setEditLapis({ ...editLapis, harga: e.target.value })}
+                                  <RupiahInput
+                                    nilai={editLapis.harga}
+                                    onNilai={(v) => setEditLapis({ ...editLapis, harga: v })}
                                     onKeyDown={(e) => {
                                       if (e.key === 'Enter') {
                                         e.preventDefault()
                                         void simpanHargaLapisan(l)
                                       } else if (e.key === 'Escape') setEditLapis(null)
                                     }}
-                                    inputMode="decimal"
                                     aria-label={`Harga lapisan ${tanggalTampil(l.tanggal)}`}
-                                    className="isian isian-ringkas angka text-right"
+                                    className="isian-ringkas"
                                     autoFocus
                                   />
                                 ) : (

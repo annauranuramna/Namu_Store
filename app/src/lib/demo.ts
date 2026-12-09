@@ -3498,7 +3498,9 @@ export function buatKlienDemo() {
     for (const { m, k } of susunKomponenTemplate(templateId)) {
       const terakhir = produksiTerakhir(String(k.id))
       const hpp = terakhir ? Number(terakhir.hpp_buah ?? 0) : hppKomponen(String(k.id), sisa - 1)
-      total += hpp * Number(m.jumlah ?? 0)
+      const per = Number(m.per_kemasan ?? 0)
+      const faktor = per > 0 ? 1 / per : Number(m.jumlah ?? 0)
+      total += hpp * faktor
     }
     return uang(total)
   }
@@ -3700,7 +3702,9 @@ export function buatKlienDemo() {
     // fun.hpp_komponen() di database. Angkanya dibekukan di baris produksi_setengah.
     for (const { m, k } of isiKomponen) {
       urut += 1
-      const terpakai = bulat(Number(m.jumlah ?? 0) * jumlah)
+      const perKomponen = Number(m.per_kemasan ?? 0)
+      const terpakai =
+        perKomponen > 0 ? bulat(jumlah / perKomponen) : bulat(Number(m.jumlah ?? 0) * jumlah)
       const terakhir = produksiTerakhir(String(k.id))
       const hpp = terakhir ? Number(terakhir.hpp_buah ?? 0) : hppKomponen(String(k.id), 10)
       const biaya = uang(terpakai * hpp)

@@ -18,6 +18,7 @@ import {
 import { supabase } from '../lib/supabase'
 import { DEMO } from '../lib/mode'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import RupiahInput from '../components/RupiahInput'
 import { bulatUang } from '../lib/hpp'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
@@ -1241,13 +1242,10 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                           </label>
                           <label className="ruas col-span-4 sm:col-span-3">
                             <span className="label">Harga jual per barang (Rp)</span>
-                            <input
-                              value={b.harga_jual}
-                              onChange={(e) => gantiBaris(i, { harga_jual: e.target.value })}
-                              inputMode="decimal"
-                              placeholder="0"
+                            <RupiahInput
+                              nilai={b.harga_jual}
+                              onNilai={(v) => gantiBaris(i, { harga_jual: v })}
                               aria-label={`Harga jual per barang baris ${i + 1}`}
-                              className="isian angka text-right"
                             />
                           </label>
                           <div className="col-span-4 flex items-center justify-end gap-1.5 sm:col-span-3">

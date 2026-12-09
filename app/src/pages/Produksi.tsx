@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import RupiahInput from '../components/RupiahInput'
 import { DEMO } from '../lib/mode'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan, type Urut } from '../lib/urut'
@@ -1075,7 +1076,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       if (m.komponen_id) {
         const beku = hppTerakhir.get(m.komponen_id)
         const satuan = beku !== undefined ? beku : sisa > 1 ? hppKomponen(m.komponen_id, sisa - 1) : 0
-        total += uang(m.jumlah * satuan)
+        // ½ jadi yang dihitung per kemasan: 1 unit melayani N produk, jadi HPP per produk
+        // adalah HPP unit dibagi N. Kalau per_kemasan kosong, pakai jumlah per produk seperti biasa.
+        const faktor = m.per_kemasan > 0 ? 1 / m.per_kemasan : (m.jumlah > 0 ? m.jumlah : 0)
+        total += uang(faktor * satuan)
       } else if (m.packing_id) {
         total += biayaPacking(petaPacking.get(m.packing_id), m.jumlah, 1, m.per_kemasan)
       } else {
@@ -3910,13 +3914,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
 
                         <label className="ruas sm:col-span-3">
                           <span className="label">Harga jual 1 pcs</span>
-                          <input
-                            value={b.harga_jual}
-                            onChange={(e) => ubahBarisCatat(b.kunci, { harga_jual: e.target.value })}
-                            inputMode="decimal"
-                            placeholder="0"
+                          <RupiahInput
+                            nilai={b.harga_jual}
+                            onNilai={(v) => ubahBarisCatat(b.kunci, { harga_jual: v })}
                             aria-label="Harga jual 1 pcs"
-                            className="isian angka text-right"
                           />
                         </label>
 
