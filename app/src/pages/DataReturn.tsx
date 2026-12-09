@@ -1317,7 +1317,7 @@ export default function DataReturn({
         nada: 'ok',
         teks:
           `Return ${angka(n)} barang tercatat: ${berapa('stok')} bahan masuk stok, ${berapa('buang')} bahan dibuang` +
-          (rugiPratinjau > 0 ? ` (rugi Rp ${angka(rugiPratinjau)})` : '') +
+          (rugiPratinjau > 0 ? ` (rugi Rp.${angka(rugiPratinjau)})` : '') +
           `, ${berapa('perbaiki')} bahan menunggu perbaikan.`,
       })
     } else if (modeKomponen) {
@@ -1528,7 +1528,7 @@ export default function DataReturn({
           <span className="chip chip-berhasil">Berhasil {angka(totalKirim - totalBalik)} barang</span>
           {totalRugi > 0 && (
             <span className="chip chip-selisih">
-              <TriangleAlert size={13} /> Rugi Rp {angka(totalRugi)}
+              <TriangleAlert size={13} /> Rugi Rp.{angka(totalRugi)}
             </span>
           )}
           <span className="bantuan min-w-40 flex-1 leading-relaxed">Periode {labelRentang}.</span>
@@ -2054,8 +2054,7 @@ export default function DataReturn({
                 {dihitung.length > 0 && (
                   <span className="chip chip-kaca">
                     {modeKomponen ? barisHasil.length : dihitung.length}{' '}
-                    {modeKomponen ? 'komponen' : 'bahan'} · Rp{' '}
-                    {angka(hasil.reduce((a, h) => a + h.nilai, 0))}
+                    {modeKomponen ? 'komponen' : 'bahan'} · Rp.{angka(hasil.reduce((a, h) => a + h.nilai, 0))}
                   </span>
                 )}
               </div>
@@ -2113,7 +2112,7 @@ export default function DataReturn({
                             {h.rows.map((r) => `${angka(r.jumlah)} ${r.satuan} ${r.nama}`).join(' · ')}
                           </td>
                           <td className="angka text-right">{h.rows.length}</td>
-                          <td className="angka text-right">Rp {angka(h.nilai)}</td>
+                          <td className="angka text-right">Rp.{angka(h.nilai)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -2131,7 +2130,7 @@ export default function DataReturn({
                     <span className="chip chip-kaca">{dihitung.length} bahan dicatat</span>
                     {rugiPratinjau > 0 && (
                       <span className="chip chip-selisih">
-                        <TriangleAlert size={13} /> Rugi Rp {angka(rugiPratinjau)}
+                        <TriangleAlert size={13} /> Rugi Rp.{angka(rugiPratinjau)}
                       </span>
                     )}
                   </>
@@ -2305,7 +2304,7 @@ export default function DataReturn({
                         )}
                       </div>
                     </td>
-                    <td className="angka text-right font-semibold">Rp {angka(r.rugi)}</td>
+                    <td className="angka text-right font-semibold">Rp.{angka(r.rugi)}</td>
                     <td className="text-right">
                       <button
                         type="button"
@@ -2468,7 +2467,7 @@ export default function DataReturn({
                     <td className="angka text-right">{angka(r.baik)}</td>
                     <td className="angka text-right">{angka(r.rusak)}</td>
                     <td className="angka text-right">{angka(r.buang)}</td>
-                    <td className="angka text-right font-semibold">Rp {angka(r.rugi)}</td>
+                    <td className="angka text-right font-semibold">Rp.{angka(r.rugi)}</td>
                     <td className="text-right">
                       <button
                         type="button"

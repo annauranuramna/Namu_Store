@@ -496,7 +496,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
       batal()
       setPesan({
         nada: 'ok',
-        teks: `Catatan “${namaBahan}” diperbaiki. Rugi Rp ${angka(rugi ?? 0)}, stok sudah disesuaikan.`,
+        teks: `Catatan “${namaBahan}” diperbaiki. Rugi Rp.${angka(rugi ?? 0)}, stok sudah disesuaikan.`,
       })
     } else {
       // Daftar diurut: yang terbaru paling atas. Kalau kotak pencarian masih terisi dan bahan yang
@@ -508,7 +508,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
       setSekali(null)
       setPesan({
         nada: 'ok',
-        teks: `Rejeck ${namaBahan} ${angka(potong)} ${satuan} tercatat. Rugi Rp ${angka(rugi ?? 0)}, stok gudang tinggal ${angka(stok - potong)}.`,
+        teks: `Rejeck ${namaBahan} ${angka(potong)} ${satuan} tercatat. Rugi Rp.${angka(rugi ?? 0)}, stok gudang tinggal ${angka(stok - potong)}.`,
       })
     }
   }
@@ -663,7 +663,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                         </span>
                         <span className="angka shrink-0 text-right text-[0.72rem] text-[var(--tinta-samar)]">
                           stok {angka(b.kuantitas)} {b.satuan}
-                          <span className="block">Rp {angka(b.harga)}</span>
+                          <span className="block">Rp.{angka(b.harga)}</span>
                         </span>
                       </button>
                     ))
@@ -839,8 +839,8 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                     Potongan stok {angka(potong)} {satuan}
                   </span>
                   <span className="chip chip-kaca">Sisa {angka(stokSebelum - potong)} {satuan === 'unit' ? 'unit' : satuan}</span>
-                        <span className="chip chip-kaca">Harga Rp {angka(harga)} per {satuan}</span>
-                  <span className="chip chip-selisih">Rugi Rp {angka(rugi ?? 0)}</span>
+                        <span className="chip chip-kaca">Harga Rp.{angka(harga)} per {satuan}</span>
+                  <span className="chip chip-selisih">Rugi Rp.{angka(rugi ?? 0)}</span>
                   {potong > stokSebelum && (
                     <span className="bantuan">
                       Kurang {angka(potong - stokSebelum)} {satuan}, stok belum cukup untuk catatan sebesar itu.
@@ -892,7 +892,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
             </div>
           </div>
           <span className="chip chip-selisih">
-            <TriangleAlert size={13} /> Rugi return bulan ini Rp {angka(rugiBuangBulan)}
+            <TriangleAlert size={13} /> Rugi return bulan ini Rp.{angka(rugiBuangBulan)}
           </span>
         </div>
         {buangBulan.length === 0 ? (
@@ -931,7 +931,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                     <td className="text-right">
                       {angka(r.jumlah)} {r.satuan}
                     </td>
-                    <td className="text-right">Rp {angka(r.rugi)}</td>
+                    <td className="text-right">Rp.{angka(r.rugi)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1016,7 +1016,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
             )}
             <span className="bantuan">Periode {labelRentang}.</span>
             <span className="chip chip-selisih">
-              <TriangleAlert size={13} /> Rugi bulan ini Rp {angka(rugiBulan)}
+              <TriangleAlert size={13} /> Rugi bulan ini Rp.{angka(rugiBulan)}
             </span>
           </div>
         </div>
@@ -1097,8 +1097,8 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                         <p className="text-[0.7rem] font-normal text-[var(--tinta-samar)]">{angka(r.biji)} biji</p>
                       )}
                     </td>
-                    <td className="angka text-right text-[0.78rem]">Rp {angka(r.harga)}</td>
-                    <td className="angka text-right font-semibold">Rp {angka(r.rugi)}</td>
+                    <td className="angka text-right text-[0.78rem]">Rp.{angka(r.harga)}</td>
+                    <td className="angka text-right font-semibold">Rp.{angka(r.rugi)}</td>
                     <td className="text-right">
                       <button
                         type="button"

@@ -282,21 +282,21 @@ export default function LaporanOmset() {
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Omset</p>
             <p className="angka mt-1 text-lg font-semibold text-[var(--color-masuk)]">
-              {totalOmset === 0 && !omsetLengkap ? 'Belum lengkap' : `Rp ${angka(totalOmset)}${omsetLengkap ? '' : '*'}`}
+              {totalOmset === 0 && !omsetLengkap ? 'Belum lengkap' : `Rp.${angka(totalOmset)}${omsetLengkap ? '' : '*'}`}
             </p>
             <p className="bantuan mt-0.5">sebelum potongan return</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">HPP barang</p>
             <p className="angka mt-1 text-lg font-semibold">
-              {hppLengkap ? `Rp ${angka(totalHppBarang)}` : 'Belum lengkap'}
+              {hppLengkap ? `Rp.${angka(totalHppBarang)}` : 'Belum lengkap'}
             </p>
             <p className="bantuan mt-0.5">HPP per barang × jumlah kirim</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">HPP packing</p>
             <p className="angka mt-1 text-lg font-semibold">
-              {hppLengkap ? `Rp ${angka(totalHppPacking)}` : 'Belum lengkap'}
+              {hppLengkap ? `Rp.${angka(totalHppPacking)}` : 'Belum lengkap'}
             </p>
             <p className="bantuan mt-0.5">selisih dari HPP total kiriman</p>
           </div>
@@ -307,13 +307,13 @@ export default function LaporanOmset() {
                 labaKotorLengkap && totalLabaKotor < 0 ? 'text-[var(--color-keluar)]' : 'text-[var(--color-masuk)]'
               }`}
             >
-              {labaKotorLengkap ? `Rp ${angka(totalLabaKotor)}` : 'Belum lengkap'}
+              {labaKotorLengkap ? `Rp.${angka(totalLabaKotor)}` : 'Belum lengkap'}
             </p>
             <p className="bantuan mt-0.5">omset − HPP barang − HPP packing</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Biaya operasional</p>
-            <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp {angka(totalBiayaUsaha)}</p>
+            <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp.{angka(totalBiayaUsaha)}</p>
             <p className="bantuan mt-0.5">berdasarkan tanggal transaksi; HPP packing terpisah</p>
             <p className="bantuan mt-0.5">Rata-rata harian ada di rincian biaya operasional.</p>
           </div>
@@ -326,7 +326,7 @@ export default function LaporanOmset() {
                   : 'text-[var(--color-masuk)]'
               }`}
             >
-              {labaKotorLengkap ? `Rp ${angka(labaSetelahBiayaTercatat)}` : 'Belum lengkap'}
+              {labaKotorLengkap ? `Rp.${angka(labaSetelahBiayaTercatat)}` : 'Belum lengkap'}
             </p>
             <p className="bantuan mt-0.5">termasuk gaji, iklan, dan alat yang dicatat; rugi return belum dihitung</p>
           </div>
@@ -438,16 +438,16 @@ export default function LaporanOmset() {
                         <td className="angka text-right">{angka(h.paket)}</td>
                         <td className="angka text-right">{angka(h.barang)}</td>
                         <td className="angka text-right">
-                          {h.omset === 0 && !h.omsetLengkap ? 'Belum lengkap' : `Rp ${angka(h.omset)}${h.omsetLengkap ? '' : '*'}`}
+                          {h.omset === 0 && !h.omsetLengkap ? 'Belum lengkap' : `Rp.${angka(h.omset)}${h.omsetLengkap ? '' : '*'}`}
                         </td>
-                        <td className="angka text-right">{h.hppLengkap ? `Rp ${angka(h.hppBarang)}` : 'Belum lengkap'}</td>
-                        <td className="angka text-right">{h.hppLengkap ? `Rp ${angka(h.hppPacking)}` : 'Belum lengkap'}</td>
+                        <td className="angka text-right">{h.hppLengkap ? `Rp.${angka(h.hppBarang)}` : 'Belum lengkap'}</td>
+                        <td className="angka text-right">{h.hppLengkap ? `Rp.${angka(h.hppPacking)}` : 'Belum lengkap'}</td>
                         <td
                           className={`angka text-right font-semibold ${
                             h.hppLengkap && h.omsetLengkap && labaKotor < 0 ? 'text-[var(--color-keluar)]' : ''
                           }`}
                         >
-                          {h.hppLengkap && h.omsetLengkap ? `Rp ${angka(labaKotor)}` : 'Belum lengkap'}
+                          {h.hppLengkap && h.omsetLengkap ? `Rp.${angka(labaKotor)}` : 'Belum lengkap'}
                         </td>
                       </tr>
                     )
@@ -457,16 +457,16 @@ export default function LaporanOmset() {
                     <td className="angka text-right font-semibold">{angka(totalPaket)}</td>
                     <td className="angka text-right font-semibold">{angka(totalBarang)}</td>
                     <td className="angka text-right font-semibold">
-                      {totalOmset === 0 && !omsetLengkap ? 'Belum lengkap' : `Rp ${angka(totalOmset)}${omsetLengkap ? '' : '*'}`}
+                      {totalOmset === 0 && !omsetLengkap ? 'Belum lengkap' : `Rp.${angka(totalOmset)}${omsetLengkap ? '' : '*'}`}
                     </td>
                     <td className="angka text-right font-semibold">
-                      {hppLengkap ? `Rp ${angka(totalHppBarang)}` : 'Belum lengkap'}
+                      {hppLengkap ? `Rp.${angka(totalHppBarang)}` : 'Belum lengkap'}
                     </td>
                     <td className="angka text-right font-semibold">
-                      {hppLengkap ? `Rp ${angka(totalHppPacking)}` : 'Belum lengkap'}
+                      {hppLengkap ? `Rp.${angka(totalHppPacking)}` : 'Belum lengkap'}
                     </td>
                     <td className="angka text-right font-semibold">
-                      {labaKotorLengkap ? `Rp ${angka(totalLabaKotor)}` : 'Belum lengkap'}
+                      {labaKotorLengkap ? `Rp.${angka(totalLabaKotor)}` : 'Belum lengkap'}
                     </td>
                   </tr>
                 </tbody>

@@ -1543,9 +1543,9 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                           ))}
                         </td>
                         <td className="angka text-right font-semibold">{angka(p.jumlah)}</td>
-                        <td className="angka text-right">Rp {angka(p.hpp)}</td>
+                        <td className="angka text-right">Rp.{angka(p.hpp)}</td>
                         <td className="angka text-right">
-                          Rp {angka(p.omset)}
+                          Rp.{angka(p.omset)}
                         </td>
                         <td className="text-[0.8rem]">{ketua.pembeli || '—'}</td>
                         <td className={`angka text-right ${p.balik ? 'text-[var(--color-keluar)]' : ''}`}>
@@ -1561,9 +1561,9 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                       Total {rekapPaket.length} paket · {terpilih.barang.length} varian
                     </td>
                     <td className="angka text-right font-semibold">{angka(terpilih.total)}</td>
-                    <td className="angka text-right font-semibold">Rp {angka(totalHppHari)}</td>
+                    <td className="angka text-right font-semibold">Rp.{angka(totalHppHari)}</td>
                     <td className="angka text-right font-semibold">
-                      Rp {angka(totalOmsetHari)}
+                      Rp.{angka(totalOmsetHari)}
                     </td>
                     <td />
                     <td className="angka text-right font-semibold">{angka(terpilih.balik)}</td>
@@ -1645,8 +1645,8 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                           <td>{b.template_nama}</td>
                           <td>{b.pembeli || 'Tidak dicantumkan'}</td>
                           <td className="angka text-right">{angka(b.jumlah)}</td>
-                          <td className="angka text-right">Rp {angka(b.harga_jual)}</td>
-                          <td className="angka text-right">Rp {angka(b.harga_jual * b.jumlah)}</td>
+                          <td className="angka text-right">Rp.{angka(b.harga_jual)}</td>
+                          <td className="angka text-right">Rp.{angka(b.harga_jual * b.jumlah)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1655,7 +1655,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                         <td colSpan={3}>Total {angka(faktur.total)} barang</td>
                         <td className="angka text-right">{angka(faktur.total)}</td>
                         <td />
-                        <td className="angka text-right">Rp {angka(fakturTotal)}</td>
+                        <td className="angka text-right">Rp.{angka(fakturTotal)}</td>
                       </tr>
                     </tfoot>
                   </table>

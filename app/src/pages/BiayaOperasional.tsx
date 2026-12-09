@@ -628,7 +628,7 @@ export default function BiayaOperasional() {
               </p>
             ) : jumlahPeriode ? (
               <p className="bantuan" aria-live="polite">
-                Rata-rata {jumlahPeriode.jumlahHari} hari: Rp {angka(jumlahPeriode.nilaiPerHari)} per hari.
+                Rata-rata {jumlahPeriode.jumlahHari} hari: Rp.{angka(jumlahPeriode.nilaiPerHari)} per hari.
               </p>
             ) : periodeTerisi ? (
               <p className="bantuan">Isi nominal untuk menghitung rata-rata harian.</p>
@@ -745,7 +745,7 @@ export default function BiayaOperasional() {
                       <div className="ruas min-w-0">
                         <span className="label">Gaji bulanan</span>
                         <output className="isian angka flex min-h-11 items-center">
-                          {pegawai?.gaji_bulanan !== null && pegawai ? `Rp ${angka(pegawai.gaji_bulanan)}` : 'Atur data pegawai'}
+                          {pegawai?.gaji_bulanan !== null && pegawai ? `Rp.${angka(pegawai.gaji_bulanan)}` : 'Atur data pegawai'}
                         </output>
                       </div>
                       <div className="ruas min-w-0">
@@ -768,7 +768,7 @@ export default function BiayaOperasional() {
                           {!pegawai
                             ? 'Pilih karyawan'
                             : lembur
-                              ? `${lembur.jam} jam, Rp ${angka(lembur.nominal)}`
+                              ? `${lembur.jam} jam, Rp.${angka(lembur.nominal)}`
                               : 'Periksa rincian lembur'}
                         </output>
                         <span className="bantuan">Nominalnya masuk ke gaji dibayar.</span>
@@ -776,7 +776,7 @@ export default function BiayaOperasional() {
                       <div className="ruas min-w-0">
                         <span className="label">Gaji dibayar</span>
                         <output className="isian angka flex min-h-11 items-center font-semibold">
-                          {gajiDibayar[index] === null ? 'Lengkapi data' : `Rp ${angka(gajiDibayar[index] ?? 0)}`}
+                          {gajiDibayar[index] === null ? 'Lengkapi data' : `Rp.${angka(gajiDibayar[index] ?? 0)}`}
                         </output>
                       </div>
                     </div>
@@ -796,7 +796,7 @@ export default function BiayaOperasional() {
               </button>
               <p className="angka font-semibold" aria-live="polite">
                 Total gaji {barisGaji.length} karyawan:{' '}
-                {totalGaji === null ? 'Lengkapi data' : `Rp ${angka(totalGaji)}`}
+                {totalGaji === null ? 'Lengkapi data' : `Rp.${angka(totalGaji)}`}
               </p>
             </div>
           </div>
@@ -871,13 +871,13 @@ export default function BiayaOperasional() {
         <div className="grid gap-2.5 sm:grid-cols-2">
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Biaya operasional rutin</p>
-            <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp {angka(totalRutin)}</p>
+            <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp.{angka(totalRutin)}</p>
             <p className="bantuan mt-0.5">Tidak termasuk pembelian alat produksi.</p>
-            <p className="bantuan mt-0.5">Total semua catatan: Rp {angka(total)}</p>
+            <p className="bantuan mt-0.5">Total semua catatan: Rp.{angka(total)}</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Pembelian alat produksi</p>
-            <p className="angka mt-1 text-lg font-semibold">Rp {angka(totalAlat)}</p>
+            <p className="angka mt-1 text-lg font-semibold">Rp.{angka(totalAlat)}</p>
             <p className="bantuan mt-0.5">Periode {labelRentang}</p>
           </div>
         </div>
@@ -896,7 +896,7 @@ export default function BiayaOperasional() {
                 {rincianJenis.map((item) => (
                   <tr key={item.jenis}>
                     <td>{item.label}</td>
-                    <td className="angka text-right">Rp {angka(item.total)}</td>
+                    <td className="angka text-right">Rp.{angka(item.total)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -953,13 +953,12 @@ export default function BiayaOperasional() {
                           {r.rincian_lembur && r.rincian_lembur.length > 0 && (
                             <details className="mt-1">
                               <summary className="cursor-pointer">
-                                Lembur {r.jam_lembur ?? 0} jam, Rp {angka(r.nominal_lembur ?? 0)}
+                                Lembur {r.jam_lembur ?? 0} jam, Rp.{angka(r.nominal_lembur ?? 0)}
                               </summary>
                               <ul className="mt-1">
                                 {r.rincian_lembur.map((lembur) => (
                                   <li key={lembur.tanggal} className="bantuan">
-                                    {tanggalTampil(lembur.tanggal)}: {lembur.jam_lembur} jam, Rp{' '}
-                                    {angka(lembur.nominal_lembur)}
+                                    {`${tanggalTampil(lembur.tanggal)}: ${lembur.jam_lembur} jam, Rp.${angka(lembur.nominal_lembur)}`}
                                   </li>
                                 ))}
                               </ul>
@@ -975,7 +974,7 @@ export default function BiayaOperasional() {
                             const rataRata = rincianRataRataBiaya(r.nilai, r.periode_mulai, r.periode_selesai)
                             return rataRata ? (
                               <p className="bantuan">
-                                Rp {angka(rataRata.nilaiPerHari)} per hari ({rataRata.jumlahHari} hari)
+                                Rp.{angka(rataRata.nilaiPerHari)} per hari ({rataRata.jumlahHari} hari)
                               </p>
                             ) : null
                           })()}
@@ -984,7 +983,7 @@ export default function BiayaOperasional() {
                         <span className="bantuan">Tidak dicatat</span>
                       )}
                     </td>
-                    <td className="angka text-right">Rp {angka(r.nilai)}</td>
+                    <td className="angka text-right">Rp.{angka(r.nilai)}</td>
                   </tr>
                 ))}
                 <tr>
@@ -992,7 +991,7 @@ export default function BiayaOperasional() {
                   <td />
                   <td />
                   <td />
-                  <td className="angka text-right font-semibold">Rp {angka(total)}</td>
+                  <td className="angka text-right font-semibold">Rp.{angka(total)}</td>
                 </tr>
               </tbody>
             </table>

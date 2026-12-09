@@ -556,7 +556,7 @@ export default function PengeluaranPacking() {
         <div className="grid gap-2.5 sm:grid-cols-3">
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Nilai packing terpakai</p>
-            <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp {angka(totalNilai)}</p>
+            <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp.{angka(totalNilai)}</p>
             <p className="bantuan mt-0.5">harga lapisan stok yang benar-benar dipakai</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
@@ -624,14 +624,14 @@ export default function PengeluaranPacking() {
                     <td className="angka text-right">
                       {angka(r.jumlah)} {r.satuan}
                     </td>
-                    <td className="angka text-right">Rp {angka(r.nilai)}</td>
+                    <td className="angka text-right">Rp.{angka(r.nilai)}</td>
                   </tr>
                 ))}
                 <tr>
                   <td className="font-semibold">Total {laporan.length} baris</td>
                   <td />
                   <td className="text-right text-[var(--tinta-samar)]">Satuan berbeda</td>
-                  <td className="angka text-right font-semibold">Rp {angka(totalNilai)}</td>
+                  <td className="angka text-right font-semibold">Rp.{angka(totalNilai)}</td>
                 </tr>
               </tbody>
             </table>
@@ -746,7 +746,7 @@ export default function PengeluaranPacking() {
                     <td className="angka text-right">
                       {angka(r.jumlah)} {r.satuan}
                     </td>
-                    <td className="angka text-right">Rp {angka(r.nilai)}</td>
+                    <td className="angka text-right">Rp.{angka(r.nilai)}</td>
                     <td className="text-[var(--tinta-lembut)]">{r.catatan || 'Tanpa catatan'}</td>
                   </tr>
                 ))}

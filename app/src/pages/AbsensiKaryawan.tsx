@@ -486,11 +486,11 @@ export default function AbsensiKaryawan() {
           />
         </label>
         <p className="bantuan self-end">
-          Tarif Rp {angka(pegawai?.tarif_lembur_per_jam ?? 0)} per jam.
+          Tarif Rp.{angka(pegawai?.tarif_lembur_per_jam ?? 0)} per jam.
           <br />
           {nominal === null
             ? 'Atur tarif karyawan untuk menghitung lembur.'
-            : `Jumlah lembur Rp ${angka(nominal)}.`}
+            : `Jumlah lembur Rp.${angka(nominal)}.`}
         </p>
       </div>
     )
@@ -697,7 +697,7 @@ export default function AbsensiKaryawan() {
                           item.hari_kerja_terjadwal === null ||
                           item.tarif_lembur_per_jam === null
                           ? 'Bulanan · lengkapi gaji, hari kerja, dan tarif lembur'
-                          : `Bulanan · Rp ${angka(item.gaji_bulanan)} · ${item.hari_kerja_terjadwal} hari · lembur Rp ${angka(item.tarif_lembur_per_jam)}/jam`
+                          : `Bulanan · Rp.${angka(item.gaji_bulanan)} · ${item.hari_kerja_terjadwal} hari · lembur Rp.${angka(item.tarif_lembur_per_jam)}/jam`
                         : 'Borongan · bayaran per pekerjaan'}
                     </p>
                   </div>

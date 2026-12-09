@@ -440,7 +440,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
     if (!(await muat())) return
     setPesan({
       nada: 'ok',
-      teks: `Harga lapisan ${tanggalTampil(l.tanggal)} menjadi Rp ${angka(harga)}${gantiInduk ? ' dan harga di baris induk ikut berganti' : ''}.`,
+      teks: `Harga lapisan ${tanggalTampil(l.tanggal)} menjadi Rp.${angka(harga)}${gantiInduk ? ' dan harga di baris induk ikut berganti' : ''}.`,
     })
   }
 
@@ -1318,7 +1318,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                       <td className="angka text-right">
                         {angka(numerik(d.form.kuantitas))} {d.form.satuan.trim()}
                       </td>
-                      <td className="angka text-right">Rp {angka(numerik(d.form.harga))}</td>
+                      <td className="angka text-right">Rp.{angka(numerik(d.form.harga))}</td>
                       <td className="text-right">
                         <button
                           type="button"
@@ -1666,7 +1666,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                   <td colSpan={2} className="text-right">
                     Total aset bahan
                   </td>
-                  <td className="angka text-right sel-nilai">Rp {angka(totalNilai)}</td>
+                  <td className="angka text-right sel-nilai">Rp.{angka(totalNilai)}</td>
                   <td colSpan={4} className="aksi-lengket" />
                 </tr>
               </tfoot>

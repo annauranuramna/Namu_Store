@@ -594,8 +594,8 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
     setPesan({
       nada: 'ok',
       teks: ubahId
-        ? `Template paket “${nama}” diperbarui: muat ${angka(dayaMuat)} barang, bekal ${susun.length} bahan, biaya Rp ${angka(biayaPaket)} per paket.`
-        : `Template paket “${nama}” dibuat: muat ${angka(dayaMuat)} barang, bekal ${susun.length} bahan, biaya Rp ${angka(biayaPaket)} per paket.`,
+        ? `Template paket “${nama}” diperbarui: muat ${angka(dayaMuat)} barang, bekal ${susun.length} bahan, biaya Rp.${angka(biayaPaket)} per paket.`
+        : `Template paket “${nama}” dibuat: muat ${angka(dayaMuat)} barang, bekal ${susun.length} bahan, biaya Rp.${angka(biayaPaket)} per paket.`,
     })
   }
 
@@ -757,7 +757,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
                                   </p>
                                 </td>
                                 <td className="angka text-right">
-                                  Rp {angka(p.harga)}
+                                  Rp.{angka(p.harga)}
                                   {p.satuan && (
                                     <span className="text-[0.7rem] text-[var(--tinta-samar)]"> / {p.satuan}</span>
                                   )}
@@ -941,9 +941,9 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
                                   = {angka(s.jumlah)} {p?.satuan}
                                 </p>
                               </td>
-                              <td className="angka text-right">Rp {angka(p?.harga ?? 0)}</td>
+                              <td className="angka text-right">Rp.{angka(p?.harga ?? 0)}</td>
                               <td className="angka text-right font-semibold">
-                                Rp {angka(uang(s.jumlah * Number(p?.harga ?? 0)))}
+                                Rp.{angka(uang(s.jumlah * Number(p?.harga ?? 0)))}
                               </td>
                               <td className="text-right">
                                 <button
@@ -978,7 +978,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
                     ? 'Isi nama template paketnya dulu di atas.'
                     : susun.length === 0
                       ? 'Centang minimal satu bahan, lalu tekan Pilih Bahan.'
-                      : `${susun.length} bekal · Rp ${angka(biayaPaket)} per paket.`}
+                      : `${susun.length} bekal · Rp.${angka(biayaPaket)} per paket.`}
                 </span>
                 <div className="flex flex-wrap items-center justify-end gap-2.5">
                   {ubahId && (
@@ -1096,7 +1096,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
                           </p>
                         )}
                       </td>
-                      <td className="angka text-right">Rp {angka(biaya)}</td>
+                      <td className="angka text-right">Rp.{angka(biaya)}</td>
                       <td className="angka text-right">{pakai ? `${angka(pakai)} baris` : '—'}</td>
                       <td className="text-right">
                         <button

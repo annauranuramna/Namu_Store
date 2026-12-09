@@ -291,7 +291,7 @@ export default function LaporanPembelian() {
         <div className="grid gap-2.5 sm:grid-cols-3">
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Total pembelian</p>
-            <p className="angka mt-1 text-lg font-semibold text-[var(--color-masuk)]">Rp {angka(totalNominal)}</p>
+            <p className="angka mt-1 text-lg font-semibold text-[var(--color-masuk)]">Rp.{angka(totalNominal)}</p>
             <p className="bantuan mt-0.5">harga beli barang masuk di periode ini</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
@@ -389,7 +389,7 @@ export default function LaporanPembelian() {
                         {angka(r.jumlah)}
                         {r.satuan ? ` ${r.satuan}` : ''}
                       </td>
-                      <td className="angka text-right">Rp {angka(r.nominal)}</td>
+                      <td className="angka text-right">Rp.{angka(r.nominal)}</td>
                     </tr>
                   ))}
                   <tr>
@@ -398,7 +398,7 @@ export default function LaporanPembelian() {
                     <td></td>
                     <td></td>
                     <td className="angka text-right font-semibold">{angka(totalJumlah)}</td>
-                    <td className="angka text-right font-semibold">Rp {angka(totalNominal)}</td>
+                    <td className="angka text-right font-semibold">Rp.{angka(totalNominal)}</td>
                   </tr>
                 </tbody>
               </table>

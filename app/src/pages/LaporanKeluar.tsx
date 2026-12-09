@@ -556,7 +556,7 @@ export default function LaporanKeluar() {
         <div className="grid gap-2.5 sm:grid-cols-3">
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Nilai pergerakan tercatat</p>
-            <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp {angka(totalNilai)}</p>
+            <p className="angka mt-1 text-lg font-semibold text-[var(--color-keluar)]">Rp.{angka(totalNilai)}</p>
             <p className="bantuan mt-0.5">bukan laba/rugi atau nilai stok akhir</p>
           </div>
           <div className="kaca-dalam px-3.5 py-3">
@@ -574,7 +574,7 @@ export default function LaporanKeluar() {
         <div className="kaca-dalam flex flex-wrap items-center gap-2 px-3 py-2.5">
           {ringkasan.map((r) => (
             <span key={r.jenis} className="chip chip-kaca">
-              {r.jenis}: Rp {angka(r.nilai)}
+              {r.jenis}: Rp.{angka(r.nilai)}
             </span>
           ))}
           <span className="bantuan min-w-40 flex-1 leading-relaxed">
@@ -668,7 +668,7 @@ export default function LaporanKeluar() {
                         {angka(r.jumlah)}
                         {r.satuan ? ` ${r.satuan}` : ''}
                       </td>
-                      <td className="angka text-right">Rp {angka(r.nilai)}</td>
+                      <td className="angka text-right">Rp.{angka(r.nilai)}</td>
                     </tr>
                   ))}
                   <tr>
@@ -676,7 +676,7 @@ export default function LaporanKeluar() {
                     <td></td>
                     <td></td>
                     <td></td>
-                    <td className="angka text-right font-semibold">Rp {angka(totalNilai)}</td>
+                    <td className="angka text-right font-semibold">Rp.{angka(totalNilai)}</td>
                   </tr>
                 </tbody>
               </table>

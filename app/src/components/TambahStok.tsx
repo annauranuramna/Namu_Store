@@ -242,7 +242,7 @@ export default function TambahStok({ jenis, daftar, onTutup, onSelesai }: Props)
                           </span>
                           <span className="angka shrink-0 text-right text-[0.72rem] text-[var(--tinta-samar)]">
                             stok {angka(row.kuantitas)} {row.satuan}
-                            <span className="block">Rp {angka(row.harga)}</span>
+                            <span className="block">Rp.{angka(row.harga)}</span>
                           </span>
                         </button>
                       ))

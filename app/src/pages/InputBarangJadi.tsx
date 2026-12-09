@@ -83,7 +83,7 @@ function persen(untung: number, jual: number) {
 }
 
 function rupiah(n: number) {
-  return n < 0 ? `-Rp ${angka(Math.abs(n))}` : `Rp ${angka(n)}`
+  return n < 0 ? `-Rp.${angka(Math.abs(n))}` : `Rp.${angka(n)}`
 }
 
 // Harga yang belum ada diurutkan paling awal saat naik, bukan disamakan dengan nol.
@@ -460,7 +460,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
       nada: 'ok',
       teks: adaJumlah
         ? `${label}: +${angka(jumlah)} ${satuan} masuk, stok jadi ${angka(stokLama + jumlah)}. ` +
-          `HPP Rp ${angka(harga)} per ${satuan} tersimpan.`
+          `HPP Rp.${angka(harga)} per ${satuan} tersimpan.`
         : `“${label}” diperbarui.`,
     })
   }
@@ -743,7 +743,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
             <div className="grid gap-2.5 sm:grid-cols-3">
               <div className="kaca-dalam px-3.5 py-3">
                 <p className="label">Modal stok</p>
-                <p className="angka mt-1 text-lg font-semibold">Rp {angka(ringkas.modalTotal)}</p>
+                <p className="angka mt-1 text-lg font-semibold">Rp.{angka(ringkas.modalTotal)}</p>
                 <p className="bantuan mt-0.5">
                   {ringkas.tanpaModal > 0
                     ? `${ringkas.tanpaModal} barang berstok belum punya harga beli`
@@ -752,7 +752,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
               </div>
               <div className="kaca-dalam px-3.5 py-3">
                 <p className="label">Nilai jual stok</p>
-                <p className="angka mt-1 text-lg font-semibold">Rp {angka(ringkas.jualTotal)}</p>
+                <p className="angka mt-1 text-lg font-semibold">Rp.{angka(ringkas.jualTotal)}</p>
                 <p className="bantuan mt-0.5">
                   {ringkas.tanpaJual > 0 ? `${ringkas.tanpaJual} barang belum diisi harga jual` : 'stok × harga jual'}
                 </p>
@@ -905,7 +905,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
                     <td colSpan={3}>Total stok{ringkas.tanpaModal || ringkas.tanpaJual ? ' (harga belum lengkap)' : ''}</td>
                     <td className="angka text-right">{angka(ringkas.stokTotal)}</td>
                     <td colSpan={6} className="angka whitespace-nowrap text-right">
-                      modal Rp {angka(ringkas.modalTotal)}, jual Rp {angka(ringkas.jualTotal)}
+                      modal Rp.{angka(ringkas.modalTotal)}, jual Rp.{angka(ringkas.jualTotal)}
                     </td>
                   </tr>
                 </tfoot>

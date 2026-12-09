@@ -405,10 +405,10 @@ function TabelStok({
                       )}
                     </span>
                   </td>
-                  <td className="angka text-right">Rp {angka(r.hpp)}</td>
+                  <td className="angka text-right">Rp.{angka(r.hpp)}</td>
                   <td className="angka text-right">
                     {r.jual > 0 ? (
-                      `Rp ${angka(r.jual)}`
+                      `Rp.${angka(r.jual)}`
                     ) : (
                       <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum diisi</span>
                     )}
@@ -432,7 +432,7 @@ function TabelStok({
                     {dasarNilai === 'jual' && r.jual <= 0 ? (
                       <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum diisi</span>
                     ) : (
-                      `Rp ${angka(nilaiStok(r, dasarNilai))}`
+                      `Rp.${angka(nilaiStok(r, dasarNilai))}`
                     )}
                   </td>
                 </tr>
@@ -443,7 +443,7 @@ function TabelStok({
                 <td colSpan={5} className="text-right">
                   Total nilai {dasarNilai === 'modal' ? 'modal' : 'jual'}
                 </td>
-                <td className="angka text-right sel-nilai">Rp {angka(totalNilai)}</td>
+                <td className="angka text-right sel-nilai">Rp.{angka(totalNilai)}</td>
               </tr>
             </tfoot>
           </table>
@@ -1878,8 +1878,8 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setPesan({
       nada: 'ok',
       teks: ubah
-        ? `Template “${nama}” diperbarui: ${teksSusun}, HPP 1 produk Rp ${angka(hppSiap)}.`
-        : `Template “${nama}” dibuat dengan ${teksSusun}. HPP 1 produk Rp ${angka(hppSiap)}.`,
+        ? `Template “${nama}” diperbarui: ${teksSusun}, HPP 1 produk Rp.${angka(hppSiap)}.`
+        : `Template “${nama}” dibuat dengan ${teksSusun}. HPP 1 produk Rp.${angka(hppSiap)}.`,
     })
   }
 
@@ -2238,8 +2238,8 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       const jual = Number(hasil?.harga_jual ?? 0)
       ringkas.push(
         jual > 0
-          ? `${nama} ${angka(jumlah)} barang tercatat. HPP 1 produk Rp ${angka(hpp)}, harga jual Rp ${angka(jual)}, untung Rp ${angka(uang(jual - hpp))}.`
-          : `${nama} ${angka(jumlah)} barang tercatat. HPP 1 produk Rp ${angka(hpp)}, total Rp ${angka(total)}.`,
+          ? `${nama} ${angka(jumlah)} barang tercatat. HPP 1 produk Rp.${angka(hpp)}, harga jual Rp.${angka(jual)}, untung Rp.${angka(uang(jual - hpp))}.`
+          : `${nama} ${angka(jumlah)} barang tercatat. HPP 1 produk Rp.${angka(hpp)}, total Rp.${angka(total)}.`,
       )
     }
 
@@ -2396,7 +2396,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       const selisih = item.jumlah - lama.jumlah
       return setSoPesan({
         nada: 'ok',
-        teks: `${item.barang.template_nama}: stok ${angka(item.barang.stok)} → ${angka(item.barang.stok + selisih)}. Jumlah SO diperbaiki; HPP tetap Rp ${angka(item.harga)} per satuan.`,
+        teks: `${item.barang.template_nama}: stok ${angka(item.barang.stok)} → ${angka(item.barang.stok + selisih)}. Jumlah SO diperbaiki; HPP tetap Rp.${angka(item.harga)} per satuan.`,
       })
     }
     setSoPesan({
@@ -2704,7 +2704,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                   </p>
                 </div>
               </div>
-              {susun.length > 0 && <span className="chip chip-kaca">HPP 1 produk Rp {angka(hppSiap)}</span>}
+              {susun.length > 0 && <span className="chip chip-kaca">HPP 1 produk Rp.{angka(hppSiap)}</span>}
             </div>
 
             {belumAdaBahan ? (
@@ -2917,7 +2917,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                     <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">{b.kode}</p>
                                   </td>
                                   <td className="angka text-right">
-                                    Rp {angka(b.harga)}
+                                    Rp.{angka(b.harga)}
                                     {b.satuan && (
                                       <span className="text-[0.7rem] text-[var(--tinta-samar)]"> / {b.satuan}</span>
                                     )}
@@ -3112,7 +3112,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                       {labelBaris} · {t.id}
                                     </p>
                                   </td>
-                                  <td className="angka text-right">Rp {angka(hpp)}</td>
+                                  <td className="angka text-right">Rp.{angka(hpp)}</td>
                                   <td className={`angka text-right ${stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
                                     {angka(stok)} buah
                                   </td>
@@ -3271,7 +3271,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                         <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">{p.kode}</p>
                                       </td>
                                       <td className="angka text-right">
-                                        Rp {angka(p.harga)}
+                                        Rp.{angka(p.harga)}
                                         {p.satuan && (
                                           <span className="text-[0.7rem] text-[var(--tinta-samar)]"> / {p.satuan}</span>
                                         )}
@@ -3451,7 +3451,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                   </p>
                                   <p className="mono text-[0.7rem] text-[var(--tinta-samar)]">
                                     {s.komponen_id
-                                      ? `HPP Rp ${angka(hppSatuanSusun(s))}`
+                                      ? `HPP Rp.${angka(hppSatuanSusun(s))}`
                                       : s.packing_id
                                         ? `${kode} · ${p?.kategori ?? ''}`
                                         : `${kode} · ${b?.kategori ?? ''}`}
@@ -3587,10 +3587,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                 </td>
                                 <td className="angka text-right">
                                   {s.komponen_id
-                                    ? `Rp ${angka(hppSatuanSusun(s))}`
-                                    : `Rp ${angka(hargaSusun(s))}`}
+                                    ? `Rp.${angka(hppSatuanSusun(s))}`
+                                    : `Rp.${angka(hargaSusun(s))}`}
                                 </td>
-                                <td className="angka text-right font-semibold">Rp {angka(perProduk)}</td>
+                                <td className="angka text-right font-semibold">Rp.{angka(perProduk)}</td>
                                 <td className={`angka text-right ${sisa <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
                                   {angka(sisa)} {s.komponen_id ? petaTemplate.get(s.komponen_id)?.satuan || 'buah' : satuan}
                                 </td>
@@ -3638,7 +3638,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               : 'Centang minimal satu bahan, packing, atau ½ jadi 3, lalu tekan Pilih.'
                         : !susunSah
                           ? 'Jumlah pemakaian tiap komposisi harus lebih dari nol.'
-                          : `Siap dibuat: ${teksSusun}, HPP 1 produk Rp ${angka(hppSiap)}.`}
+                          : `Siap dibuat: ${teksSusun}, HPP 1 produk Rp.${angka(hppSiap)}.`}
                   </span>
                   <div className="flex flex-wrap items-center justify-end gap-2.5">
                     {ubahT && (
@@ -3741,7 +3741,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                           {t.catatan && <p className="text-[0.72rem] text-[var(--tinta-samar)]">{t.catatan}</p>}
                         </td>
                         <td className="angka text-right">{isiUrut(t.id).length}</td>
-                        <td className="angka text-right font-semibold">Rp {angka(hppTemplate(t.id))}</td>
+                        <td className="angka text-right font-semibold">Rp.{angka(hppTemplate(t.id))}</td>
                         <td className="text-right">
                           <button
                             type="button"
@@ -3798,7 +3798,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                 </div>
               </div>
               {totalCatat > 0 && (
-                <span className="chip chip-kaca">Total Rp {angka(totalCatat)}</span>
+                <span className="chip chip-kaca">Total Rp.{angka(totalCatat)}</span>
               )}
             </div>
 
@@ -3939,23 +3939,23 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                         <div className="flex flex-col gap-3">
                           <div className="flex flex-wrap items-center gap-2.5">
                             {p.pakai > 0 && (
-                              <span className="chip chip-kaca">HPP 1 produk Rp {angka(p.perBuah)}</span>
+                              <span className="chip chip-kaca">HPP 1 produk Rp.{angka(p.perBuah)}</span>
                             )}
                             {p.jual > 0 && (
-                              <span className="chip chip-kaca">Harga jual 1 pcs Rp {angka(p.jual)}</span>
+                              <span className="chip chip-kaca">Harga jual 1 pcs Rp.{angka(p.jual)}</span>
                             )}
                             {p.pakai > 0 &&
                               p.jual > 0 &&
                               (p.untung >= 0 ? (
-                                <span className="chip chip-kaca">Untung 1 pcs Rp {angka(p.untung)}</span>
+                                <span className="chip chip-kaca">Untung 1 pcs Rp.{angka(p.untung)}</span>
                               ) : (
-                                <span className="chip chip-selisih">Rugi 1 pcs Rp {angka(-p.untung)}</span>
+                                <span className="chip chip-selisih">Rugi 1 pcs Rp.{angka(-p.untung)}</span>
                               ))}
                             {p.pakai > 0 && (
-                              <span className="chip chip-kaca">Total HPP Rp {angka(p.total)}</span>
+                              <span className="chip chip-kaca">Total HPP Rp.{angka(p.total)}</span>
                             )}
                             {p.pakai > 0 && p.jual > 0 && (
-                              <span className="chip chip-kaca">Total jual Rp {angka(p.totalJual)}</span>
+                              <span className="chip chip-kaca">Total jual Rp.{angka(p.totalJual)}</span>
                             )}
                             {p.pakai === 0 && p.jual === 0 && (
                               <span className="bantuan">
@@ -4071,7 +4071,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                           {angka(sisa)} {satuan}
                                           {kurang > 0 ? ` (kurang ${angka(kurang)})` : ''}
                                         </td>
-                                        <td className="angka text-right">Rp {angka(biaya)}</td>
+                                        <td className="angka text-right">Rp.{angka(biaya)}</td>
                                       </tr>
                                     )
                                   },
@@ -4093,7 +4093,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                   <div className="flex flex-wrap items-center gap-2.5">
                     {barisCatatTerisi.length > 1 && totalCatat > 0 && (
                       <span className="chip chip-kaca">
-                        {barisCatatTerisi.length} baris, total Rp {angka(totalCatat)}
+                        {barisCatatTerisi.length} baris, total Rp.{angka(totalCatat)}
                       </span>
                     )}
                     <button type="submit" className="tombol tombol-utama" disabled={!bisaSimpanCatat}>
@@ -4193,11 +4193,11 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                             {p.catatan && <p className="text-[0.72rem] text-[var(--tinta-samar)]">{p.catatan}</p>}
                           </td>
                           <td className="angka text-right font-semibold">{angka(p.jumlah)}</td>
-                          <td className="angka text-right">Rp {angka(p.hpp_buah)}</td>
-                          <td className="angka text-right">{p.harga_jual > 0 ? `Rp ${angka(p.harga_jual)}` : '—'}</td>
-                          <td className="angka text-right font-semibold">Rp {angka(p.hpp_total)}</td>
+                          <td className="angka text-right">Rp.{angka(p.hpp_buah)}</td>
+                          <td className="angka text-right">{p.harga_jual > 0 ? `Rp.${angka(p.harga_jual)}` : '—'}</td>
+                          <td className="angka text-right font-semibold">Rp.{angka(p.hpp_total)}</td>
                           <td className="angka text-right">
-                            {p.harga_jual > 0 ? `Rp ${angka(uang(p.harga_jual * p.jumlah))}` : '—'}
+                            {p.harga_jual > 0 ? `Rp.${angka(uang(p.harga_jual * p.jumlah))}` : '—'}
                           </td>
                           <td className="text-right">
                             <button
@@ -4227,9 +4227,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                       )}
                                       {r.sumber === 'packing' && <span className="chip chip-kaca">packing</span>}
                                       <span className="text-[var(--tinta-samar)]">
-                                        {angka(r.terpakai)} {r.bahan_satuan} × Rp {angka(r.harga)}
+                                        {angka(r.terpakai)} {r.bahan_satuan} × Rp.{angka(r.harga)}
                                       </span>
-                                      <span className="angka ml-auto font-semibold">Rp {angka(r.biaya)}</span>
+                                      <span className="angka ml-auto font-semibold">Rp.{angka(r.biaya)}</span>
                                     </p>
                                   ))}
                                 </div>
@@ -4264,9 +4264,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
             </div>
             <span className="chip chip-kaca">
               {saringStok === 'bahan'
-                ? `${bahanStokSaring.length} bahan, Rp ${angka(nilaiBahan)}`
+                ? `${bahanStokSaring.length} bahan, Rp.${angka(nilaiBahan)}`
                 : saringStok === 'packing'
-                  ? `${packingStokSaring.length} bahan packing, Rp ${angka(nilaiPacking)}`
+                  ? `${packingStokSaring.length} bahan packing, Rp.${angka(nilaiPacking)}`
                   : cariStok.trim()
                 ? `Stok yang dicari ${angka(stokCari)} barang`
                 : saringStok === 'setengah'
@@ -4459,8 +4459,8 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                 {angka(b.kuantitas)}
                               </td>
                               <td>{b.satuan}</td>
-                              <td className="angka text-right">Rp {angka(b.harga)}</td>
-                              <td className="angka text-right sel-nilai">Rp {angka(b.harga * b.kuantitas)}</td>
+                              <td className="angka text-right">Rp.{angka(b.harga)}</td>
+                              <td className="angka text-right sel-nilai">Rp.{angka(b.harga * b.kuantitas)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -4469,7 +4469,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                             <td colSpan={6} className="text-right">
                               Total nilai bahan
                             </td>
-                            <td className="angka text-right sel-nilai">Rp {angka(nilaiBahan)}</td>
+                            <td className="angka text-right sel-nilai">Rp.{angka(nilaiBahan)}</td>
                           </tr>
                         </tfoot>
                       </table>
@@ -4531,8 +4531,8 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                                 {angka(p.kuantitas)}
                               </td>
                               <td>{p.satuan}</td>
-                              <td className="angka text-right">Rp {angka(p.harga)}</td>
-                              <td className="angka text-right sel-nilai">Rp {angka(p.harga * p.kuantitas)}</td>
+                              <td className="angka text-right">Rp.{angka(p.harga)}</td>
+                              <td className="angka text-right sel-nilai">Rp.{angka(p.harga * p.kuantitas)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -4541,7 +4541,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                             <td colSpan={6} className="text-right">
                               Total nilai bahan packing
                             </td>
-                            <td className="angka text-right sel-nilai">Rp {angka(nilaiPacking)}</td>
+                            <td className="angka text-right sel-nilai">Rp.{angka(nilaiPacking)}</td>
                           </tr>
                         </tfoot>
                       </table>
@@ -4643,11 +4643,11 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                           (soUbah ? harga >= 0 : harga > 0) ? (
                             <>
                               <p className="angka rounded-[8px] border border-[var(--garis)] px-3 py-2.5 text-right">
-                                Rp {angka(harga)} / satuan
+                                Rp.{angka(harga)} / satuan
                               </p>
                               {Number.isInteger(jumlah) && jumlah !== 0 && (
                                 <p className="bantuan">
-                                  Nilai SO: Rp {angka(jumlah * harga)}
+                                  Nilai SO: Rp.{angka(jumlah * harga)}
                                 </p>
                               )}
                             </>
@@ -4761,7 +4761,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                     const jumlahLama = q.lama_jumlah > 0 ? `+${angka(q.lama_jumlah)}` : angka(q.lama_jumlah)
                     const usul =
                       q.aksi === 'ubah'
-                        ? `${q.jumlah > 0 ? '+' : ''}${angka(q.jumlah)} × Rp ${angka(q.harga)}`
+                        ? `${q.jumlah > 0 ? '+' : ''}${angka(q.jumlah)} × Rp.${angka(q.harga)}`
                         : 'menghapus catatan ini'
                     return (
                       <div
@@ -4863,8 +4863,8 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                             <td className="angka text-right">
                               {r.jumlah > 0 ? `+${angka(r.jumlah)}` : angka(r.jumlah)}
                             </td>
-                            <td className="angka text-right">Rp {angka(r.harga)}</td>
-                            <td className="angka text-right">Rp {angka(r.nilai)}</td>
+                            <td className="angka text-right">Rp.{angka(r.harga)}</td>
+                            <td className="angka text-right">Rp.{angka(r.nilai)}</td>
                             <td className="max-w-48 truncate" title={r.catatan}>
                               {r.catatan || '—'}
                             </td>
@@ -4945,7 +4945,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                           <td colSpan={4} className="text-right">
                             Total nominal SO periode ini
                           </td>
-                          <td className="angka text-right">Rp {angka(totalSo)}</td>
+                          <td className="angka text-right">Rp.{angka(totalSo)}</td>
                           <td></td>
                           <td></td>
                         </tr>
@@ -4963,8 +4963,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                     </h3>
                     <p className="bagian-sub">
                       {namaSo(izinSo)} · {hariTanggal(izinSo.tanggal)} · SO{' '}
-                      {izinSo.jumlah > 0 ? `+${angka(izinSo.jumlah)}` : angka(izinSo.jumlah)} × Rp{' '}
-                      {angka(izinSo.harga)}. Master yang memutuskan; kalau disetujui, perubahannya langsung
+                      {izinSo.jumlah > 0 ? `+${angka(izinSo.jumlah)}` : angka(izinSo.jumlah)} × Rp.{angka(izinSo.harga)}. Master yang memutuskan; kalau disetujui, perubahannya langsung
                       tercatat.
                     </p>
                   </div>
@@ -4982,7 +4981,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                       </label>
                       <div className="ruas sm:col-span-2">
                         <span className="label">HPP tetap</span>
-                        <p className="bantuan">Rp {angka(izinSo.harga)} per satuan.</p>
+                        <p className="bantuan">Rp.{angka(izinSo.harga)} per satuan.</p>
                       </div>
                       <label className="ruas sm:col-span-2">
                         <span className="label">Tanggal usulan</span>
