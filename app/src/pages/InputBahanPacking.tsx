@@ -1448,7 +1448,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                             </button>
                           )}
                         </td>
-                        <td className="angka text-right">{angka(p.harga)}</td>
+                        <td className="angka text-right">Rp.{angka(p.harga)}</td>
                         <td className={`angka text-right font-semibold ${p.kuantitas <= p.stok_minimum ? 'text-[var(--color-keluar)]' : ''}`}>
                           <p>{angka(p.kuantitas)}</p>
                           {p.kuantitas <= p.stok_minimum && (
@@ -1457,7 +1457,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                             </p>
                           )}
                         </td>
-                        <td className="angka text-right sel-nilai">{angka(p.harga * p.kuantitas)}</td>
+                        <td className="angka text-right sel-nilai">Rp.{angka(p.harga * p.kuantitas)}</td>
                         <td className="text-[0.78rem]">{p.satuan || '—'}</td>
                         <td className="text-[0.78rem]">
                           {p.cara_hitung === 'kemasan'
@@ -1528,7 +1528,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                                     autoFocus
                                   />
                                 ) : (
-                                  angka(l.harga)
+                                  `Rp.${angka(l.harga)}`
                                 )}
                               </td>
                               <td className="angka text-right">{angka(l.sisa)}</td>

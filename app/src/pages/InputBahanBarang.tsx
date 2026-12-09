@@ -1523,7 +1523,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                             </button>
                           )}
                         </td>
-                        <td className="angka text-right">{angka(b.harga)}</td>
+                        <td className="angka text-right">Rp.{angka(b.harga)}</td>
                         <td className={`angka text-right font-semibold ${b.kuantitas <= b.stok_minimum ? 'text-[var(--color-keluar)]' : ''}`}>
                           <p>{angka(b.kuantitas)}</p>
                           {b.kuantitas <= b.stok_minimum && (
@@ -1532,7 +1532,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                             </p>
                           )}
                         </td>
-                        <td className="angka text-right sel-nilai">{angka(b.harga * b.kuantitas)}</td>
+                        <td className="angka text-right sel-nilai">Rp.{angka(b.harga * b.kuantitas)}</td>
                         <td className="text-[0.78rem]">{b.satuan || '—'}</td>
                         <td className="text-[0.78rem]">
                           {b.cara_hitung === 'kemasan'
@@ -1606,7 +1606,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                                     autoFocus
                                   />
                                 ) : (
-                                  angka(l.harga)
+                                  `Rp.${angka(l.harga)}`
                                 )}
                               </td>
                               <td className="angka text-right">{angka(l.sisa)}</td>
