@@ -220,4 +220,77 @@ $$;
 
 revoke all on function fun.jaga_jenis_template() from public, anon;
 
+-- === 3. Stok barang jadi ikut membawa penanda bundling ===
+-- Halaman Produksi membaca `bundling` dari v_barang_jadi, jadi view 0074 dibuat ulang
+-- dengan satu kolom tambahan. Angka stoknya tidak berubah.
+
+drop view if exists public.v_barang_jadi;
+create view public.v_barang_jadi with (security_invoker = on) as
+select t.id as template_id,
+       t.nama as template_nama,
+       coalesce(p.diproduksi, 0)::int as diproduksi,
+       coalesce(k.dikirim, 0)::int as dikirim,
+       (coalesce(p.diproduksi, 0) + coalesce(m.masuk, 0)
+        - coalesce(k.dikirim, 0) - coalesce(s.terpakai, 0)
+        + coalesce(a.jumlah, 0) + coalesce(i.jumlah, 0) + coalesce(u.jumlah, 0)
+        - coalesce(r.dibuang, 0)) as stok,
+       coalesce(s.terpakai, 0) as terpakai,
+       t.jenis,
+       coalesce(m.masuk, 0)::int as masuk,
+       coalesce(a.jumlah, 0)::int as penyesuaian,
+       t.stok_minimum,
+       coalesce(r.dibuang, 0) as rejeck,
+       coalesce(i.jumlah, 0)::int as dikembalikan,
+       coalesce(u.jumlah, 0) as urai_masuk,
+       t.bundling
+  from public.template t
+  left join (
+    select r.template_id, sum(r.jumlah) as diproduksi
+      from public.produksi r
+     where r.sumber = 'buat'
+     group by r.template_id
+  ) p on p.template_id = t.id
+  left join (
+    select r.template_id, sum(r.jumlah) as masuk
+      from public.produksi r
+     where r.sumber = 'beli'
+     group by r.template_id
+  ) m on m.template_id = t.id
+  left join (
+    select b.template_id, sum(b.jumlah) as dikirim
+      from public.pengiriman_barang b
+     group by b.template_id
+  ) k on k.template_id = t.id
+  left join (
+    select m.komponen_id, sum(m.terpakai) as terpakai
+      from public.produksi_setengah m
+     group by m.komponen_id
+  ) s on s.komponen_id = t.id
+  left join (
+    select n.template_id, sum(n.jumlah) as jumlah
+      from public.penyesuaian_stok_barang n
+     group by n.template_id
+  ) a on a.template_id = t.id
+  left join (
+    select n.hasil_template_id as template_id,
+           sum(case when n.hasil_tipe = 'barang_jadi' then coalesce(n.baik, n.jumlah) else n.jumlah end) as jumlah
+      from public.return_barang n
+     where n.hasil_template_id is not null
+     group by n.hasil_template_id
+  ) i on i.template_id = t.id
+  left join (
+    select n.template_id, sum(n.jumlah) as jumlah
+      from public.return_urai_bagian n
+     where n.tindakan in ('stok', 'buang')
+     group by n.template_id
+  ) u on u.template_id = t.id
+  left join (
+    select n.template_id, sum(n.jumlah) as dibuang
+      from public.rejeck_stok n
+     group by n.template_id
+  ) r on r.template_id = t.id;
+
+grant select on public.v_barang_jadi to authenticated;
+revoke all on public.v_barang_jadi from anon, public;
+
 notify pgrst, 'reload schema';
