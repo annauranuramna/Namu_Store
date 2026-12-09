@@ -278,7 +278,7 @@ begin
     -- bundling dan harga_jual ikut ditulis kalau diusulkan. Kalau tidak ada di usulan (aplikasi
     -- lama atau permintaan dari form template biasa), nilai yang sudah tersimpan dipertahankan.
     update public.template t
-       set nama = v_u->>'nama',
+       set nama = coalesce(v_u->>'nama', t.nama),
            catatan = coalesce(v_u->>'catatan', ''),
            jenis = coalesce(v_u->>'jenis', t.jenis),
            stok_minimum = coalesce((v_u->>'stok_minimum')::numeric, t.stok_minimum),
