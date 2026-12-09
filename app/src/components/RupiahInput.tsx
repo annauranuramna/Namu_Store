@@ -23,7 +23,13 @@ function keTeks(nilai: string): string {
   const titik = teks.match(/\./g)?.length ?? 0
   if (titik === 1) {
     const [depan, belakang] = teks.split('.')
-    if (belakang.length > 0 && belakang.length <= 2) return `${depan},${belakang}`
+    // "1.000" dan "12.345" bentuk tampilan: kelompok pertama paling banyak tiga angka.
+    if (belakang.length === 3 && depan.length <= 3) return `${depan}${belakang}`
+    // Selain itu titik adalah desimal dari penyimpanan, mis. "1000000.000" berarti 1.000.000.
+    if (belakang) {
+      const sisa = belakang.replace(/0+$/, '')
+      return sisa ? `${depan},${sisa}` : depan
+    }
   }
   return teks.replace(/\./g, '')
 }
