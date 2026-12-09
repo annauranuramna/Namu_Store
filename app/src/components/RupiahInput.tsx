@@ -14,7 +14,11 @@ function keTeks(nilai: string): string {
   if (!teks) return ''
   if (teks.includes(',')) {
     const [depan, ...belakang] = teks.replace(/\./g, '').split(',')
-    return `${depan},${belakang.join('').slice(0, 3)}`
+    const sisa = belakang.join('').slice(0, 3)
+    // "1.000,000" atau "1000,000": tiga nol setelah koma bukan desimal yang masuk akal,
+    // jadi komanya pemisah ribuan dan nilainya 1.000.000.
+    if (sisa.length === 3 && !/[1-9]/.test(sisa)) return `${depan}${sisa}`
+    return `${depan},${sisa}`
   }
   const titik = teks.match(/\./g)?.length ?? 0
   if (titik === 1) {
@@ -52,7 +56,8 @@ export default function RupiahInput({ nilai, onNilai, className = '', placeholde
     if (koma >= 0) {
       const depan = mentah.slice(0, koma).replace(/,/g, '')
       const belakang = mentah.slice(koma + 1).replace(/,/g, '').slice(0, 3)
-      mentah = `${depan},${belakang}`
+      // Koma diikuti tepat tiga nol dibaca sebagai pemisah ribuan, bukan desimal.
+      mentah = belakang.length === 3 && !/[1-9]/.test(belakang) ? `${depan}${belakang}` : `${depan},${belakang}`
     }
     setTeks(mentah)
     onNilai(keNilai(mentah))
