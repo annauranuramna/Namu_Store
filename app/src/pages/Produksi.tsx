@@ -6,6 +6,7 @@ import {
   ChevronUp,
   CircleAlert,
   ClipboardList,
+  CornerDownRight,
   Layers,
   Loader2,
   Lock,
@@ -65,6 +66,8 @@ type Template = {
   stok_minimum: number
   jenis: string
   dibeli: boolean
+  /** Paket barang jadi yang isinya barang jadi lain (migrasi 0080). */
+  bundling: boolean
   satuan: string
   cara_hitung: 'piece' | 'kemasan'
   produk_per_kemasan: number
@@ -133,6 +136,7 @@ type StokJadi = {
   terpakai: number
   jenis: string
   stok_minimum: number
+  bundling: boolean
 }
 /** Baris v_stok_harian: produksi, barang masuk, kiriman, pemakaian ½ jadi, dan SO pada satu tanggal. */
 type StokHarian = {
@@ -287,7 +291,7 @@ function Penghitung({
   )
 }
 
-type TabProduksi = 'proses1' | 'proses2' | 'proses3' | 'template' | 'catat' | 'stok'
+type TabProduksi = 'proses1' | 'proses2' | 'proses3' | 'template' | 'catat' | 'bundling' | 'stok'
 
 /** Label jenis template untuk layar, sesuai alur: Proses Barang 1, 2, 3, lalu barang jadi. */
 function labelJenis(jenis: string) {
@@ -307,6 +311,7 @@ type RingkasanStok = {
   hpp: number
   jual: number
   dibeli: boolean
+  bundling: boolean
   stok: number
   terpakai: number
   stok_minimum: number
@@ -516,7 +521,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
           ? 'Proses Barang 3'
           : 'Template Barang'
   const [saringStok, setSaringStok] = useState<
-    'semua' | 'jadi' | 'setengah' | 'setengah2' | 'setengah3' | 'bahan' | 'packing'
+    'semua' | 'jadi' | 'bundling' | 'setengah' | 'setengah2' | 'setengah3' | 'bahan' | 'packing'
   >('semua')
   const [filterSoJenis, setFilterSoJenis] = useState<'semua' | 'bahan' | 'packing' | 'jadi' | 'setengah'>('semua')
   const JenisFilter = () => (
@@ -546,6 +551,17 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
+
+  // Bundling: susunan paket (nama + isi barang jadi) dan catatan paket yang dibuat hari ini.
+  const [bNama, setBNama] = useState('')
+  const [bCatatan, setBCatatan] = useState('')
+  const [bJual, setBJual] = useState('')
+  const [bIsi, setBIsi] = useState<Record<string, string>>({})
+  const [bCari, setBCari] = useState('')
+  const [bUbah, setBUbah] = useState<string | null>(null)
+  const [bSibuk, setBSibuk] = useState(false)
+  const [bukaIsiB, setBukaIsiB] = useState<string | null>(null)
+  const [catatB, setCatatB] = useState({ template_id: '', tanggal: hariIni(), jumlah: '', catatan: '' })
 
   const [formT, setFormT] = useState<FormT>(KOSONG_T)
   const [potonganT, setPotonganT] = useState<string[]>([])
@@ -599,7 +615,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         .order('nama', { ascending: true }),
       supabase
         .from('template')
-        .select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli,satuan,cara_hitung,produk_per_kemasan,potongan')
+        .select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli,bundling,satuan,cara_hitung,produk_per_kemasan,potongan')
         .order('nama', { ascending: true }),
       supabase
         .from('template_bahan')
@@ -616,7 +632,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         .order('dibuat_pada', { ascending: false }),
       supabase
         .from('v_barang_jadi')
-        .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis,stok_minimum')
+        .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis,stok_minimum,bundling')
         .order('template_nama', { ascending: true }),
       supabase
         .from('v_stok_harian')
@@ -692,6 +708,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
             ? String(t.jenis)
             : 'jadi',
         dibeli: Boolean(t.dibeli),
+        bundling: Boolean(t.bundling),
         satuan: String(t.satuan ?? 'pcs'),
         cara_hitung: String(t.cara_hitung ?? 'piece') === 'kemasan' ? 'kemasan' : 'piece',
         produk_per_kemasan: Number(t.produk_per_kemasan ?? 0),
@@ -774,6 +791,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
           String(s.jenis) === 'setengah3'
             ? String(s.jenis)
             : 'jadi',
+        bundling: Boolean(s.bundling),
       })),
     )
     setStokHarian(
@@ -855,10 +873,14 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     return stok ? ` · sisa ${angka(stok.stok)} buah` : ''
   }
   // Daftar stok yang ikut saring jenis di tab stok barang.
-  const stokJadiSaring = useMemo(
-    () => (saringStok === 'semua' ? stokJadi : stokJadi.filter((s) => s.jenis === saringStok)),
-    [stokJadi, saringStok],
-  )
+  // Bundling berjenis 'jadi', jadi saringan "Barang jadi" harus melepasnya dan saringan
+  // "Bundling" mengambil yang bertanda bundling.
+  const stokJadiSaring = useMemo(() => {
+    if (saringStok === 'semua') return stokJadi
+    if (saringStok === 'bundling') return stokJadi.filter((s) => s.bundling)
+    if (saringStok === 'jadi') return stokJadi.filter((s) => s.jenis === 'jadi' && !s.bundling)
+    return stokJadi.filter((s) => s.jenis === saringStok)
+  }, [stokJadi, saringStok])
   // Bahan barang dan bahan packing punya menu input sendiri, jadi stoknya dibaca dari daftar
   // itu, bukan dari template produksi. Kotak cari ikut menyaring keduanya.
   const bahanStokSaring = useMemo(() => {
@@ -913,7 +935,14 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     const cari = cariStok.trim().toLowerCase()
     return stokHarian
       .filter((s) => s.tanggal >= batasStok[0] && s.tanggal <= batasStok[1])
-      .filter((s) => saringStok === 'semua' || (petaStokJadi.get(s.template_id)?.jenis ?? 'jadi') === saringStok)
+      .filter((s) => {
+        if (saringStok === 'semua') return true
+        const jenis = petaStokJadi.get(s.template_id)?.jenis ?? 'jadi'
+        const bundling = petaStokJadi.get(s.template_id)?.bundling ?? false
+        if (saringStok === 'bundling') return bundling
+        if (saringStok === 'jadi') return jenis === 'jadi' && !bundling
+        return jenis === saringStok
+      })
       .filter((s) => !cari || s.template_nama.toLowerCase().includes(cari))
       .sort((a, b) =>
         a.tanggal === b.tanggal
@@ -1100,7 +1129,11 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   // Semuanya tetap dipakai untuk pilihan barang yang dicatat produksinya.
   // Barang jadi yang dibeli tidak punya resep, jadi tidak ikut daftar template: penyusunannya
   // ada di Input Barang Jadi, bukan di wizard komposisi.
-  const daftarJadi = useMemo(() => daftar.filter((t) => t.jenis === 'jadi' && !t.dibeli), [daftar])
+  const daftarJadi = useMemo(
+    () => daftar.filter((t) => t.jenis === 'jadi' && !t.dibeli && !t.bundling),
+    [daftar],
+  )
+  const daftarBundling = useMemo(() => daftar.filter((t) => t.bundling), [daftar])
   const daftarBeli = useMemo(() => daftar.filter((t) => t.dibeli), [daftar])
   const daftarSetengah = useMemo(() => daftar.filter((t) => t.jenis === 'setengah'), [daftar])
   const daftarSetengah2 = useMemo(() => daftar.filter((t) => t.jenis === 'setengah2'), [daftar])
@@ -1159,6 +1192,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
           hpp: uang(beku !== undefined ? beku : hppTemplate(s.template_id)),
           jual: petaTemplate.get(s.template_id)?.harga_jual ?? 0,
           dibeli: petaTemplate.get(s.template_id)?.dibeli ?? false,
+          bundling: petaTemplate.get(s.template_id)?.bundling ?? false,
           stok: s.stok,
           terpakai: s.terpakai,
           stok_minimum: s.stok_minimum,
@@ -1168,12 +1202,17 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
 
   // Tab stok memisahkan barang buatan sendiri dan barang jadi yang dibeli, karena asal
   // stoknya berbeda walau kolom tabelnya sama.
-  const ringkasanProduksi = useMemo(() => ringkasanBarang.filter((r) => !r.dibeli), [ringkasanBarang])
+  const ringkasanProduksi = useMemo(
+    () => ringkasanBarang.filter((r) => !r.dibeli && !r.bundling),
+    [ringkasanBarang],
+  )
   const ringkasanBeli = useMemo(() => ringkasanBarang.filter((r) => r.dibeli), [ringkasanBarang])
+  const ringkasanBundling = useMemo(() => ringkasanBarang.filter((r) => r.bundling), [ringkasanBarang])
 
   // Klik judul kolom mengurutkan tabelnya sendiri; No. mengembalikan nama A-Z.
   const urutProduksi = useUrut('nama')
   const urutBeli = useUrut('nama')
+  const urutBundling = useUrut('nama')
   const produksiUrut = useMemo(
     () => urutRingkasanStok(ringkasanProduksi, urutProduksi.urut, dasarNilai),
     [ringkasanProduksi, urutProduksi.urut, dasarNilai],
@@ -1181,6 +1220,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const beliUrut = useMemo(
     () => urutRingkasanStok(ringkasanBeli, urutBeli.urut, dasarNilai),
     [ringkasanBeli, urutBeli.urut, dasarNilai],
+  )
+  const bundlingUrut = useMemo(
+    () => urutRingkasanStok(ringkasanBundling, urutBundling.urut, dasarNilai),
+    [ringkasanBundling, urutBundling.urut, dasarNilai],
   )
 
   // Total nilai tiap tabel ikut daftar yang tampil: kalau kotak cari terisi, hanya
@@ -1193,6 +1236,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     () => beliUrut.reduce((a, r) => a + nilaiStok(r, dasarNilai), 0),
     [beliUrut, dasarNilai],
   )
+  const totalNilaiBundling = useMemo(
+    () => bundlingUrut.reduce((a, r) => a + nilaiStok(r, dasarNilai), 0),
+    [bundlingUrut, dasarNilai],
+  )
 
   const kosongProduksi = cariStok.trim()
     ? `Tidak ada produk bernama “${cariStok.trim()}”.`
@@ -1202,7 +1249,35 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         ? 'Belum ada barang ½ jadi 2.'
         : saringStok === 'setengah3'
           ? 'Belum ada barang ½ jadi 3.'
-          : 'Belum ada barang jadi hasil produksi.'
+          : saringStok === 'bundling'
+            ? 'Belum ada bundling. Susun dulu di tab Bundling.'
+            : 'Belum ada barang jadi hasil produksi.'
+  const kosongBundling = cariStok.trim()
+    ? `Tidak ada bundling bernama “${cariStok.trim()}”.`
+    : 'Belum ada bundling. Susun dulu di tab Bundling.'
+
+  // Isi bundling hanya barang jadi: hasil Template Barang dan barang jadi beli. Bundling
+  // lain tidak ditawarkan supaya tidak ada paket di dalam paket.
+  const kandidatBundling = useMemo(() => {
+    const cari = bCari.trim().toLowerCase()
+    return stokJadi
+      .filter((s) => s.jenis === 'jadi' && !s.bundling)
+      .filter((s) => !cari || s.template_nama.toLowerCase().includes(cari))
+      .sort((a, b) => a.template_nama.localeCompare(b.template_nama, 'id'))
+  }, [stokJadi, bCari])
+
+  // HPP satu paket: HPP terakhir tiap isi (atau perkiraan resepnya) kali jumlah per paket.
+  const hppBundlingSiap = useMemo(
+    () =>
+      uang(
+        Object.entries(bIsi).reduce((a, [id, teks]) => {
+          const n = numerik(teks)
+          if (!Number.isFinite(n) || n <= 0) return a
+          return a + n * (hppTerakhir.get(id) ?? hppTemplate(id))
+        }, 0),
+      ),
+    [bIsi, hppTerakhir, isi, petaBahan, petaPacking],
+  )
   const kosongBeli = cariStok.trim()
     ? `Tidak ada barang beli bernama “${cariStok.trim()}”.`
     : saringStok === 'jadi' || saringStok === 'semua'
@@ -2638,6 +2713,189 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setRinci([...barisBahan, ...barisPacking, ...barisSetengah])
   }
 
+  // ---------- bundling ----------
+
+  function resetBundling() {
+    setBNama('')
+    setBCatatan('')
+    setBJual('')
+    setBIsi({})
+    setBCari('')
+    setBUbah(null)
+  }
+
+  function ubahIsiBundling(t: Template) {
+    const susunIsi = isiUrut(t.id).filter((m) => m.komponen_id)
+    setBUbah(t.id)
+    setBNama(t.nama)
+    setBCatatan(t.catatan)
+    setBJual(t.harga_jual > 0 ? angka(t.harga_jual) : '')
+    setBIsi(Object.fromEntries(susunIsi.map((m) => [m.komponen_id, angka(m.jumlah)])))
+    setBCari('')
+    setPesan(null)
+  }
+
+  function pilihIsiBundling(id: string, aktif: boolean) {
+    setBIsi((lama) => {
+      const baru = { ...lama }
+      if (aktif) baru[id] = '1'
+      else delete baru[id]
+      return baru
+    })
+  }
+
+  async function simpanBundling(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (bSibuk) return
+    const nama = bNama.trim()
+    if (!nama) return setPesan({ nada: 'salah', teks: 'Tulis dulu nama bundlingnya.' })
+    const isiPaket = Object.entries(bIsi)
+      .map(([id, teks]) => ({ id, jumlah: numerik(teks) }))
+      .filter((x) => Number.isFinite(x.jumlah) && x.jumlah > 0)
+    if (isiPaket.length === 0) {
+      return setPesan({ nada: 'salah', teks: 'Pilih dulu barang jadi yang masuk bundling, lalu isi jumlah per paket.' })
+    }
+    const jualKetik = numerik(bJual)
+    if (bJual.trim() && !Number.isFinite(jualKetik)) {
+      return setPesan({ nada: 'salah', teks: 'Harga jual bundling harus angka.' })
+    }
+    const nilai = {
+      nama,
+      catatan: bCatatan.trim(),
+      jenis: 'jadi',
+      bundling: true,
+      harga_jual: Number.isFinite(jualKetik) && jualKetik > 0 ? jualKetik : 0,
+      stok_minimum: 0,
+      satuan: 'paket',
+      cara_hitung: 'piece',
+      produk_per_kemasan: 0,
+    }
+    const baris = isiPaket.map((x, i) => ({
+      bahan_id: null,
+      komponen_id: x.id,
+      packing_id: null,
+      jumlah: x.jumlah,
+      per_kemasan: null,
+      urutan: i + 1,
+    }))
+    const sedangUbah = bUbah
+
+    if (sedangUbah && !izinMaster(peran)) {
+      setMinta({
+        tabel: 'template',
+        barisId: sedangUbah,
+        aksi: 'ubah',
+        usulan: { ...nilai, komposisi: baris },
+        ringkas: `bundling “${nama}”`,
+        judul: 'Minta izin mengubah bundling',
+      })
+      setPesan(null)
+      return
+    }
+
+    setBSibuk(true)
+    setPesan(null)
+    let id = sedangUbah ?? ''
+    let galat: string | null = null
+
+    if (sedangUbah) {
+      const { error } = await supabase.from('template').update(nilai).eq('id', sedangUbah)
+      if (error) galat = pesanGalat(error)
+    } else {
+      const { data, error } = await supabase.from('template').insert(nilai).select('id').single()
+      if (error) galat = pesanGalat(error)
+      else if (data?.id) id = String(data.id)
+    }
+
+    if (!galat && id) {
+      const { error: hapus } = await supabase.from('template_bahan').delete().eq('template_id', id)
+      if (hapus) galat = pesanGalat(hapus)
+      if (!galat) {
+        const { error: masuk } = await supabase
+          .from('template_bahan')
+          .insert(baris.map((b) => ({ ...b, template_id: id })))
+        if (masuk) galat = pesanGalat(masuk)
+      }
+    }
+
+    setBSibuk(false)
+    if (galat) {
+      return setPesan({ nada: 'salah', teks: `Bundling gagal disimpan: ${galat}` })
+    }
+
+    const terisi = await muat()
+    if (!terisi) return
+    resetBundling()
+    setPesan({
+      nada: 'ok',
+      teks: sedangUbah
+        ? `Bundling “${nama}” diperbarui.`
+        : `Bundling “${nama}” dibuat dengan ${isiPaket.length} barang jadi. Stoknya ada di tab Stok barang.`,
+    })
+  }
+
+  async function hapusBundling(t: Template) {
+    if (bSibuk) return
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'template',
+        barisId: t.id,
+        aksi: 'hapus',
+        ringkas: `bundling “${t.nama}”`,
+        judul: 'Minta izin menghapus bundling',
+      })
+      return
+    }
+    setBSibuk(true)
+    setPesan(null)
+    const { error } = await supabase.from('template').delete().eq('id', t.id)
+    setBSibuk(false)
+    if (error) {
+      return setPesan({
+        nada: 'salah',
+        teks: galatHapus(
+          error,
+          `Bundling “${t.nama}” masih terpakai: sudah pernah dicatat atau barangnya sudah dikirim.`,
+          t.nama,
+        ),
+      })
+    }
+    if (bUbah === t.id) resetBundling()
+    const terisi = await muat()
+    if (!terisi) return
+    setPesan({ nada: 'ok', teks: `Bundling “${t.nama}” dihapus.` })
+  }
+
+  async function catatBundling(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (bSibuk) return
+    if (!catatB.template_id) {
+      return setPesan({ nada: 'salah', teks: 'Pilih dulu bundling yang dibuat.' })
+    }
+    const jumlah = Math.trunc(numerik(catatB.jumlah))
+    if (!Number.isFinite(jumlah) || jumlah <= 0) {
+      return setPesan({ nada: 'salah', teks: 'Jumlah paket harus angka bulat lebih dari nol.' })
+    }
+    const nama = daftarBundling.find((t) => t.id === catatB.template_id)?.nama ?? 'Bundling'
+    setBSibuk(true)
+    setPesan(null)
+    const { error } = await supabase.rpc('catat_produksi', {
+      p_template_id: catatB.template_id,
+      p_jumlah: jumlah,
+      p_tanggal: catatB.tanggal,
+      p_catatan: catatB.catatan.trim(),
+      p_harga_jual: null,
+    })
+    setBSibuk(false)
+    if (error) {
+      return setPesan({ nada: 'salah', teks: pesanGalat(error) })
+    }
+    const terisi = await muat()
+    if (!terisi) return
+    setCatatB((lama) => ({ ...lama, jumlah: '', catatan: '' }))
+    setPesan({ nada: 'ok', teks: `${angka(jumlah)} ${nama} masuk stok bundling.` })
+  }
+
   // Bundel boleh berisi barang jadi beli saja, jadi form tetap terbuka walau bahan kosong.
   const belumAdaBahan = bahan.length === 0 && daftarBeli.length === 0
 
@@ -2658,6 +2916,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         </button>
         <button type="button" onClick={() => pindahTab('catat')} aria-pressed={tab === 'catat'}>
           <ClipboardList size={15} /> Catat produksi
+        </button>
+        <button type="button" onClick={() => pindahTab('bundling')} aria-pressed={tab === 'bundling'}>
+          <Boxes size={15} /> Bundling
         </button>
         <button type="button" onClick={() => pindahTab('stok')} aria-pressed={tab === 'stok'}>
           <Warehouse size={15} /> Stok barang
@@ -3781,6 +4042,366 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
           </section>
 
         </>
+      ) : tab === 'bundling' ? (
+        <>
+          <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
+            <div className="bagian-kepala">
+              <div className="flex items-start gap-2.5">
+                <span className="ikon-petak" aria-hidden>
+                  {bUbah ? <Pencil size={15} /> : <Plus size={15} />}
+                </span>
+                <div>
+                  <h2 className="bagian-judul">{bUbah ? 'Ubah bundling' : 'Buat bundling'}</h2>
+                  <p className="bagian-sub">
+                    Tulis nama paketnya, lalu centang barang jadi yang masuk 1 paket. Contoh: seragam 1,
+                    dasi 1, topi 1. Isinya diambil dari barang jadi buatan sendiri dan barang jadi yang
+                    dibeli.
+                  </p>
+                </div>
+              </div>
+              {Object.keys(bIsi).length > 0 && (
+                <span className="chip chip-kaca">HPP 1 paket Rp.{angka(hppBundlingSiap)}</span>
+              )}
+            </div>
+
+            {minta && (
+              <PanelIzin
+                minta={minta}
+                onTutup={() => setMinta(null)}
+                onTerkirim={(teks) => {
+                  setMinta(null)
+                  resetBundling()
+                  setPesan({ nada: 'ok', teks })
+                  void muat()
+                }}
+              />
+            )}
+
+            <form className="flex flex-col gap-4" onSubmit={simpanBundling}>
+              <div className="grid gap-3.5 sm:grid-cols-12">
+                <label className="ruas sm:col-span-4">
+                  <span className="label">Nama bundling</span>
+                  <input
+                    value={bNama}
+                    onChange={(e) => setBNama(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="Mis. Paket seragam sekolah"
+                    aria-label="Nama bundling"
+                    className="isian"
+                  />
+                </label>
+                <label className="ruas sm:col-span-3">
+                  <span className="label">Harga jual 1 paket (boleh kosong)</span>
+                  <RupiahInput nilai={bJual} onNilai={setBJual} aria-label="Harga jual bundling" />
+                </label>
+                <label className="ruas sm:col-span-5">
+                  <span className="label">Catatan (boleh kosong)</span>
+                  <input
+                    value={bCatatan}
+                    onChange={(e) => setBCatatan(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="Mis. isi 3 barang, ukuran M"
+                    aria-label="Catatan bundling"
+                    className="isian"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="ruas min-w-56 flex-1">
+                  <span className="label">Cari barang jadi</span>
+                  <input
+                    value={bCari}
+                    onChange={(e) => setBCari(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="Nama barang jadi…"
+                    aria-label="Cari barang jadi untuk bundling"
+                    className="isian"
+                  />
+                </label>
+                <p className="bantuan min-w-40 flex-1 leading-relaxed">
+                  {bCari.trim()
+                    ? `${kandidatBundling.length} barang jadi cocok dengan “${bCari.trim()}”.`
+                    : `${kandidatBundling.length} barang jadi bisa dipakai.`}
+                </p>
+              </div>
+
+              {kandidatBundling.length === 0 ? (
+                <p className="bantuan">
+                  {bCari.trim()
+                    ? `Tidak ada barang jadi bernama “${bCari.trim()}”. Coba kata lain.`
+                    : 'Belum ada barang jadi. Selesaikan dulu barang di Template Barang atau catat barang beli di Input Barang Jadi.'}
+                </p>
+              ) : (
+                <div className="tabel-gulir">
+                  <table className="tabel">
+                    <thead>
+                      <tr>
+                        <th className="w-14">Pilih</th>
+                        <th>Barang jadi di gudang</th>
+                        <th className="w-28 text-right">Stok</th>
+                        <th className="w-40 text-right">Jumlah per paket</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {kandidatBundling.map((s) => {
+                        const aktif = s.template_id in bIsi
+                        const barang = petaTemplate.get(s.template_id)
+                        return (
+                          <tr key={s.template_id} className={aktif ? 'baris-ubah' : undefined}>
+                            <td>
+                              <input
+                                type="checkbox"
+                                checked={aktif}
+                                onChange={(e) => pilihIsiBundling(s.template_id, e.target.checked)}
+                                aria-label={`Pakai ${s.template_nama} di bundling`}
+                                className="cek-bahan"
+                              />
+                            </td>
+                            <td>
+                              <p className="font-semibold leading-snug">{s.template_nama}</p>
+                              <p className="text-[0.72rem] text-[var(--tinta-samar)]">
+                                {barang?.dibeli ? 'barang jadi beli' : 'hasil produksi'}
+                              </p>
+                            </td>
+                            <td className={`angka text-right ${s.stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
+                              {angka(s.stok)} buah
+                            </td>
+                            <td className="text-right">
+                              <Penghitung
+                                label={`Jumlah ${s.template_nama} per paket`}
+                                nilai={bIsi[s.template_id] ?? ''}
+                                onNilai={(v) => setBIsi((lama) => ({ ...lama, [s.template_id]: v }))}
+                                buta={!aktif}
+                              />
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" className="tombol tombol-utama" disabled={bSibuk || kandidatBundling.length === 0}>
+                  {bSibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                  {bSibuk ? 'Menyimpan…' : bUbah ? 'Simpan perubahan' : 'Simpan bundling'}
+                </button>
+                {bUbah && (
+                  <button type="button" className="tombol tombol-halus" onClick={resetBundling} disabled={bSibuk}>
+                    <X size={16} /> Batal ubah
+                  </button>
+                )}
+              </div>
+            </form>
+          </section>
+
+          <section className="kaca-dalam flex flex-col gap-3 p-3">
+            <div className="bagian-kepala">
+              <div className="flex items-start gap-2.5">
+                <span className="ikon-petak" aria-hidden>
+                  <Boxes size={15} />
+                </span>
+                <div>
+                  <h3 className="bagian-judul">Daftar bundling</h3>
+                  <p className="bagian-sub">Klik nama paket untuk melihat isinya.</p>
+                </div>
+              </div>
+              <span className="chip chip-kaca">{daftarBundling.length} bundling</span>
+            </div>
+
+            {daftarBundling.length === 0 ? (
+              <p className="bantuan">Belum ada bundling. Buat yang pertama di form atas.</p>
+            ) : (
+              <div className="tabel-gulir">
+                <table className="tabel">
+                  <thead>
+                    <tr>
+                      <th className="w-10">No.</th>
+                      <th>Bundling</th>
+                      <th className="w-28 text-right">Isi</th>
+                      <th className="w-36 text-right">HPP 1 paket</th>
+                      <th className="w-36 text-right">Harga jual</th>
+                      <th className="w-32 text-right">Stok paket</th>
+                      <th className="w-24 text-right aksi-lengket">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {daftarBundling.map((t, i) => {
+                      const isiPaket = isiUrut(t.id).filter((m) => m.komponen_id)
+                      const stok = petaStokJadi.get(t.id)?.stok ?? 0
+                      return (
+                        <Fragment key={t.id}>
+                          <tr>
+                            <td className="angka text-[0.72rem] text-[var(--tinta-samar)]">{i + 1}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className="text-left font-semibold leading-snug"
+                                onClick={() => setBukaIsiB((lama) => (lama === t.id ? null : t.id))}
+                                aria-expanded={bukaIsiB === t.id}
+                              >
+                                <span className="inline-flex items-center gap-1.5">
+                                  {t.nama}
+                                  {bukaIsiB === t.id ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                </span>
+                              </button>
+                              {t.catatan && (
+                                <p className="text-[0.72rem] text-[var(--tinta-samar)]">{t.catatan}</p>
+                              )}
+                            </td>
+                            <td className="angka text-right">{isiPaket.length}</td>
+                            <td className="angka text-right">Rp.{angka(hppTemplate(t.id))}</td>
+                            <td className="angka text-right">
+                              {t.harga_jual > 0 ? (
+                                `Rp.${angka(t.harga_jual)}`
+                              ) : (
+                                <span className="text-[0.75rem] text-[var(--tinta-samar)]">belum diisi</span>
+                              )}
+                            </td>
+                            <td className={`angka text-right font-semibold ${stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
+                              {angka(stok)}
+                            </td>
+                            <td className="text-right aksi-lengket">
+                              <span className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => ubahIsiBundling(t)}
+                                  disabled={bSibuk}
+                                  title="Ubah susunan bundling"
+                                  aria-label={`Ubah bundling ${t.nama}`}
+                                  className="tautan-ikon"
+                                >
+                                  <Pencil size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void hapusBundling(t)}
+                                  disabled={bSibuk}
+                                  title="Hapus bundling"
+                                  aria-label={`Hapus bundling ${t.nama}`}
+                                  className="tautan-ikon tautan-bahaya"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </span>
+                            </td>
+                          </tr>
+                          {bukaIsiB === t.id && (
+                            <tr key={`${t.id}-isi`} className="baris-lapisan">
+                              <td />
+                              <td colSpan={5}>
+                                <ul className="flex flex-col gap-1 text-[0.78rem]">
+                                  {isiPaket.length === 0 ? (
+                                    <li className="text-[var(--tinta-samar)]">Belum ada isi. Pakai tombol ubah.</li>
+                                  ) : (
+                                    isiPaket.map((m) => (
+                                      <li key={m.id} className="flex flex-wrap items-center gap-1.5">
+                                        <CornerDownRight size={12} className="shrink-0" aria-hidden />
+                                        {petaTemplate.get(m.komponen_id)?.nama ?? 'Barang tidak ditemukan'}
+                                        <span className="chip chip-kaca">× {angka(m.jumlah)}</span>
+                                      </li>
+                                    ))
+                                  )}
+                                </ul>
+                              </td>
+                              <td />
+                            </tr>
+                          )}
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
+            <div className="bagian-kepala">
+              <div className="flex items-start gap-2.5">
+                <span className="ikon-petak" aria-hidden>
+                  <ClipboardList size={15} />
+                </span>
+                <div>
+                  <h2 className="bagian-judul">Catat bundling</h2>
+                  <p className="bagian-sub">
+                    Satu paket jadi memotong stok isinya satu kali, lalu stok paketnya bertambah. Stok
+                    yang kurang ditolak dengan nama barangnya.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {daftarBundling.length === 0 ? (
+              <p className="bantuan">Buat dulu bundling di form atas, baru paket bisa dicatat.</p>
+            ) : (
+              <form className="flex flex-col gap-4" onSubmit={catatBundling}>
+                <div className="grid gap-3.5 sm:grid-cols-12">
+                  <label className="ruas sm:col-span-4">
+                    <span className="label">Bundling yang dibuat</span>
+                    <select
+                      value={catatB.template_id}
+                      onChange={(e) => setCatatB((lama) => ({ ...lama, template_id: e.target.value }))}
+                      aria-label="Pilih bundling"
+                      className="isian"
+                    >
+                      <option value="">Pilih bundling…</option>
+                      {daftarBundling.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.nama}{labelSisaTemplate(t.id)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="ruas sm:col-span-2">
+                    <span className="label">Jumlah paket</span>
+                    <input
+                      value={catatB.jumlah}
+                      onChange={(e) => setCatatB((lama) => ({ ...lama, jumlah: e.target.value }))}
+                      inputMode="numeric"
+                      placeholder="0"
+                      aria-label="Jumlah paket bundling"
+                      className="isian angka text-right"
+                    />
+                  </label>
+                  <label className="ruas sm:col-span-2">
+                    <span className="label">Tanggal</span>
+                    <input
+                      type="date"
+                      value={catatB.tanggal}
+                      onChange={(e) => setCatatB((lama) => ({ ...lama, tanggal: e.target.value }))}
+                      aria-label="Tanggal bundling"
+                      className="isian"
+                    />
+                  </label>
+                  <label className="ruas sm:col-span-4">
+                    <span className="label">Catatan (boleh kosong)</span>
+                    <input
+                      value={catatB.catatan}
+                      onChange={(e) => setCatatB((lama) => ({ ...lama, catatan: e.target.value }))}
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="Mis. pesanan toko A"
+                      aria-label="Catatan catat bundling"
+                      className="isian"
+                    />
+                  </label>
+                </div>
+                <div className="flex justify-end">
+                  <button type="submit" className="tombol tombol-utama" disabled={bSibuk}>
+                    {bSibuk ? <Loader2 size={16} className="animate-spin" /> : <Boxes size={16} />}
+                    {bSibuk ? 'Menyimpan…' : 'Catat bundling'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        </>
       ) : tab === 'catat' ? (
         <>
           <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
@@ -4333,6 +4954,13 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                   </button>
                   <button type="button" onClick={() => setSaringStok('jadi')} aria-pressed={saringStok === 'jadi'}>
                     Barang jadi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSaringStok('bundling')}
+                    aria-pressed={saringStok === 'bundling'}
+                  >
+                    Bundling
                   </button>
                   <button
                     type="button"
@@ -5045,6 +5673,15 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                   dasarNilai={dasarNilai}
                   tampilJenis
                   kosong={kosongProduksi}
+                />
+                <TabelStok
+                  judul="Stok bundling"
+                  sub="Paket barang jadi yang disusun di tab Bundling, siap dikirim seperti barang jadi."
+                  baris={bundlingUrut}
+                  urut={urutBundling}
+                  totalNilai={totalNilaiBundling}
+                  dasarNilai={dasarNilai}
+                  kosong={kosongBundling}
                 />
                 <TabelStok
                   judul="Stok barang jadi dibeli"

@@ -1988,6 +1988,9 @@ export function buatKlienDemo() {
         ? jenisMentah
         : 'jadi'
     const dibeli = calon.dibeli === true
+    // Penanda bundling: paket berisi barang jadi. Jenisnya tetap 'jadi' supaya stok, kirim,
+    // dan return memakai jalur barang jadi yang sudah ada (migrasi 0080).
+    const bundling = calon.bundling === true
     const mentahJual = calon.harga_jual
     const hargaJual =
       mentahJual === null || mentahJual === undefined || String(mentahJual).trim() === ''
@@ -2010,6 +2013,23 @@ export function buatKlienDemo() {
     }
     if (dibeli && sendiri && templateBahan.some((m) => String(m.template_id) === String(sendiri.id))) {
       throw buatGalat('Barang jadi yang dibeli tidak boleh punya komposisi.')
+    }
+    // Sama dengan fun.jaga_jenis_template(): bundling tetap barang jadi, tidak dibeli, dan
+    // isinya tidak boleh bahan atau packing.
+    if (bundling && jenis !== 'jadi') {
+      throw buatGalat('Bundling harus berjenis barang jadi.')
+    }
+    if (bundling && dibeli) {
+      throw buatGalat('Bundling tidak boleh ditandai sebagai barang yang dibeli.')
+    }
+    if (
+      bundling &&
+      (sendiri
+        ? templateBahan.filter((m) => String(m.template_id) === String(sendiri.id))
+        : []
+      ).some((m) => String(m.bahan_id ?? '') !== '' || String(m.packing_id ?? '') !== '')
+    ) {
+      throw buatGalat('Bundling cuma boleh berisi barang jadi, jadi komposisinya tidak boleh berisi bahan atau packing.')
     }
     // Template yang masih dipakai sebagai komponen tidak boleh digeser jenisnya, dan pindah
     // jenis tidak boleh membuat komposisinya melanggar aturan tingkat.
@@ -2072,6 +2092,7 @@ export function buatKlienDemo() {
       catatan,
       jenis,
       dibeli,
+      bundling,
       harga_jual: uang(hargaJual),
       stok_minimum: stokMinimum,
       nama_barang: teksAtau(calon.nama_barang, dibeli ? nama : ''),
@@ -2125,6 +2146,14 @@ export function buatKlienDemo() {
     if (induk.dibeli === true) {
       throw buatGalat('Barang jadi yang dibeli tidak memakai komposisi.')
     }
+    // Bundling hanya berisi barang jadi; aturannya sama dengan fun.jaga_komposisi_template().
+    const bundlingInduk = induk.bundling === true
+    if (bundlingInduk && bahanId !== null) {
+      throw buatGalat('Bundling cuma boleh berisi barang jadi, bukan bahan langsung.')
+    }
+    if (bundlingInduk && packingId !== null) {
+      throw buatGalat('Bundling cuma boleh berisi barang jadi, bukan bahan packing.')
+    }
     const b = bahanId === null ? undefined : bahan.find((x) => String(x.id) === bahanId)
     const p = packingId === null ? undefined : packing.find((x) => String(x.id) === packingId)
     const k = komponenId === null ? undefined : template.find((x) => String(x.id) === komponenId)
@@ -2176,6 +2205,37 @@ export function buatKlienDemo() {
       if (komponenId === null || !k) throw buatGalat('Komponen tidak ditemukan.', '23503')
       if (utuh === null) {
         throw buatGalat('Tulis dulu kebutuhan komponen ini untuk 1 produk.', '23514')
+      }
+      // Isi bundling: barang jadi apa saja, tetapi bukan bundling lain.
+      if (bundlingInduk) {
+        if (k.bundling === true) {
+          throw buatGalat(`Bundling tidak boleh berisi bundling lain: "${k.nama}" sudah bundling.`)
+        }
+        if (String(k.jenis ?? '') !== 'jadi') {
+          throw buatGalat(`Bundling cuma boleh berisi barang jadi. "${k.nama}" masih ½ jadi.`)
+        }
+        if (komponenId === templateId) {
+          throw buatGalat('Template tidak boleh memakai dirinya sendiri sebagai komponen.', '23514')
+        }
+        if (
+          templateBahan.some(
+            (m) => m !== sendiri && String(m.template_id) === templateId && String(m.komponen_id) === komponenId,
+          )
+        ) {
+          throw buatGalat('Komponen itu sudah ada di template ini.', '23505')
+        }
+        return {
+          template_id: templateId,
+          bahan_id: bahanId,
+          komponen_id: komponenId,
+          packing_id: packingId,
+          jumlah: utuh,
+          per_kemasan: perKemasan,
+          urutan: Number(calon.urutan ?? 1),
+        }
+      }
+      if (k.bundling === true) {
+        throw buatGalat(`"${k.nama}" adalah bundling, jadi tidak bisa dipakai sebagai komponen template lain.`)
       }
       // Kecocokan komponen diperiksa per tingkat: P1 hanya bahan/packing, P2 hanya hasil P1,
       // P3 hanya hasil P2, barang jadi hanya hasil P3. Barang jadi buatan sendiri tidak boleh
@@ -2359,6 +2419,7 @@ export function buatKlienDemo() {
     return hasil
   }
 
+  // Penanda bundling ikut dibaca layar dari v_barang_jadi, sama seperti jenis.
   function barangJadi(): Baris[] {
     return template.map((t) => {
       const total = jumlahProduksi(String(t.id))
@@ -2385,6 +2446,7 @@ export function buatKlienDemo() {
         masuk,
         stok_minimum: Number(t.stok_minimum ?? 0),
         dikembalikan,
+        bundling: t.bundling === true,
       }
     })
   }
@@ -6310,6 +6372,12 @@ export function buatKlienDemo() {
     const paket = buatContoh('Paket sekolah lengkap', 'jadi', 115000)
     tambahTemplateBahan({ template_id: paket.id, komponen_id: siap.id, jumlah: 1, urutan: 0 })
     catatProduksi({ p_template_id: paket.id, p_jumlah: 8, p_tanggal: tanggalLalu(2), p_harga_jual: 115000, p_catatan: 'Simulasi bundel siap dijual' })
+    // Contoh isi menu Bundling: barang jadi disusun jadi 1 paket, lalu paketnya dicatat.
+    const bundling = buatContoh('Paket seragam sekolah', 'jadi', 100000, false, { bundling: true, satuan: 'paket' })
+    tambahTemplateBahan({ template_id: bundling.id, komponen_id: seragam.id, jumlah: 1, urutan: 0 })
+    tambahTemplateBahan({ template_id: bundling.id, komponen_id: dasi.id, jumlah: 1, urutan: 1 })
+    tambahTemplateBahan({ template_id: bundling.id, komponen_id: topi.id, jumlah: 1, urutan: 2 })
+    catatProduksi({ p_template_id: bundling.id, p_jumlah: 4, p_tanggal: tanggalLalu(1), p_catatan: 'Simulasi bundling siap jual' })
     contohSekolah = true
     simpanDemo()
   }
