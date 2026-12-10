@@ -51,6 +51,13 @@ export type Karyawan = {
   gaji_bulanan: number | null
   hari_kerja_terjadwal: number | null
   tarif_lembur_per_jam: number | null
+  nik: string | null
+  no_rekening: string | null
+  nama_bank: string | null
+  atas_nama_rekening: string | null
+  foto_ktp: string | null
+  npwp: string | null
+  bpjs: string | null
 }
 
 export function pecahNamaKaryawan(teks: string) {

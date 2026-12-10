@@ -1282,6 +1282,13 @@ export function buatKlienDemo() {
     const tarifLembur = punyaTarif
       ? args.p_tarif_lembur_per_jam === null ? null : Number(args.p_tarif_lembur_per_jam)
       : null
+    const nik = args.p_nik === undefined ? null : (args.p_nik === null ? null : String(args.p_nik).trim() || null)
+    const noRekening = args.p_no_rekening === undefined ? null : (args.p_no_rekening === null ? null : String(args.p_no_rekening).trim() || null)
+    const namaBank = args.p_nama_bank === undefined ? null : (args.p_nama_bank === null ? null : String(args.p_nama_bank).trim() || null)
+    const atasNama = args.p_atas_nama_rekening === undefined ? null : (args.p_atas_nama_rekening === null ? null : String(args.p_atas_nama_rekening).trim() || null)
+    const fotoKtp = args.p_foto_ktp === undefined ? null : (args.p_foto_ktp === null ? null : String(args.p_foto_ktp) || null)
+    const npwp = args.p_npwp === undefined ? null : (args.p_npwp === null ? null : String(args.p_npwp).trim() || null)
+    const bpjs = args.p_bpjs === undefined ? null : (args.p_bpjs === null ? null : String(args.p_bpjs).trim() || null)
     if (!nama || nama.length > 200) throw buatGalat('Nama karyawan harus diisi dan maksimal 200 karakter.')
     if (!['bulanan', 'borongan'].includes(jenis)) throw buatGalat('Jenis pembayaran karyawan tidak dikenal.')
     if (
@@ -1355,6 +1362,13 @@ export function buatKlienDemo() {
             ? uang(tarifLembur ?? 0)
             : lama?.tarif_lembur_per_jam ?? null
           : null,
+      nik: Object.prototype.hasOwnProperty.call(args, 'p_nik') ? nik : (lama?.nik ?? null),
+      no_rekening: Object.prototype.hasOwnProperty.call(args, 'p_no_rekening') ? noRekening : (lama?.no_rekening ?? null),
+      nama_bank: Object.prototype.hasOwnProperty.call(args, 'p_nama_bank') ? namaBank : (lama?.nama_bank ?? null),
+      atas_nama_rekening: Object.prototype.hasOwnProperty.call(args, 'p_atas_nama_rekening') ? atasNama : (lama?.atas_nama_rekening ?? null),
+      foto_ktp: Object.prototype.hasOwnProperty.call(args, 'p_foto_ktp') ? fotoKtp : (lama?.foto_ktp ?? null),
+      npwp: Object.prototype.hasOwnProperty.call(args, 'p_npwp') ? npwp : (lama?.npwp ?? null),
+      bpjs: Object.prototype.hasOwnProperty.call(args, 'p_bpjs') ? bpjs : (lama?.bpjs ?? null),
       dibuat_pada: lama?.dibuat_pada ?? new Date().toISOString(),
     }
     if (lama) Object.assign(lama, row)

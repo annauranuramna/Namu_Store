@@ -38,10 +38,31 @@ type FormKaryawan = {
   gajiBulanan: string
   hariKerja: string
   tarifLemburPerJam: string
+  nik: string
+  noRekening: string
+  namaBank: string
+  atasNamaRekening: string
+  fotoKtp: string
+  npwp: string
+  bpjs: string
 }
 
 function formKaryawanKosong(): FormKaryawan {
-  return { id: null, nama: '', jenis: 'bulanan', gajiBulanan: '', hariKerja: '', tarifLemburPerJam: '' }
+  return {
+    id: null,
+    nama: '',
+    jenis: 'bulanan',
+    gajiBulanan: '',
+    hariKerja: '',
+    tarifLemburPerJam: '',
+    nik: '',
+    noRekening: '',
+    namaBank: '',
+    atasNamaRekening: '',
+    fotoKtp: '',
+    npwp: '',
+    bpjs: '',
+  }
 }
 
 function hariIni() {
@@ -118,6 +139,14 @@ export default function AbsensiKaryawan() {
           r.tarif_lembur_per_jam === null || r.tarif_lembur_per_jam === undefined
             ? null
             : Number(r.tarif_lembur_per_jam),
+        nik: r.nik === null || r.nik === undefined ? null : String(r.nik),
+        no_rekening: r.no_rekening === null || r.no_rekening === undefined ? null : String(r.no_rekening),
+        nama_bank: r.nama_bank === null || r.nama_bank === undefined ? null : String(r.nama_bank),
+        atas_nama_rekening:
+          r.atas_nama_rekening === null || r.atas_nama_rekening === undefined ? null : String(r.atas_nama_rekening),
+        foto_ktp: r.foto_ktp === null || r.foto_ktp === undefined ? null : String(r.foto_ktp),
+        npwp: r.npwp === null || r.npwp === undefined ? null : String(r.npwp),
+        bpjs: r.bpjs === null || r.bpjs === undefined ? null : String(r.bpjs),
       })),
     )
     setMemuatDaftar(false)
@@ -262,6 +291,9 @@ export default function AbsensiKaryawan() {
     }
     const terlaluPanjang = hasilNama.nama.find((nama) => nama.length > 200)
     if (terlaluPanjang) return setPesan(`Nama "${terlaluPanjang}" maksimal 200 karakter.`)
+    if (formKaryawan.noRekening.trim() && !formKaryawan.namaBank.trim()) {
+      return setPesan('Isi nama bank untuk nomor rekening.')
+    }
     const nama = hasilNama.nama[0]
     const namaSudahAda = hasilNama.nama.filter((nama) =>
       karyawan.some(
@@ -310,6 +342,13 @@ export default function AbsensiKaryawan() {
           p_gaji_bulanan: gajiBulanan,
           p_hari_kerja_terjadwal: hariKerja,
           p_tarif_lembur_per_jam: tarifLembur,
+          p_nik: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.nik : null,
+          p_no_rekening: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.noRekening : null,
+          p_nama_bank: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.namaBank : null,
+          p_atas_nama_rekening: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.atasNamaRekening : null,
+          p_foto_ktp: (formKaryawan.id || hasilNama.nama.length === 1) ? (formKaryawan.fotoKtp || null) : null,
+          p_npwp: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.npwp : null,
+          p_bpjs: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.bpjs : null,
         })
         if (hasil.error) {
           gagal = { nama, error: hasil.error }
@@ -628,6 +667,112 @@ export default function AbsensiKaryawan() {
               Gaji, hari kerja, dan tarif lembur berlaku untuk semua nama. Ubah rincian per orang dari daftar jika berbeda.
             </p>
           )}
+          {(formKaryawan.id || pecahNamaKaryawan(formKaryawan.nama).nama.length <= 1) && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="ruas min-w-0">
+                <span className="label">NIK KTP</span>
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={formKaryawan.nik}
+                  onChange={(e) => setFormKaryawan((form) => ({ ...form, nik: e.target.value }))}
+                  disabled={menyimpan || memuatDaftar}
+                  className="isian"
+                  placeholder="16 digit NIK"
+                />
+              </label>
+              <label className="ruas min-w-0">
+                <span className="label">Nomor rekening</span>
+                <input
+                  type="text"
+                  maxLength={64}
+                  value={formKaryawan.noRekening}
+                  onChange={(e) => setFormKaryawan((form) => ({ ...form, noRekening: e.target.value }))}
+                  disabled={menyimpan || memuatDaftar}
+                  className="isian"
+                  placeholder="Nomor rekening"
+                />
+              </label>
+              <label className="ruas min-w-0">
+                <span className="label">Nama bank (wajib bila ada rekening)</span>
+                <input
+                  type="text"
+                  maxLength={64}
+                  value={formKaryawan.namaBank}
+                  onChange={(e) => setFormKaryawan((form) => ({ ...form, namaBank: e.target.value }))}
+                  disabled={menyimpan || memuatDaftar}
+                  className="isian"
+                  placeholder="Mis. BCA"
+                />
+              </label>
+              <label className="ruas min-w-0">
+                <span className="label">Atas nama rekening</span>
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={formKaryawan.atasNamaRekening}
+                  onChange={(e) => setFormKaryawan((form) => ({ ...form, atasNamaRekening: e.target.value }))}
+                  disabled={menyimpan || memuatDaftar}
+                  className="isian"
+                  placeholder="Nama pemilik rekening"
+                />
+              </label>
+              <label className="ruas min-w-0">
+                <span className="label">NPWP</span>
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={formKaryawan.npwp}
+                  onChange={(e) => setFormKaryawan((form) => ({ ...form, npwp: e.target.value }))}
+                  disabled={menyimpan || memuatDaftar}
+                  className="isian"
+                  placeholder="Nomor NPWP"
+                />
+              </label>
+              <label className="ruas min-w-0">
+                <span className="label">BPJS</span>
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={formKaryawan.bpjs}
+                  onChange={(e) => setFormKaryawan((form) => ({ ...form, bpjs: e.target.value }))}
+                  disabled={menyimpan || memuatDaftar}
+                  className="isian"
+                  placeholder="Nomor BPJS"
+                />
+              </label>
+              <label className="ruas min-w-0 sm:col-span-2">
+                <span className="label">Foto KTP</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={menyimpan || memuatDaftar}
+                  onChange={(e) => {
+                    const berkas = e.target.files?.[0]
+                    if (!berkas) return
+                    if (berkas.size > 2 * 1024 * 1024) {
+                      setPesan('Foto KTP maksimal 2 MB.')
+                      return
+                    }
+                    const pembaca = new FileReader()
+                    pembaca.onload = () => {
+                      setFormKaryawan((form) => ({ ...form, fotoKtp: String(pembaca.result ?? '') }))
+                    }
+                    pembaca.readAsDataURL(berkas)
+                  }}
+                  className="isian"
+                />
+                {formKaryawan.fotoKtp && (
+                  <img src={formKaryawan.fotoKtp} alt="Pratinjau KTP" className="mt-2 h-24 w-auto rounded border" />
+                )}
+              </label>
+            </div>
+          )}
+          {!formKaryawan.id && pecahNamaKaryawan(formKaryawan.nama).nama.length > 1 && (
+            <p className="bantuan">
+              Data pribadi (NIK, rekening, foto, NPWP, BPJS) diisi per orang lewat tombol Ubah pada daftar.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2.5">
             <button type="submit" className="tombol tombol-utama min-h-11" disabled={menyimpan || memuatDaftar}>
               {menyimpan ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
@@ -716,6 +861,13 @@ export default function AbsensiKaryawan() {
                         hariKerja: item.hari_kerja_terjadwal === null ? '' : String(item.hari_kerja_terjadwal),
                         tarifLemburPerJam:
                           item.tarif_lembur_per_jam === null ? '' : String(item.tarif_lembur_per_jam),
+                        nik: item.nik ?? '',
+                        noRekening: item.no_rekening ?? '',
+                        namaBank: item.nama_bank ?? '',
+                        atasNamaRekening: item.atas_nama_rekening ?? '',
+                        fotoKtp: item.foto_ktp ?? '',
+                        npwp: item.npwp ?? '',
+                        bpjs: item.bpjs ?? '',
                       })
                     }}
                   >

@@ -189,6 +189,13 @@ export default function BiayaOperasional() {
           r.tarif_lembur_per_jam === null || r.tarif_lembur_per_jam === undefined
             ? null
             : Number(r.tarif_lembur_per_jam),
+        nik: null,
+        no_rekening: null,
+        nama_bank: null,
+        atas_nama_rekening: null,
+        foto_ktp: null,
+        npwp: null,
+        bpjs: null,
       })),
     )
   }, [])
