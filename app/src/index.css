@@ -148,6 +148,47 @@ body {
   min-width: 0;
   flex-direction: column;
   gap: 0.35rem;
+  position: relative;
+}
+
+/* Floating label untuk kolom input yang memakai .ruas + .label + .isian.
+   Label mulai di tengah kotak isian (seperti placeholder), lalu naik ke atas
+   saat kotak mendapat fokus atau sudah terisi. */
+.ruas:has(> .label):has(> .isian, > .isian-tetap) > .label {
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  pointer-events: none;
+  z-index: 1;
+  color: var(--tinta-samar);
+  background: transparent;
+  transition:
+    top 0.16s ease,
+    transform 0.16s ease,
+    font-size 0.16s ease,
+    color 0.16s ease;
+}
+
+.ruas:has(> .label):has(> .isian, > .isian-tetap) > .isian,
+.ruas:has(> .label):has(> .isian, > .isian-tetap) > .isian-tetap {
+  padding-top: 1.35rem;
+  padding-bottom: 0.3rem;
+}
+
+.ruas:has(> .label):has(> .isian, > .isian-tetap):focus-within > .label,
+.ruas:has(> .label):has(> .isian:not(:placeholder-shown), > .isian-tetap) > .label {
+  top: 0.32rem !important;
+  transform: none !important;
+  font-size: 0.68rem !important;
+  color: var(--tinta-lembut) !important;
+  font-weight: 600 !important;
+}
+
+/* Input dengan ikon kiri: label ikut geser agar tidak menimpa ikon. */
+.ruas:has(> .label):has(> .isian-ikon) > .label {
+  left: 2.2rem;
 }
 
 .bagian-kepala {
