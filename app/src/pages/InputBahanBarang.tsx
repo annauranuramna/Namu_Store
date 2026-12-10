@@ -269,12 +269,9 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
       else setPesan({ nada: 'salah', teks: `Kategori gagal disimpan: ${pesanGalat(error)}` })
       return
     }
-    const terisi = await muat()
+    await muat()
     setKategoriBaru('')
     setBukaTambah(false)
-    // Kategori baru ditunda masuk ke form selama daftarnya belum terisi: kotak pilihan hanya
-    // punya opsi dari daftar, jadi memilih nama yang belum ada di sana cuma menampilkan kosong.
-    if (!terisi) return
     ganti('kategori', namaBaru)
     inputNama.current?.focus()
     setPesan({ nada: 'ok', teks: `Kategori “${namaBaru}” dibuat dan langsung terpilih.` })
