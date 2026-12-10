@@ -564,7 +564,11 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [bUbah, setBUbah] = useState<string | null>(null)
   const [bSibuk, setBSibuk] = useState(false)
   const [bukaIsiB, setBukaIsiB] = useState<string | null>(null)
-  const [catatB, setCatatB] = useState({ template_id: '', tanggal: hariIni(), jumlah: '', catatan: '' })
+  type BarisCatatB = { kunci: number; template_id: string; tanggal: string; jumlah: string; catatan: string }
+  const [barisCatatB, setBarisCatatB] = useState<BarisCatatB[]>([
+    { kunci: 0, template_id: '', tanggal: hariIni(), jumlah: '', catatan: '' },
+  ])
+  const kunciBarisCatatB = useRef(0)
 
   const [formT, setFormT] = useState<FormT>(KOSONG_T)
   const [potonganT, setPotonganT] = useState<string[]>([])
@@ -2891,34 +2895,82 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setPesan({ nada: 'ok', teks: `Bundling “${t.nama}” dihapus.` })
   }
 
+  function tambahBarisCatatB() {
+    const kunci = ++kunciBarisCatatB.current
+    setBarisCatatB((lama) => [
+      ...lama,
+      { kunci, template_id: '', tanggal: hariIni(), jumlah: '', catatan: '' },
+    ])
+  }
+
+  function hapusBarisCatatB(kunci: number) {
+    setBarisCatatB((lama) => (lama.length > 1 ? lama.filter((b) => b.kunci !== kunci) : lama))
+  }
+
   async function catatBundling(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (bSibuk) return
-    if (!catatB.template_id) {
+    const terisi = barisCatatB.filter(
+      (b) => b.template_id || b.jumlah.trim() || b.catatan.trim(),
+    )
+    if (!terisi.length) {
       return setPesan({ nada: 'salah', teks: 'Pilih dulu bundling yang dibuat.' })
     }
-    const jumlah = Math.trunc(numerik(catatB.jumlah))
-    if (!Number.isFinite(jumlah) || jumlah <= 0) {
-      return setPesan({ nada: 'salah', teks: 'Jumlah paket harus angka bulat lebih dari nol.' })
+    for (const b of terisi) {
+      const nomor = barisCatatB.findIndex((x) => x.kunci === b.kunci) + 1
+      const awalan = terisi.length > 1 ? `Baris ${nomor}: ` : ''
+      if (!b.template_id) {
+        return setPesan({ nada: 'salah', teks: `${awalan}Pilih dulu bundling yang dibuat.` })
+      }
+      const jumlah = Math.trunc(numerik(b.jumlah))
+      if (!Number.isFinite(jumlah) || jumlah <= 0) {
+        return setPesan({ nada: 'salah', teks: `${awalan}Jumlah paket harus angka bulat lebih dari nol.` })
+      }
     }
-    const nama = daftarBundling.find((t) => t.id === catatB.template_id)?.nama ?? 'Bundling'
+
     setBSibuk(true)
     setPesan(null)
-    const { error } = await supabase.rpc('catat_produksi', {
-      p_template_id: catatB.template_id,
-      p_jumlah: jumlah,
-      p_tanggal: catatB.tanggal,
-      p_catatan: catatB.catatan.trim(),
-      p_harga_jual: null,
-    })
-    setBSibuk(false)
-    if (error) {
-      return setPesan({ nada: 'salah', teks: pesanGalat(error) })
+    const tersimpan = new Set<number>()
+    const ringkas: string[] = []
+
+    for (const b of terisi) {
+      const jumlah = Math.trunc(numerik(b.jumlah))
+      const nama = daftarBundling.find((t) => t.id === b.template_id)?.nama ?? 'Bundling'
+      const { error } = await supabase.rpc('catat_produksi', {
+        p_template_id: b.template_id,
+        p_jumlah: jumlah,
+        p_tanggal: b.tanggal || hariIni(),
+        p_catatan: b.catatan.trim(),
+        p_harga_jual: null,
+      })
+      if (error) {
+        setBSibuk(false)
+        if (tersimpan.size > 0) {
+          setBarisCatatB((lama) => lama.filter((x) => !tersimpan.has(x.kunci)))
+        }
+        const nomor = barisCatatB.findIndex((x) => x.kunci === b.kunci) + 1
+        return setPesan({
+          nada: 'salah',
+          teks: `${tersimpan.size > 0 ? `${tersimpan.size} baris sudah tersimpan dan dihapus dari form. ` : ''}Baris ${nomor} gagal: ${pesanGalat(error)}`,
+        })
+      }
+      tersimpan.add(b.kunci)
+      ringkas.push(`${angka(jumlah)} ${nama} masuk stok bundling.`)
     }
-    const terisi = await muat()
-    if (!terisi) return
-    setCatatB((lama) => ({ ...lama, jumlah: '', catatan: '' }))
-    setPesan({ nada: 'ok', teks: `${angka(jumlah)} ${nama} masuk stok bundling.` })
+
+    setBSibuk(false)
+    setBarisCatatB((lama) => [
+      {
+        kunci: lama[0]?.kunci ?? ++kunciBarisCatatB.current,
+        template_id: '',
+        tanggal: hariIni(),
+        jumlah: '',
+        catatan: '',
+      },
+    ])
+    const dimuat = await muat()
+    if (!dimuat) return
+    setPesan({ nada: 'ok', teks: ringkas.join(' ') })
   }
 
   // Bundel boleh berisi barang jadi beli saja, jadi form tetap terbuka walau bahan kosong.
@@ -4375,58 +4427,106 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
               <p className="bantuan">Buat dulu bundling di form atas, baru paket bisa dicatat.</p>
             ) : (
               <form className="flex flex-col gap-4" onSubmit={catatBundling}>
-                <div className="grid gap-3.5 sm:grid-cols-12">
-                  <label className="ruas sm:col-span-4">
-                    <span className="label">Bundling yang dibuat</span>
-                    <select
-                      value={catatB.template_id}
-                      onChange={(e) => setCatatB((lama) => ({ ...lama, template_id: e.target.value }))}
-                      aria-label="Pilih bundling"
-                      className="isian"
-                    >
-                      <option value="">Pilih bundling…</option>
-                      {daftarBundling.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.nama}{labelSisaTemplate(t.id)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="ruas sm:col-span-2">
-                    <span className="label">Jumlah paket</span>
-                    <input
-                      value={catatB.jumlah}
-                      onChange={(e) => setCatatB((lama) => ({ ...lama, jumlah: e.target.value }))}
-                      inputMode="numeric"
-                      placeholder="0"
-                      aria-label="Jumlah paket bundling"
-                      className="isian angka text-right"
-                    />
-                  </label>
-                  <label className="ruas sm:col-span-2">
-                    <span className="label">Tanggal</span>
-                    <input
-                      type="date"
-                      value={catatB.tanggal}
-                      onChange={(e) => setCatatB((lama) => ({ ...lama, tanggal: e.target.value }))}
-                      aria-label="Tanggal bundling"
-                      className="isian"
-                    />
-                  </label>
-                  <label className="ruas sm:col-span-4">
-                    <span className="label">Catatan (boleh kosong)</span>
-                    <input
-                      value={catatB.catatan}
-                      onChange={(e) => setCatatB((lama) => ({ ...lama, catatan: e.target.value }))}
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="Mis. pesanan toko A"
-                      aria-label="Catatan catat bundling"
-                      className="isian"
-                    />
-                  </label>
-                </div>
-                <div className="flex justify-end">
+                {barisCatatB.map((b, i) => (
+                  <div key={b.kunci} className="kaca-dalam flex flex-col gap-3.5 p-3.5 sm:p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[0.78rem] font-semibold text-[var(--tinta-lembut)]">
+                        Baris {i + 1}
+                      </p>
+                      {barisCatatB.length > 1 && (
+                        <button
+                          type="button"
+                          className="tautan-ikon tautan-bahaya hapus-baris-catat"
+                          onClick={() => hapusBarisCatatB(b.kunci)}
+                          title={`Hapus baris ${i + 1}`}
+                          aria-label={`Hapus baris ${i + 1}`}
+                        >
+                          <Trash2 size={14} aria-hidden />
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid gap-3.5 sm:grid-cols-12">
+                      <label className="ruas sm:col-span-4">
+                        <span className="label">Bundling yang dibuat</span>
+                        <select
+                          value={b.template_id}
+                          onChange={(e) =>
+                            setBarisCatatB((lama) =>
+                              lama.map((x) =>
+                                x.kunci === b.kunci ? { ...x, template_id: e.target.value } : x,
+                              ),
+                            )
+                          }
+                          aria-label="Pilih bundling"
+                          className="isian"
+                        >
+                          <option value="">Pilih bundling…</option>
+                          {daftarBundling.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.nama}{labelSisaTemplate(t.id)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="ruas sm:col-span-2">
+                        <span className="label">Jumlah paket</span>
+                        <input
+                          value={b.jumlah}
+                          onChange={(e) =>
+                            setBarisCatatB((lama) =>
+                              lama.map((x) =>
+                                x.kunci === b.kunci ? { ...x, jumlah: e.target.value } : x,
+                              ),
+                            )
+                          }
+                          inputMode="numeric"
+                          placeholder="0"
+                          aria-label="Jumlah paket bundling"
+                          className="isian angka text-right"
+                        />
+                      </label>
+                      <label className="ruas sm:col-span-2">
+                        <span className="label">Tanggal</span>
+                        <input
+                          type="date"
+                          value={b.tanggal}
+                          onChange={(e) =>
+                            setBarisCatatB((lama) =>
+                              lama.map((x) =>
+                                x.kunci === b.kunci ? { ...x, tanggal: e.target.value } : x,
+                              ),
+                            )
+                          }
+                          aria-label="Tanggal bundling"
+                          className="isian"
+                        />
+                      </label>
+                      <label className="ruas sm:col-span-4">
+                        <span className="label">Catatan (boleh kosong)</span>
+                        <input
+                          value={b.catatan}
+                          onChange={(e) =>
+                            setBarisCatatB((lama) =>
+                              lama.map((x) =>
+                                x.kunci === b.kunci ? { ...x, catatan: e.target.value } : x,
+                              ),
+                            )
+                          }
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="Mis. pesanan toko A"
+                          aria-label="Catatan catat bundling"
+                          className="isian"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button type="button" className="tombol tombol-halus" onClick={tambahBarisCatatB}>
+                    <Plus size={16} />
+                    Tambah baris
+                  </button>
                   <button type="submit" className="tombol tombol-utama" disabled={bSibuk}>
                     {bSibuk ? <Loader2 size={16} className="animate-spin" /> : <Boxes size={16} />}
                     {bSibuk ? 'Menyimpan…' : 'Catat bundling'}
