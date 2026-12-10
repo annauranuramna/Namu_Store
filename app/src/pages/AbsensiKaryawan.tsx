@@ -778,18 +778,25 @@ export default function AbsensiKaryawan() {
                     const url = URL.createObjectURL(berkas)
                     const gambar = new Image()
                     gambar.onload = () => {
+                      URL.revokeObjectURL(url)
+                      if (!gambar.naturalWidth || !gambar.naturalHeight) {
+                        setPesan('Gagal membaca gambar.')
+                        return
+                      }
                       const kanvas = document.createElement('canvas')
                       kanvas.width = gambar.naturalWidth
                       kanvas.height = gambar.naturalHeight
                       const konteks = kanvas.getContext('2d')
-                      konteks?.drawImage(gambar, 0, 0)
-                      const webp = kanvas.toDataURL('image/webp', 0.85)
-                      setFormKaryawan((form) => ({ ...form, fotoKtp: webp }))
-                      URL.revokeObjectURL(url)
+                      if (!konteks) {
+                        setPesan('Gagal membaca gambar.')
+                        return
+                      }
+                      konteks.drawImage(gambar, 0, 0)
+                      setFormKaryawan((form) => ({ ...form, fotoKtp: kanvas.toDataURL('image/webp', 0.85) }))
                     }
                     gambar.onerror = () => {
-                      setPesan('Gagal membaca gambar.')
                       URL.revokeObjectURL(url)
+                      setPesan('Gagal membaca gambar.')
                     }
                     gambar.src = url
                   }}

@@ -762,7 +762,7 @@ async function ujiDemo(jendela, keluar) {
       const inputGaji = labelKontrol('Cari karyawan bulanan', 'input');
       setNilai(inputGaji, 'Uji Payroll Smoke');
       await sampaiUi(
-        () => [...document.querySelectorAll('output')].some((output) => output.innerText.includes('Rp 90.000')),
+        () => [...document.querySelectorAll('output')].some((output) => output.innerText.includes('Rp.90.000')),
         'hitung ulang gaji untuk percobaan duplikat',
       );
       tombol('Simpan gaji (1)').click();
