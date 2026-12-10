@@ -329,6 +329,7 @@ export default function AbsensiKaryawan() {
       : undefined
     setMenyimpan(true)
     const tersimpan: string[] = []
+    const idTersimpan: string[] = []
     let gagal: {
       nama: string
       error: { message?: string | null; code?: string | null }
@@ -354,6 +355,10 @@ export default function AbsensiKaryawan() {
           gagal = { nama, error: hasil.error }
           break
         }
+        const idBaruKaryawan = (hasil.data as { id?: unknown } | null)?.id
+        if (idBaruKaryawan !== undefined && idBaruKaryawan !== null) {
+          idTersimpan.push(String(idBaruKaryawan))
+        }
         tersimpan.push(nama)
       } catch (error) {
         gagal = {
@@ -364,6 +369,18 @@ export default function AbsensiKaryawan() {
       }
     }
     setMenyimpan(false)
+    const fotoWebp = (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.fotoKtp : ''
+    if (!gagal && fotoWebp && idTersimpan.length === 1) {
+      const namuFoto = (window as { namuFoto?: { simpan?: (kode: string, urutan: number, dataUrl: string) => Promise<unknown> } }).namuFoto
+      if (namuFoto?.simpan) {
+        try {
+          await namuFoto.simpan(idTersimpan[0], 1, fotoWebp)
+        } catch {
+          // Foto tetap tersimpan sebagai WebP di data; unggah ulang nanti.
+        }
+      }
+    }
+
     if (gagal) {
       if (!formKaryawan.id) {
         const sisa = hasilNama.nama.filter((nama) => !tersimpan.includes(nama))
@@ -750,15 +767,31 @@ export default function AbsensiKaryawan() {
                   onChange={(e) => {
                     const berkas = e.target.files?.[0]
                     if (!berkas) return
+                    if (!berkas.type.startsWith('image/')) {
+                      setPesan('Berkas harus gambar.')
+                      return
+                    }
                     if (berkas.size > 2 * 1024 * 1024) {
                       setPesan('Foto KTP maksimal 2 MB.')
                       return
                     }
-                    const pembaca = new FileReader()
-                    pembaca.onload = () => {
-                      setFormKaryawan((form) => ({ ...form, fotoKtp: String(pembaca.result ?? '') }))
+                    const url = URL.createObjectURL(berkas)
+                    const gambar = new Image()
+                    gambar.onload = () => {
+                      const kanvas = document.createElement('canvas')
+                      kanvas.width = gambar.naturalWidth
+                      kanvas.height = gambar.naturalHeight
+                      const konteks = kanvas.getContext('2d')
+                      konteks?.drawImage(gambar, 0, 0)
+                      const webp = kanvas.toDataURL('image/webp', 0.85)
+                      setFormKaryawan((form) => ({ ...form, fotoKtp: webp }))
+                      URL.revokeObjectURL(url)
                     }
-                    pembaca.readAsDataURL(berkas)
+                    gambar.onerror = () => {
+                      setPesan('Gagal membaca gambar.')
+                      URL.revokeObjectURL(url)
+                    }
+                    gambar.src = url
                   }}
                   className="isian"
                 />
