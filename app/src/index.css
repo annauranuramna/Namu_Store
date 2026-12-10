@@ -177,6 +177,14 @@ body {
   padding-bottom: 0.3rem;
 }
 
+/* Placeholder hint hanya muncul setelah label naik, agar tidak tumpang tindih. */
+.ruas:has(> .label):has(> .isian) > .isian::placeholder {
+  color: transparent;
+}
+.ruas:has(> .label):has(> .isian):focus-within > .isian::placeholder {
+  color: color-mix(in oklab, var(--color-tinta) 36%, white);
+}
+
 .ruas:has(> .label):has(> .isian, > .isian-tetap):focus-within > .label,
 .ruas:has(> .label):has(> .isian:not(:placeholder-shown), > .isian-tetap) > .label {
   top: 0.32rem !important;
