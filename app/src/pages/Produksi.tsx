@@ -198,6 +198,16 @@ type BarisCatatB = {
   catatan: string
 }
 
+/** Satu baris form Buat bundling (satu paket). `kunci` hanya untuk React. */
+type BarisBundling = {
+  kunci: number
+  nama: string
+  catatan: string
+  jual: string
+  isi: Record<string, string>
+  cari: string
+}
+
 type FormT = {
   nama: string
   catatan: string
@@ -565,11 +575,11 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [sibuk, setSibuk] = useState(false)
 
   // Bundling: susunan paket (nama + isi barang jadi) dan catatan paket yang dibuat hari ini.
-  const [bNama, setBNama] = useState('')
-  const [bCatatan, setBCatatan] = useState('')
-  const [bJual, setBJual] = useState('')
-  const [bIsi, setBIsi] = useState<Record<string, string>>({})
-  const [bCari, setBCari] = useState('')
+  // Satu baris = satu bundling; "Tambah baris" memungkinkan buat beberapa bundling sekaligus.
+  const [barisBundling, setBarisBundling] = useState<BarisBundling[]>([
+    { kunci: 0, nama: '', catatan: '', jual: '', isi: {}, cari: '' },
+  ])
+  const kunciBarisBundling = useRef(0)
   const [bUbah, setBUbah] = useState<string | null>(null)
   const [bSibuk, setBSibuk] = useState(false)
   const [bukaIsiB, setBukaIsiB] = useState<string | null>(null)
@@ -1295,26 +1305,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
 
   // Isi bundling hanya barang jadi: hasil Template Barang dan barang jadi beli. Bundling
   // lain tidak ditawarkan supaya tidak ada paket di dalam paket.
-  const kandidatBundling = useMemo(() => {
-    const cari = bCari.trim().toLowerCase()
-    return stokJadi
-      .filter((s) => s.jenis === 'jadi' && !s.bundling)
-      .filter((s) => !cari || s.template_nama.toLowerCase().includes(cari))
-      .sort((a, b) => a.template_nama.localeCompare(b.template_nama, 'id'))
-  }, [stokJadi, bCari])
 
-  // HPP satu paket: HPP terakhir tiap isi (atau perkiraan resepnya) kali jumlah per paket.
-  const hppBundlingSiap = useMemo(
-    () =>
-      uang(
-        Object.entries(bIsi).reduce((a, [id, teks]) => {
-          const n = numerik(teks)
-          if (!Number.isFinite(n) || n <= 0) return a
-          return a + n * (hppTerakhir.get(id) ?? hppTemplate(id))
-        }, 0),
-      ),
-    [bIsi, hppTerakhir, isi, petaBahan, petaPacking],
-  )
   const kosongBeli = cariStok.trim()
     ? `Tidak ada barang beli bernama “${cariStok.trim()}”.`
     : saringStok === 'jadi' || saringStok === 'semua'
@@ -2753,121 +2744,227 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   // ---------- bundling ----------
 
   function resetBundling() {
-    setBNama('')
-    setBCatatan('')
-    setBJual('')
-    setBIsi({})
-    setBCari('')
+    const kunci = ++kunciBarisBundling.current
+    setBarisBundling([{ kunci, nama: '', catatan: '', jual: '', isi: {}, cari: '' }])
     setBUbah(null)
   }
 
   function ubahIsiBundling(t: Template) {
     const susunIsi = isiUrut(t.id).filter((m) => m.komponen_id)
     setBUbah(t.id)
-    setBNama(t.nama)
-    setBCatatan(t.catatan)
-    setBJual(t.harga_jual > 0 ? angka(t.harga_jual) : '')
-    setBIsi(Object.fromEntries(susunIsi.map((m) => [m.komponen_id, angka(m.jumlah)])))
-    setBCari('')
+    const kunci = ++kunciBarisBundling.current
+    setBarisBundling([
+      {
+        kunci,
+        nama: t.nama,
+        catatan: t.catatan,
+        jual: t.harga_jual > 0 ? angka(t.harga_jual) : '',
+        isi: Object.fromEntries(susunIsi.map((m) => [m.komponen_id, angka(m.jumlah)])),
+        cari: '',
+      },
+    ])
     setPesan(null)
   }
 
-  function pilihIsiBundling(id: string, aktif: boolean) {
-    setBIsi((lama) => {
-      const baru = { ...lama }
-      if (aktif) baru[id] = '1'
-      else delete baru[id]
-      return baru
-    })
+  function ubahBarisBundling(kunci: number, ubahan: Partial<BarisBundling>) {
+    setBarisBundling((lama) => lama.map((b) => (b.kunci === kunci ? { ...b, ...ubahan } : b)))
+  }
+
+  function tambahBarisBundling() {
+    const kunci = ++kunciBarisBundling.current
+    setBarisBundling((lama) => [...lama, { kunci, nama: '', catatan: '', jual: '', isi: {}, cari: '' }])
+  }
+
+  function hapusBarisBundling(kunci: number) {
+    setBarisBundling((lama) => (lama.length > 1 ? lama.filter((b) => b.kunci !== kunci) : lama))
+  }
+
+  function pilihIsiBundlingBaris(kunci: number, id: string, aktif: boolean) {
+    setBarisBundling((lama) =>
+      lama.map((b) => {
+        if (b.kunci !== kunci) return b
+        const baru = { ...b.isi }
+        if (aktif) baru[id] = baru[id] ?? '1'
+        else delete baru[id]
+        return { ...b, isi: baru }
+      }),
+    )
+  }
+
+  function kandidatBundlingUntuk(cari: string) {
+    const c = cari.trim().toLowerCase()
+    return stokJadi
+      .filter((s) => s.jenis === 'jadi' && !s.bundling)
+      .filter((s) => !c || s.template_nama.toLowerCase().includes(c))
+      .sort((a, b) => a.template_nama.localeCompare(b.template_nama, 'id'))
+  }
+
+  function hppBundlingBaris(isi: Record<string, string>) {
+    return uang(
+      Object.entries(isi).reduce((a, [id, teks]) => {
+        const n = numerik(teks)
+        if (!Number.isFinite(n) || n <= 0) return a
+        return a + n * (hppTerakhir.get(id) ?? hppTemplate(id))
+      }, 0),
+    )
   }
 
   async function simpanBundling(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (bSibuk) return
-    const nama = bNama.trim()
-    if (!nama) return setPesan({ nada: 'salah', teks: 'Tulis dulu nama bundlingnya.' })
-    const isiPaket = Object.entries(bIsi)
-      .map(([id, teks]) => ({ id, jumlah: numerik(teks) }))
-      .filter((x) => Number.isFinite(x.jumlah) && x.jumlah > 0)
-    if (isiPaket.length === 0) {
-      return setPesan({ nada: 'salah', teks: 'Pilih dulu barang jadi yang masuk bundling, lalu isi jumlah per paket.' })
-    }
-    const jualKetik = numerik(bJual)
-    if (bJual.trim() && !Number.isFinite(jualKetik)) {
-      return setPesan({ nada: 'salah', teks: 'Harga jual bundling harus angka.' })
-    }
-    const nilai = {
-      nama,
-      catatan: bCatatan.trim(),
-      jenis: 'jadi',
-      bundling: true,
-      harga_jual: Number.isFinite(jualKetik) && jualKetik > 0 ? jualKetik : 0,
-      stok_minimum: 0,
-      satuan: 'paket',
-      cara_hitung: 'piece',
-      produk_per_kemasan: 0,
-    }
-    const baris = isiPaket.map((x, i) => ({
-      bahan_id: null,
-      komponen_id: x.id,
-      packing_id: null,
-      jumlah: x.jumlah,
-      per_kemasan: null,
-      urutan: i + 1,
-    }))
     const sedangUbah = bUbah
 
-    if (sedangUbah && !izinMaster(peran)) {
-      setMinta({
-        tabel: 'template',
-        barisId: sedangUbah,
-        aksi: 'ubah',
-        usulan: { ...nilai, komposisi: baris },
-        ringkas: `bundling “${nama}”`,
-        judul: 'Minta izin mengubah bundling',
-      })
+    if (sedangUbah) {
+      const b = barisBundling[0]
+      const nama = (b?.nama ?? '').trim()
+      if (!nama) return setPesan({ nada: 'salah', teks: 'Tulis dulu nama bundlingnya.' })
+      const isiPaket = Object.entries(b.isi)
+        .map(([id, teks]) => ({ id, jumlah: numerik(teks) }))
+        .filter((x) => Number.isFinite(x.jumlah) && x.jumlah > 0)
+      if (isiPaket.length === 0) {
+        return setPesan({ nada: 'salah', teks: 'Pilih dulu barang jadi yang masuk bundling, lalu isi jumlah per paket.' })
+      }
+      const jualKetik = numerik(b.jual)
+      if (b.jual.trim() && !Number.isFinite(jualKetik)) {
+        return setPesan({ nada: 'salah', teks: 'Harga jual bundling harus angka.' })
+      }
+      const nilai = {
+        nama,
+        catatan: b.catatan.trim(),
+        jenis: 'jadi',
+        bundling: true,
+        harga_jual: Number.isFinite(jualKetik) && jualKetik > 0 ? jualKetik : 0,
+        stok_minimum: 0,
+        satuan: 'paket',
+        cara_hitung: 'piece',
+        produk_per_kemasan: 0,
+      }
+      const baris = isiPaket.map((x, i) => ({
+        bahan_id: null,
+        komponen_id: x.id,
+        packing_id: null,
+        jumlah: x.jumlah,
+        per_kemasan: null,
+        urutan: i + 1,
+      }))
+
+      if (!izinMaster(peran)) {
+        setMinta({
+          tabel: 'template',
+          barisId: sedangUbah,
+          aksi: 'ubah',
+          usulan: { ...nilai, komposisi: baris },
+          ringkas: `bundling “${nama}”`,
+          judul: 'Minta izin mengubah bundling',
+        })
+        setPesan(null)
+        return
+      }
+
+      setBSibuk(true)
       setPesan(null)
+      let galat: string | null = null
+      const { error } = await supabase.from('template').update(nilai).eq('id', sedangUbah)
+      if (error) galat = pesanGalat(error)
+      if (!galat) {
+        const { error: hapus } = await supabase.from('template_bahan').delete().eq('template_id', sedangUbah)
+        if (hapus) galat = pesanGalat(hapus)
+        if (!galat) {
+          const { error: masuk } = await supabase
+            .from('template_bahan')
+            .insert(baris.map((x) => ({ ...x, template_id: sedangUbah })))
+          if (masuk) galat = pesanGalat(masuk)
+        }
+      }
+      setBSibuk(false)
+      if (galat) return setPesan({ nada: 'salah', teks: `Bundling gagal disimpan: ${galat}` })
+      const terisi = await muat()
+      if (!terisi) return
+      resetBundling()
+      setPesan({ nada: 'ok', teks: `Bundling “${nama}” diperbarui.` })
       return
+    }
+
+    // Mode buat: simpan tiap baris yang terisi.
+    const terisi = barisBundling.filter((b) => b.nama.trim() || Object.keys(b.isi).length > 0)
+    if (terisi.length === 0) {
+      return setPesan({ nada: 'salah', teks: 'Tulis dulu nama bundlingnya.' })
+    }
+    for (const b of terisi) {
+      const nama = b.nama.trim()
+      if (!nama) return setPesan({ nada: 'salah', teks: 'Tulis dulu nama bundlingnya.' })
+      const isiPaket = Object.entries(b.isi)
+        .map(([id, teks]) => ({ id, jumlah: numerik(teks) }))
+        .filter((x) => Number.isFinite(x.jumlah) && x.jumlah > 0)
+      if (isiPaket.length === 0) {
+        return setPesan({ nada: 'salah', teks: `Bundling “${nama}”: pilih dulu barang jadi yang masuk bundling.` })
+      }
+      const jualKetik = numerik(b.jual)
+      if (b.jual.trim() && !Number.isFinite(jualKetik)) {
+        return setPesan({ nada: 'salah', teks: `Bundling “${nama}”: harga jual harus angka.` })
+      }
     }
 
     setBSibuk(true)
     setPesan(null)
-    let id = sedangUbah ?? ''
     let galat: string | null = null
-
-    if (sedangUbah) {
-      const { error } = await supabase.from('template').update(nilai).eq('id', sedangUbah)
-      if (error) galat = pesanGalat(error)
-    } else {
-      const { data, error } = await supabase.from('template').insert(nilai).select('id').single()
-      if (error) galat = pesanGalat(error)
-      else if (data?.id) id = String(data.id)
-    }
-
-    if (!galat && id) {
-      const { error: hapus } = await supabase.from('template_bahan').delete().eq('template_id', id)
-      if (hapus) galat = pesanGalat(hapus)
-      if (!galat) {
-        const { error: masuk } = await supabase
-          .from('template_bahan')
-          .insert(baris.map((b) => ({ ...b, template_id: id })))
-        if (masuk) galat = pesanGalat(masuk)
+    let jumlah = 0
+    for (const b of terisi) {
+      const nama = b.nama.trim()
+      const isiPaket = Object.entries(b.isi)
+        .map(([id, teks]) => ({ id, jumlah: numerik(teks) }))
+        .filter((x) => Number.isFinite(x.jumlah) && x.jumlah > 0)
+      const jualKetik = numerik(b.jual)
+      const nilai = {
+        nama,
+        catatan: b.catatan.trim(),
+        jenis: 'jadi',
+        bundling: true,
+        harga_jual: Number.isFinite(jualKetik) && jualKetik > 0 ? jualKetik : 0,
+        stok_minimum: 0,
+        satuan: 'paket',
+        cara_hitung: 'piece',
+        produk_per_kemasan: 0,
       }
+      const baris = isiPaket.map((x, i) => ({
+        bahan_id: null,
+        komponen_id: x.id,
+        packing_id: null,
+        jumlah: x.jumlah,
+        per_kemasan: null,
+        urutan: i + 1,
+      }))
+      const { data, error } = await supabase.from('template').insert(nilai).select('id').single()
+      if (error) {
+        galat = pesanGalat(error)
+        break
+      }
+      const id = String(data.id)
+      const { error: hapus } = await supabase.from('template_bahan').delete().eq('template_id', id)
+      if (hapus) {
+        galat = pesanGalat(hapus)
+        break
+      }
+      const { error: masuk } = await supabase
+        .from('template_bahan')
+        .insert(baris.map((x) => ({ ...x, template_id: id })))
+      if (masuk) {
+        galat = pesanGalat(masuk)
+        break
+      }
+      jumlah++
     }
-
     setBSibuk(false)
-    if (galat) {
-      return setPesan({ nada: 'salah', teks: `Bundling gagal disimpan: ${galat}` })
-    }
-
-    const terisi = await muat()
-    if (!terisi) return
+    if (galat) return setPesan({ nada: 'salah', teks: `Bundling gagal disimpan: ${galat}` })
+    const ok = await muat()
+    if (!ok) return
     resetBundling()
     setPesan({
       nada: 'ok',
-      teks: sedangUbah
-        ? `Bundling “${nama}” diperbarui.`
-        : `Bundling “${nama}” dibuat dengan ${isiPaket.length} barang jadi. Stoknya ada di tab Stok barang.`,
+      teks:
+        jumlah > 1
+          ? `${jumlah} bundling dibuat. Stoknya ada di tab Stok barang.`
+          : `Bundling “${terisi[0].nama.trim()}” dibuat dengan ${Object.values(terisi[0].isi).filter((v) => numerik(v) > 0).length} barang jadi. Stoknya ada di tab Stok barang.`,
     })
   }
 
@@ -4157,9 +4254,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                   </p>
                 </div>
               </div>
-              {Object.keys(bIsi).length > 0 && (
-                <span className="chip chip-kaca">HPP 1 paket Rp.{angka(hppBundlingSiap)}</span>
-              )}
+
             </div>
 
             {minta && (
@@ -4176,124 +4271,170 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
             )}
 
             <form className="flex flex-col gap-4" onSubmit={simpanBundling}>
-              <div className="grid gap-3.5 sm:grid-cols-12">
-                <label className="ruas sm:col-span-4">
-                  <span className="label">Nama bundling</span>
-                  <input
-                    value={bNama}
-                    onChange={(e) => setBNama(e.target.value)}
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="Mis. Paket seragam sekolah"
-                    aria-label="Nama bundling"
-                    className="isian"
-                  />
-                </label>
-                <label className="ruas sm:col-span-3">
-                  <span className="label">Harga jual 1 paket (boleh kosong)</span>
-                  <RupiahInput nilai={bJual} onNilai={setBJual} aria-label="Harga jual bundling" />
-                </label>
-                <label className="ruas sm:col-span-5">
-                  <span className="label">Catatan (boleh kosong)</span>
-                  <input
-                    value={bCatatan}
-                    onChange={(e) => setBCatatan(e.target.value)}
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="Mis. isi 3 barang, ukuran M"
-                    aria-label="Catatan bundling"
-                    className="isian"
-                  />
-                </label>
-              </div>
+              {barisBundling.map((b, i) => {
+                const kandidat = kandidatBundlingUntuk(b.cari)
+                return (
+                  <div key={b.kunci} className="kaca-dalam flex flex-col gap-3.5 p-3.5 sm:p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[0.78rem] font-semibold text-[var(--tinta-lembut)]">
+                        Bundling {i + 1}
+                      </p>
+                      {barisBundling.length > 1 && bUbah === null && (
+                        <button
+                          type="button"
+                          className="tautan-ikon tautan-bahaya hapus-baris-catat"
+                          onClick={() => hapusBarisBundling(b.kunci)}
+                          title={`Hapus bundling ${i + 1}`}
+                          aria-label={`Hapus bundling ${i + 1}`}
+                        >
+                          <Trash2 size={14} aria-hidden />
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid gap-3.5 sm:grid-cols-12">
+                      <label className="ruas sm:col-span-4">
+                        <span className="label">Nama bundling</span>
+                        <input
+                          value={b.nama}
+                          onChange={(e) => ubahBarisBundling(b.kunci, { nama: e.target.value })}
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="Mis. Paket seragam sekolah"
+                          aria-label="Nama bundling"
+                          className="isian"
+                        />
+                      </label>
+                      <label className="ruas sm:col-span-3">
+                        <span className="label">Harga jual 1 paket (boleh kosong)</span>
+                        <RupiahInput
+                          nilai={b.jual}
+                          onNilai={(v) => ubahBarisBundling(b.kunci, { jual: v })}
+                          aria-label="Harga jual bundling"
+                        />
+                      </label>
+                      <label className="ruas sm:col-span-5">
+                        <span className="label">Catatan (boleh kosong)</span>
+                        <input
+                          value={b.catatan}
+                          onChange={(e) => ubahBarisBundling(b.kunci, { catatan: e.target.value })}
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="Mis. isi 3 barang, ukuran M"
+                          aria-label="Catatan bundling"
+                          className="isian"
+                        />
+                      </label>
+                    </div>
 
-              <div className="flex flex-wrap items-end gap-3">
-                <label className="ruas min-w-56 flex-1">
-                  <span className="label">Cari barang jadi</span>
-                  <input
-                    value={bCari}
-                    onChange={(e) => setBCari(e.target.value)}
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="Nama barang jadi…"
-                    aria-label="Cari barang jadi untuk bundling"
-                    className="isian"
-                  />
-                </label>
-                <p className="bantuan min-w-40 flex-1 leading-relaxed">
-                  {bCari.trim()
-                    ? `${kandidatBundling.length} barang jadi cocok dengan “${bCari.trim()}”.`
-                    : `${kandidatBundling.length} barang jadi bisa dipakai.`}
-                </p>
-              </div>
+                    <div className="flex flex-wrap items-end gap-3">
+                      <label className="ruas min-w-56 flex-1">
+                        <span className="label">Cari barang jadi</span>
+                        <input
+                          value={b.cari}
+                          onChange={(e) => ubahBarisBundling(b.kunci, { cari: e.target.value })}
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="Nama barang jadi…"
+                          aria-label="Cari barang jadi untuk bundling"
+                          className="isian"
+                        />
+                      </label>
+                      <p className="bantuan min-w-40 flex-1 leading-relaxed">
+                        {b.cari.trim()
+                          ? `${kandidat.length} barang jadi cocok dengan “${b.cari.trim()}”.`
+                          : `${kandidat.length} barang jadi bisa dipakai.`}
+                      </p>
+                    </div>
 
-              {kandidatBundling.length === 0 ? (
-                <p className="bantuan">
-                  {bCari.trim()
-                    ? `Tidak ada barang jadi bernama “${bCari.trim()}”. Coba kata lain.`
-                    : 'Belum ada barang jadi. Selesaikan dulu barang di Template Barang atau catat barang beli di Input Barang Jadi.'}
-                </p>
-              ) : (
-                <div className="tabel-gulir">
-                  <table className="tabel">
-                    <thead>
-                      <tr>
-                        <th className="w-14">Pilih</th>
-                        <th>Barang jadi di gudang</th>
-                        <th className="w-28 text-right">Stok</th>
-                        <th className="w-40 text-right">Jumlah per paket</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {kandidatBundling.map((s) => {
-                        const aktif = s.template_id in bIsi
-                        const barang = petaTemplate.get(s.template_id)
-                        return (
-                          <tr key={s.template_id} className={aktif ? 'baris-ubah' : undefined}>
-                            <td>
-                              <input
-                                type="checkbox"
-                                checked={aktif}
-                                onChange={(e) => pilihIsiBundling(s.template_id, e.target.checked)}
-                                aria-label={`Pakai ${s.template_nama} di bundling`}
-                                className="cek-bahan"
-                              />
-                            </td>
-                            <td>
-                              <p className="font-semibold leading-snug">{s.template_nama}</p>
-                              <p className="text-[0.72rem] text-[var(--tinta-samar)]">
-                                {barang?.dibeli ? 'barang jadi beli' : 'hasil produksi'}
-                              </p>
-                            </td>
-                            <td className={`angka text-right ${s.stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
-                              {angka(s.stok)} buah
-                            </td>
-                            <td className="text-right">
-                              <Penghitung
-                                label={`Jumlah ${s.template_nama} per paket`}
-                                nilai={bIsi[s.template_id] ?? ''}
-                                onNilai={(v) => setBIsi((lama) => ({ ...lama, [s.template_id]: v }))}
-                                buta={!aktif}
-                              />
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    {kandidat.length === 0 ? (
+                      <p className="bantuan">
+                        {b.cari.trim()
+                          ? `Tidak ada barang jadi bernama “${b.cari.trim()}”. Coba kata lain.`
+                          : 'Belum ada barang jadi. Selesaikan dulu barang di Template Barang atau catat barang beli di Input Barang Jadi.'}
+                      </p>
+                    ) : (
+                      <div className="tabel-gulir">
+                        <table className="tabel">
+                          <thead>
+                            <tr>
+                              <th className="w-14">Pilih</th>
+                              <th>Barang jadi di gudang</th>
+                              <th className="w-28 text-right">Stok</th>
+                              <th className="w-40 text-right">Jumlah per paket</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {kandidat.map((s) => {
+                              const aktif = s.template_id in b.isi
+                              const barang = petaTemplate.get(s.template_id)
+                              return (
+                                <tr key={s.template_id} className={aktif ? 'baris-ubah' : undefined}>
+                                  <td>
+                                    <input
+                                      type="checkbox"
+                                      checked={aktif}
+                                      onChange={(e) => pilihIsiBundlingBaris(b.kunci, s.template_id, e.target.checked)}
+                                      aria-label={`Pakai ${s.template_nama} di bundling`}
+                                      className="cek-bahan"
+                                    />
+                                  </td>
+                                  <td>
+                                    <p className="font-semibold leading-snug">{s.template_nama}</p>
+                                    <p className="text-[0.72rem] text-[var(--tinta-samar)]">
+                                      {barang?.dibeli ? 'barang jadi beli' : 'hasil produksi'}
+                                    </p>
+                                  </td>
+                                  <td className={`angka text-right ${s.stok <= 0 ? 'text-[var(--color-keluar)]' : ''}`}>
+                                    {angka(s.stok)} buah
+                                  </td>
+                                  <td className="text-right">
+                                    <Penghitung
+                                      label={`Jumlah ${s.template_nama} per paket`}
+                                      nilai={b.isi[s.template_id] ?? ''}
+                                      onNilai={(v) =>
+                                        ubahBarisBundling(b.kunci, { isi: { ...b.isi, [s.template_id]: v } })
+                                      }
+                                      buta={!aktif}
+                                    />
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    {Object.keys(b.isi).length > 0 && (
+                      <p className="bantuan">
+                        HPP 1 paket Rp.{angka(hppBundlingBaris(b.isi))}
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
 
-              <div className="flex flex-wrap gap-2">
-                <button type="submit" className="tombol tombol-utama" disabled={bSibuk || kandidatBundling.length === 0}>
-                  {bSibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                  {bSibuk ? 'Menyimpan…' : bUbah ? 'Simpan perubahan' : 'Simpan bundling'}
-                </button>
-                {bUbah && (
-                  <button type="button" className="tombol tombol-halus" onClick={resetBundling} disabled={bSibuk}>
-                    <X size={16} /> Batal ubah
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {bUbah === null && (
+                  <button type="button" className="tombol tombol-halus" onClick={tambahBarisBundling}>
+                    <Plus size={16} />
+                    Tambah baris
                   </button>
                 )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="submit"
+                    className="tombol tombol-utama"
+                    disabled={bSibuk || barisBundling.every((b) => kandidatBundlingUntuk(b.cari).length === 0)}
+                  >
+                    {bSibuk ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                    {bSibuk ? 'Menyimpan…' : bUbah ? 'Simpan perubahan' : 'Simpan bundling'}
+                  </button>
+                  {bUbah && (
+                    <button type="button" className="tombol tombol-halus" onClick={resetBundling} disabled={bSibuk}>
+                      <X size={16} /> Batal ubah
+                    </button>
+                  )}
+                </div>
               </div>
             </form>
           </section>
