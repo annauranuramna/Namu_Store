@@ -173,8 +173,9 @@ body {
 
 .ruas:has(> .label):has(> .isian, > .isian-tetap) > .isian,
 .ruas:has(> .label):has(> .isian, > .isian-tetap) > .isian-tetap {
-  padding-top: 1.35rem;
-  padding-bottom: 0.3rem;
+  min-height: 3rem;
+  padding-top: 1.15rem;
+  padding-bottom: 0.4rem;
 }
 
 /* Placeholder hint hanya muncul setelah label naik, agar tidak tumpang tindih. */
