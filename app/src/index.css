@@ -157,7 +157,7 @@ body {
 .ruas:has(> .label):has(> .isian, > .isian-tetap) > .label {
   position: absolute;
   left: 0.8rem;
-  top: 50%;
+  top: 1.5rem;
   transform: translateY(-50%);
   margin: 0;
   pointer-events: none;
