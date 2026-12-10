@@ -154,7 +154,7 @@ body {
 /* Floating label untuk kolom input yang memakai .ruas + .label + .isian.
    Label mulai di tengah kotak isian (seperti placeholder), lalu naik ke atas
    saat kotak mendapat fokus atau sudah terisi. */
-.ruas:has(> .label):has(> .isian, > .isian-tetap) > .label {
+.ruas:has(> .label):has(.isian, .isian-tetap) > .label {
   position: absolute;
   left: 0.8rem;
   top: 1.5rem;
@@ -171,23 +171,23 @@ body {
     color 0.16s ease;
 }
 
-.ruas:has(> .label):has(> .isian, > .isian-tetap) > .isian,
-.ruas:has(> .label):has(> .isian, > .isian-tetap) > .isian-tetap {
+.ruas:has(> .label):has(.isian, .isian-tetap) .isian,
+.ruas:has(> .label):has(.isian, .isian-tetap) .isian-tetap {
   min-height: 3rem;
   padding-top: 1.15rem;
   padding-bottom: 0.4rem;
 }
 
 /* Placeholder hint hanya muncul setelah label naik, agar tidak tumpang tindih. */
-.ruas:has(> .label):has(> .isian) > .isian::placeholder {
+.ruas:has(> .label):has(.isian) .isian::placeholder {
   color: transparent;
 }
-.ruas:has(> .label):has(> .isian):focus-within > .isian::placeholder {
+.ruas:has(> .label):has(.isian):focus-within .isian::placeholder {
   color: color-mix(in oklab, var(--color-tinta) 36%, white);
 }
 
-.ruas:has(> .label):has(> .isian, > .isian-tetap):focus-within > .label,
-.ruas:has(> .label):has(> .isian:not(:placeholder-shown), > .isian-tetap) > .label {
+.ruas:has(> .label):has(.isian, .isian-tetap):focus-within > .label,
+.ruas:has(> .label):has(.isian:not(:placeholder-shown), .isian-tetap) > .label {
   top: 0.32rem !important;
   transform: none !important;
   font-size: 0.68rem !important;
@@ -196,7 +196,7 @@ body {
 }
 
 /* Input dengan ikon kiri: label ikut geser agar tidak menimpa ikon. */
-.ruas:has(> .label):has(> .isian-ikon) > .label {
+.ruas:has(> .label):has(.isian-ikon) > .label {
   left: 2.2rem;
 }
 
