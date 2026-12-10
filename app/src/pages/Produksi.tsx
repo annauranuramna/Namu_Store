@@ -189,6 +189,15 @@ type BarisCatat = {
   catatan: string
 }
 
+/** Satu baris form Catat bundling. `kunci` hanya untuk React. */
+type BarisCatatB = {
+  kunci: number
+  template_id: string
+  tanggal: string
+  jumlah: string
+  catatan: string
+}
+
 type FormT = {
   nama: string
   catatan: string
@@ -564,7 +573,6 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [bUbah, setBUbah] = useState<string | null>(null)
   const [bSibuk, setBSibuk] = useState(false)
   const [bukaIsiB, setBukaIsiB] = useState<string | null>(null)
-  type BarisCatatB = { kunci: number; template_id: string; tanggal: string; jumlah: string; catatan: string }
   const [barisCatatB, setBarisCatatB] = useState<BarisCatatB[]>([
     { kunci: 0, template_id: '', tanggal: hariIni(), jumlah: '', catatan: '' },
   ])
@@ -2895,6 +2903,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     setPesan({ nada: 'ok', teks: `Bundling “${t.nama}” dihapus.` })
   }
 
+  function ubahBarisCatatB(kunci: number, ubahan: Partial<BarisCatatB>) {
+    setBarisCatatB((lama) => lama.map((b) => (b.kunci === kunci ? { ...b, ...ubahan } : b)))
+  }
+
   function tambahBarisCatatB() {
     const kunci = ++kunciBarisCatatB.current
     setBarisCatatB((lama) => [
@@ -4450,13 +4462,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                         <span className="label">Bundling yang dibuat</span>
                         <select
                           value={b.template_id}
-                          onChange={(e) =>
-                            setBarisCatatB((lama) =>
-                              lama.map((x) =>
-                                x.kunci === b.kunci ? { ...x, template_id: e.target.value } : x,
-                              ),
-                            )
-                          }
+                          onChange={(e) => ubahBarisCatatB(b.kunci, { template_id: e.target.value })}
                           aria-label="Pilih bundling"
                           className="isian"
                         >
@@ -4472,13 +4478,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                         <span className="label">Jumlah paket</span>
                         <input
                           value={b.jumlah}
-                          onChange={(e) =>
-                            setBarisCatatB((lama) =>
-                              lama.map((x) =>
-                                x.kunci === b.kunci ? { ...x, jumlah: e.target.value } : x,
-                              ),
-                            )
-                          }
+                          onChange={(e) => ubahBarisCatatB(b.kunci, { jumlah: e.target.value })}
                           inputMode="numeric"
                           placeholder="0"
                           aria-label="Jumlah paket bundling"
@@ -4490,13 +4490,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                         <input
                           type="date"
                           value={b.tanggal}
-                          onChange={(e) =>
-                            setBarisCatatB((lama) =>
-                              lama.map((x) =>
-                                x.kunci === b.kunci ? { ...x, tanggal: e.target.value } : x,
-                              ),
-                            )
-                          }
+                          onChange={(e) => ubahBarisCatatB(b.kunci, { tanggal: e.target.value })}
                           aria-label="Tanggal bundling"
                           className="isian"
                         />
@@ -4505,13 +4499,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                         <span className="label">Catatan (boleh kosong)</span>
                         <input
                           value={b.catatan}
-                          onChange={(e) =>
-                            setBarisCatatB((lama) =>
-                              lama.map((x) =>
-                                x.kunci === b.kunci ? { ...x, catatan: e.target.value } : x,
-                              ),
-                            )
-                          }
+                          onChange={(e) => ubahBarisCatatB(b.kunci, { catatan: e.target.value })}
                           autoComplete="off"
                           spellCheck={false}
                           placeholder="Mis. pesanan toko A"
