@@ -10,7 +10,7 @@ export function cariKaryawanMasuk(
   const sudahMasuk = new Set(idSudahMasuk)
   return karyawan.filter(
     (item) =>
-      item.jenis === 'bulanan' &&
+      (item.jenis === 'bulanan' || item.jenis === 'campuran') &&
       !sudahMasuk.has(item.id) &&
       item.nama.toLocaleLowerCase('id-ID').includes(kata),
   )
@@ -18,5 +18,5 @@ export function cariKaryawanMasuk(
 
 export function karyawanBelumMasuk(karyawan: readonly Karyawan[], idSudahMasuk: readonly string[]) {
   const sudahMasuk = new Set(idSudahMasuk)
-  return karyawan.filter((item) => item.jenis === 'bulanan' && !sudahMasuk.has(item.id))
+  return karyawan.filter((item) => (item.jenis === 'bulanan' || item.jenis === 'campuran') && !sudahMasuk.has(item.id))
 }

@@ -19,6 +19,7 @@ type BarisAbsensi = {
   status: StatusAbsensiKaryawan | ''
   keterangan: string
   jamLembur: string
+  jenisHari: 'harian' | 'borongan' | ''
 }
 
 type CatatanAbsensi = {
@@ -30,12 +31,13 @@ type CatatanAbsensi = {
   keterangan: string | null
   jam_lembur: number
   nominal_lembur: number
+  jenis_hari: 'harian' | 'borongan' | null
 }
 
 type FormKaryawan = {
   id: string | null
   nama: string
-  jenis: 'bulanan' | 'borongan' | 'harian'
+  jenis: 'bulanan' | 'borongan' | 'harian' | 'campuran'
   gajiBulanan: string
   hariKerja: string
   tarifLemburPerJam: string
@@ -244,6 +246,7 @@ export default function AbsensiKaryawan() {
             keterangan: r.keterangan === null || r.keterangan === undefined ? null : String(r.keterangan),
             jam_lembur: Number(r.jam_lembur ?? 0),
             nominal_lembur: Number(r.nominal_lembur ?? 0),
+            jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? (r.jenis_hari as 'harian' | 'borongan') : null,
           })),
         )
         if ((hasil.data ?? []).length < 500) break
@@ -262,7 +265,7 @@ export default function AbsensiKaryawan() {
     const tersimpan = new Map(absensiTanggal.map((r) => [kunciNama(r.nama), r]))
     setBaris(
       karyawan
-        .filter((item) => item.jenis === 'bulanan')
+        .filter((item) => item.jenis === 'bulanan' || item.jenis === 'campuran')
         .map((item) => {
         const catatan = tersimpan.get(kunciNama(item.nama))
         return {
@@ -272,6 +275,7 @@ export default function AbsensiKaryawan() {
           keterangan: catatan?.keterangan ?? '',
           jamLembur:
             catatan?.status === 'hadir' && catatan.jam_lembur ? String(catatan.jam_lembur) : '',
+          jenisHari: (catatan?.jenis_hari ?? '') as BarisAbsensi['jenisHari'],
         }
       }),
     )
@@ -280,7 +284,7 @@ export default function AbsensiKaryawan() {
   function tandaiHadir(karyawanId: string) {
     setBaris((semua) =>
       semua.map((item) =>
-        item.karyawanId === karyawanId ? { ...item, status: 'hadir', keterangan: '' } : item,
+        item.karyawanId === karyawanId ? { ...item, status: 'hadir', keterangan: '', jenisHari: item.jenisHari } : item,
       ),
     )
     setPencarianMasuk('')
@@ -296,6 +300,7 @@ export default function AbsensiKaryawan() {
               status,
               keterangan: status === 'hadir' ? '' : item.keterangan,
               jamLembur: status === 'hadir' ? item.jamLembur : '',
+              jenisHari: status === 'hadir' ? item.jenisHari : '',
             }
           : item,
       ),
@@ -309,6 +314,12 @@ export default function AbsensiKaryawan() {
   function ubahJamLembur(karyawanId: string, nilai: string) {
     setBaris((semua) =>
       semua.map((item) => (item.karyawanId === karyawanId ? { ...item, jamLembur: nilai } : item)),
+    )
+  }
+
+  function ubahJenisHari(karyawanId: string, nilai: 'harian' | 'borongan' | '') {
+    setBaris((semua) =>
+      semua.map((item) => (item.karyawanId === karyawanId ? { ...item, jenisHari: nilai } : item)),
     )
   }
 
@@ -525,6 +536,15 @@ export default function AbsensiKaryawan() {
         setPesan(`Jam lembur untuk ${nama} harus berupa angka dengan maksimal dua angka desimal.`)
         return null
       }
+      const pegawai = karyawan.find((p) => p.id === item.karyawanId)
+      const jenisHari =
+        item.status === 'hadir' && pegawai?.jenis === 'campuran'
+          ? (item.jenisHari || null)
+          : null
+      if (pegawai?.jenis === 'campuran' && item.status === 'hadir' && !jenisHari) {
+        setPesan(`Pilih jenis hari (harian/borongan) untuk ${nama} yang masuk.`)
+        return null
+      }
       const tarif = karyawan.find((pegawai) => pegawai.id === item.karyawanId)?.tarif_lembur_per_jam ?? null
       if (item.status === 'hadir' && hitungNominalLembur(jamLembur, tarif) === null) {
         setPesan(`Atur tarif lembur per jam untuk ${nama} sebelum mengisi jam lembur.`)
@@ -535,6 +555,7 @@ export default function AbsensiKaryawan() {
         status: item.status,
         keterangan: item.status === 'hadir' ? null : item.keterangan.trim(),
         jam_lembur: jamLembur,
+        jenis_hari: jenisHari,
       }
     })
     if (daftar.some((item) => item === null)) return
@@ -563,6 +584,7 @@ export default function AbsensiKaryawan() {
       keterangan: r.keterangan === null || r.keterangan === undefined ? null : String(r.keterangan),
       jam_lembur: Number(r.jam_lembur ?? 0),
       nominal_lembur: Number(r.nominal_lembur ?? 0),
+      jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? r.jenis_hari : null,
     }))
     setAbsensiTanggal(tersimpan)
     setPesan(`${tersimpan.length} catatan absensi tersimpan.`)
@@ -946,6 +968,7 @@ export default function AbsensiKaryawan() {
                 <option value="bulanan">Bulanan</option>
                 <option value="borongan">Borongan</option>
                 <option value="harian">Harian</option>
+                <option value="campuran">Campuran (harian/borongan)</option>
               </select>
             </label>
             {formKaryawan.jenis === 'bulanan' && (
@@ -1563,7 +1586,7 @@ export default function AbsensiKaryawan() {
                     />
                   </span>
                 </label>
-                <div id="hasil-karyawan-masuk" role="listbox" aria-label="Hasil pencarian karyawan" className="flex flex-wrap gap-2">
+                <div id="hasil-karyawan-masuk" role="listbox" aria-label="Hasil pencarian karyawan" className="flex flex-col divide-y divide-[var(--garis)] rounded-[8px] border border-[var(--garis)]">
                   {pencarianMasuk.trim().length < 2 ? (
                     <p className="bantuan">Ketik minimal dua huruf untuk mencari karyawan.</p>
                   ) : pilihanMasuk.length === 0 ? (
@@ -1576,7 +1599,7 @@ export default function AbsensiKaryawan() {
                         type="button"
                         role="option"
                         aria-selected={index === pilihanPencarian}
-                        className="tombol min-h-11"
+                        className="flex min-h-9 items-center px-3 py-1.5 text-left text-sm hover:bg-[var(--permukaan-dalam)]"
                         onMouseEnter={() => setPilihanPencarian(index)}
                         onClick={() => tandaiHadir(pegawai.id)}
                       >
@@ -1605,6 +1628,21 @@ export default function AbsensiKaryawan() {
                           Hapus
                         </button>
                       </div>
+                      {karyawan.find((p) => p.id === item.karyawanId)?.jenis === 'campuran' && (
+                        <label className="ruas min-w-0">
+                          <span className="label">Jenis hari</span>
+                          <select
+                            value={item.jenisHari}
+                            onChange={(e) => ubahJenisHari(item.karyawanId, e.target.value as 'harian' | 'borongan' | '')}
+                            disabled={menyimpan || sedangMemuat}
+                            className="isian"
+                          >
+                            <option value="">Pilih…</option>
+                            <option value="harian">Harian</option>
+                            <option value="borongan">Borongan</option>
+                          </select>
+                        </label>
+                      )}
                       {editorLembur(item)}
                     </div>
                   ))}

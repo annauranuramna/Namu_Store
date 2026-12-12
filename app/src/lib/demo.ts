@@ -1296,7 +1296,7 @@ export function buatKlienDemo() {
     const isSupir = Object.prototype.hasOwnProperty.call(args, 'p_is_supir') ? Boolean(args.p_is_supir) : null
     const uangMakan = args.p_uang_makan === undefined ? null : (args.p_uang_makan === null ? null : Number(args.p_uang_makan))
     if (!nama || nama.length > 200) throw buatGalat('Nama karyawan harus diisi dan maksimal 200 karakter.')
-    if (!['bulanan', 'borongan', 'harian'].includes(jenis)) throw buatGalat('Jenis pembayaran karyawan tidak dikenal.')
+    if (!['bulanan', 'borongan', 'harian', 'campuran'].includes(jenis)) throw buatGalat('Jenis pembayaran karyawan tidak dikenal.')
     if (
       jenis === 'bulanan' &&
       (!Number.isFinite(gaji) || (gaji ?? 0) <= 0 || (gaji ?? 0) > 999999999999.99 ||
@@ -1304,7 +1304,7 @@ export function buatKlienDemo() {
     ) {
       throw buatGalat('Gaji bulanan dan hari kerja terjadwal harus lebih dari nol.')
     }
-    if ((jenis === 'borongan' || jenis === 'harian') && (gaji !== null || hariKerja !== null)) {
+    if ((jenis === 'borongan' || jenis === 'harian' || jenis === 'campuran') && (gaji !== null || hariKerja !== null)) {
       throw buatGalat('Rincian gaji bulanan tidak berlaku untuk karyawan borongan atau harian.')
     }
     if (
@@ -1552,10 +1552,14 @@ export function buatKlienDemo() {
       const pegawai = daftarKaryawan.find(
         (baris) =>
           String(baris.pemilik) === uidSekarang &&
-          baris.jenis === 'bulanan' &&
+          (baris.jenis === 'bulanan' || baris.jenis === 'campuran') &&
           String(baris.nama).trim().toLowerCase() === nama.toLowerCase(),
       )
-      if (!pegawai) throw buatGalat(`Karyawan Bulanan ${nama} tidak ditemukan pada daftar.`)
+      if (!pegawai) throw buatGalat(`Karyawan Bulanan/Campuran ${nama} tidak ditemukan pada daftar.`)
+      const jenisHari = item.jenis_hari === 'harian' || item.jenis_hari === 'borongan' ? item.jenis_hari : null
+      if (pegawai.jenis === 'campuran' && status === 'hadir' && !jenisHari) {
+        throw buatGalat(`Pilih jenis hari (harian/borongan) untuk ${nama} yang masuk.`)
+      }
       const jamLembur = Number(item.jam_lembur ?? 0)
       const nominalLembur = hitungNominalLembur(jamLembur, pegawai.tarif_lembur_per_jam ?? null)
       if (nominalLembur === null) {
@@ -1568,10 +1572,11 @@ export function buatKlienDemo() {
         keterangan: status === 'hadir' ? null : keterangan,
         jam_lembur: jamLembur,
         nominal_lembur: nominalLembur,
+        jenis_hari: jenisHari,
       }
     })
 
-    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur }) => {
+    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur, jenis_hari }) => {
       const sudahAda = absensiKaryawan.find(
         (baris) =>
           String(baris.pemilik) === uidSekarang &&
@@ -1583,6 +1588,7 @@ export function buatKlienDemo() {
         sudahAda.keterangan = keterangan
         sudahAda.jam_lembur = jam_lembur
         sudahAda.nominal_lembur = nominal_lembur
+        sudahAda.jenis_hari = jenis_hari
         return sudahAda
       }
       const baru = {
@@ -1594,6 +1600,7 @@ export function buatKlienDemo() {
         keterangan,
         jam_lembur,
         nominal_lembur,
+        jenis_hari,
         dibuat_pada: new Date().toISOString(),
       }
       absensiKaryawan.push(baru)

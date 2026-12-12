@@ -50,7 +50,7 @@ export type Karyawan = {
   id: string
   pemilik: string
   nama: string
-  jenis: 'bulanan' | 'borongan' | 'harian'
+    jenis: 'bulanan' | 'borongan' | 'harian' | 'campuran'
   gaji_bulanan: number | null
   hari_kerja_terjadwal: number | null
   tarif_lembur_per_jam: number | null
