@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CalendarDays, ChevronDown, CircleAlert, Loader2, Pencil, Plus, Save, Search, X } from 'lucide-react'
+import { CalendarDays, CircleAlert, Loader2, Pencil, Plus, Save, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
@@ -98,7 +98,10 @@ export default function AbsensiKaryawan() {
   const [pesanBacaDaftar, setPesanBacaDaftar] = useState<string | null>(null)
   const [pesanBacaTanggal, setPesanBacaTanggal] = useState<string | null>(null)
   const [pesan, setPesan] = useState<string | null>(null)
-  const [bukaDaftar, setBukaDaftar] = useState(false)
+  const [formTerbuka, setFormTerbuka] = useState(false)
+  const [detailId, setDetailId] = useState<string | null>(null)
+  const [cariDaftar, setCariDaftar] = useState('')
+  const [saringJenis, setSaringJenis] = useState<'semua' | 'bulanan' | 'borongan'>('semua')
 
   const muatDaftar = useCallback(async () => {
     setMemuatDaftar(true)
@@ -402,9 +405,9 @@ export default function AbsensiKaryawan() {
         ),
       )
     }
-    if (formKaryawan.id) setFormKaryawan(formKaryawanKosong())
-    else setFormKaryawan((form) => ({ ...form, nama: '' }))
-    setBukaDaftar(true)
+    setFormTerbuka(false)
+    setFormKaryawan(formKaryawanKosong())
+    setDetailId(formKaryawan.id ? idTersimpan[0] ?? null : null)
     const termuat = await muatDaftar()
     if (formKaryawan.id) {
       setPesan(termuat ? `Data ${nama} tersimpan.` : `Data ${nama} tersimpan, tetapi daftar belum bisa dimuat ulang.`)
@@ -515,11 +518,62 @@ export default function AbsensiKaryawan() {
         item.tarif_lembur_per_jam === null),
   )
   const jumlahNamaBaru = formKaryawan.id ? 0 : pecahNamaKaryawan(formKaryawan.nama).nama.length
-  const jumlahBulanan = karyawan.filter((item) => item.jenis === 'bulanan').length
-  const jumlahBorongan = karyawan.filter((item) => item.jenis === 'borongan').length
+  const daftarTersaring = karyawan.filter((item) => {
+    const cocokJenis = saringJenis === 'semua' || item.jenis === saringJenis
+    const kata = cariDaftar.trim().toLocaleLowerCase('id-ID')
+    const cocokCari =
+      !kata ||
+      item.nama.toLocaleLowerCase('id-ID').includes(kata) ||
+      (item.nik ?? '').toLocaleLowerCase('id-ID').includes(kata)
+    return cocokJenis && cocokCari
+  })
+  const karyawanDetail = detailId ? karyawan.find((item) => item.id === detailId) ?? null : null
   const idMasuk = baris.filter((item) => item.status === 'hadir').map((item) => item.karyawanId)
   const pilihanMasuk = cariKaryawanMasuk(karyawan, pencarianMasuk, idMasuk)
   const belumMasuk = karyawanBelumMasuk(karyawan, idMasuk)
+
+  function ubahKaryawan(item: Karyawan) {
+    setFormKaryawan({
+      id: item.id,
+      nama: item.nama,
+      jenis: item.jenis,
+      gajiBulanan: item.gaji_bulanan === null ? '' : String(item.gaji_bulanan),
+      hariKerja: item.hari_kerja_terjadwal === null ? '' : String(item.hari_kerja_terjadwal),
+      tarifLemburPerJam:
+        item.tarif_lembur_per_jam === null ? '' : String(item.tarif_lembur_per_jam),
+      nik: item.nik ?? '',
+      noRekening: item.no_rekening ?? '',
+      namaBank: item.nama_bank ?? '',
+      atasNamaRekening: item.atas_nama_rekening ?? '',
+      fotoKtp: item.foto_ktp ?? '',
+      npwp: item.npwp ?? '',
+      bpjs: item.bpjs ?? '',
+    })
+    setDetailId(null)
+    setFormTerbuka(true)
+  }
+
+  function ringkasanKaryawan(item: Karyawan) {
+    if (item.jenis === 'borongan') return 'Bayaran per pekerjaan'
+    const kurang: string[] = []
+    if (item.gaji_bulanan === null) kurang.push('gaji')
+    if (item.hari_kerja_terjadwal === null) kurang.push('hari kerja')
+    if (item.tarif_lembur_per_jam === null) kurang.push('tarif lembur')
+    if (kurang.length > 0) return `Lengkapi ${kurang.join(', ')}`
+    return `Rp.${angka(item.gaji_bulanan ?? 0)} · ${item.hari_kerja_terjadwal} hari · lembur Rp.${angka(item.tarif_lembur_per_jam ?? 0)}/jam`
+  }
+
+  function barisDetail(label: string, nilai: string | null) {
+    const isi = nilai?.trim()
+    return (
+      <div key={label} className="min-w-0">
+        <dt className="bantuan">{label}</dt>
+        <dd className={isi ? 'text-sm break-words' : 'text-sm text-[var(--tinta-samar)]'}>
+          {isi || 'Belum diisi'}
+        </dd>
+      </div>
+    )
+  }
 
   function editorLembur(item: BarisAbsensi) {
     const pegawai = karyawan.find((barisPegawai) => barisPegawai.id === item.karyawanId)
@@ -554,19 +608,49 @@ export default function AbsensiKaryawan() {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <Pencil size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">{formKaryawan.id ? 'Ubah karyawan' : 'Tambah karyawan'}</h2>
+              <h2 className="bagian-judul">Data karyawan</h2>
               <p className="bagian-sub">
-                Isi nama satu per baris. Tekan Tambah Baris untuk menambah karyawan.
+                Cari nama, lihat rincian, lalu ubah data yang perlu diperbaiki.
               </p>
             </div>
           </div>
+          {formTerbuka ? (
+            <button
+              type="button"
+              className="tombol min-h-11"
+              disabled={menyimpan}
+              onClick={() => {
+                setFormTerbuka(false)
+                setFormKaryawan(formKaryawanKosong())
+                setPesan(null)
+              }}
+            >
+              <X size={15} />
+              Tutup form
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="tombol tombol-utama min-h-11"
+              disabled={menyimpan || memuatDaftar}
+              onClick={() => {
+                setFormKaryawan(formKaryawanKosong())
+                setDetailId(null)
+                setPesan(null)
+                setFormTerbuka(true)
+              }}
+            >
+              <Plus size={15} />
+              Tambah karyawan
+            </button>
+          )}
         </div>
 
         {pesanBacaDaftar && (
@@ -575,7 +659,58 @@ export default function AbsensiKaryawan() {
             {pesanBacaDaftar}
           </p>
         )}
-        <form className="flex flex-col gap-3" onSubmit={(e) => void simpanKaryawan(e)}>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <label className="ruas w-full sm:max-w-md">
+            <span className="label">Cari karyawan</span>
+            <span className="relative block">
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--tinta-lembut)]"
+              />
+              <input
+                type="search"
+                value={cariDaftar}
+                onChange={(e) => setCariDaftar(e.target.value)}
+                disabled={menyimpan || memuatDaftar}
+                className="isian isian-ikon"
+                placeholder="Ketik nama atau NIK"
+              />
+            </span>
+          </label>
+          <div className="segmen self-start" role="group" aria-label="Saring jenis karyawan">
+            {(['semua', 'bulanan', 'borongan'] as const).map((jenis) => (
+              <button
+                key={jenis}
+                type="button"
+                aria-pressed={saringJenis === jenis}
+                onClick={() => setSaringJenis(jenis)}
+              >
+                {jenis === 'semua' ? 'Semua' : jenis === 'bulanan' ? 'Bulanan' : 'Harian'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {pesan && !formTerbuka && (
+          <p role="status" className="bantuan">
+            {pesan}
+          </p>
+        )}
+
+        {formTerbuka && (
+          <div className="kaca-dalam flex flex-col gap-3 p-3 sm:p-4">
+            <div>
+              <h3 className="text-sm font-semibold">
+                {formKaryawan.id ? 'Ubah karyawan' : 'Tambah karyawan'}
+              </h3>
+              <p className="bantuan">
+                {formKaryawan.id
+                  ? 'Perbaiki data yang perlu diubah, lalu simpan.'
+                  : 'Isi nama satu per baris. Tekan Tambah Baris untuk menambah karyawan.'}
+              </p>
+            </div>
+            <form className="flex flex-col gap-3" onSubmit={(e) => void simpanKaryawan(e)}>
           <div className="flex flex-col gap-3">
             {(formKaryawan.id ? [formKaryawan.nama] : formKaryawan.nama.split('\n')).map((nama, index) => (
               <label key={`nama-${index}`} className="ruas min-w-0">
@@ -630,7 +765,7 @@ export default function AbsensiKaryawan() {
                 className="isian"
               >
                 <option value="bulanan">Bulanan</option>
-                <option value="borongan">Borongan</option>
+                <option value="borongan">Harian</option>
               </select>
             </label>
             {formKaryawan.jenis === 'bulanan' && (
@@ -676,7 +811,7 @@ export default function AbsensiKaryawan() {
           </div>
           {formKaryawan.jenis === 'borongan' && (
             <p className="bantuan">
-              Karyawan Borongan tidak perlu absensi. Catat bayaran saat membayar pekerjaannya di Biaya Operasional.
+              Karyawan Harian tidak perlu absensi. Catat bayaran saat membayar pekerjaannya di Biaya Operasional.
             </p>
           )}
           {!formKaryawan.id && formKaryawan.jenis === 'bulanan' && (
@@ -827,7 +962,11 @@ export default function AbsensiKaryawan() {
                 type="button"
                 className="tombol min-h-11"
                 disabled={menyimpan}
-                onClick={() => setFormKaryawan(formKaryawanKosong())}
+                onClick={() => {
+                  setFormTerbuka(false)
+                  setFormKaryawan(formKaryawanKosong())
+                  setPesan(null)
+                }}
               >
                 Batal ubah
               </button>
@@ -838,7 +977,91 @@ export default function AbsensiKaryawan() {
               </p>
             )}
           </div>
-        </form>
+            </form>
+          </div>
+        )}
+
+        {karyawanDetail && !formTerbuka && (
+          <div className="kaca-dalam flex flex-col gap-3 p-3 sm:p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h3 className="text-sm font-semibold">{karyawanDetail.nama}</h3>
+                  <span className="chip">
+                    {karyawanDetail.jenis === 'bulanan' ? 'Bulanan' : 'Harian'}
+                  </span>
+                </div>
+                <p className="bantuan">
+                  {karyawanDetail.jenis === 'bulanan'
+                    ? 'Gaji bulanan dengan absensi harian.'
+                    : 'Bayaran per pekerjaan, tanpa absensi.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="tombol tombol-utama min-h-11"
+                  disabled={menyimpan}
+                  onClick={() => ubahKaryawan(karyawanDetail)}
+                >
+                  <Pencil size={14} />
+                  Ubah
+                </button>
+                <button
+                  type="button"
+                  className="tombol min-h-11"
+                  disabled={menyimpan}
+                  onClick={() => setDetailId(null)}
+                >
+                  <X size={15} />
+                  Tutup
+                </button>
+              </div>
+            </div>
+            <dl className="grid gap-x-4 gap-y-3 border-t border-[var(--garis)] pt-3 sm:grid-cols-2">
+              {karyawanDetail.jenis === 'bulanan' && (
+                <>
+                  {barisDetail(
+                    'Gaji bulanan',
+                    karyawanDetail.gaji_bulanan === null
+                      ? null
+                      : `Rp.${angka(karyawanDetail.gaji_bulanan)}`,
+                  )}
+                  {barisDetail(
+                    'Hari kerja per bulan',
+                    karyawanDetail.hari_kerja_terjadwal === null
+                      ? null
+                      : `${angka(karyawanDetail.hari_kerja_terjadwal)} hari`,
+                  )}
+                  {barisDetail(
+                    'Tarif lembur',
+                    karyawanDetail.tarif_lembur_per_jam === null
+                      ? null
+                      : `Rp.${angka(karyawanDetail.tarif_lembur_per_jam)} per jam`,
+                  )}
+                </>
+              )}
+              {barisDetail('NIK KTP', karyawanDetail.nik)}
+              {barisDetail('Nomor rekening', karyawanDetail.no_rekening)}
+              {barisDetail('Nama bank', karyawanDetail.nama_bank)}
+              {barisDetail('Atas nama rekening', karyawanDetail.atas_nama_rekening)}
+              {barisDetail('NPWP', karyawanDetail.npwp)}
+              {barisDetail('BPJS', karyawanDetail.bpjs)}
+            </dl>
+            <div>
+              <p className="bantuan">Foto KTP</p>
+              {karyawanDetail.foto_ktp ? (
+                <img
+                  src={karyawanDetail.foto_ktp}
+                  alt={`Foto KTP ${karyawanDetail.nama}`}
+                  className="mt-1.5 h-32 w-auto max-w-full rounded-[8px] border border-[var(--garis)] object-contain"
+                />
+              ) : (
+                <p className="text-sm text-[var(--tinta-samar)]">Belum ada foto.</p>
+              )}
+            </div>
+          </div>
+        )}
 
         {memuatDaftar ? (
           <div className="kosong flex-1 justify-center">
@@ -851,74 +1074,39 @@ export default function AbsensiKaryawan() {
               <Pencil size={20} />
             </span>
             <p className="kosong-judul">Belum ada karyawan</p>
-            <p className="kosong-teks">Isi nama di atas untuk membuat daftar pertama.</p>
+            <p className="kosong-teks">Tekan Tambah karyawan untuk membuat daftar pertama.</p>
           </div>
-        ) : karyawan.length > 0 ? (
-          <details
-            open={bukaDaftar}
-            onToggle={(e) => setBukaDaftar(e.currentTarget.open)}
-            className="border-t border-[var(--garis)] pt-3"
-          >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">Daftar karyawan</span>
-                <span className="bantuan">
-                  {karyawan.length} karyawan · {jumlahBulanan} Bulanan · {jumlahBorongan} Borongan
+        ) : daftarTersaring.length === 0 ? (
+          <p className="bantuan">Tidak ada karyawan yang cocok dengan pencarian atau saringan.</p>
+        ) : (
+          <div className="flex flex-col">
+            {daftarTersaring.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="flex min-w-0 items-center justify-between gap-3 border-b border-[var(--garis)] py-2.5 text-left last:border-b-0 hover:bg-[color-mix(in_oklab,var(--color-masuk)_5%,transparent)]"
+                aria-label={`Lihat data ${item.nama}`}
+                onClick={() => {
+                  setDetailId(item.id)
+                  setFormTerbuka(false)
+                }}
+              >
+                <span className="min-w-0">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-medium">{item.nama}</span>
+                    <span className="chip">
+                      {item.jenis === 'bulanan' ? 'Bulanan' : 'Harian'}
+                    </span>
+                  </span>
+                  <span className="bantuan block">{ringkasanKaryawan(item)}</span>
                 </span>
-              </span>
-              <ChevronDown size={15} className="shrink-0 text-[var(--tinta-lembut)]" />
-            </summary>
-            <div className="mt-2 flex flex-col">
-              {karyawan.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--garis)] py-2 last:border-b-0"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{item.nama}</p>
-                    <p className="bantuan">
-                      {item.jenis === 'bulanan'
-                        ? item.gaji_bulanan === null ||
-                          item.hari_kerja_terjadwal === null ||
-                          item.tarif_lembur_per_jam === null
-                          ? 'Bulanan · lengkapi gaji, hari kerja, dan tarif lembur'
-                          : `Bulanan · Rp.${angka(item.gaji_bulanan)} · ${item.hari_kerja_terjadwal} hari · lembur Rp.${angka(item.tarif_lembur_per_jam)}/jam`
-                        : 'Borongan · bayaran per pekerjaan'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="tombol min-h-11"
-                    aria-label={`Ubah data ${item.nama}`}
-                    disabled={menyimpan}
-                    onClick={() => {
-                      setBukaDaftar(true)
-                      setFormKaryawan({
-                        id: item.id,
-                        nama: item.nama,
-                        jenis: item.jenis,
-                        gajiBulanan: item.gaji_bulanan === null ? '' : String(item.gaji_bulanan),
-                        hariKerja: item.hari_kerja_terjadwal === null ? '' : String(item.hari_kerja_terjadwal),
-                        tarifLemburPerJam:
-                          item.tarif_lembur_per_jam === null ? '' : String(item.tarif_lembur_per_jam),
-                        nik: item.nik ?? '',
-                        noRekening: item.no_rekening ?? '',
-                        namaBank: item.nama_bank ?? '',
-                        atasNamaRekening: item.atas_nama_rekening ?? '',
-                        fotoKtp: item.foto_ktp ?? '',
-                        npwp: item.npwp ?? '',
-                        bpjs: item.bpjs ?? '',
-                      })
-                    }}
-                  >
-                    <Pencil size={14} />
-                    Ubah
-                  </button>
-                </div>
-              ))}
-            </div>
-          </details>
-        ) : null}
+                <span className="shrink-0 text-[0.75rem] font-semibold text-[var(--tinta-lembut)]">
+                  Lihat
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
