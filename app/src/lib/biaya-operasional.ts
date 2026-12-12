@@ -9,6 +9,8 @@ export const JENIS_BIAYA_OPERASIONAL = [
   { id: 'ongkir_bongkar', label: 'Jasa ongkir / bongkar barang', kelompok: 'Operasional harian' },
   { id: 'gaji_borongan', label: 'Gaji borongan (non-karyawan)', kelompok: 'Gaji & perjalanan' },
   { id: 'gaji_harian', label: 'Gaji harian', kelompok: 'Gaji & perjalanan' },
+  { id: 'bonus_karyawan', label: 'Bonus karyawan', kelompok: 'Gaji & perjalanan' },
+  { id: 'thr_karyawan', label: 'THR karyawan', kelompok: 'Gaji & perjalanan' },
   { id: 'uang_jalan_luar_kota', label: 'Uang jalan luar kota', kelompok: 'Gaji & perjalanan' },
   { id: 'bangunan', label: 'Bangunan', kelompok: 'Perawatan' },
   { id: 'admin_bank', label: 'Admin bank', kelompok: 'Operasional harian' },
@@ -130,6 +132,8 @@ export function hitungNominalLembur(jam: number, tarifPerJam: number | null) {
 export function keteranganBiayaWajib(jenis: JenisBiayaOperasional) {
   return (
     jenis === 'gaji_karyawan' ||
+    jenis === 'bonus_karyawan' ||
+    jenis === 'thr_karyawan' ||
     jenis === 'alat_produksi' ||
     jenis === 'lainnya' ||
     jenis === 'listrik' ||
