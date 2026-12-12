@@ -1112,7 +1112,7 @@ export default function AbsensiKaryawan() {
                 <button
                   type="button"
                   className="min-w-0 flex-1 text-left"
-                  aria-label={`Lihat data ${item.nama}`}
+                  aria-label={`Buka detail ${item.nama}`}
                   onClick={() => {
                     setDetailId(item.id)
                     setFormTerbuka(false)
@@ -1129,7 +1129,7 @@ export default function AbsensiKaryawan() {
                 <button
                   type="button"
                   className="tombol min-h-11 shrink-0"
-                  aria-label={`Lihat data ${item.nama}`}
+                  aria-label={`Lihat detail ${item.nama}`}
                   onClick={() => {
                     setDetailId(item.id)
                     setFormTerbuka(false)
