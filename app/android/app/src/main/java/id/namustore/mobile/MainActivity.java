@@ -14,8 +14,20 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NamuPembaruanPlugin.class);
         super.onCreate(savedInstanceState);
 
-        // Layar penuh: bilah status dan navigasi disembunyikan, muncul lagi saat digeser.
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        sembunyikanBilah();
+    }
+
+    // Dialog izin, papan ketik, atau kembalinya aplikasi ke depan bisa memunculkan lagi bilah
+    // status dan navigasi. Layar penuh dipasang ulang tiap jendela mendapat fokus.
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) sembunyikanBilah();
+    }
+
+    // Layar penuh: bilah status dan navigasi disembunyikan, muncul lagi saat digeser.
+    private void sembunyikanBilah() {
         WindowInsetsControllerCompat pengendali =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         pengendali.hide(WindowInsetsCompat.Type.systemBars());

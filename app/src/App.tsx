@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import type { Session } from '@supabase/supabase-js'
 import {
   BookOpen,
@@ -245,6 +246,8 @@ export default function App() {
   const [sibuk, setSibuk] = useState(false)
   const [merestore, setMerestore] = useState(false)
   const [menuHp, setMenuHp] = useState(false)
+  // APK Android tidak punya jembatan cadangan Electron, jadi "Restore data" tidak bisa dipakai.
+  const diAndroid = Capacitor.isNativePlatform()
   const tutupMenuHp = useRef<HTMLButtonElement>(null)
   const tanggalHariIni = pakaiHariIni()
   const versiProfil = useRef(0)
@@ -839,7 +842,9 @@ export default function App() {
               <p>
                 {DEMO_BAWAAN
                   ? 'Data contoh siap dipakai. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Restore data mengembalikan dari cadangan.'
-                  : 'Mode coba-coba berisi data contoh. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Keluar demo kembali ke layar masuk; Restore data mengembalikan dari cadangan.'}
+                  : diAndroid
+                    ? 'Mode coba-coba berisi data contoh. Perubahan hanya tersimpan di HP ini dan tidak tersambung ke toko asli. Keluar demo kembali ke layar masuk.'
+                    : 'Mode coba-coba berisi data contoh. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Keluar demo kembali ke layar masuk; Restore data mengembalikan dari cadangan.'}
               </p>
             </div>
             <div className="demo-banner-aksi">
@@ -869,14 +874,16 @@ export default function App() {
                   Staff
                 </button>
               </div>
-              <button
-                type="button"
-                className="tombol tombol-halus"
-                onClick={() => void restoreDemo()}
-                disabled={merestore}
-              >
-                {merestore ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Restore data
-              </button>
+              {!diAndroid && (
+                <button
+                  type="button"
+                  className="tombol tombol-halus"
+                  onClick={() => void restoreDemo()}
+                  disabled={merestore}
+                >
+                  {merestore ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Restore data
+                </button>
+              )}
               {!DEMO_BAWAAN && (
                 <button type="button" className="tombol tombol-halus" onClick={keluarModeDemo}>
                   <LogOut size={14} /> Keluar demo
