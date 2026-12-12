@@ -1,18 +1,18 @@
-import { PANDUAN_24 } from '../lib/tutorial'
+import { PANDUAN } from '../lib/tutorial'
 import type { Tab } from '../lib/tab'
 
 export default function Tutorial({ onBukaMenu }: { onBukaMenu: (tab: Tab) => void }) {
   return (
     <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
       <div>
-        <h2 className="bagian-judul">Panduan poin 1–24</h2>
+        <h2 className="bagian-judul">Panduan poin 1–25</h2>
         <p className="bagian-sub">
           Pilih satu poin untuk melihat langkah dan menu yang bisa dibuka. Statusnya menjelaskan fitur yang tersedia,
-          termasuk batas demo dan hal yang belum dibuat.
+          termasuk batas demo dan hal yang belum dibuat. Poin baru ditandai di menu Tutorial.
         </p>
       </div>
       <div className="flex flex-col divide-y divide-[var(--garis)]">
-        {PANDUAN_24.map((poin) => {
+        {PANDUAN.map((poin) => {
           const tujuan = poin.tujuan
           return (
             <details key={poin.nomor} className="py-2">

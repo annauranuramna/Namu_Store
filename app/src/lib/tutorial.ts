@@ -16,7 +16,7 @@ export type PoinTutorial = {
   catatan?: string
 }
 
-export const PANDUAN_24: readonly PoinTutorial[] = [
+export const PANDUAN: readonly PoinTutorial[] = [
   {
     nomor: 1,
     judul: 'Menghitung bahan per kemasan',
@@ -309,5 +309,21 @@ export const PANDUAN_24: readonly PoinTutorial[] = [
     ],
     catatan: 'Cetak mengikuti periode yang dipilih dan tidak mengubah perhitungan maupun angka pada laporan.',
     tujuan: { tab: 'laporan', label: 'Laporan Omset' },
+  },
+  {
+    nomor: 25,
+    judul: 'Fitur karyawan terbaru',
+    status: 'Tersedia',
+    langkah: [
+      'Jenis karyawan kini ada empat: Bulanan, Borongan, Harian, dan Campuran. Pilih sesuai cara bayar pegawai.',
+      'Karyawan Campuran bisa harian pada hari tertentu dan borongan pada hari lain. Saat absensi, pilih Jenis hari (Harian/Borongan) untuk setiap hari masuk.',
+      'Centang Supir/kernet dan isi Uang makan untuk pegawai yang mendapat tunjangan makan.',
+      'Isi Gaji harian dan Tarif lembur (opsional) untuk Borongan, Harian, dan Campuran. Tarif lembur berlaku jika ada jam lembur.',
+      'Harga borongan per jenis barang diatur di Detail karyawan, bagian Harga per jenis barang.',
+      'Bonus dan THR dicatat di Biaya Operasional dengan kategori bonus_karyawan dan thr_karyawan.',
+      'Hari kerja sebulan bisa dihitung otomatis dengan tombol Hitung (26 hari + jumlah Minggu pada bulan itu).',
+      'Absensi harian kini bisa dicatat untuk semua jenis karyawan. Pencarian nama menampilkan daftar vertikal yang rapi, hanya nama.',
+    ],
+    tujuan: { tab: 'absensi', label: 'Absensi Karyawan' },
   },
 ]

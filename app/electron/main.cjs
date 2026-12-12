@@ -486,7 +486,7 @@ async function ujiDemo(jendela, keluar) {
           ['Biaya Operasional', () => document.querySelector('input[type="date"]') && document.querySelector('input[type="number"]') && document.querySelector('select')],
           ['Laporan Gabungan', () => document.querySelector('.judul-halaman')?.textContent.trim() === 'Laporan Gabungan'],
           ['Laporan Omset', () => document.querySelector('.judul-halaman')?.textContent.trim() === 'Laporan Omset'],
-          ['Tutorial 24 Poin', () => document.querySelectorAll('details').length === 24],
+          ['Tutorial 25 Poin', () => document.querySelectorAll('details').length === 25],
         ]) {
           menu(nama).click();
           await sampaiUi(tungguSampai, 'halaman ' + nama);

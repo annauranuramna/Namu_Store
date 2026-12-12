@@ -46,6 +46,7 @@ import { periksaPembaruanAndroid } from './lib/pembaruan-android'
 import type { Peran } from './lib/izin'
 import { muatUlangDenganKonfirmasi } from './lib/muat-ulang'
 import type { Tab } from './lib/tab'
+import { PANDUAN } from './lib/tutorial'
 import DaftarBahan from './pages/DaftarBahan'
 import KotakIzin from './components/KotakIzin'
 import DataPengiriman from './pages/DataPengiriman'
@@ -85,7 +86,7 @@ const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'laporan-beli', label: 'Laporan Pembelian', sub: 'Barang masuk & nominal', ikon: PackagePlus },
   { id: 'keluar', label: 'Laporan Gabungan', sub: 'Pemakaian, kiriman, SO & rugi', ikon: PackageMinus },
   { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, biaya usaha', ikon: Calculator },
-  { id: 'tutorial', label: 'Tutorial 24 Poin', sub: 'Cara memakai aplikasi', ikon: BookOpen },
+  { id: 'tutorial', label: 'Tutorial 25 Poin', sub: 'Cara memakai aplikasi', ikon: BookOpen },
 ]
 
 const TAB_HP: { id: Tab; label: string; ikon: LucideIcon }[] = [
@@ -161,7 +162,7 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
   },
   tutorial: {
     eyebrow: 'Panduan penggunaan',
-    judul: 'Tutorial 24 Poin',
+    judul: 'Tutorial 25 Poin',
     teks: 'Pilih poin untuk melihat langkah penggunaan dan membuka menu yang berkaitan.',
   },
 }
@@ -242,6 +243,7 @@ export default function App() {
   // Naik setiap keputusan izin disimpan, supaya halaman yang sedang terbuka memuat ulang datanya.
   // Ditaruh bersama state lain, sebelum layar masuk yang punya early return.
   const [versiIzin, setVersiIzin] = useState(0)
+  const [tutorialBaru, setTutorialBaru] = useState(false)
   const [mode, setMode] = useState<'masuk' | 'daftar'>('masuk')
   const [sibuk, setSibuk] = useState(false)
   const [merestore, setMerestore] = useState(false)
@@ -250,6 +252,21 @@ export default function App() {
   const diAndroid = Capacitor.isNativePlatform()
   const tutupMenuHp = useRef<HTMLButtonElement>(null)
   const tanggalHariIni = pakaiHariIni()
+
+  useEffect(() => {
+    try {
+      const terakhir = Number(localStorage.getItem('namu-tutorial-terakhir') || '0')
+      if (terakhir < PANDUAN.length) setTutorialBaru(true)
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    if (tab !== 'tutorial') return
+    try {
+      localStorage.setItem('namu-tutorial-terakhir', String(PANDUAN.length))
+    } catch {}
+    setTutorialBaru(false)
+  }, [tab])
   const versiProfil = useRef(0)
 
   // Menu ponsel ditutup dengan Escape dan mengunci gulir latar selama terbuka.
@@ -805,6 +822,9 @@ export default function App() {
                   <span className="nav-label">{t.label}</span>
                   <span className="nav-sub">{t.sub}</span>
                 </span>
+                {t.id === 'tutorial' && tutorialBaru && (
+                  <span className="chip chip-utama ml-auto text-xs">Baru</span>
+                )}
               </button>
             )
           })}
@@ -1007,6 +1027,9 @@ export default function App() {
                   >
                     <Ikon size={17} />
                     <span className="nav-label">{t.label}</span>
+                    {t.id === 'tutorial' && tutorialBaru && (
+                      <span className="chip chip-utama ml-auto text-xs">Baru</span>
+                    )}
                   </button>
                 )
               })}
