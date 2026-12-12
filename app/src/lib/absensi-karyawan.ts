@@ -10,7 +10,6 @@ export function cariKaryawanMasuk(
   const sudahMasuk = new Set(idSudahMasuk)
   return karyawan.filter(
     (item) =>
-      (item.jenis === 'bulanan' || item.jenis === 'campuran') &&
       !sudahMasuk.has(item.id) &&
       item.nama.toLocaleLowerCase('id-ID').includes(kata),
   )

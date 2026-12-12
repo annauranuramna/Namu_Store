@@ -282,11 +282,27 @@ export default function AbsensiKaryawan() {
   }, [absensiTanggal, karyawan, memuatDaftar, memuatTanggal])
 
   function tandaiHadir(karyawanId: string) {
-    setBaris((semua) =>
-      semua.map((item) =>
-        item.karyawanId === karyawanId ? { ...item, status: 'hadir', keterangan: '', jenisHari: item.jenisHari } : item,
-      ),
-    )
+    setBaris((semua) => {
+      const ada = semua.some((item) => item.karyawanId === karyawanId)
+      if (ada) {
+        return semua.map((item) =>
+          item.karyawanId === karyawanId ? { ...item, status: 'hadir', keterangan: '', jenisHari: item.jenisHari } : item,
+        )
+      }
+      const pegawai = karyawan.find((item) => item.id === karyawanId)
+      if (!pegawai) return semua
+      return [
+        ...semua,
+        {
+          karyawanId: pegawai.id,
+          nama: pegawai.nama,
+          status: 'hadir',
+          keterangan: '',
+          jamLembur: '',
+          jenisHari: '',
+        },
+      ]
+    })
     setPencarianMasuk('')
     setPilihanPencarian(0)
   }

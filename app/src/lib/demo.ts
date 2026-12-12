@@ -1552,10 +1552,9 @@ export function buatKlienDemo() {
       const pegawai = daftarKaryawan.find(
         (baris) =>
           String(baris.pemilik) === uidSekarang &&
-          (baris.jenis === 'bulanan' || baris.jenis === 'campuran') &&
           String(baris.nama).trim().toLowerCase() === nama.toLowerCase(),
       )
-      if (!pegawai) throw buatGalat(`Karyawan Bulanan/Campuran ${nama} tidak ditemukan pada daftar.`)
+      if (!pegawai) throw buatGalat(`Karyawan ${nama} tidak ditemukan pada daftar.`)
       const jenisHari = item.jenis_hari === 'harian' || item.jenis_hari === 'borongan' ? item.jenis_hari : null
       if (pegawai.jenis === 'campuran' && status === 'hadir' && !jenisHari) {
         throw buatGalat(`Pilih jenis hari (harian/borongan) untuk ${nama} yang masuk.`)
