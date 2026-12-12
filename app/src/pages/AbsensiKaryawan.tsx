@@ -81,6 +81,20 @@ function angkaDesimal(teks: string) {
   return Number(nilai.replace(',', '.'))
 }
 
+function cocokSaringan(
+  item: Karyawan,
+  kata: string,
+  jenis: 'semua' | 'bulanan' | 'borongan',
+) {
+  const cocokJenis = jenis === 'semua' || item.jenis === jenis
+  const kunci = kata.trim().toLocaleLowerCase('id-ID')
+  const cocokCari =
+    !kunci ||
+    item.nama.toLocaleLowerCase('id-ID').includes(kunci) ||
+    (item.nik ?? '').toLocaleLowerCase('id-ID').includes(kunci)
+  return cocokJenis && cocokCari
+}
+
 type ModeAbsensi = 'masuk' | 'tidak_masuk'
 
 export default function AbsensiKaryawan() {
@@ -518,19 +532,29 @@ export default function AbsensiKaryawan() {
         item.tarif_lembur_per_jam === null),
   )
   const jumlahNamaBaru = formKaryawan.id ? 0 : pecahNamaKaryawan(formKaryawan.nama).nama.length
-  const daftarTersaring = karyawan.filter((item) => {
-    const cocokJenis = saringJenis === 'semua' || item.jenis === saringJenis
-    const kata = cariDaftar.trim().toLocaleLowerCase('id-ID')
-    const cocokCari =
-      !kata ||
-      item.nama.toLocaleLowerCase('id-ID').includes(kata) ||
-      (item.nik ?? '').toLocaleLowerCase('id-ID').includes(kata)
-    return cocokJenis && cocokCari
-  })
+  const daftarTersaring = karyawan.filter((item) =>
+    cocokSaringan(item, cariDaftar, saringJenis),
+  )
   const karyawanDetail = detailId ? karyawan.find((item) => item.id === detailId) ?? null : null
   const idMasuk = baris.filter((item) => item.status === 'hadir').map((item) => item.karyawanId)
   const pilihanMasuk = cariKaryawanMasuk(karyawan, pencarianMasuk, idMasuk)
   const belumMasuk = karyawanBelumMasuk(karyawan, idMasuk)
+
+  function ubahCari(nilai: string) {
+    setCariDaftar(nilai)
+    if (detailId) {
+      const detail = karyawan.find((item) => item.id === detailId)
+      if (!detail || !cocokSaringan(detail, nilai, saringJenis)) setDetailId(null)
+    }
+  }
+
+  function ubahSaringan(jenis: 'semua' | 'bulanan' | 'borongan') {
+    setSaringJenis(jenis)
+    if (detailId) {
+      const detail = karyawan.find((item) => item.id === detailId)
+      if (!detail || !cocokSaringan(detail, cariDaftar, jenis)) setDetailId(null)
+    }
+  }
 
   function ubahKaryawan(item: Karyawan) {
     setFormKaryawan({
@@ -671,7 +695,7 @@ export default function AbsensiKaryawan() {
               <input
                 type="search"
                 value={cariDaftar}
-                onChange={(e) => setCariDaftar(e.target.value)}
+                onChange={(e) => ubahCari(e.target.value)}
                 disabled={menyimpan || memuatDaftar}
                 className="isian isian-ikon"
                 placeholder="Ketik nama atau NIK"
@@ -684,7 +708,7 @@ export default function AbsensiKaryawan() {
                 key={jenis}
                 type="button"
                 aria-pressed={saringJenis === jenis}
-                onClick={() => setSaringJenis(jenis)}
+                onClick={() => ubahSaringan(jenis)}
               >
                 {jenis === 'semua' ? 'Semua' : jenis === 'bulanan' ? 'Bulanan' : 'Harian'}
               </button>
