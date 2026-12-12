@@ -1081,29 +1081,39 @@ export default function AbsensiKaryawan() {
         ) : (
           <div className="flex flex-col">
             {daftarTersaring.map((item) => (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                className="flex min-w-0 items-center justify-between gap-3 border-b border-[var(--garis)] py-2.5 text-left last:border-b-0 hover:bg-[color-mix(in_oklab,var(--color-masuk)_5%,transparent)]"
-                aria-label={`Lihat data ${item.nama}`}
-                onClick={() => {
-                  setDetailId(item.id)
-                  setFormTerbuka(false)
-                }}
+                className="flex min-w-0 items-center justify-between gap-3 border-b border-[var(--garis)] py-2.5 last:border-b-0"
               >
-                <span className="min-w-0">
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 text-left"
+                  aria-label={`Lihat data ${item.nama}`}
+                  onClick={() => {
+                    setDetailId(item.id)
+                    setFormTerbuka(false)
+                  }}
+                >
                   <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-sm font-medium">{item.nama}</span>
+                    <span className="text-sm font-medium hover:underline">{item.nama}</span>
                     <span className="chip">
                       {item.jenis === 'bulanan' ? 'Bulanan' : 'Harian'}
                     </span>
                   </span>
                   <span className="bantuan block">{ringkasanKaryawan(item)}</span>
-                </span>
-                <span className="shrink-0 text-[0.75rem] font-semibold text-[var(--tinta-lembut)]">
+                </button>
+                <button
+                  type="button"
+                  className="tombol min-h-11 shrink-0"
+                  aria-label={`Lihat data ${item.nama}`}
+                  onClick={() => {
+                    setDetailId(item.id)
+                    setFormTerbuka(false)
+                  }}
+                >
                   Lihat
-                </span>
-              </button>
+                </button>
+              </div>
             ))}
           </div>
         )}
