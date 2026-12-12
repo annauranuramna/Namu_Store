@@ -10,6 +10,7 @@ import {
   STATUS_ABSENSI_KARYAWAN,
   type Karyawan,
   type StatusAbsensiKaryawan,
+  type HargaBoronganKaryawan,
 } from '../lib/biaya-operasional'
 
 type BarisAbsensi = {
@@ -122,6 +123,11 @@ export default function AbsensiKaryawan() {
   const [pesan, setPesan] = useState<string | null>(null)
   const [formTerbuka, setFormTerbuka] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
+  const [hargaBorongan, setHargaBorongan] = useState<HargaBoronganKaryawan[]>([])
+  const [memuatHargaBorongan, setMemuatHargaBorongan] = useState(false)
+  const [formHargaBarang, setFormHargaBarang] = useState('')
+  const [formHargaNominal, setFormHargaNominal] = useState('')
+  const [pesanHarga, setPesanHarga] = useState<string | null>(null)
   const [cariDaftar, setCariDaftar] = useState('')
   const [saringJenis, setSaringJenis] = useState<'semua' | 'bulanan' | 'borongan' | 'harian'>('semua')
 
@@ -572,6 +578,54 @@ export default function AbsensiKaryawan() {
     cocokSaringan(item, cariDaftar, saringJenis),
   )
   const karyawanDetail = detailId ? karyawan.find((item) => item.id === detailId) ?? null : null
+
+  useEffect(() => {
+    if (!detailId) {
+      setHargaBorongan([])
+      return
+    }
+    const pegawai = karyawan.find((item) => item.id === detailId)
+    if (!pegawai || pegawai.jenis !== 'borongan') {
+      setHargaBorongan([])
+      return
+    }
+    let aktif = true
+    setMemuatHargaBorongan(true)
+    setPesanHarga(null)
+    void (async () => {
+      const akun = await supabase.auth.getUser()
+      if (!aktif) return
+      if (akun.error || !akun.data.user?.id) {
+        setMemuatHargaBorongan(false)
+        return
+      }
+      const hasil = await supabase
+        .from('karyawan_borongan_harga')
+        .select('id,pemilik,karyawan_id,nama_barang,harga,dibuat_pada')
+        .eq('karyawan_id', detailId)
+        .order('nama_barang', { ascending: true })
+      if (!aktif) return
+      if (hasil.error) {
+        setPesanHarga(`Harga borongan gagal dimuat: ${pesanGalat(hasil.error, 'baca')}`)
+        setHargaBorongan([])
+      } else {
+        setHargaBorongan(
+          (hasil.data ?? []).map((r: Record<string, unknown>) => ({
+            id: String(r.id),
+            pemilik: String(r.pemilik),
+            karyawan_id: String(r.karyawan_id),
+            nama_barang: String(r.nama_barang),
+            harga: Number(r.harga),
+            dibuat_pada: String(r.dibuat_pada),
+          })),
+        )
+      }
+      setMemuatHargaBorongan(false)
+    })()
+    return () => {
+      aktif = false
+    }
+  }, [detailId, karyawan])
   const idMasuk = baris.filter((item) => item.status === 'hadir').map((item) => item.karyawanId)
   const pilihanMasuk = cariKaryawanMasuk(karyawan, pencarianMasuk, idMasuk)
   const belumMasuk = karyawanBelumMasuk(karyawan, idMasuk)
@@ -615,6 +669,54 @@ export default function AbsensiKaryawan() {
     })
     setDetailId(null)
     setFormTerbuka(true)
+  }
+
+  async function simpanHargaBorongan(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!detailId || !formHargaBarang.trim()) return
+    const harga = Number(formHargaNominal.replace(',', '.'))
+    if (!Number.isFinite(harga) || harga <= 0) {
+      setPesanHarga('Harga per barang harus lebih dari nol.')
+      return
+    }
+    setMenyimpan(true)
+    setPesanHarga(null)
+    const hasil = await supabase.rpc('simpan_karyawan_borongan_harga', {
+      p_karyawan_id: detailId,
+      p_nama_barang: formHargaBarang.trim(),
+      p_harga: harga,
+    })
+    setMenyimpan(false)
+    if (hasil.error) {
+      setPesanHarga(`Gagal menyimpan harga: ${pesanGalat(hasil.error, 'tulis')}`)
+      return
+    }
+    const r = hasil.data as Record<string, unknown>
+    setHargaBorongan((semua) => [
+      ...semua,
+      {
+        id: String(r.id),
+        pemilik: String(r.pemilik),
+        karyawan_id: String(r.karyawan_id),
+        nama_barang: String(r.nama_barang),
+        harga: Number(r.harga),
+        dibuat_pada: String(r.dibuat_pada),
+      },
+    ].sort((a, b) => a.nama_barang.localeCompare(b.nama_barang)))
+    setFormHargaBarang('')
+    setFormHargaNominal('')
+  }
+
+  async function hapusHargaBorongan(id: string) {
+    setMenyimpan(true)
+    setPesanHarga(null)
+    const hasil = await supabase.rpc('hapus_karyawan_borongan_harga', { p_id: id })
+    setMenyimpan(false)
+    if (hasil.error) {
+      setPesanHarga(`Gagal menghapus harga: ${pesanGalat(hasil.error, 'tulis')}`)
+      return
+    }
+    setHargaBorongan((semua) => semua.filter((item) => item.id !== id))
   }
 
   function ringkasanKaryawan(item: Karyawan) {
@@ -1185,6 +1287,63 @@ export default function AbsensiKaryawan() {
               {barisDetail('NPWP', karyawanDetail.npwp)}
               {barisDetail('BPJS', karyawanDetail.bpjs)}
             </dl>
+            {karyawanDetail.jenis === 'borongan' && (
+              <div className="flex flex-col gap-2 border-t border-[var(--garis)] pt-3">
+                <h4 className="text-sm font-semibold">Harga per jenis barang</h4>
+                {pesanHarga && (
+                  <p role="status" className="bantuan">{pesanHarga}</p>
+                )}
+                {memuatHargaBorongan ? (
+                  <p className="bantuan">Memuat harga…</p>
+                ) : hargaBorongan.length === 0 ? (
+                  <p className="bantuan">Belum ada harga. Tambahkan di bawah.</p>
+                ) : (
+                  <ul className="flex flex-col gap-1.5">
+                    {hargaBorongan.map((item) => (
+                      <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
+                        <span className="min-w-0 truncate">{item.nama_barang}</span>
+                        <span className="flex items-center gap-2">
+                          <span className="angka">Rp.{angka(item.harga)}</span>
+                          <button
+                            type="button"
+                            className="tombol min-h-9"
+                            disabled={menyimpan}
+                            onClick={() => void hapusHargaBorongan(item.id)}
+                          >
+                            Hapus
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => void simpanHargaBorongan(e)}>
+                  <label className="ruas min-w-0 flex-1">
+                    <span className="label">Nama barang</span>
+                    <input
+                      type="text"
+                      maxLength={200}
+                      value={formHargaBarang}
+                      onChange={(e) => setFormHargaBarang(e.target.value)}
+                      disabled={menyimpan}
+                      className="isian"
+                      placeholder="Mis. barang A"
+                    />
+                  </label>
+                  <label className="ruas w-32">
+                    <span className="label">Harga (Rp)</span>
+                    <RupiahInput
+                      nilai={formHargaNominal}
+                      onNilai={(v) => setFormHargaNominal(v)}
+                      disabled={menyimpan}
+                    />
+                  </label>
+                  <button type="submit" className="tombol tombol-utama min-h-11" disabled={menyimpan}>
+                    Tambah
+                  </button>
+                </form>
+              </div>
+            )}
             <div>
               <p className="bantuan">Foto KTP</p>
               {karyawanDetail.foto_ktp ? (

@@ -689,6 +689,7 @@ export function buatKlienDemo() {
   const biayaOperasional: Baris[] = []
   const absensiKaryawan: Baris[] = []
   const daftarKaryawan: Baris[] = []
+  const daftarBoronganHarga: Baris[] = []
 
   const profil: Baris[] = [
     { id: 'demo-admin', nama: 'Sari Wulandari', peran: 'admin', aktif: true },
@@ -1129,6 +1130,7 @@ export function buatKlienDemo() {
     if (nama === 'biaya_operasional') return biayaOperasional
     if (nama === 'absensi_karyawan') return absensiKaryawan
     if (nama === 'karyawan') return daftarKaryawan
+    if (nama === 'karyawan_borongan_harga') return daftarBoronganHarga
     if (nama === 'template_packing') return templatePacking
     if (nama === 'template_packing_bagian') return paketBagian
     if (nama === 'template') return template
@@ -1383,6 +1385,34 @@ export function buatKlienDemo() {
     if (lama) Object.assign(lama, row)
     else daftarKaryawan.push(row)
     return salin(row)
+  }
+
+  function simpanKaryawanBoronganHarga(args: Record<string, any>) {
+    const karyawanId = String(args.p_karyawan_id ?? '')
+    const namaBarang = String(args.p_nama_barang ?? '').trim()
+    const harga = Number(args.p_harga)
+    if (!namaBarang || namaBarang.length > 200) throw buatGalat('Nama barang harus diisi dan maksimal 200 karakter.')
+    if (!Number.isFinite(harga) || harga <= 0 || harga > 999999999999.99) throw buatGalat('Harga per barang harus lebih dari nol.')
+    const pegawai = daftarKaryawan.find((item) => String(item.id) === karyawanId && String(item.pemilik) === uidSekarang && item.jenis === 'borongan')
+    if (!pegawai) throw buatGalat('Karyawan borongan tidak ditemukan pada akun ini.')
+    const row: Baris = {
+      id: idBaru('kbh'),
+      pemilik: uidSekarang,
+      karyawan_id: karyawanId,
+      nama_barang: namaBarang,
+      harga: uang(harga),
+      dibuat_pada: new Date().toISOString(),
+    }
+    daftarBoronganHarga.push(row)
+    return salin(row)
+  }
+
+  function hapusKaryawanBoronganHarga(args: Record<string, any>) {
+    const id = String(args.p_id ?? '')
+    const idx = daftarBoronganHarga.findIndex((item) => String(item.id) === id && String(item.pemilik) === uidSekarang)
+    if (idx < 0) throw buatGalat('Harga borongan tidak ditemukan pada akun ini.')
+    daftarBoronganHarga.splice(idx, 1)
+    return null
   }
 
   function catatBiayaOperasional(args: Record<string, any>) {
@@ -5502,6 +5532,16 @@ export function buatKlienDemo() {
         const hasil = simpanKaryawan(args)
         simpanDemo()
         return { data: hasil, error: null }
+      }
+      if (nama === 'simpan_karyawan_borongan_harga') {
+        const hasil = simpanKaryawanBoronganHarga(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'hapus_karyawan_borongan_harga') {
+        hapusKaryawanBoronganHarga(args)
+        simpanDemo()
+        return { data: null, error: null }
       }
       if (nama === 'catat_biaya_operasional_dengan_periode') {
         const hasil = catatBiayaOperasionalDenganPeriode(args)
