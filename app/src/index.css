@@ -815,6 +815,12 @@ select.isian {
   color: var(--tinta-samar);
 }
 
+/* Navigasi ponsel: bilah bawah dan lembar menu. Disembunyikan di layar lebar. */
+.nav-hp,
+.menu-hp {
+  display: none;
+}
+
 .akun {
   display: flex;
   align-items: center;
@@ -1388,6 +1394,8 @@ select.isian {
   place-items: center;
   min-height: 100vh;
   padding: clamp(1rem, 4vw, 3rem);
+  padding-top: max(clamp(1rem, 4vw, 3rem), env(safe-area-inset-top));
+  padding-bottom: max(clamp(1rem, 4vw, 3rem), env(safe-area-inset-bottom));
 }
 
 .masuk-bingkai {
@@ -1655,21 +1663,30 @@ select.isian {
 }
 
 @media (max-width: 700px) {
-  .rail-nav {
-    order: 4;
-    flex: 1 0 100%;
-    margin-left: 0;
+  /* Layar ponsel memakai bilah atas tipis dan navigasi bawah, bukan rel samping. */
+  .app-shell {
+    padding: max(0.6rem, env(safe-area-inset-top)) 0.65rem
+      calc(4.4rem + env(safe-area-inset-bottom));
   }
 
-  .rail-nav .nav-tombol {
-    flex: 1;
-    justify-content: center;
-    padding-inline: 0.4rem;
-    font-size: 0.78rem;
+  .rail {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.65rem;
+  }
+
+  .rail-nav {
+    display: none;
   }
 
   .rail-kaki {
     margin-left: auto;
+    gap: 0.35rem;
+  }
+
+  .rail-versi {
+    display: none;
   }
 
   .akun-teks {
@@ -1680,6 +1697,117 @@ select.isian {
     display: none;
   }
 
+  /* Deskripsi panjang di bawah judul memakan tinggi layar ponsel. */
+  .keterangan-halaman,
+  .bagian-sub {
+    display: none;
+  }
+
+  .nav-hp {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.15rem;
+    padding: 0.4rem 0.35rem calc(0.4rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--garis);
+    background: #fff;
+    box-shadow: 0 -12px 26px -22px rgba(16, 26, 21, 0.55);
+  }
+
+  .nav-hp button {
+    display: flex;
+    min-width: 0;
+    min-height: 44px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.18rem;
+    padding: 0.3rem 0.15rem;
+    border: 0;
+    border-radius: var(--radius-component);
+    background: transparent;
+    color: var(--tinta-lembut);
+    font: inherit;
+    font-size: 0.62rem;
+    font-weight: 650;
+    line-height: 1.1;
+  }
+
+  .nav-hp button span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nav-hp button[aria-current="page"] {
+    color: var(--color-masuk);
+    background: color-mix(in oklab, var(--color-masuk) 10%, white);
+  }
+
+  .nav-hp button[aria-expanded="true"] {
+    color: var(--color-tinta);
+    background: color-mix(in oklab, var(--color-tinta) 7%, white);
+  }
+
+  .menu-hp {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(16, 26, 21, 0.42);
+  }
+
+  .menu-hp-panel {
+    width: 100%;
+    max-height: 82dvh;
+    overflow-y: auto;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    border-radius: var(--radius-shell) var(--radius-shell) 0 0;
+    background: #fff;
+  }
+
+  .menu-hp-kepala {
+    position: sticky;
+    top: -1rem;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: -0.25rem 0 0.7rem;
+    padding: 0.25rem 0 0.6rem;
+    background: #fff;
+  }
+
+  .menu-hp-daftar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .menu-hp-daftar .nav-tombol {
+    min-height: 44px;
+    border-color: var(--garis);
+    background: #fff;
+    color: var(--tinta-lembut);
+  }
+
+  .menu-hp-daftar .nav-tombol[aria-current="page"] {
+    color: var(--color-tinta);
+    background: color-mix(in oklab, var(--color-masuk) 9%, white);
+    border-color: color-mix(in oklab, var(--color-masuk) 24%, white);
+    box-shadow: none;
+  }
+
+  .menu-hp-daftar .nav-label {
+    font-size: 0.8rem;
+  }
 }
 
 @media (max-width: 420px) {

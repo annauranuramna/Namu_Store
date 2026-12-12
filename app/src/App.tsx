@@ -12,6 +12,7 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  Menu as MenuIkon,
   PackagePlus,
   PackageMinus,
   PackageX,
@@ -24,6 +25,7 @@ import {
   Truck,
   Undo2,
   UserPlus,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
@@ -83,6 +85,13 @@ const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'keluar', label: 'Laporan Gabungan', sub: 'Pemakaian, kiriman, SO & rugi', ikon: PackageMinus },
   { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, biaya usaha', ikon: Calculator },
   { id: 'tutorial', label: 'Tutorial 24 Poin', sub: 'Cara memakai aplikasi', ikon: BookOpen },
+]
+
+const TAB_HP: { id: Tab; label: string; ikon: LucideIcon }[] = [
+  { id: 'bahan', label: 'Bahan', ikon: Boxes },
+  { id: 'produksi', label: 'Produksi', ikon: Factory },
+  { id: 'pengiriman', label: 'Kiriman', ikon: Truck },
+  { id: 'laporan', label: 'Laporan', ikon: Calculator },
 ]
 
 const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
@@ -235,8 +244,26 @@ export default function App() {
   const [mode, setMode] = useState<'masuk' | 'daftar'>('masuk')
   const [sibuk, setSibuk] = useState(false)
   const [merestore, setMerestore] = useState(false)
+  const [menuHp, setMenuHp] = useState(false)
+  const tutupMenuHp = useRef<HTMLButtonElement>(null)
   const tanggalHariIni = pakaiHariIni()
   const versiProfil = useRef(0)
+
+  // Menu ponsel ditutup dengan Escape dan mengunci gulir latar selama terbuka.
+  useEffect(() => {
+    if (!menuHp) return
+    tutupMenuHp.current?.focus()
+    const tekan = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuHp(false)
+    }
+    const gulir = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', tekan)
+    return () => {
+      document.body.style.overflow = gulir
+      window.removeEventListener('keydown', tekan)
+    }
+  }, [menuHp])
 
   // Tombol Return di Data Pengiriman melompat ke Data Return dengan pengiriman itu terpilih.
   const bukaReturn = useCallback((id: string) => {
@@ -905,6 +932,81 @@ export default function App() {
           {tab === 'tutorial' && <Tutorial onBukaMenu={(menu) => setTab(menu)} />}
         </div>
       </main>
+
+      <nav className="nav-hp" aria-label="Navigasi cepat">
+        {TAB_HP.map((t) => {
+          const Ikon = t.ikon
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              aria-current={tab === t.id ? 'page' : undefined}
+            >
+              <Ikon size={17} />
+              <span>{t.label}</span>
+            </button>
+          )
+        })}
+        <button
+          type="button"
+          onClick={() => setMenuHp(true)}
+          aria-expanded={menuHp}
+          aria-controls="menu-hp"
+          aria-haspopup="dialog"
+        >
+          <MenuIkon size={17} />
+          <span>Menu</span>
+        </button>
+      </nav>
+
+      {menuHp && (
+        <div className="menu-hp" onClick={() => setMenuHp(false)}>
+          <div
+            id="menu-hp"
+            className="menu-hp-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="menu-hp-judul"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="menu-hp-kepala">
+              <h2 id="menu-hp-judul" className="bagian-judul">
+                Semua menu
+              </h2>
+              <button
+                ref={tutupMenuHp}
+                type="button"
+                className="tombol tombol-halus"
+                onClick={() => setMenuHp(false)}
+                aria-label="Tutup menu"
+              >
+                <X size={16} /> Tutup
+              </button>
+            </div>
+            <div className="menu-hp-daftar">
+              {TAB.map((t) => {
+                const Ikon = t.ikon
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className="nav-tombol"
+                    aria-current={tab === t.id ? 'page' : undefined}
+                    onClick={() => {
+                      setTab(t.id)
+                      setMenuHp(false)
+                    }}
+                  >
+                    <Ikon size={17} />
+                    <span className="nav-label">{t.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
