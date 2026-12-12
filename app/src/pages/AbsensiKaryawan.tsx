@@ -38,6 +38,10 @@ type FormKaryawan = {
   gajiBulanan: string
   hariKerja: string
   tarifLemburPerJam: string
+  divisi: string
+  gajiHarian: string
+  isSupir: boolean
+  uangMakan: string
   nik: string
   noRekening: string
   namaBank: string
@@ -55,6 +59,10 @@ function formKaryawanKosong(): FormKaryawan {
     gajiBulanan: '',
     hariKerja: '',
     tarifLemburPerJam: '',
+    divisi: '',
+    gajiHarian: '',
+    isSupir: false,
+    uangMakan: '',
     nik: '',
     noRekening: '',
     namaBank: '',
@@ -135,7 +143,7 @@ export default function AbsensiKaryawan() {
 
     const hasil = await supabase
       .from('karyawan')
-      .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam')
+      .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan')
       .eq('pemilik', pemilik)
       .order('nama', { ascending: true })
     if (hasil.error) {
@@ -156,6 +164,10 @@ export default function AbsensiKaryawan() {
           r.tarif_lembur_per_jam === null || r.tarif_lembur_per_jam === undefined
             ? null
             : Number(r.tarif_lembur_per_jam),
+        divisi: r.divisi === null || r.divisi === undefined ? null : String(r.divisi),
+        gaji_harian: r.gaji_harian === null || r.gaji_harian === undefined ? null : Number(r.gaji_harian),
+        is_supir: r.is_supir === true || r.is_supir === 'true',
+        uang_makan: r.uang_makan === null || r.uang_makan === undefined ? null : Number(r.uang_makan),
         nik: r.nik === null || r.nik === undefined ? null : String(r.nik),
         no_rekening: r.no_rekening === null || r.no_rekening === undefined ? null : String(r.no_rekening),
         nama_bank: r.nama_bank === null || r.nama_bank === undefined ? null : String(r.nama_bank),
@@ -326,16 +338,38 @@ export default function AbsensiKaryawan() {
     let gajiBulanan: number | null = null
     let hariKerja: number | null = null
     let tarifLembur: number | null = null
+    let gajiHarian: number | null = null
+    let uangMakan: number | null = null
     if (formKaryawan.jenis === 'bulanan') {
       gajiBulanan = Number(formKaryawan.gajiBulanan.replace(',', '.'))
       hariKerja = Number(formKaryawan.hariKerja)
-      tarifLembur = Number(formKaryawan.tarifLemburPerJam.replace(',', '.'))
+      if (formKaryawan.tarifLemburPerJam.trim()) {
+        tarifLembur = Number(formKaryawan.tarifLemburPerJam.replace(',', '.'))
+        if (!Number.isFinite(tarifLembur) || tarifLembur <= 0 || tarifLembur > 999999999999.99) {
+          return setPesan('Tarif lembur per jam harus lebih dari nol.')
+        }
+      }
       if (!Number.isFinite(gajiBulanan) || gajiBulanan <= 0 || gajiBulanan > 999999999999.99) {
         return setPesan('Gaji bulanan harus lebih dari nol.')
       }
       if (!Number.isSafeInteger(hariKerja) || hariKerja <= 0) {
         return setPesan('Hari kerja per bulan harus berupa bilangan bulat lebih dari nol.')
       }
+    }
+    if (formKaryawan.jenis === 'harian' && formKaryawan.gajiHarian.trim()) {
+      gajiHarian = Number(formKaryawan.gajiHarian.replace(',', '.'))
+      if (!Number.isFinite(gajiHarian) || gajiHarian <= 0 || gajiHarian > 999999999999.99) {
+        return setPesan('Gaji harian harus lebih dari nol.')
+      }
+    }
+    if (formKaryawan.isSupir && formKaryawan.uangMakan.trim()) {
+      uangMakan = Number(formKaryawan.uangMakan.replace(',', '.'))
+      if (!Number.isFinite(uangMakan) || uangMakan < 0 || uangMakan > 999999999999.99) {
+        return setPesan('Uang makan tidak valid.')
+      }
+    }
+    if (formKaryawan.tarifLemburPerJam.trim() && formKaryawan.jenis !== 'bulanan') {
+      tarifLembur = Number(formKaryawan.tarifLemburPerJam.replace(',', '.'))
       if (!Number.isFinite(tarifLembur) || tarifLembur <= 0 || tarifLembur > 999999999999.99) {
         return setPesan('Tarif lembur per jam harus lebih dari nol.')
       }
@@ -360,6 +394,10 @@ export default function AbsensiKaryawan() {
           p_gaji_bulanan: gajiBulanan,
           p_hari_kerja_terjadwal: hariKerja,
           p_tarif_lembur_per_jam: tarifLembur,
+          p_divisi: (formKaryawan.id || hasilNama.nama.length === 1) ? (formKaryawan.divisi || null) : null,
+          p_gaji_harian: (formKaryawan.id || hasilNama.nama.length === 1) ? gajiHarian : null,
+          p_is_supir: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.isSupir : false,
+          p_uang_makan: (formKaryawan.id || hasilNama.nama.length === 1) ? uangMakan : null,
           p_nik: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.nik : null,
           p_no_rekening: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.noRekening : null,
           p_nama_bank: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.namaBank : null,
@@ -527,9 +565,7 @@ export default function AbsensiKaryawan() {
   const gajiBelumLengkap = karyawan.some(
     (item) =>
       item.jenis === 'bulanan' &&
-      (item.gaji_bulanan === null ||
-        item.hari_kerja_terjadwal === null ||
-        item.tarif_lembur_per_jam === null),
+      (item.gaji_bulanan === null || item.hari_kerja_terjadwal === null),
   )
   const jumlahNamaBaru = formKaryawan.id ? 0 : pecahNamaKaryawan(formKaryawan.nama).nama.length
   const daftarTersaring = karyawan.filter((item) =>
@@ -565,6 +601,10 @@ export default function AbsensiKaryawan() {
       hariKerja: item.hari_kerja_terjadwal === null ? '' : String(item.hari_kerja_terjadwal),
       tarifLemburPerJam:
         item.tarif_lembur_per_jam === null ? '' : String(item.tarif_lembur_per_jam),
+      divisi: item.divisi ?? '',
+      gajiHarian: item.gaji_harian === null ? '' : String(item.gaji_harian),
+      isSupir: item.is_supir ?? false,
+      uangMakan: item.uang_makan === null ? '' : String(item.uang_makan),
       nik: item.nik ?? '',
       noRekening: item.no_rekening ?? '',
       namaBank: item.nama_bank ?? '',
@@ -578,7 +618,13 @@ export default function AbsensiKaryawan() {
   }
 
   function ringkasanKaryawan(item: Karyawan) {
-    if (item.jenis === 'borongan' || item.jenis === 'harian') return 'Bayaran per pekerjaan'
+    if (item.jenis === 'borongan' || item.jenis === 'harian') {
+      const bagian: string[] = ['Bayaran per pekerjaan']
+      if (item.gaji_harian !== null) bagian.push(`harian Rp.${angka(item.gaji_harian)}`)
+      if (item.is_supir && item.uang_makan !== null) bagian.push(`uang makan Rp.${angka(item.uang_makan)}`)
+      if (item.tarif_lembur_per_jam !== null) bagian.push(`lembur Rp.${angka(item.tarif_lembur_per_jam)}/jam`)
+      return bagian.join(' · ')
+    }
     const kurang: string[] = []
     if (item.gaji_bulanan === null) kurang.push('gaji')
     if (item.hari_kerja_terjadwal === null) kurang.push('hari kerja')
@@ -802,6 +848,18 @@ export default function AbsensiKaryawan() {
             {formKaryawan.jenis === 'bulanan' && (
               <>
                 <label className="ruas min-w-0">
+                  <span className="label">Divisi</span>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={formKaryawan.divisi}
+                    onChange={(e) => setFormKaryawan((form) => ({ ...form, divisi: e.target.value }))}
+                    disabled={menyimpan || memuatDaftar}
+                    className="isian"
+                    placeholder="Nama divisi"
+                  />
+                </label>
+                <label className="ruas min-w-0">
                   <span className="label">Gaji bulanan (Rp)</span>
                   <RupiahInput
                     required
@@ -830,16 +888,57 @@ export default function AbsensiKaryawan() {
                 <label className="ruas min-w-0">
                   <span className="label">Tarif lembur per jam (Rp)</span>
                   <RupiahInput
-                    required
                     nilai={formKaryawan.tarifLemburPerJam}
                     onNilai={(v) => setFormKaryawan((form) => ({ ...form, tarifLemburPerJam: v }))}
                     disabled={menyimpan || memuatDaftar}
                   />
-                  <span className="bantuan">Tarif ini dipakai menghitung lembur dari jam yang dicatat.</span>
+                  <span className="bantuan">Opsional. Tarif ini dipakai menghitung lembur dari jam yang dicatat.</span>
                 </label>
               </>
             )}
           </div>
+          {(formKaryawan.jenis === 'borongan' || formKaryawan.jenis === 'harian') && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {formKaryawan.jenis === 'harian' && (
+                <label className="ruas min-w-0">
+                  <span className="label">Gaji harian (Rp)</span>
+                  <RupiahInput
+                    nilai={formKaryawan.gajiHarian}
+                    onNilai={(v) => setFormKaryawan((form) => ({ ...form, gajiHarian: v }))}
+                    disabled={menyimpan || memuatDaftar}
+                  />
+                </label>
+              )}
+              <label className="ruas min-w-0">
+                <span className="label">Tarif lembur per jam (Rp)</span>
+                <RupiahInput
+                  nilai={formKaryawan.tarifLemburPerJam}
+                  onNilai={(v) => setFormKaryawan((form) => ({ ...form, tarifLemburPerJam: v }))}
+                  disabled={menyimpan || memuatDaftar}
+                />
+                <span className="bantuan">Opsional, untuk lembur.</span>
+              </label>
+            </div>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={formKaryawan.isSupir}
+              onChange={(e) => setFormKaryawan((form) => ({ ...form, isSupir: e.target.checked }))}
+              disabled={menyimpan || memuatDaftar}
+            />
+            Supir / kernet
+          </label>
+          {formKaryawan.isSupir && (
+            <label className="ruas min-w-0">
+              <span className="label">Uang makan (Rp)</span>
+              <RupiahInput
+                nilai={formKaryawan.uangMakan}
+                onNilai={(v) => setFormKaryawan((form) => ({ ...form, uangMakan: v }))}
+                disabled={menyimpan || memuatDaftar}
+              />
+            </label>
+          )}
           {(formKaryawan.jenis === 'borongan' || formKaryawan.jenis === 'harian') && (
             <p className="bantuan">
               {formKaryawan.jenis === 'borongan'
@@ -1074,6 +1173,11 @@ export default function AbsensiKaryawan() {
                   )}
                 </>
               )}
+              {karyawanDetail.divisi && barisDetail('Divisi', karyawanDetail.divisi)}
+              {karyawanDetail.gaji_harian !== null && barisDetail('Gaji harian', `Rp.${angka(karyawanDetail.gaji_harian)}`)}
+              {karyawanDetail.is_supir && barisDetail('Supir/kernet', 'Ya')}
+              {karyawanDetail.is_supir && karyawanDetail.uang_makan !== null && barisDetail('Uang makan', `Rp.${angka(karyawanDetail.uang_makan)}`)}
+              {karyawanDetail.jenis !== 'bulanan' && karyawanDetail.tarif_lembur_per_jam !== null && barisDetail('Tarif lembur', `Rp.${angka(karyawanDetail.tarif_lembur_per_jam)} per jam`)}
               {barisDetail('NIK KTP', karyawanDetail.nik)}
               {barisDetail('Nomor rekening', karyawanDetail.no_rekening)}
               {barisDetail('Nama bank', karyawanDetail.nama_bank)}

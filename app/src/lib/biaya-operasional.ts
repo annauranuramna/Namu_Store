@@ -52,6 +52,10 @@ export type Karyawan = {
   gaji_bulanan: number | null
   hari_kerja_terjadwal: number | null
   tarif_lembur_per_jam: number | null
+  divisi: string | null
+  gaji_harian: number | null
+  is_supir: boolean
+  uang_makan: number | null
   nik: string | null
   no_rekening: string | null
   nama_bank: string | null

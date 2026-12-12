@@ -1289,6 +1289,10 @@ export function buatKlienDemo() {
     const fotoKtp = args.p_foto_ktp === undefined ? null : (args.p_foto_ktp === null ? null : String(args.p_foto_ktp) || null)
     const npwp = args.p_npwp === undefined ? null : (args.p_npwp === null ? null : String(args.p_npwp).trim() || null)
     const bpjs = args.p_bpjs === undefined ? null : (args.p_bpjs === null ? null : String(args.p_bpjs).trim() || null)
+    const divisi = args.p_divisi === undefined ? null : (args.p_divisi === null ? null : String(args.p_divisi).trim() || null)
+    const gajiHarian = args.p_gaji_harian === undefined ? null : (args.p_gaji_harian === null ? null : Number(args.p_gaji_harian))
+    const isSupir = Object.prototype.hasOwnProperty.call(args, 'p_is_supir') ? Boolean(args.p_is_supir) : null
+    const uangMakan = args.p_uang_makan === undefined ? null : (args.p_uang_makan === null ? null : Number(args.p_uang_makan))
     if (!nama || nama.length > 200) throw buatGalat('Nama karyawan harus diisi dan maksimal 200 karakter.')
     if (!['bulanan', 'borongan', 'harian'].includes(jenis)) throw buatGalat('Jenis pembayaran karyawan tidak dikenal.')
     if (
@@ -1303,16 +1307,19 @@ export function buatKlienDemo() {
     }
     if (
       punyaTarif &&
-      jenis === 'bulanan' &&
+      tarifLembur !== null &&
       (!Number.isFinite(tarifLembur) ||
-        (tarifLembur ?? 0) <= 0 ||
-        (tarifLembur ?? 0) > 999999999999.99 ||
-        Math.round((tarifLembur ?? 0) * 100) / 100 !== tarifLembur)
+        tarifLembur <= 0 ||
+        tarifLembur > 999999999999.99 ||
+        Math.round(tarifLembur * 100) / 100 !== tarifLembur)
     ) {
       throw buatGalat('Tarif lembur per jam harus lebih dari nol.')
     }
-    if ((jenis === 'borongan' || jenis === 'harian') && tarifLembur !== null) {
-      throw buatGalat('Tarif lembur per jam tidak berlaku untuk karyawan Borongan atau Harian.')
+    if (gajiHarian !== null && (!Number.isFinite(gajiHarian) || gajiHarian <= 0 || gajiHarian > 999999999999.99)) {
+      throw buatGalat('Gaji harian harus lebih dari nol.')
+    }
+    if (uangMakan !== null && (!Number.isFinite(uangMakan) || uangMakan < 0 || uangMakan > 999999999999.99)) {
+      throw buatGalat('Uang makan tidak valid.')
     }
 
     const namaNormal = nama.toLocaleLowerCase('id-ID')
@@ -1357,11 +1364,9 @@ export function buatKlienDemo() {
       gaji_bulanan: jenis === 'bulanan' ? uang(gaji ?? 0) : null,
       hari_kerja_terjadwal: jenis === 'bulanan' ? hariKerja : null,
       tarif_lembur_per_jam:
-        jenis === 'bulanan'
-          ? punyaTarif
-            ? uang(tarifLembur ?? 0)
-            : lama?.tarif_lembur_per_jam ?? null
-          : null,
+        punyaTarif
+          ? (tarifLembur === null ? null : uang(tarifLembur ?? 0))
+          : (lama?.tarif_lembur_per_jam ?? null),
       nik: Object.prototype.hasOwnProperty.call(args, 'p_nik') ? nik : (lama?.nik ?? null),
       no_rekening: Object.prototype.hasOwnProperty.call(args, 'p_no_rekening') ? noRekening : (lama?.no_rekening ?? null),
       nama_bank: Object.prototype.hasOwnProperty.call(args, 'p_nama_bank') ? namaBank : (lama?.nama_bank ?? null),
@@ -1369,6 +1374,10 @@ export function buatKlienDemo() {
       foto_ktp: Object.prototype.hasOwnProperty.call(args, 'p_foto_ktp') ? fotoKtp : (lama?.foto_ktp ?? null),
       npwp: Object.prototype.hasOwnProperty.call(args, 'p_npwp') ? npwp : (lama?.npwp ?? null),
       bpjs: Object.prototype.hasOwnProperty.call(args, 'p_bpjs') ? bpjs : (lama?.bpjs ?? null),
+      divisi: Object.prototype.hasOwnProperty.call(args, 'p_divisi') ? divisi : (lama?.divisi ?? null),
+      gaji_harian: Object.prototype.hasOwnProperty.call(args, 'p_gaji_harian') ? (gajiHarian === null ? null : uang(gajiHarian ?? 0)) : (lama?.gaji_harian ?? null),
+      is_supir: isSupir === null ? (lama?.is_supir ?? false) : isSupir,
+      uang_makan: Object.prototype.hasOwnProperty.call(args, 'p_uang_makan') ? (uangMakan === null ? null : uang(uangMakan ?? 0)) : (lama?.uang_makan ?? null),
       dibuat_pada: lama?.dibuat_pada ?? new Date().toISOString(),
     }
     if (lama) Object.assign(lama, row)
