@@ -1732,7 +1732,7 @@ select.isian {
     background: transparent;
     color: var(--tinta-lembut);
     font: inherit;
-    font-size: 0.62rem;
+    font-size: 0.68rem;
     font-weight: 650;
     line-height: 1.1;
   }
@@ -1742,6 +1742,28 @@ select.isian {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Sasaran sentuh jari: tombol, tautan, dan kotak isian naik ke 44px. */
+  .tombol:not(.tombol-kecil) {
+    min-height: 2.75rem;
+  }
+
+  .tombol-kecil {
+    min-height: 2.5rem;
+    padding-inline: 0.8rem;
+  }
+
+  .tautan {
+    min-height: 2.5rem;
+    padding-inline: 0.55rem;
+  }
+
+  /* 16px menahan WebView Android supaya tidak memperbesar halaman saat isian disentuh. */
+  .isian:not(.isian-ringkas),
+  .isian-tetap {
+    min-height: 2.75rem;
+    font-size: 1rem;
   }
 
   .nav-hp button[aria-current="page"] {
