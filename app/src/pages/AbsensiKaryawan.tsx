@@ -750,6 +750,13 @@ export default function AbsensiKaryawan() {
       if (item.tarif_lembur_per_jam !== null) bagian.push(`lembur Rp.${angka(item.tarif_lembur_per_jam)}/jam`)
       return bagian.join(' · ')
     }
+    if (item.jenis === 'campuran') {
+      const bagian: string[] = ['Campuran (harian/borongan)']
+      if (item.gaji_harian !== null) bagian.push(`harian Rp.${angka(item.gaji_harian)}`)
+      if (item.is_supir && item.uang_makan !== null) bagian.push(`uang makan Rp.${angka(item.uang_makan)}`)
+      if (item.tarif_lembur_per_jam !== null) bagian.push(`lembur Rp.${angka(item.tarif_lembur_per_jam)}/jam`)
+      return bagian.join(' · ')
+    }
     const kurang: string[] = []
     if (item.gaji_bulanan === null) kurang.push('gaji')
     if (item.hari_kerja_terjadwal === null) kurang.push('hari kerja')
@@ -1275,7 +1282,7 @@ export default function AbsensiKaryawan() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <h3 className="text-sm font-semibold">{karyawanDetail.nama}</h3>
                   <span className="chip">
-                    {karyawanDetail.jenis === 'bulanan' ? 'Bulanan' : karyawanDetail.jenis === 'borongan' ? 'Borongan' : 'Harian'}
+                    {karyawanDetail.jenis === 'bulanan' ? 'Bulanan' : karyawanDetail.jenis === 'borongan' ? 'Borongan' : karyawanDetail.jenis === 'campuran' ? 'Campuran' : 'Harian'}
                   </span>
                 </div>
                 <p className="bantuan">
@@ -1446,7 +1453,7 @@ export default function AbsensiKaryawan() {
                   <span className="flex flex-wrap items-center gap-1.5">
                     <span className="text-sm font-medium hover:underline">{item.nama}</span>
                     <span className="chip">
-                      {item.jenis === 'bulanan' ? 'Bulanan' : item.jenis === 'borongan' ? 'Borongan' : 'Harian'}
+                      {item.jenis === 'bulanan' ? 'Bulanan' : item.jenis === 'borongan' ? 'Borongan' : item.jenis === 'campuran' ? 'Campuran' : 'Harian'}
                     </span>
                   </span>
                   <span className="bantuan block">{ringkasanKaryawan(item)}</span>
