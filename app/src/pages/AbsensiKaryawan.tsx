@@ -127,6 +127,7 @@ export default function AbsensiKaryawan() {
   const [memuatHargaBorongan, setMemuatHargaBorongan] = useState(false)
   const [formHargaBarang, setFormHargaBarang] = useState('')
   const [formHargaNominal, setFormHargaNominal] = useState('')
+  const [bulanHitungHari, setBulanHitungHari] = useState('')
   const [pesanHarga, setPesanHarga] = useState<string | null>(null)
   const [cariDaftar, setCariDaftar] = useState('')
   const [saringJenis, setSaringJenis] = useState<'semua' | 'bulanan' | 'borongan' | 'harian'>('semua')
@@ -986,6 +987,35 @@ export default function AbsensiKaryawan() {
                     Jumlah hari sesuai jadwal kerja sebulan, bukan jumlah hari kalender. Dipakai menghitung potongan
                     absensi tanpa upah.
                   </span>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="ruas min-w-0 flex-1">
+                      <span className="label">Hitung otomatis (26 + Minggu)</span>
+                      <input
+                        type="month"
+                        value={bulanHitungHari}
+                        onChange={(e) => setBulanHitungHari(e.target.value)}
+                        disabled={menyimpan || memuatDaftar}
+                        className="isian"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="tombol min-h-11"
+                      disabled={menyimpan || memuatDaftar || !bulanHitungHari}
+                      onClick={() => {
+                        const [tahun, bulan] = bulanHitungHari.split('-').map(Number)
+                        if (!tahun || !bulan) return
+                        const hariTerakhir = new Date(tahun, bulan, 0).getDate()
+                        let minggu = 0
+                        for (let d = 1; d <= hariTerakhir; d++) {
+                          if (new Date(tahun, bulan - 1, d).getDay() === 0) minggu++
+                        }
+                        setFormKaryawan((form) => ({ ...form, hariKerja: String(26 + minggu) }))
+                      }}
+                    >
+                      Hitung
+                    </button>
+                  </div>
                 </label>
                 <label className="ruas min-w-0">
                   <span className="label">Tarif lembur per jam (Rp)</span>
