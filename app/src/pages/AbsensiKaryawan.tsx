@@ -608,7 +608,7 @@ export default function AbsensiKaryawan() {
       return
     }
     const pegawai = karyawan.find((item) => item.id === detailId)
-    if (!pegawai || pegawai.jenis !== 'borongan') {
+    if (!pegawai || (pegawai.jenis !== 'borongan' && pegawai.jenis !== 'campuran')) {
       setHargaBorongan([])
       return
     }
@@ -1347,7 +1347,7 @@ export default function AbsensiKaryawan() {
               {barisDetail('NPWP', karyawanDetail.npwp)}
               {barisDetail('BPJS', karyawanDetail.bpjs)}
             </dl>
-            {karyawanDetail.jenis === 'borongan' && (
+            {(karyawanDetail.jenis === 'borongan' || karyawanDetail.jenis === 'campuran') && (
               <div className="flex flex-col gap-2 border-t border-[var(--garis)] pt-3">
                 <h4 className="text-sm font-semibold">Harga per jenis barang</h4>
                 {pesanHarga && (
