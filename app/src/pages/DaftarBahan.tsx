@@ -16,7 +16,7 @@ export default function DaftarBahan({ peran }: { peran: Peran }) {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <div className="segmen flex-wrap" role="group" aria-label="Bagian daftar bahan">
+      <div className="segmen segmen-tab" role="group" aria-label="Bagian daftar bahan">
         <button type="button" onClick={() => setTab('barang')} aria-pressed={tab === 'barang'}>
           <Boxes size={15} /> Input Bahan Barang
         </button>

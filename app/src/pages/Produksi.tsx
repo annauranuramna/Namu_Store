@@ -3094,7 +3094,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <div className="segmen flex-wrap" role="group" aria-label="Bagian produksi">
+      <div className="segmen segmen-tab" role="group" aria-label="Bagian produksi">
         <button type="button" onClick={() => pindahTab('proses1')} aria-pressed={tab === 'proses1'}>
           <Layers size={15} /> Proses Barang 1
         </button>

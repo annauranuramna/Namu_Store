@@ -532,6 +532,11 @@ select.isian {
   background: rgba(255, 255, 255, 0.45);
 }
 
+/* Tab bagian halaman (Daftar Bahan, Produksi, Data Pengiriman). */
+.segmen-tab {
+  flex-wrap: wrap;
+}
+
 .segmen button[aria-pressed="true"] {
   color: var(--color-tinta);
   background: #fff;
@@ -1829,6 +1834,30 @@ select.isian {
 
   .menu-hp-daftar .nav-label {
     font-size: 0.8rem;
+  }
+}
+
+/* Tab bagian halaman pindah ke kisi dua kolom: lebarnya rata, tidak ada tab yang
+   menggantung sendiri di baris kedua. Tab terakhir yang ganjil memakai satu baris penuh. */
+@media (max-width: 520px) {
+  .segmen-tab {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    width: 100%;
+  }
+
+  .segmen-tab button {
+    justify-content: center;
+    min-height: 2.75rem;
+    padding-inline: 0.45rem;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  .segmen-tab button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 

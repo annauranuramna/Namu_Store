@@ -1014,7 +1014,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
   }
 
   const beralih = (
-    <div className="segmen" role="group" aria-label="Bagian pengiriman">
+    <div className="segmen segmen-tab" role="group" aria-label="Bagian pengiriman">
       <button type="button" onClick={() => setTab('paket')} aria-pressed={tab === 'paket'}>
         <Package size={15} /> Template Paket
       </button>
