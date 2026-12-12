@@ -17,6 +17,18 @@ tangkapan-layar/
 # Kredensial OAuth yang ditanam ke build
 app/electron/oauth.json
 
+# Hasil build Android dan kunci tanda tangan APK
+app/android/.gradle/
+app/android/.idea/
+app/android/build/
+app/android/app/build/
+app/android/local.properties
+app/android/keystore.properties
+app/android/*.jks
+app/android/app/src/main/assets/public/
+app/rilis/*.apk
+app/rilis/android-latest.json
+
 # Penanda mode untuk pintasan "Buka Namu Store.bat" dan profil uji headless
 app/uji-*
 

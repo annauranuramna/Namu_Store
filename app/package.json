@@ -23,9 +23,11 @@
     "verifikasi:build": "node scripts/verifikasi-build.mjs",
     "app:coba": "electron .",
     "app:uji": "node scripts/uji-desktop.mjs",
-    "app:bangun": "npm run build && electron-builder --win nsis --publish never && npm run verifikasi:build"
+    "app:bangun": "npm run build && electron-builder --win nsis --publish never && npm run verifikasi:build",
+    "apk:bangun": "node scripts/bangun-apk.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@electric-sql/pglite": "^0.5.11",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@supabase/supabase-js": "^2.58.0",
@@ -88,6 +90,9 @@
     ]
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/dialog": "^8.0.1",
     "electron-updater": "^6.8.11"
   }
 }

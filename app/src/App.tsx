@@ -39,6 +39,7 @@ import {
   type PeranDemo,
 } from './lib/mode'
 import { jalankanCadangan } from './lib/cadangan'
+import { periksaPembaruanAndroid } from './lib/pembaruan-android'
 import type { Peran } from './lib/izin'
 import { muatUlangDenganKonfirmasi } from './lib/muat-ulang'
 import type { Tab } from './lib/tab'
@@ -310,6 +311,14 @@ export default function App() {
     const jeda = window.setInterval(() => void jalankanCadangan(), 30 * 60 * 1000)
     return () => window.clearInterval(jeda)
   }, [profil])
+
+  // APK memeriksa rilis baru sejak dibuka dan tiap 6 jam, sama seperti aplikasi desktop.
+  // Di Electron dan peramban fungsi ini berhenti sendiri.
+  useEffect(() => {
+    void periksaPembaruanAndroid()
+    const jeda = window.setInterval(() => void periksaPembaruanAndroid(), 6 * 60 * 60 * 1000)
+    return () => window.clearInterval(jeda)
+  }, [])
 
   async function masuk(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
