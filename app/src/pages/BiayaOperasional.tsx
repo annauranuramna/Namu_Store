@@ -298,6 +298,7 @@ export default function BiayaOperasional() {
     mesin_cetak: 'Jasa service atau suku cadang',
     ongkir_bongkar: 'Tujuan atau rincian jasa',
     gaji_borongan: 'Nama penerima atau rincian pekerjaan',
+    gaji_harian: 'Nama penerima atau rincian pekerjaan',
     uang_jalan_luar_kota: 'Tujuan perjalanan',
     bangunan: 'Kontrakan atau perbaikan',
     admin_bank: 'Nama bank atau transaksi',
@@ -544,12 +545,27 @@ export default function BiayaOperasional() {
                   placeholder={placeholderKeterangan[jenis]}
                   disabled={menyimpan}
                   className="isian"
-                  list={jenis === 'gaji_borongan' ? 'daftar-karyawan-borongan' : undefined}
+                  list={
+                    jenis === 'gaji_borongan'
+                      ? 'daftar-karyawan-borongan'
+                      : jenis === 'gaji_harian'
+                        ? 'daftar-karyawan-harian'
+                        : undefined
+                  }
                 />
                 {jenis === 'gaji_borongan' && (
                   <datalist id="daftar-karyawan-borongan">
                     {karyawan
                       .filter((item) => item.jenis === 'borongan')
+                      .map((item) => (
+                        <option key={item.id} value={item.nama} />
+                      ))}
+                  </datalist>
+                )}
+                {jenis === 'gaji_harian' && (
+                  <datalist id="daftar-karyawan-harian">
+                    {karyawan
+                      .filter((item) => item.jenis === 'harian')
                       .map((item) => (
                         <option key={item.id} value={item.nama} />
                       ))}

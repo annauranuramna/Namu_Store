@@ -8,6 +8,7 @@ export const JENIS_BIAYA_OPERASIONAL = [
   { id: 'mesin_cetak', label: 'Mesin cetak', kelompok: 'Perawatan' },
   { id: 'ongkir_bongkar', label: 'Jasa ongkir / bongkar barang', kelompok: 'Operasional harian' },
   { id: 'gaji_borongan', label: 'Gaji borongan (non-karyawan)', kelompok: 'Gaji & perjalanan' },
+  { id: 'gaji_harian', label: 'Gaji harian', kelompok: 'Gaji & perjalanan' },
   { id: 'uang_jalan_luar_kota', label: 'Uang jalan luar kota', kelompok: 'Gaji & perjalanan' },
   { id: 'bangunan', label: 'Bangunan', kelompok: 'Perawatan' },
   { id: 'admin_bank', label: 'Admin bank', kelompok: 'Operasional harian' },
@@ -47,7 +48,7 @@ export type Karyawan = {
   id: string
   pemilik: string
   nama: string
-  jenis: 'bulanan' | 'borongan'
+  jenis: 'bulanan' | 'borongan' | 'harian'
   gaji_bulanan: number | null
   hari_kerja_terjadwal: number | null
   tarif_lembur_per_jam: number | null

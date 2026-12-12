@@ -139,7 +139,7 @@ type SimpananDemo = {
 
 const KARYAWAN_DEMO: Array<{
   nama: string
-  jenis: 'bulanan' | 'borongan'
+  jenis: 'bulanan' | 'borongan' | 'harian'
   gaji: number | null
   hariKerja: number | null
 }> = [
@@ -1290,7 +1290,7 @@ export function buatKlienDemo() {
     const npwp = args.p_npwp === undefined ? null : (args.p_npwp === null ? null : String(args.p_npwp).trim() || null)
     const bpjs = args.p_bpjs === undefined ? null : (args.p_bpjs === null ? null : String(args.p_bpjs).trim() || null)
     if (!nama || nama.length > 200) throw buatGalat('Nama karyawan harus diisi dan maksimal 200 karakter.')
-    if (!['bulanan', 'borongan'].includes(jenis)) throw buatGalat('Jenis pembayaran karyawan tidak dikenal.')
+    if (!['bulanan', 'borongan', 'harian'].includes(jenis)) throw buatGalat('Jenis pembayaran karyawan tidak dikenal.')
     if (
       jenis === 'bulanan' &&
       (!Number.isFinite(gaji) || (gaji ?? 0) <= 0 || (gaji ?? 0) > 999999999999.99 ||
@@ -1298,8 +1298,8 @@ export function buatKlienDemo() {
     ) {
       throw buatGalat('Gaji bulanan dan hari kerja terjadwal harus lebih dari nol.')
     }
-    if (jenis === 'borongan' && (gaji !== null || hariKerja !== null)) {
-      throw buatGalat('Rincian gaji bulanan tidak berlaku untuk karyawan borongan.')
+    if ((jenis === 'borongan' || jenis === 'harian') && (gaji !== null || hariKerja !== null)) {
+      throw buatGalat('Rincian gaji bulanan tidak berlaku untuk karyawan borongan atau harian.')
     }
     if (
       punyaTarif &&
@@ -1311,8 +1311,8 @@ export function buatKlienDemo() {
     ) {
       throw buatGalat('Tarif lembur per jam harus lebih dari nol.')
     }
-    if (jenis === 'borongan' && tarifLembur !== null) {
-      throw buatGalat('Tarif lembur per jam tidak berlaku untuk karyawan Borongan.')
+    if ((jenis === 'borongan' || jenis === 'harian') && tarifLembur !== null) {
+      throw buatGalat('Tarif lembur per jam tidak berlaku untuk karyawan Borongan atau Harian.')
     }
 
     const namaNormal = nama.toLocaleLowerCase('id-ID')
