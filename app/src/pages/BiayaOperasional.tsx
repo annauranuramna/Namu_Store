@@ -483,8 +483,8 @@ export default function BiayaOperasional() {
             <div>
               <h2 className="bagian-judul">Catat biaya operasional</h2>
               <p className="bagian-sub">
-                Pilih kategori dan isi rinciannya. Catat absensi karyawan bulanan di menu Absensi Karyawan; gaji
-                borongan tetap terpisah.
+                Pilih kategori, isi rincian, lalu tekan Simpan. Untuk gaji Borongan, Harian, dan Campuran, tulis
+                nama orangnya supaya masuk ke laporan.
               </p>
             </div>
           </div>

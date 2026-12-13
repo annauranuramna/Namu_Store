@@ -7,7 +7,7 @@ export const JENIS_BIAYA_OPERASIONAL = [
   { id: 'kendaraan', label: 'Kendaraan', kelompok: 'Perawatan' },
   { id: 'mesin_cetak', label: 'Mesin cetak', kelompok: 'Perawatan' },
   { id: 'ongkir_bongkar', label: 'Jasa ongkir / bongkar barang', kelompok: 'Operasional harian' },
-  { id: 'gaji_borongan', label: 'Gaji borongan (non-karyawan)', kelompok: 'Gaji & perjalanan' },
+  { id: 'gaji_borongan', label: 'Gaji borongan', kelompok: 'Gaji & perjalanan' },
   { id: 'gaji_harian', label: 'Gaji harian', kelompok: 'Gaji & perjalanan' },
   { id: 'bonus_karyawan', label: 'Bonus karyawan', kelompok: 'Gaji & perjalanan' },
   { id: 'thr_karyawan', label: 'THR karyawan', kelompok: 'Gaji & perjalanan' },

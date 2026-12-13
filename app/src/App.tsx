@@ -127,14 +127,14 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
       'Lihat omset, HPP, dan biaya operasional tercatat untuk 7 hari terakhir, bulan ini, atau rentang sendiri.',
   },
   absensi: {
-    eyebrow: 'Karyawan bulanan',
+    eyebrow: 'Karyawan & gaji',
     judul: 'Absensi Karyawan',
-    teks: 'Atur nama dan jenis pembayaran pegawai, lalu catat kehadiran harian untuk menghitung gaji bulanan.',
+    teks: 'Atur nama, cara bayar, dan divisi pegawai. Catat kehadiran karyawan Bulanan dan Campuran setiap hari.'
   },
   'biaya-operasional': {
     eyebrow: 'Uang keluar',
     judul: 'Biaya Operasional',
-    teks: 'Pilih pegawai bulanan untuk menghitung gaji dari absensi. Gaji tersimpan langsung di biaya operasional.',
+    teks: 'Catat gaji dan biaya usaha. Gaji Bulanan dihitung dari absensi. Gaji Borongan, Harian, dan Campuran diisi nama dan nominalnya di sini.'
   },
   'laporan-beli': {
     eyebrow: 'Uang keluar',
