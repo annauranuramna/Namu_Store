@@ -757,10 +757,16 @@ export default function App() {
     if (merestore) return
     setMerestore(true)
     try {
-      const hasil = await window.namuDemo?.restore?.()
-      if (hasil?.ok && hasil.data) {
-        // Pulihkan dari cadangan apa adanya (tanpa menyaring), lalu muat ulang.
-        localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
+      if (window.namuDemo?.pakaiBackup) {
+        // Launcher demo lokal memakai cadangan sebagai sumber data, jadi tombol ini
+        // memuat ulang dari cadangan terakhir.
+        const hasil = await window.namuDemo?.restore?.()
+        if (hasil?.ok && hasil.data) localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
+      } else {
+        // Demo biasa: kembalikan data contoh awal. Berkas foto dibersihkan, lalu data
+        // simpanan dibuang supaya contoh dimuat ulang dari nol.
+        await window.namuDemo?.reset?.()
+        localStorage.removeItem(KUNCI_DEMO)
       }
     } catch {}
     window.location.reload()
@@ -861,10 +867,10 @@ export default function App() {
               <span className="demo-lencana">Mode demo</span>
               <p>
                 {DEMO_BAWAAN
-                  ? 'Data contoh siap dipakai. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Restore data mengembalikan dari cadangan.'
+                  ? 'Data contoh siap dipakai. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Restore data mengembalikan data contoh awal.'
                   : diAndroid
                     ? 'Mode coba-coba berisi data contoh. Perubahan hanya tersimpan di HP ini dan tidak tersambung ke toko asli. Keluar demo kembali ke layar masuk.'
-                    : 'Mode coba-coba berisi data contoh. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Keluar demo kembali ke layar masuk; Restore data mengembalikan dari cadangan.'}
+                    : 'Mode coba-coba berisi data contoh. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke toko asli. Keluar demo kembali ke layar masuk; Restore data mengembalikan data contoh awal.'}
               </p>
             </div>
             <div className="demo-banner-aksi">
