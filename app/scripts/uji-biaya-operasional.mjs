@@ -39,6 +39,9 @@ assert.deepEqual(
     'mesin_cetak',
     'ongkir_bongkar',
     'gaji_borongan',
+    'gaji_harian',
+    'bonus_karyawan',
+    'thr_karyawan',
     'uang_jalan_luar_kota',
     'bangunan',
     'admin_bank',
@@ -216,7 +219,7 @@ assert.match(halamanAbsensi, /Isi keterangan untuk/)
 assert.match(halamanAbsensi, /hitungNominalLembur/)
 assert.match(halamanAbsensi, /catat_absensi_karyawan_banyak/)
 assert.match(halamanAbsensi, /karyawan Bulanan/)
-assert.match(halamanAbsensi, /Karyawan Borongan tidak perlu absensi/)
+assert.match(halamanAbsensi, /Belum ada karyawan Bulanan atau Campuran/)
 assert.match(halamanAbsensi, /STATUS_ABSENSI_KARYAWAN/)
 assert.match(halamanAbsensi, /min-h-11/)
 assert.match(halamanAbsensi, /grid min-w-0 gap-3/)
