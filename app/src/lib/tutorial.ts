@@ -322,7 +322,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Harga borongan per jenis barang diatur di Detail karyawan, bagian Harga per jenis barang.',
       'Bonus dan THR dicatat di Biaya Operasional dengan kategori bonus_karyawan dan thr_karyawan.',
       'Hari kerja sebulan bisa dihitung otomatis dengan tombol Hitung (26 hari + jumlah Minggu pada bulan itu).',
-      'Absensi harian kini bisa dicatat untuk semua jenis karyawan. Pencarian nama menampilkan daftar vertikal yang rapi, hanya nama.',
+      'Absensi harian hanya memuat karyawan Bulanan dan Campuran. Gaji Borongan dan Harian dicatat lewat Biaya Operasional. Pencarian nama menampilkan daftar vertikal yang rapi, hanya nama.',
     ],
     tujuan: { tab: 'absensi', label: 'Absensi Karyawan' },
   },
