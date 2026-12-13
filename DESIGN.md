@@ -230,11 +230,11 @@ Seluler adalah state yang di-reflow sendiri, bukan versi desktop yang diperkecil
 | `@media (min-width: 1536px)` | `.app-shell` lebar maksimal `112rem` |
 | `@media (min-width: 1280px)` | `.isi` mengisi tinggi layar, `.halaman-masuk` jadi flex penuh |
 | `@media (max-width: 1180px)` | `.isi { gap: 1rem }` |
-| `@media (max-width: 1180px)` | `.app-shell` jadi kolom, `.rail` jadi baris, `.rail-nav` melipat baris supaya semua menu terlihat tanpa geser, `.nav-sub` disembunyikan, `.rail-kaki` jadi baris, login jadi satu kolom (`.masuk-cerita` disembunyikan, `.masuk-merek-hp` muncul) |
+| `@media (max-width: 900px)` | `.app-shell` jadi kolom, `.rail` jadi baris, `.rail-nav` melipat baris supaya semua menu terlihat tanpa geser, `.nav-sub` disembunyikan, `.rail-kaki` jadi baris, login jadi satu kolom (`.masuk-cerita` disembunyikan, `.masuk-merek-hp` muncul) |
 | `@media (max-width: 700px)` | `.rail-nav` kolom penuh, `.akun-teks` disembunyikan, `.tanggal-kepala` disembunyikan |
 | `@media (max-width: 420px)` | `.segmen` lebar penuh, tombol keluar menyembunyikan teks |
 
-Jendela Electron dibuka `1360 × 880` dengan `minWidth: 1024`, jadi di aplikasi desktop breakpoint `≤ 1180px` aktif saat jendela diperkecil sampai batas minimum atau saat build dibuka di web.
+Jendela Electron dibuka `1360 × 880` dengan `minWidth: 1024`. Rel samping dipakai sampai lebar `901px`; di bawah itu menu pindah ke atas lalu ke bawah pada layar ponsel.
 
 Aturan seluler:
 - Target sentuh minimal `44 × 44 px` dengan jarak di antaranya (R-03).
