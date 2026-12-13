@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { PANDUAN_24 } from '../src/lib/tutorial.ts'
+import { PANDUAN } from '../src/lib/tutorial.ts'
 import { TAB_IDS } from '../src/lib/tab.ts'
 import { muatUlangDenganKonfirmasi } from '../src/lib/muat-ulang.ts'
 
-assert.equal(PANDUAN_24.length, 24)
+assert.equal(PANDUAN.length, 25)
 assert.deepEqual(
-  PANDUAN_24.map(({ nomor }) => nomor),
-  Array.from({ length: 24 }, (_, i) => i + 1),
+  PANDUAN.map(({ nomor }) => nomor),
+  Array.from({ length: 25 }, (_, i) => i + 1),
 )
 
-for (const poin of PANDUAN_24) {
+for (const poin of PANDUAN) {
   assert.ok(poin.judul.trim(), `Poin ${poin.nomor} harus punya judul`)
   for (const langkah of poin.langkah) assert.ok(langkah.trim(), `Poin ${poin.nomor} punya langkah kosong`)
   if (poin.tujuan) {
@@ -19,10 +19,10 @@ for (const poin of PANDUAN_24) {
   }
 }
 
-assert.equal(PANDUAN_24[22].status, 'Sebagian tersedia')
-assert.equal(PANDUAN_24[23].status, 'Tersedia di kode/demo')
-assert.ok(PANDUAN_24[23].langkah.some((langkah) => langkah.includes('Cetak laporan')))
-assert.equal(PANDUAN_24[23].tujuan?.tab, 'laporan')
+assert.equal(PANDUAN[22].status, 'Sebagian tersedia')
+assert.equal(PANDUAN[23].status, 'Tersedia di kode/demo')
+assert.ok(PANDUAN[23].langkah.some((langkah) => langkah.includes('Cetak laporan')))
+assert.equal(PANDUAN[23].tujuan?.tab, 'laporan')
 assert.deepEqual(TAB_IDS.slice(-6), [
   'absensi',
   'biaya-operasional',
@@ -31,12 +31,14 @@ assert.deepEqual(TAB_IDS.slice(-6), [
   'laporan',
   'tutorial',
 ])
-assert.ok(PANDUAN_24[22].langkah.some((langkah) => langkah.includes('memasukkan beberapa nama')))
-assert.ok(PANDUAN_24[22].langkah.some((langkah) => langkah.includes('Bulanan atau Borongan')))
+assert.ok(PANDUAN[22].langkah.some((langkah) => langkah.includes('memasukkan beberapa nama')))
+assert.ok(PANDUAN[22].langkah.some((langkah) => langkah.includes('Bulanan, Borongan, Harian, atau Campuran')))
 
 const navigasi = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+const menuUtama = navigasi.slice(navigasi.indexOf('const TAB:'), navigasi.indexOf('const TAB_HP'))
+assert.ok(menuUtama, 'daftar menu utama harus ditemukan di App.tsx')
 assert.deepEqual(
-  [...navigasi.matchAll(/\{ id: '([^']+)', label:/g)].map((cocok) => cocok[1]),
+  [...menuUtama.matchAll(/\{ id: '([^']+)', label:/g)].map((cocok) => cocok[1]),
   [...TAB_IDS],
 )
 
