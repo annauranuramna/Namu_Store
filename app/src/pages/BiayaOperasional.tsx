@@ -560,7 +560,7 @@ export default function BiayaOperasional() {
                 {jenis === 'gaji_borongan' && (
                   <datalist id="daftar-karyawan-borongan">
                     {karyawan
-                      .filter((item) => item.jenis === 'borongan')
+                      .filter((item) => item.jenis === 'borongan' || item.jenis === 'campuran')
                       .map((item) => (
                         <option key={item.id} value={item.nama} />
                       ))}
@@ -569,7 +569,7 @@ export default function BiayaOperasional() {
                 {jenis === 'gaji_harian' && (
                   <datalist id="daftar-karyawan-harian">
                     {karyawan
-                      .filter((item) => item.jenis === 'harian')
+                      .filter((item) => item.jenis === 'harian' || item.jenis === 'campuran')
                       .map((item) => (
                         <option key={item.id} value={item.nama} />
                       ))}

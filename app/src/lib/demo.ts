@@ -1305,7 +1305,7 @@ export function buatKlienDemo() {
       throw buatGalat('Gaji bulanan dan hari kerja terjadwal harus lebih dari nol.')
     }
     if ((jenis === 'borongan' || jenis === 'harian' || jenis === 'campuran') && (gaji !== null || hariKerja !== null)) {
-      throw buatGalat('Rincian gaji bulanan tidak berlaku untuk karyawan borongan atau harian.')
+      throw buatGalat('Rincian gaji bulanan tidak berlaku untuk karyawan borongan, harian, atau campuran.')
     }
     if (
       punyaTarif &&
@@ -1393,8 +1393,8 @@ export function buatKlienDemo() {
     const harga = Number(args.p_harga)
     if (!namaBarang || namaBarang.length > 200) throw buatGalat('Nama barang harus diisi dan maksimal 200 karakter.')
     if (!Number.isFinite(harga) || harga <= 0 || harga > 999999999999.99) throw buatGalat('Harga per barang harus lebih dari nol.')
-    const pegawai = daftarKaryawan.find((item) => String(item.id) === karyawanId && String(item.pemilik) === uidSekarang && item.jenis === 'borongan')
-    if (!pegawai) throw buatGalat('Karyawan borongan tidak ditemukan pada akun ini.')
+    const pegawai = daftarKaryawan.find((item) => String(item.id) === karyawanId && String(item.pemilik) === uidSekarang && (item.jenis === 'borongan' || item.jenis === 'campuran'))
+    if (!pegawai) throw buatGalat('Karyawan borongan atau campuran tidak ditemukan pada akun ini.')
     const row: Baris = {
       id: idBaru('kbh'),
       pemilik: uidSekarang,

@@ -95,7 +95,7 @@ function angkaDesimal(teks: string) {
 function cocokSaringan(
   item: Karyawan,
   kata: string,
-  jenis: 'semua' | 'bulanan' | 'borongan' | 'harian',
+  jenis: 'semua' | 'bulanan' | 'borongan' | 'harian' | 'campuran',
 ) {
   const cocokJenis = jenis === 'semua' || item.jenis === jenis
   const kunci = kata.trim().toLocaleLowerCase('id-ID')
@@ -132,7 +132,7 @@ export default function AbsensiKaryawan() {
   const [bulanHitungHari, setBulanHitungHari] = useState('')
   const [pesanHarga, setPesanHarga] = useState<string | null>(null)
   const [cariDaftar, setCariDaftar] = useState('')
-  const [saringJenis, setSaringJenis] = useState<'semua' | 'bulanan' | 'borongan' | 'harian'>('semua')
+  const [saringJenis, setSaringJenis] = useState<'semua' | 'bulanan' | 'borongan' | 'harian' | 'campuran'>('semua')
 
   const muatDaftar = useCallback(async () => {
     setMemuatDaftar(true)
@@ -390,7 +390,7 @@ export default function AbsensiKaryawan() {
         return setPesan('Hari kerja per bulan harus berupa bilangan bulat lebih dari nol.')
       }
     }
-    if (formKaryawan.jenis === 'harian' && formKaryawan.gajiHarian.trim()) {
+    if ((formKaryawan.jenis === 'harian' || formKaryawan.jenis === 'campuran') && formKaryawan.gajiHarian.trim()) {
       gajiHarian = Number(formKaryawan.gajiHarian.replace(',', '.'))
       if (!Number.isFinite(gajiHarian) || gajiHarian <= 0 || gajiHarian > 999999999999.99) {
         return setPesan('Gaji harian harus lebih dari nol.')
@@ -677,7 +677,7 @@ export default function AbsensiKaryawan() {
     }
   }
 
-  function ubahSaringan(jenis: 'semua' | 'bulanan' | 'borongan' | 'harian') {
+  function ubahSaringan(jenis: 'semua' | 'bulanan' | 'borongan' | 'harian' | 'campuran') {
     setSaringJenis(jenis)
     if (detailId) {
       const detail = karyawan.find((item) => item.id === detailId)
@@ -897,7 +897,7 @@ export default function AbsensiKaryawan() {
             </span>
           </label>
           <div className="segmen self-start" role="group" aria-label="Saring jenis karyawan">
-            {(['semua', 'bulanan', 'borongan', 'harian'] as const).map((jenis) => (
+            {(['semua', 'bulanan', 'borongan', 'harian', 'campuran'] as const).map((jenis) => (
               <button
                 key={jenis}
                 type="button"
@@ -910,7 +910,9 @@ export default function AbsensiKaryawan() {
                     ? 'Bulanan'
                     : jenis === 'borongan'
                       ? 'Borongan'
-                      : 'Harian'}
+                      : jenis === 'harian'
+                        ? 'Harian'
+                        : 'Campuran'}
               </button>
             ))}
           </div>
@@ -994,20 +996,20 @@ export default function AbsensiKaryawan() {
                 <option value="campuran">Campuran (harian/borongan)</option>
               </select>
             </label>
+            <label className="ruas min-w-0">
+              <span className="label">Divisi</span>
+              <input
+                type="text"
+                maxLength={100}
+                value={formKaryawan.divisi}
+                onChange={(e) => setFormKaryawan((form) => ({ ...form, divisi: e.target.value }))}
+                disabled={menyimpan || memuatDaftar}
+                className="isian"
+                placeholder="Nama divisi"
+              />
+            </label>
             {formKaryawan.jenis === 'bulanan' && (
               <>
-                <label className="ruas min-w-0">
-                  <span className="label">Divisi</span>
-                  <input
-                    type="text"
-                    maxLength={100}
-                    value={formKaryawan.divisi}
-                    onChange={(e) => setFormKaryawan((form) => ({ ...form, divisi: e.target.value }))}
-                    disabled={menyimpan || memuatDaftar}
-                    className="isian"
-                    placeholder="Nama divisi"
-                  />
-                </label>
                 <label className="ruas min-w-0">
                   <span className="label">Gaji bulanan (Rp)</span>
                   <RupiahInput
@@ -1075,9 +1077,9 @@ export default function AbsensiKaryawan() {
               </>
             )}
           </div>
-          {(formKaryawan.jenis === 'borongan' || formKaryawan.jenis === 'harian') && (
+          {(formKaryawan.jenis === 'borongan' || formKaryawan.jenis === 'harian' || formKaryawan.jenis === 'campuran') && (
             <div className="grid gap-3 sm:grid-cols-2">
-              {formKaryawan.jenis === 'harian' && (
+              {(formKaryawan.jenis === 'harian' || formKaryawan.jenis === 'campuran') && (
                 <label className="ruas min-w-0">
                   <span className="label">Gaji harian (Rp)</span>
                   <RupiahInput
@@ -1117,11 +1119,13 @@ export default function AbsensiKaryawan() {
               />
             </label>
           )}
-          {(formKaryawan.jenis === 'borongan' || formKaryawan.jenis === 'harian') && (
+          {(formKaryawan.jenis === 'borongan' || formKaryawan.jenis === 'harian' || formKaryawan.jenis === 'campuran') && (
             <p className="bantuan">
               {formKaryawan.jenis === 'borongan'
-                ? 'Karyawan Borongan tidak perlu absensi. Catat bayaran saat membayar pekerjaannya di Biaya Operasional.'
-                : 'Karyawan Harian tidak perlu absensi. Catat bayaran saat membayar pekerjaannya di Biaya Operasional.'}
+                ? 'Karyawan Borongan dicatat lewat absensi harian. Harga borongan per barang diatur di Detail karyawan.'
+                : formKaryawan.jenis === 'harian'
+                  ? 'Karyawan Harian dicatat lewat absensi harian. Gaji harian dipakai untuk menghitung bayaran.'
+                  : 'Karyawan Campuran dicatat lewat absensi harian. Pilih jenis hari saat absensi. Harga borongan per barang diatur di Detail karyawan.'}
             </p>
           )}
           {!formKaryawan.id && formKaryawan.jenis === 'bulanan' && (
@@ -1304,7 +1308,9 @@ export default function AbsensiKaryawan() {
                 <p className="bantuan">
                   {karyawanDetail.jenis === 'bulanan'
                     ? 'Gaji bulanan dengan absensi harian.'
-                    : 'Bayaran per pekerjaan, tanpa absensi.'}
+                    : karyawanDetail.jenis === 'campuran'
+                      ? 'Absensi harian dengan jenis hari harian atau borongan.'
+                      : 'Bayaran per pekerjaan lewat absensi harian.'}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
