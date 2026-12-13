@@ -364,10 +364,10 @@ async function ujiDemo(jendela, keluar) {
       !awal.menu[8].includes('Laporan Pembelian') ||
       !awal.menu[9].includes('Laporan Gabungan') ||
       !awal.menu[10].includes('Laporan Omset') ||
-      !awal.menu[11].includes('Tutorial 24 Poin')
+      !awal.menu[11].includes('Tutorial 25 Poin')
     ) {
       throw new Error(
-        'urutan menu tidak sesuai alur: Daftar Bahan + Produksi + Data Pengiriman + Data Return + Pengeluaran Packing + Data Rejeck Bahan + Absensi Karyawan + Biaya Operasional + Laporan Pembelian + Laporan Gabungan + Laporan Omset + Tutorial 24 Poin: ' +
+        'urutan menu tidak sesuai alur: Daftar Bahan + Produksi + Data Pengiriman + Data Return + Pengeluaran Packing + Data Rejeck Bahan + Absensi Karyawan + Biaya Operasional + Laporan Pembelian + Laporan Gabungan + Laporan Omset + Tutorial 25 Poin: ' +
           JSON.stringify(awal.menu),
       )
     }
@@ -387,6 +387,7 @@ async function ujiDemo(jendela, keluar) {
     const desktopUi = []
     const ukuranDesktop = [
       [1366, 768],
+      [1024, 768],
       [1280, 720],
     ]
     jendela.setMinimumSize(1024, 660)
@@ -410,6 +411,14 @@ async function ujiDemo(jendela, keluar) {
               konten: document.querySelector('.isi').scrollWidth,
               navScroll: getComputedStyle(nav).overflowY,
               kakiTerlihat: kaki.getBoundingClientRect().bottom <= window.innerHeight,
+              menu: [...nav.querySelectorAll('.nav-tombol')].length,
+              menuTerlihat: (() => {
+                const kotak = nav.getBoundingClientRect();
+                return [...nav.querySelectorAll('.nav-tombol')].filter((b) => {
+                  const r = b.getBoundingClientRect();
+                  return r.top >= kotak.top - 0.5 && r.bottom <= kotak.bottom + 0.5;
+                }).length;
+              })(),
             };
             return hasil.lebar === ${lebar} && hasil.tinggi === ${tinggi} ? hasil : null;
           })()`),
@@ -429,7 +438,7 @@ async function ujiDemo(jendela, keluar) {
     }
     console.log('SMOKE_DEMO_DESKTOP ' + JSON.stringify(desktopUi))
     if (
-      desktopUi.length !== 2 ||
+      desktopUi.length !== ukuranDesktop.length ||
       desktopUi.some(
         (layar, i) =>
           layar.ukuran[0] !== ukuranDesktop[i][0] ||
@@ -439,6 +448,7 @@ async function ujiDemo(jendela, keluar) {
           layar.dokumen > layar.lebar ||
           layar.konten > layar.lebar ||
           layar.navScroll !== 'auto' ||
+          layar.menuTerlihat !== layar.menu ||
           !layar.kakiTerlihat,
       )
     )
@@ -832,7 +842,7 @@ async function ujiDemo(jendela, keluar) {
       const menu = (nama) => [...document.querySelectorAll('aside nav button')].find((b) =>
         b.innerText.replace(/\\s+/g, ' ').trim().startsWith(nama)
       );
-      menu('Tutorial 24 Poin').click();
+      menu('Tutorial 25 Poin').click();
       await sampaiUi(() => document.querySelectorAll('details').length === 24, '24 poin tutorial');
       let tautanDiuji = 0;
       for (let i = 0; i < 24; i += 1) {
@@ -855,7 +865,7 @@ async function ujiDemo(jendela, keluar) {
         if (halaman !== tujuan) throw new Error('tujuan tutorial salah: ' + halaman + ' bukan ' + tujuan);
         tautanDiuji += 1;
         if (i < 23) {
-          menu('Tutorial 24 Poin').click();
+          menu('Tutorial 25 Poin').click();
           await sampaiUi(() => document.querySelectorAll('details').length === 24, 'tutorial kembali');
         }
       }
@@ -9130,7 +9140,7 @@ async function ujiCobaDemoLatihan(jendela, keluar) {
         ['Laporan Gabungan', 'Laporan Gabungan', 'Celengan Kaleng', true],
         ['Pengeluaran Packing', 'Pengeluaran Packing', 'Packing ulang pesanan batal', true],
         ['Data Rejeck Bahan', 'Data Rejeck Bahan', 'Kena noda minyak', true],
-        ['Tutorial 24 Poin', 'Tutorial 24 Poin', 'Poin 1', false],
+        ['Tutorial 25 Poin', 'Tutorial 25 Poin', 'Poin 1', false],
       ];
       const hasil = [];
       for (const [menu, judul, contoh, perluBaris] of daftar) {
