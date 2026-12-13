@@ -60,4 +60,4 @@ muatUlangDenganKonfirmasi(
 )
 assert.deepEqual(panggilan, ['konfirmasi', 'muat ulang'], 'Muat ulang hanya berjalan setelah disetujui')
 
-console.log('Tutorial 24 poin dan konfirmasi refresh lulus.')
+console.log('Tutorial 25 poin dan konfirmasi refresh lulus.')

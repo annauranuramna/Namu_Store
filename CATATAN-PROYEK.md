@@ -49,7 +49,7 @@ Tahap 1 sampai 11 mengikuti commit git (tercatat di versi lama catatan ini). Tah
 | 16. Return ke stok dan Return Urai | Barang return utuh bisa masuk stok jadi atau ½ jadi; Return Urai menyimpan snapshot komposisi dan bekal kemasan saat kiriman dicatat; return bahan tanpa asal-usul (provenance) ditolak. | `0057`, `0061`, `0062` |
 | 17. Keamanan dan HPP SO | Akses `anon` dicabut dari semua tabel publik; catatan SO baru wajib HPP lebih dari nol. | `0059`, `0060` |
 | 18. Biaya usaha dan karyawan | Biaya Operasional, periode pemakaian, daftar Karyawan (Bulanan/Borongan), Absensi, lembur, gaji dihitung dari absensi. | `0063`–`0068` |
-| 19. Laporan gabungan dan cetak | Laporan Gabungan dengan unduh CSV untuk Excel, tombol Muat ulang berkonfirmasi, cetak laporan omset, panduan 24 poin di dalam aplikasi. | `src/lib/laporan-gabungan.ts`, `muat-ulang.ts`, `tutorial.ts` |
+| 19. Laporan gabungan dan cetak | Laporan Gabungan dengan unduh CSV untuk Excel, tombol Muat ulang berkonfirmasi, cetak laporan omset, panduan 25 poin di dalam aplikasi. | `src/lib/laporan-gabungan.ts`, `muat-ulang.ts`, `tutorial.ts` |
 
 Versi rilis: 0.3.9 (20 Nov) → 0.4.0 dan 0.4.1 (26 dan 27 Nov, tercatat di git) → 0.4.2 sampai 0.4.5 (installer 0.4.3, 0.4.4, 0.4.5 ada di `app/rilis/`; isi per versi tidak tercatat di git). Rilis terakhir: `app/rilis/Namu-Store-Setup-0.4.5.exe`, 122 MB, tanggal rilis 3 Des 2026 pukul 16.19 UTC.
 
@@ -57,7 +57,7 @@ Versi rilis: 0.3.9 (20 Nov) → 0.4.0 dan 0.4.1 (26 dan 27 Nov, tercatat di git)
 
 ## 3. Menu dan cara memakainya
 
-Menu samping ada **dua belas**, urutannya tetap (dikunci smoke test): Daftar Bahan, Produksi, Data Pengiriman, Data Return, Pengeluaran Packing, Data Rejeck Bahan, Absensi Karyawan, Biaya Operasional, Laporan Pembelian, Laporan Gabungan, Laporan Omset, Tutorial 24 Poin.
+Menu samping ada **dua belas**, urutannya tetap (dikunci smoke test): Daftar Bahan, Produksi, Data Pengiriman, Data Return, Pengeluaran Packing, Data Rejeck Bahan, Absensi Karyawan, Biaya Operasional, Laporan Pembelian, Laporan Gabungan, Laporan Omset, Tutorial 25 Poin.
 
 ### 3.1 Daftar Bahan
 
@@ -149,7 +149,7 @@ Omset, HPP barang, HPP packing, dan biaya operasional untuk 7 hari terakhir, bul
 - Omset memakai harga jual yang dibekukan pada kiriman (`0053`), bukan harga template hari ini.
 - Tombol **Cetak laporan** mengikuti periode terpilih (pilih printer atau Simpan sebagai PDF) dan tidak mengubah angka.
 
-### 3.12 Tutorial 24 Poin
+### 3.12 Tutorial 25 Poin
 
 Panduan di dalam aplikasi (`src/pages/Tutorial.tsx`, isi di `src/lib/tutorial.ts`): langkah per poin, status, dan tombol pintas ke menu terkait. **Sumber status poin yang paling baru**, jadi perbarui `tutorial.ts` setiap status poin berubah.
 

@@ -301,9 +301,9 @@ Laba bersih belum tersedia. Aplikasi belum mencatat seluruh biaya usaha di luar 
 3. Pastikan periode yang tercetak di bagian atas laporan sudah benar. Periksa omset, HPP barang, HPP packing, biaya operasional, dan nilai setelah biaya tercatat. Nilai ini bukan laba bersih karena potongan/rugi return belum dihitung.
 4. Tekan **Cetak laporan**. Di dialog perangkat, pilih printer atau **Simpan sebagai PDF** untuk arsip digital.
 
-### Cara menggunakan menu Tutorial 24 poin
+### Cara menggunakan menu Tutorial 25 poin
 
-1. Buka menu **Tutorial 24 Poin**.
+1. Buka menu **Tutorial 25 Poin**.
 2. Pilih nomor poin untuk melihat langkah dan status fiturnya.
 3. Jika tombol **Buka ...** tersedia, tekan untuk pindah ke menu yang berkaitan. Tutorial tidak menyimpan, mengubah, atau menghapus data.
 4. Jika statusnya **Sebagian tersedia**, **Perlu diskusi**, atau **Belum tersedia**, baca catatan batasnya. Tutorial tidak menampilkan tombol mencoba fitur yang belum dibuat.
