@@ -511,7 +511,7 @@ export default function AbsensiKaryawan() {
     setPesan(null)
     if (pesanBacaDaftar || pesanBacaTanggal) return setPesan('Pastikan daftar karyawan dan absensi berhasil dimuat.')
     if (!tanggal) return setPesan('Tanggal absensi belum diisi.')
-    if (baris.length === 0) return setPesan('Tambahkan karyawan Bulanan pada daftar karyawan.')
+    if (baris.length === 0) return setPesan('Tambahkan karyawan Bulanan atau Campuran pada daftar karyawan.')
     if (
       karyawan.some(
         (item) =>
@@ -896,7 +896,7 @@ export default function AbsensiKaryawan() {
               />
             </span>
           </label>
-          <div className="segmen self-start" role="group" aria-label="Saring jenis karyawan">
+          <div className="segmen flex-wrap self-start" role="group" aria-label="Saring jenis karyawan">
             {(['semua', 'bulanan', 'borongan', 'harian', 'campuran'] as const).map((jenis) => (
               <button
                 key={jenis}
@@ -1122,10 +1122,10 @@ export default function AbsensiKaryawan() {
           {(formKaryawan.jenis === 'borongan' || formKaryawan.jenis === 'harian' || formKaryawan.jenis === 'campuran') && (
             <p className="bantuan">
               {formKaryawan.jenis === 'borongan'
-                ? 'Karyawan Borongan dicatat lewat absensi harian. Harga borongan per barang diatur di Detail karyawan.'
+                ? 'Karyawan Borongan dibayar per pekerjaan. Isi harga per barang lewat tombol Lihat pada daftar karyawan. Bayaran dicatat di menu Biaya operasional.'
                 : formKaryawan.jenis === 'harian'
-                  ? 'Karyawan Harian dicatat lewat absensi harian. Gaji harian dipakai untuk menghitung bayaran.'
-                  : 'Karyawan Campuran dicatat lewat absensi harian. Pilih jenis hari saat absensi. Harga borongan per barang diatur di Detail karyawan.'}
+                  ? 'Karyawan Harian dibayar per hari. Bayaran dicatat di menu Biaya operasional, kategori Gaji harian.'
+                  : 'Karyawan Campuran dicatat lewat absensi harian. Pilih jenis hari saat absensi. Isi harga borongan per barang lewat tombol Lihat pada daftar karyawan.'}
             </p>
           )}
           {!formKaryawan.id && formKaryawan.jenis === 'bulanan' && (
@@ -1310,7 +1310,9 @@ export default function AbsensiKaryawan() {
                     ? 'Gaji bulanan dengan absensi harian.'
                     : karyawanDetail.jenis === 'campuran'
                       ? 'Absensi harian dengan jenis hari harian atau borongan.'
-                      : 'Bayaran per pekerjaan lewat absensi harian.'}
+                      : karyawanDetail.jenis === 'borongan'
+                        ? 'Bayaran per pekerjaan. Isi harga per barang di bagian bawah.'
+                        : 'Gaji dibayar per hari. Catat pembayaran di menu Biaya operasional.'}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1540,8 +1542,8 @@ export default function AbsensiKaryawan() {
             <span className="kosong-ikon">
               <CalendarDays size={20} />
             </span>
-            <p className="kosong-judul">Belum ada karyawan Bulanan</p>
-            <p className="kosong-teks">Tambahkan karyawan Bulanan pada daftar di atas untuk mulai mencatat absensi.</p>
+            <p className="kosong-judul">Belum ada karyawan Bulanan atau Campuran</p>
+            <p className="kosong-teks">Tambahkan karyawan Bulanan atau Campuran pada daftar di atas untuk mulai mencatat absensi.</p>
           </div>
         ) : (
           <>
@@ -1681,7 +1683,7 @@ export default function AbsensiKaryawan() {
             ) : (
               <div className="flex flex-col gap-2.5">
                 <p className="bantuan">
-                  Sisa {belumMasuk.length} karyawan Bulanan. Pilih alasan dan isi keterangan untuk setiap nama.
+                  Sisa {belumMasuk.length} karyawan bulanan dan campuran. Pilih alasan dan isi keterangan untuk setiap nama.
                 </p>
                 {belumMasuk.map((pegawai) => {
                   const item = baris.find((barisAbsensi) => barisAbsensi.karyawanId === pegawai.id)!

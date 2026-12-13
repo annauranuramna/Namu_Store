@@ -557,6 +557,12 @@ export default function BiayaOperasional() {
                         : undefined
                   }
                 />
+                {(jenis === 'gaji_borongan' || jenis === 'gaji_harian') && (
+                  <span className="bantuan">
+                    Daftar berisi karyawan {jenis === 'gaji_borongan' ? 'Borongan dan Campuran' : 'Harian dan Campuran'}.
+                    Klik kolom ini untuk memilih nama.
+                  </span>
+                )}
                 {jenis === 'gaji_borongan' && (
                   <datalist id="daftar-karyawan-borongan">
                     {karyawan
