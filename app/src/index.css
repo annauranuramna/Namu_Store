@@ -1577,13 +1577,29 @@ select.isian {
   }
 }
 
+/* Jendela pendek di laptop: baris nav dipadatkan supaya semua menu muat tanpa geser. */
+@media (min-width: 1181px) and (max-height: 900px) {
+  .rail-nav {
+    gap: 0.1rem;
+  }
+
+  .rail-nav .nav-tombol {
+    gap: 0.55rem;
+    padding: 0.42rem 0.55rem;
+  }
+
+  .nav-sub {
+    display: none;
+  }
+}
+
 @media (min-width: 1536px) {
   .app-shell {
     max-width: 112rem;
   }
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1180px) {
   .app-shell {
     flex-direction: column;
     gap: 0.85rem;
@@ -1603,10 +1619,11 @@ select.isian {
   }
 
   .rail-nav {
+    flex: 1 1 100%;
     flex-direction: row;
-    gap: 0.15rem;
-    margin-left: auto;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    overflow: visible;
   }
 
   .rail-nav .nav-tombol {
@@ -1623,7 +1640,7 @@ select.isian {
     flex-direction: row;
     align-items: center;
     gap: 0.2rem;
-    margin: 0;
+    margin: 0 0 0 auto;
     padding: 0;
     border: 0;
   }
