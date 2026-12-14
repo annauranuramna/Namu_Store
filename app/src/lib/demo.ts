@@ -1561,6 +1561,9 @@ export function buatKlienDemo() {
       )
       if (!pegawai) throw buatGalat(`Karyawan ${nama} tidak ditemukan pada daftar.`)
       const jenisHari = item.jenis_hari === 'harian' || item.jenis_hari === 'borongan' ? item.jenis_hari : null
+      const terlambat = item.terlambat === true && status === 'hadir'
+      const jamMasuk = typeof item.jam_masuk === 'string' && item.jam_masuk.trim() ? item.jam_masuk.trim() : null
+      const jamKeluar = typeof item.jam_keluar === 'string' && item.jam_keluar.trim() ? item.jam_keluar.trim() : null
       if (pegawai.jenis === 'campuran' && status === 'hadir' && !jenisHari) {
         throw buatGalat(`Pilih jenis hari (harian/borongan) untuk ${nama} yang masuk.`)
       }
@@ -1577,10 +1580,13 @@ export function buatKlienDemo() {
         jam_lembur: jamLembur,
         nominal_lembur: nominalLembur,
         jenis_hari: jenisHari,
+        terlambat,
+        jam_masuk: jamMasuk,
+        jam_keluar: jamKeluar,
       }
     })
 
-    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur, jenis_hari }) => {
+    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur, jenis_hari, terlambat, jam_masuk, jam_keluar }) => {
       const sudahAda = absensiKaryawan.find(
         (baris) =>
           String(baris.pemilik) === uidSekarang &&
@@ -1593,6 +1599,9 @@ export function buatKlienDemo() {
         sudahAda.jam_lembur = jam_lembur
         sudahAda.nominal_lembur = nominal_lembur
         sudahAda.jenis_hari = jenis_hari
+        sudahAda.terlambat = terlambat
+        sudahAda.jam_masuk = jam_masuk
+        sudahAda.jam_keluar = jam_keluar
         return sudahAda
       }
       const baru = {
@@ -1605,6 +1614,9 @@ export function buatKlienDemo() {
         jam_lembur,
         nominal_lembur,
         jenis_hari,
+        terlambat,
+        jam_masuk,
+        jam_keluar,
         dibuat_pada: new Date().toISOString(),
       }
       absensiKaryawan.push(baru)

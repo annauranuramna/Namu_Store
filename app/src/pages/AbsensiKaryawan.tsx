@@ -48,6 +48,9 @@ type CatatanAbsensi = {
   jam_lembur: number
   nominal_lembur: number
   jenis_hari: 'harian' | 'borongan' | null
+  terlambat: boolean
+  jam_masuk: string | null
+  jam_keluar: string | null
 }
 
 type FormKaryawan = {
@@ -132,6 +135,10 @@ function cocokSaringan(
 
 export default function AbsensiKaryawan() {
   const [tanggal, setTanggal] = useState(hariIni)
+  const [bulanRekap, setBulanRekap] = useState(() => new Date().getMonth() + 1)
+  const [tahunRekap, setTahunRekap] = useState(() => new Date().getFullYear())
+  const [rekapAbsensi, setRekapAbsensi] = useState<CatatanAbsensi[]>([])
+  const [memuatRekap, setMemuatRekap] = useState(false)
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
   const [absensiTanggal, setAbsensiTanggal] = useState<CatatanAbsensi[]>([])
   const [baris, setBaris] = useState<BarisAbsensi[]>([])
@@ -244,7 +251,7 @@ export default function AbsensiKaryawan() {
       for (let awal = 0; ; awal += 500) {
         const hasil = await supabase
           .from('absensi_karyawan')
-          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur')
+          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur,jenis_hari,terlambat,jam_masuk,jam_keluar')
           .eq('pemilik', pemilik)
           .eq('tanggal', tanggal)
           .order('nama', { ascending: true })
@@ -266,6 +273,9 @@ export default function AbsensiKaryawan() {
             jam_lembur: Number(r.jam_lembur ?? 0),
             nominal_lembur: Number(r.nominal_lembur ?? 0),
             jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? (r.jenis_hari as 'harian' | 'borongan') : null,
+            terlambat: r.terlambat === true,
+            jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
+            jam_keluar: r.jam_keluar === null || r.jam_keluar === undefined ? null : String(r.jam_keluar),
           })),
         )
         if ((hasil.data ?? []).length < 500) break
@@ -278,6 +288,64 @@ export default function AbsensiKaryawan() {
       aktif = false
     }
   }, [tanggal])
+
+  useEffect(() => {
+    let aktif = true
+    setMemuatRekap(true)
+    setRekapAbsensi([])
+    void (async () => {
+      const akun = await supabase.auth.getUser()
+      if (akun.error || !akun.data.user?.id) {
+        if (aktif) setMemuatRekap(false)
+        return
+      }
+      const pemilik = akun.data.user.id
+      const bulanStr = String(bulanRekap).padStart(2, '0')
+      const awal = `${tahunRekap}-${bulanStr}-01`
+      const hariTerakhir = new Date(tahunRekap, bulanRekap, 0).getDate()
+      const akhir = `${tahunRekap}-${bulanStr}-${String(hariTerakhir).padStart(2, '0')}`
+      const semua: CatatanAbsensi[] = []
+      for (let awalRange = 0; ; awalRange += 500) {
+        const hasil = await supabase
+          .from('absensi_karyawan')
+          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur,jenis_hari,terlambat,jam_masuk,jam_keluar')
+          .eq('pemilik', pemilik)
+          .gte('tanggal', awal)
+          .lte('tanggal', akhir)
+          .order('tanggal', { ascending: true })
+          .range(awalRange, awalRange + 499)
+        if (!aktif) return
+        if (hasil.error) {
+          setMemuatRekap(false)
+          return
+        }
+        semua.push(
+          ...(hasil.data ?? []).map((r: Record<string, unknown>) => ({
+            id: String(r.id),
+            pemilik: String(r.pemilik),
+            nama: String(r.nama),
+            tanggal: String(r.tanggal),
+            status: String(r.status) as StatusAbsensiKaryawan,
+            keterangan: r.keterangan === null || r.keterangan === undefined ? null : String(r.keterangan),
+            jam_lembur: Number(r.jam_lembur ?? 0),
+            nominal_lembur: Number(r.nominal_lembur ?? 0),
+            jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? (r.jenis_hari as 'harian' | 'borongan') : null,
+            terlambat: r.terlambat === true,
+            jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
+            jam_keluar: r.jam_keluar === null || r.jam_keluar === undefined ? null : String(r.jam_keluar),
+          })),
+        )
+        if ((hasil.data ?? []).length < 500) break
+      }
+      if (aktif) {
+        setRekapAbsensi(semua)
+        setMemuatRekap(false)
+      }
+    })()
+    return () => {
+      aktif = false
+    }
+  }, [bulanRekap, tahunRekap])
 
   useEffect(() => {
     if (memuatDaftar || memuatTanggal) return
@@ -537,6 +605,9 @@ export default function AbsensiKaryawan() {
       keterangan: string | null
       jam_lembur: number
       jenis_hari: 'harian' | 'borongan' | null
+      terlambat: boolean
+      jam_masuk: string | null
+      jam_keluar: string | null
     }[] = []
     for (const item of baris) {
       if (item.status === '') continue
@@ -558,6 +629,9 @@ export default function AbsensiKaryawan() {
           keterangan: item.keterangan.trim() || label || 'Tidak masuk',
           jam_lembur: 0,
           jenis_hari: null,
+          terlambat: false,
+          jam_masuk: null,
+          jam_keluar: null,
         })
         continue
       }
@@ -575,12 +649,19 @@ export default function AbsensiKaryawan() {
       if (jamLembur > 0 && (pegawai?.tarif_lembur_per_jam ?? null) === null) {
         return setPesan(`Atur tarif lembur per jam untuk ${nama} sebelum mengisi jam lembur.`)
       }
+      const batasMasukSimpan =
+        item.jamMasukKaryawan && /^([01]\d|2[0-3]):[0-5]\d$/.test(item.jamMasukKaryawan)
+          ? item.jamMasukKaryawan
+          : pengaturanShift[item.shift].mulai
       daftar.push({
         nama,
         status: 'hadir',
         keterangan: null,
         jam_lembur: jamLembur,
         jenis_hari: pegawai?.jenis === 'campuran' ? item.jenisHari || null : null,
+        terlambat: jamTerlambat(item.masuk, batasMasukSimpan),
+        jam_masuk: item.masuk || null,
+        jam_keluar: item.keluar || null,
       })
     }
     if (daftar.length === 0) {
@@ -612,6 +693,9 @@ export default function AbsensiKaryawan() {
       jam_lembur: Number(r.jam_lembur ?? 0),
       nominal_lembur: Number(r.nominal_lembur ?? 0),
       jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? r.jenis_hari : null,
+      terlambat: r.terlambat === true,
+      jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
+      jam_keluar: r.jam_keluar === null || r.jam_keluar === undefined ? null : String(r.jam_keluar),
     }))
     const jamBaru: Record<string, CatatanJam> = {}
     for (const item of baris) {
@@ -644,6 +728,58 @@ export default function AbsensiKaryawan() {
       ? baris.filter((item) => item.nama.toLocaleLowerCase('id-ID').includes(kunciCariAbsensi))
       : baris
   const karyawanDetail = detailId ? karyawan.find((item) => item.id === detailId) ?? null : null
+
+  const rekapPerKaryawan = karyawan.map((item) => {
+    const catatan = rekapAbsensi.filter((r) => kunciNama(r.nama) === kunciNama(item.nama))
+    let hadir = 0
+    let telat = 0
+    let setengah = 0
+    let izin = 0
+    let tanpa = 0
+    let tidak = 0
+    for (const r of catatan) {
+      if (r.status === 'hadir') {
+        hadir += 1
+        if (r.terlambat) telat += 1
+        if (r.jam_masuk && r.jam_keluar) {
+          const jam = hitungJamKerja(
+            r.jam_masuk.slice(0, 5),
+            r.jam_keluar.slice(0, 5),
+          )
+          if (jam !== null && jam < JAM_KERJA_PENUH) setengah += 1
+        }
+      } else if (r.status === 'izin_dibayar') {
+        izin += 1
+      } else if (r.status === 'tanpa_upah') {
+        tanpa += 1
+      } else if (r.status === 'tidak_dijadwalkan') {
+        tidak += 1
+      }
+    }
+    return {
+      id: item.id,
+      nama: item.nama,
+      hadir,
+      telat,
+      setengah,
+      izin,
+      tanpa,
+      tidak,
+      total: catatan.length,
+    }
+  })
+  const rekapTotal = rekapPerKaryawan.reduce(
+    (akum, item) => ({
+      hadir: akum.hadir + item.hadir,
+      telat: akum.telat + item.telat,
+      setengah: akum.setengah + item.setengah,
+      izin: akum.izin + item.izin,
+      tanpa: akum.tanpa + item.tanpa,
+      tidak: akum.tidak + item.tidak,
+      total: akum.total + item.total,
+    }),
+    { hadir: 0, telat: 0, setengah: 0, izin: 0, tanpa: 0, tidak: 0, total: 0 },
+  )
 
   useEffect(() => {
     if (!detailId) {
@@ -1820,6 +1956,108 @@ export default function AbsensiKaryawan() {
               )}
             </div>
           </>
+        )}
+      </section>
+
+      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+        <div className="bagian-kepala">
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              <CalendarDays size={15} />
+            </span>
+            <div>
+              <h2 className="bagian-judul">Rekap absensi bulanan</h2>
+              <p className="bagian-sub">
+                Jumlah hadir, telat, setengah hari, izin, tanpa upah, dan tidak dijadwalkan per karyawan.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
+          <label className="ruas w-full sm:max-w-xs">
+            <span className="label">Bulan</span>
+            <select
+              value={bulanRekap}
+              onChange={(e) => setBulanRekap(Number(e.target.value))}
+              disabled={memuatRekap}
+              className="isian"
+            >
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((bulan) => (
+                <option key={bulan} value={bulan}>
+                  {new Date(2000, bulan - 1, 1).toLocaleDateString('id-ID', { month: 'long' })}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="ruas w-full sm:max-w-xs">
+            <span className="label">Tahun</span>
+            <select
+              value={tahunRekap}
+              onChange={(e) => setTahunRekap(Number(e.target.value))}
+              disabled={memuatRekap}
+              className="isian"
+            >
+              {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 2 + i).map((tahun) => (
+                <option key={tahun} value={tahun}>
+                  {tahun}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="bantuan sm:text-right">
+            {memuatRekap
+              ? 'Memuat rekap...'
+              : `${rekapTotal.total} catatan, ${rekapTotal.hadir} hadir, ${rekapTotal.telat} telat`}
+          </p>
+        </div>
+
+        {memuatRekap ? (
+          <div className="kosong flex-1 justify-center">
+            <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
+            <p className="kosong-judul">Memuat rekap absensi</p>
+          </div>
+        ) : (
+          <div className="tabel-gulir">
+            <table className="tabel">
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th className="angka">Hadir</th>
+                  <th className="angka">Telat</th>
+                  <th className="angka">Setengah hari</th>
+                  <th className="angka">Izin dibayar</th>
+                  <th className="angka">Tanpa upah</th>
+                  <th className="angka">Tidak dijadwalkan</th>
+                  <th className="angka">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rekapPerKaryawan.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.nama}</td>
+                    <td className="angka">{item.hadir}</td>
+                    <td className="angka">{item.telat}</td>
+                    <td className="angka">{item.setengah}</td>
+                    <td className="angka">{item.izin}</td>
+                    <td className="angka">{item.tanpa}</td>
+                    <td className="angka">{item.tidak}</td>
+                    <td className="angka">{item.total}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <td className="font-semibold">Total</td>
+                  <td className="angka font-semibold">{rekapTotal.hadir}</td>
+                  <td className="angka font-semibold">{rekapTotal.telat}</td>
+                  <td className="angka font-semibold">{rekapTotal.setengah}</td>
+                  <td className="angka font-semibold">{rekapTotal.izin}</td>
+                  <td className="angka font-semibold">{rekapTotal.tanpa}</td>
+                  <td className="angka font-semibold">{rekapTotal.tidak}</td>
+                  <td className="angka font-semibold">{rekapTotal.total}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>
