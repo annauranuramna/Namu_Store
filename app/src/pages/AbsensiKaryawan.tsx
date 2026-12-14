@@ -152,6 +152,7 @@ export default function AbsensiKaryawan() {
   const [bulanHitungHari, setBulanHitungHari] = useState('')
   const [pesanHarga, setPesanHarga] = useState<string | null>(null)
   const [cariDaftar, setCariDaftar] = useState('')
+  const [cariAbsensi, setCariAbsensi] = useState('')
   const [saringJenis, setSaringJenis] = useState<'semua' | 'bulanan' | 'borongan' | 'harian' | 'campuran'>('semua')
 
   const muatDaftar = useCallback(async () => {
@@ -637,6 +638,11 @@ export default function AbsensiKaryawan() {
   const daftarTersaring = karyawan.filter((item) =>
     cocokSaringan(item, cariDaftar, saringJenis),
   )
+  const kunciCariAbsensi = cariAbsensi.trim().toLocaleLowerCase('id-ID')
+  const barisTampil =
+    kunciCariAbsensi.length >= 2
+      ? baris.filter((item) => item.nama.toLocaleLowerCase('id-ID').includes(kunciCariAbsensi))
+      : baris
   const karyawanDetail = detailId ? karyawan.find((item) => item.id === detailId) ?? null : null
 
   useEffect(() => {
@@ -1534,6 +1540,31 @@ export default function AbsensiKaryawan() {
           </p>
         </div>
 
+        <label className="ruas w-full sm:max-w-sm">
+          <span className="label">Cari karyawan (absensi)</span>
+          <span className="relative block">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--tinta-lembut)]"
+            />
+            <input
+              type="search"
+              value={cariAbsensi}
+              onChange={(e) => setCariAbsensi(e.target.value)}
+              disabled={menyimpan || sedangMemuat}
+              className="isian isian-ikon"
+              placeholder="Ketik minimal 2 huruf"
+              autoComplete="off"
+            />
+          </span>
+          {cariAbsensi.trim().length > 0 && cariAbsensi.trim().length < 2 && (
+            <span className="bantuan">Ketik minimal 2 huruf untuk mencari.</span>
+          )}
+          {kunciCariAbsensi.length >= 2 && barisTampil.length === 0 && (
+            <span className="bantuan">Tidak ada karyawan yang cocok.</span>
+          )}
+        </label>
+
         <details className="kaca-dalam p-3 sm:p-4">
           <summary className="text-sm font-semibold">Atur jam shift</summary>
           <p className="bantuan mt-1.5">
@@ -1605,7 +1636,7 @@ export default function AbsensiKaryawan() {
                 <span>Lembur</span>
                 <span>Keterangan</span>
               </div>
-              {baris.map((item) => {
+              {barisTampil.map((item) => {
                 const jamKerja = hitungJamKerja(item.masuk, item.keluar)
                 const batasMasuk =
                   item.jamMasukKaryawan && /^([01]\d|2[0-3]):[0-5]\d$/.test(item.jamMasukKaryawan)
