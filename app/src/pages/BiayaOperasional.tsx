@@ -84,6 +84,14 @@ export default function BiayaOperasional() {
     else shell.classList.remove('cetak-slip-gaji')
     return () => shell.classList.remove('cetak-slip-gaji')
   }, [slipCetak])
+  useEffect(() => {
+    if (!slipCetak) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setSlipCetak(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [slipCetak])
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
   const [jenis, setJenis] = useState<JenisBiayaOperasional>('gaji_karyawan')
   const [keterangan, setKeterangan] = useState('')
@@ -1049,8 +1057,8 @@ export default function BiayaOperasional() {
       </section>
 
       {slipCetak && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Slip gaji">
-          <div className="kaca max-w-md w-full p-5 space-y-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Slip gaji" onClick={() => setSlipCetak(null)}>
+          <div className="kaca max-w-md w-full p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="judul-halaman text-lg">Slip gaji</h2>
               <button type="button" onClick={() => setSlipCetak(null)} className="tombol tombol-halus tombol-kecil">
