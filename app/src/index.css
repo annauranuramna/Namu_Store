@@ -2256,6 +2256,39 @@ select.isian {
     background: #fff !important;
     print-color-adjust: exact;
   }
+
+  .app-shell.cetak-slip-gaji * {
+    visibility: hidden;
+  }
+
+  .app-shell.cetak-slip-gaji .slip-gaji-cetak,
+  .app-shell.cetak-slip-gaji .slip-gaji-cetak * {
+    visibility: visible !important;
+  }
+
+  .app-shell.cetak-slip-gaji .slip-gaji-cetak {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+
+  .app-shell.cetak-slip-gaji .fixed {
+    position: static !important;
+    inset: auto !important;
+    background: none !important;
+    padding: 0 !important;
+  }
+
+  .app-shell.cetak-slip-gaji .kaca {
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  .app-shell.cetak-slip-gaji button {
+    display: none !important;
+  }
 }
 
 .laporan-omset-print-only,

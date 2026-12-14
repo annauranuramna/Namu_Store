@@ -170,6 +170,7 @@ export default function AbsensiKaryawan() {
   const [formTerbuka, setFormTerbuka] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [hargaBorongan, setHargaBorongan] = useState<HargaBoronganKaryawan[]>([])
+  const [jumlahBorongan, setJumlahBorongan] = useState<Record<string, number>>({})
   const [memuatHargaBorongan, setMemuatHargaBorongan] = useState(false)
   const [formHargaBarang, setFormHargaBarang] = useState('')
   const [formHargaNominal, setFormHargaNominal] = useState('')
@@ -2040,6 +2041,84 @@ export default function AbsensiKaryawan() {
                   <td className="angka font-semibold">{rekapTotal.tanpa}</td>
                   <td className="angka font-semibold">{rekapTotal.tidak}</td>
                   <td className="angka font-semibold">{rekapTotal.total}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+        <div className="bagian-kepala">
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              <CalendarDays size={15} />
+            </span>
+            <div>
+              <h2 className="bagian-judul">Rekap borongan bulanan</h2>
+              <p className="bagian-sub">
+                Jumlah barang, harga per pcs, dan hasil per karyawan borongan.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {hargaBorongan.length === 0 ? (
+          <p className="bantuan">Belum ada harga borongan. Atur di Data karyawan.</p>
+        ) : (
+          <div className="tabel-gulir">
+            <table className="tabel">
+              <thead>
+                <tr>
+                  <th>Karyawan</th>
+                  <th>Barang</th>
+                  <th className="angka">Harga per pcs</th>
+                  <th className="angka">Jumlah barang</th>
+                  <th className="angka">Hasil</th>
+                </tr>
+              </thead>
+              <tbody>
+                {hargaBorongan.map((item) => {
+                  const kunci = `${item.karyawan_id}:${item.nama_barang}`
+                  const jumlah = jumlahBorongan[kunci] ?? 0
+                  const hasil = jumlah * item.harga
+                  return (
+                    <tr key={item.id}>
+                      <td>{karyawan.find((k) => k.id === item.karyawan_id)?.nama || '-'}</td>
+                      <td>{item.nama_barang}</td>
+                      <td className="angka">Rp.{angka(item.harga)}</td>
+                      <td className="angka">
+                        <input
+                          type="number"
+                          min={0}
+                          value={jumlah === 0 ? '' : jumlah}
+                          onChange={(e) =>
+                            setJumlahBorongan((lama) => ({
+                              ...lama,
+                              [kunci]: Number(e.target.value) || 0,
+                            }))
+                          }
+                          className="isian w-24"
+                          aria-label={`Jumlah ${item.nama_barang}`}
+                        />
+                      </td>
+                      <td className="angka">Rp.{angka(hasil)}</td>
+                    </tr>
+                  )
+                })}
+                <tr>
+                  <td className="font-semibold" colSpan={4}>
+                    Total
+                  </td>
+                  <td className="angka font-semibold">
+                    Rp.
+                    {angka(
+                      hargaBorongan.reduce((akum, item) => {
+                        const kunci = `${item.karyawan_id}:${item.nama_barang}`
+                        return akum + (jumlahBorongan[kunci] ?? 0) * item.harga
+                      }, 0),
+                    )}
+                  </td>
                 </tr>
               </tbody>
             </table>

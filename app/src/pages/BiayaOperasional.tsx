@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CircleAlert, Loader2, Plus, Receipt, Trash2 } from 'lucide-react'
+import { CircleAlert, Loader2, Plus, Printer, Receipt, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
@@ -76,6 +76,14 @@ function bacaRincianLembur(nilai: unknown): RincianLemburKaryawan[] | null {
 
 export default function BiayaOperasional() {
   const [riwayat, setRiwayat] = useState<BiayaOperasional[]>([])
+  const [slipCetak, setSlipCetak] = useState<BiayaOperasional | null>(null)
+  useEffect(() => {
+    const shell = document.querySelector('.app-shell')
+    if (!shell) return
+    if (slipCetak) shell.classList.add('cetak-slip-gaji')
+    else shell.classList.remove('cetak-slip-gaji')
+    return () => shell.classList.remove('cetak-slip-gaji')
+  }, [slipCetak])
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
   const [jenis, setJenis] = useState<JenisBiayaOperasional>('gaji_karyawan')
   const [keterangan, setKeterangan] = useState('')
@@ -998,6 +1006,13 @@ export default function BiayaOperasional() {
                               </ul>
                             </details>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setSlipCetak(r)}
+                            className="tombol tombol-halus tombol-kecil mt-1"
+                          >
+                            <Printer size={13} /> Cetak slip
+                          </button>
                         </>
                       ) : r.periode_mulai && r.periode_selesai ? (
                         <>
@@ -1032,6 +1047,63 @@ export default function BiayaOperasional() {
           </div>
         ) : null}
       </section>
+
+      {slipCetak && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Slip gaji">
+          <div className="kaca max-w-md w-full p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="judul-halaman text-lg">Slip gaji</h2>
+              <button type="button" onClick={() => setSlipCetak(null)} className="tombol tombol-halus tombol-kecil">
+                Tutup
+              </button>
+            </div>
+            <div className="slip-gaji-cetak space-y-2 text-sm">
+              <p className="font-semibold text-center">Slip Gaji Karyawan</p>
+              <div className="grid grid-cols-2 gap-1">
+                <span className="bantuan">Nama</span>
+                <span>{slipCetak.keterangan || 'Tanpa nama'}</span>
+                <span className="bantuan">Tanggal penggajian</span>
+                <span>{tanggalTampil(slipCetak.tanggal)}</span>
+                {slipCetak.periode_gaji_mulai && slipCetak.periode_gaji_selesai && (
+                  <>
+                    <span className="bantuan">Periode</span>
+                    <span>
+                      {tanggalTampil(slipCetak.periode_gaji_mulai)} s/d {tanggalTampil(slipCetak.periode_gaji_selesai)}
+                    </span>
+                  </>
+                )}
+                {slipCetak.hari_kerja_terjadwal !== null && slipCetak.hari_kerja_terjadwal !== undefined && (
+                  <>
+                    <span className="bantuan">Hari kerja terjadwal</span>
+                    <span>{slipCetak.hari_kerja_terjadwal} hari</span>
+                  </>
+                )}
+                {slipCetak.hari_tanpa_upah !== null && slipCetak.hari_tanpa_upah !== undefined && (
+                  <>
+                    <span className="bantuan">Hari tanpa upah</span>
+                    <span>{slipCetak.hari_tanpa_upah} hari</span>
+                  </>
+                )}
+                {(slipCetak.jam_lembur ?? 0) > 0 && (
+                  <>
+                    <span className="bantuan">Lembur</span>
+                    <span>
+                      {slipCetak.jam_lembur} jam, Rp.{angka(slipCetak.nominal_lembur ?? 0)}
+                    </span>
+                  </>
+                )}
+                <span className="bantuan font-semibold">Total dibayar</span>
+                <span className="font-semibold">Rp.{angka(slipCetak.nilai)}</span>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => window.print()} className="tombol tombol-utama">
+                <Printer size={14} /> Cetak
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
