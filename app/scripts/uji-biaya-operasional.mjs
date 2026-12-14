@@ -121,6 +121,7 @@ const rekapAbsensi = ringkasanAbsensiGaji(absensiGaji, 'sari', '2027-04-01', '20
 assert.deepEqual(rekapAbsensi, {
   hariKerja: 3,
   hariTanpaUpah: 1,
+  hariSetengah: 0,
   hadir: 1,
   izinDibayar: 1,
   tidakDijadwalkan: 0,

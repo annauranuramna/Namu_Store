@@ -49,6 +49,7 @@ type CatatanAbsensi = {
   nominal_lembur: number
   jenis_hari: 'harian' | 'borongan' | null
   terlambat: boolean
+  setengah_hari: boolean
   jam_masuk: string | null
   jam_keluar: string | null
 }
@@ -131,6 +132,7 @@ function mapCatatan(r: Record<string, unknown>): CatatanAbsensi {
     nominal_lembur: Number(r.nominal_lembur ?? 0),
     jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? (r.jenis_hari as 'harian' | 'borongan') : null,
     terlambat: r.terlambat === true,
+    setengah_hari: r.setengah_hari === true,
     jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
     jam_keluar: r.jam_keluar === null || r.jam_keluar === undefined ? null : String(r.jam_keluar),
   }
@@ -290,7 +292,7 @@ export default function AbsensiKaryawan() {
       for (let awal = 0; ; awal += 500) {
         const hasil = await supabase
           .from('absensi_karyawan')
-          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur,jenis_hari,terlambat,jam_masuk,jam_keluar')
+          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur,jenis_hari,terlambat,setengah_hari,jam_masuk,jam_keluar')
           .eq('pemilik', pemilik)
           .eq('tanggal', tanggal)
           .order('nama', { ascending: true })
@@ -332,7 +334,7 @@ export default function AbsensiKaryawan() {
       for (let awalRange = 0; ; awalRange += 500) {
         const hasil = await supabase
           .from('absensi_karyawan')
-          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur,jenis_hari,terlambat,jam_masuk,jam_keluar')
+          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur,jenis_hari,terlambat,setengah_hari,jam_masuk,jam_keluar')
           .eq('pemilik', pemilik)
           .gte('tanggal', awal)
           .lte('tanggal', akhir)
@@ -615,6 +617,7 @@ export default function AbsensiKaryawan() {
       jam_lembur: number
       jenis_hari: 'harian' | 'borongan' | null
       terlambat: boolean
+      setengah_hari: boolean
       jam_masuk: string | null
       jam_keluar: string | null
     }[] = []
@@ -639,6 +642,7 @@ export default function AbsensiKaryawan() {
           jam_lembur: 0,
           jenis_hari: null,
           terlambat: false,
+          setengah_hari: false,
           jam_masuk: null,
           jam_keluar: null,
         })
@@ -671,6 +675,7 @@ export default function AbsensiKaryawan() {
         terlambat: jamTerlambat(item.masuk, batasMasukSimpan),
         jam_masuk: item.masuk || null,
         jam_keluar: item.keluar || null,
+        setengah_hari: setengahHari(item),
       })
     }
     if (daftar.length === 0) {
@@ -703,6 +708,7 @@ export default function AbsensiKaryawan() {
       nominal_lembur: Number(r.nominal_lembur ?? 0),
       jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? r.jenis_hari : null,
       terlambat: r.terlambat === true,
+      setengah_hari: r.setengah_hari === true,
       jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
       jam_keluar: r.jam_keluar === null || r.jam_keluar === undefined ? null : String(r.jam_keluar),
     }))

@@ -122,7 +122,7 @@ export default function BiayaOperasional() {
     const hasil = await supabase
       .from('biaya_operasional')
       .select(
-        'id,jenis,keterangan,tanggal,nilai,periode_mulai,periode_selesai,periode_gaji_mulai,periode_gaji_selesai,hari_kerja_terjadwal,hari_tanpa_upah,jam_lembur,nominal_lembur,rincian_lembur,dibuat_pada',
+        'id,jenis,keterangan,tanggal,nilai,periode_mulai,periode_selesai,periode_gaji_mulai,periode_gaji_selesai,hari_kerja_terjadwal,hari_tanpa_upah,hari_setengah,jam_lembur,nominal_lembur,rincian_lembur,dibuat_pada',
       )
       .order('tanggal', { ascending: false })
       .order('dibuat_pada', { ascending: false })
@@ -147,6 +147,8 @@ export default function BiayaOperasional() {
           : Number(r.hari_kerja_terjadwal),
       hari_tanpa_upah:
         r.hari_tanpa_upah === null || r.hari_tanpa_upah === undefined ? null : Number(r.hari_tanpa_upah),
+      hari_setengah:
+        r.hari_setengah === null || r.hari_setengah === undefined ? null : Number(r.hari_setengah),
       jam_lembur: Number(r.jam_lembur ?? 0),
       nominal_lembur: Number(r.nominal_lembur ?? 0),
       rincian_lembur: bacaRincianLembur(r.rincian_lembur),
@@ -1090,6 +1092,12 @@ export default function BiayaOperasional() {
                   <>
                     <span className="bantuan">Hari tanpa upah</span>
                     <span>{slipCetak.hari_tanpa_upah} hari</span>
+                  </>
+                )}
+                {slipCetak.hari_setengah !== null && slipCetak.hari_setengah !== undefined && slipCetak.hari_setengah > 0 && (
+                  <>
+                    <span className="bantuan">Hari setengah</span>
+                    <span>{slipCetak.hari_setengah} hari</span>
                   </>
                 )}
                 {(slipCetak.jam_lembur ?? 0) > 0 && (

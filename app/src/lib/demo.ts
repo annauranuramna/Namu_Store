@@ -1562,6 +1562,7 @@ export function buatKlienDemo() {
       if (!pegawai) throw buatGalat(`Karyawan ${nama} tidak ditemukan pada daftar.`)
       const jenisHari = item.jenis_hari === 'harian' || item.jenis_hari === 'borongan' ? item.jenis_hari : null
       const terlambat = item.terlambat === true && status === 'hadir'
+      const setengahHari = item.setengah_hari === true && status === 'hadir'
       const jamMasuk = typeof item.jam_masuk === 'string' && item.jam_masuk.trim() ? item.jam_masuk.trim() : null
       const jamKeluar = typeof item.jam_keluar === 'string' && item.jam_keluar.trim() ? item.jam_keluar.trim() : null
       if (pegawai.jenis === 'campuran' && status === 'hadir' && !jenisHari) {
@@ -1581,12 +1582,13 @@ export function buatKlienDemo() {
         nominal_lembur: nominalLembur,
         jenis_hari: jenisHari,
         terlambat,
+        setengah_hari: setengahHari,
         jam_masuk: jamMasuk,
         jam_keluar: jamKeluar,
       }
     })
 
-    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur, jenis_hari, terlambat, jam_masuk, jam_keluar }) => {
+    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur, jenis_hari, terlambat, setengah_hari, jam_masuk, jam_keluar }) => {
       const sudahAda = absensiKaryawan.find(
         (baris) =>
           String(baris.pemilik) === uidSekarang &&
@@ -1600,6 +1602,7 @@ export function buatKlienDemo() {
         sudahAda.nominal_lembur = nominal_lembur
         sudahAda.jenis_hari = jenis_hari
         sudahAda.terlambat = terlambat
+        sudahAda.setengah_hari = setengah_hari
         sudahAda.jam_masuk = jam_masuk
         sudahAda.jam_keluar = jam_keluar
         return sudahAda
@@ -1615,6 +1618,7 @@ export function buatKlienDemo() {
         nominal_lembur,
         jenis_hari,
         terlambat,
+        setengah_hari,
         jam_masuk,
         jam_keluar,
         dibuat_pada: new Date().toISOString(),
@@ -1677,6 +1681,7 @@ export function buatKlienDemo() {
           status: String(baris.status) as BarisAbsensiKaryawan['status'],
           jam_lembur: Number(baris.jam_lembur ?? 0),
           nominal_lembur: Number(baris.nominal_lembur ?? 0),
+          setengah_hari: baris.setengah_hari === true,
         }))
       const absensi = ringkasanAbsensiGaji(
         absensiPemilik,
@@ -1689,7 +1694,7 @@ export function buatKlienDemo() {
       }
       const lembur = ringkasanLemburGaji(absensiPemilik, nama, mulai, selesai)
       if (!lembur) throw buatGalat(`Rincian lembur untuk ${nama} tidak valid.`)
-      const nilai = hitungGajiDibayar(gajiBulanan, hariKerja, absensi.hariTanpaUpah)
+      const nilai = hitungGajiDibayar(gajiBulanan, hariKerja, absensi.hariTanpaUpah, absensi.hariSetengah)
       if (nilai === null) {
         throw buatGalat(`Periksa gaji bulanan dan hari kerja terjadwal untuk ${nama}.`)
       }
@@ -1707,6 +1712,7 @@ export function buatKlienDemo() {
         periode_gaji_selesai: selesai,
         hari_kerja_terjadwal: hariKerja,
         hari_tanpa_upah: absensi.hariTanpaUpah,
+        hari_setengah: absensi.hariSetengah,
         jam_lembur: lembur.jam,
         nominal_lembur: lembur.nominal,
         rincian_lembur: lembur.rincian,

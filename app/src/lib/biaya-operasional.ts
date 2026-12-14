@@ -39,7 +39,8 @@ export type BiayaOperasional = {
   periode_gaji_mulai?: string | null
   periode_gaji_selesai?: string | null
   hari_kerja_terjadwal?: number | null
-  hari_tanpa_upah?: number | null
+    hari_tanpa_upah?: number | null
+  hari_setengah?: number | null
   jam_lembur?: number | null
   nominal_lembur?: number | null
   rincian_lembur?: RincianLemburKaryawan[]
@@ -91,13 +92,14 @@ export const STATUS_ABSENSI_KARYAWAN = [
   { id: 'tidak_dijadwalkan', label: 'Tidak dijadwalkan' },
 ] as const
 export type StatusAbsensiKaryawan = (typeof STATUS_ABSENSI_KARYAWAN)[number]['id']
-export type BarisAbsensiKaryawan = {
-  nama: string
-  tanggal: string
-  status: StatusAbsensiKaryawan
-  keterangan?: string | null
-  jam_lembur?: number | null
-  nominal_lembur?: number | null
+export type BarisAbsensiKaryawan = {
+  nama: string
+  tanggal: string
+  status: StatusAbsensiKaryawan
+  keterangan?: string | null
+  jam_lembur?: number | null
+  nominal_lembur?: number | null
+  setengah_hari?: boolean | null
 }
 
 export type RincianLemburKaryawan = {
@@ -153,25 +155,34 @@ export function rincianRataRataBiaya(nilai: number, mulai?: string | null, seles
   return { jumlahHari, nilaiPerHari: Math.round(nilaiSen / jumlahHari) / 100 }
 }
 
-export function hitungGajiDibayar(gajiBulanan: number, hariKerja: number, hariTanpaUpah: number) {
-  if (
-    !Number.isFinite(gajiBulanan) ||
-    gajiBulanan <= 0 ||
-    gajiBulanan > 999999999999.99 ||
-    !Number.isSafeInteger(hariKerja) ||
-    hariKerja <= 0 ||
-    hariKerja > 2147483647 ||
-    !Number.isSafeInteger(hariTanpaUpah) ||
-    hariTanpaUpah < 0 ||
-    hariTanpaUpah > 2147483647 ||
-    hariTanpaUpah > hariKerja
-  ) {
-    return null
-  }
-  const gajiSen = Math.round(gajiBulanan * 100)
-  if (!Number.isSafeInteger(gajiSen)) return null
-  const potonganSen = Math.round((gajiSen * hariTanpaUpah) / hariKerja)
-  return (gajiSen - potonganSen) / 100
+export function hitungGajiDibayar(
+  gajiBulanan: number,
+  hariKerja: number,
+  hariTanpaUpah: number,
+  hariSetengah: number = 0,
+) {
+  if (
+    !Number.isFinite(gajiBulanan) ||
+    gajiBulanan <= 0 ||
+    gajiBulanan > 999999999999.99 ||
+    !Number.isSafeInteger(hariKerja) ||
+    hariKerja <= 0 ||
+    hariKerja > 2147483647 ||
+    !Number.isSafeInteger(hariTanpaUpah) ||
+    hariTanpaUpah < 0 ||
+    hariTanpaUpah > 2147483647 ||
+    hariTanpaUpah > hariKerja ||
+    !Number.isSafeInteger(hariSetengah) ||
+    hariSetengah < 0 ||
+    hariSetengah > 2147483647
+  ) {
+    return null
+  }
+  const gajiSen = Math.round(gajiBulanan * 100)
+  if (!Number.isSafeInteger(gajiSen)) return null
+  const potonganSen = Math.round((gajiSen * hariTanpaUpah) / hariKerja) +
+    Math.round((gajiSen * hariSetengah) / (2 * hariKerja))
+  return (gajiSen - potonganSen) / 100
 }
 
 export function ringkasanAbsensiGaji(
@@ -192,12 +203,13 @@ export function ringkasanAbsensiGaji(
   )
   if (cocok.some((item) => !STATUS_ABSENSI_KARYAWAN.some((status) => status.id === item.status))) return null
 
-  return {
-    hariKerja: cocok.filter((item) => item.status !== 'tidak_dijadwalkan').length,
-    hariTanpaUpah: cocok.filter((item) => item.status === 'tanpa_upah').length,
-    hadir: cocok.filter((item) => item.status === 'hadir').length,
-    izinDibayar: cocok.filter((item) => item.status === 'izin_dibayar').length,
-    tidakDijadwalkan: cocok.filter((item) => item.status === 'tidak_dijadwalkan').length,
+    return {
+    hariKerja: cocok.filter((item) => item.status !== 'tidak_dijadwalkan').length,
+    hariTanpaUpah: cocok.filter((item) => item.status === 'tanpa_upah').length,
+    hariSetengah: cocok.filter((item) => item.status === 'hadir' && item.setengah_hari === true).length,
+    hadir: cocok.filter((item) => item.status === 'hadir').length,
+    izinDibayar: cocok.filter((item) => item.status === 'izin_dibayar').length,
+    tidakDijadwalkan: cocok.filter((item) => item.status === 'tidak_dijadwalkan').length,
   }
 }
 
