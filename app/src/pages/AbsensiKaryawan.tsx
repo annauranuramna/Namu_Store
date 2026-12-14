@@ -28,6 +28,7 @@ type BarisAbsensi = {
   karyawanId: string
   nama: string
   jenis: Karyawan['jenis']
+  jamMasukKaryawan: string | null
   shift: ShiftHarian
   masuk: string
   keluar: string
@@ -60,6 +61,7 @@ type FormKaryawan = {
   gajiHarian: string
   isSupir: boolean
   uangMakan: string
+  jamMasuk: string
   nik: string
   noRekening: string
   namaBank: string
@@ -81,6 +83,7 @@ function formKaryawanKosong(): FormKaryawan {
     gajiHarian: '',
     isSupir: false,
     uangMakan: '',
+    jamMasuk: '',
     nik: '',
     noRekening: '',
     namaBank: '',
@@ -169,7 +172,7 @@ export default function AbsensiKaryawan() {
 
     const hasil = await supabase
       .from('karyawan')
-      .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan')
+      .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,jam_masuk')
       .eq('pemilik', pemilik)
       .order('nama', { ascending: true })
     if (hasil.error) {
@@ -194,6 +197,7 @@ export default function AbsensiKaryawan() {
         gaji_harian: r.gaji_harian === null || r.gaji_harian === undefined ? null : Number(r.gaji_harian),
         is_supir: r.is_supir === true || r.is_supir === 'true',
         uang_makan: r.uang_makan === null || r.uang_makan === undefined ? null : Number(r.uang_makan),
+        jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
         nik: r.nik === null || r.nik === undefined ? null : String(r.nik),
         no_rekening: r.no_rekening === null || r.no_rekening === undefined ? null : String(r.no_rekening),
         nama_bank: r.nama_bank === null || r.nama_bank === undefined ? null : String(r.nama_bank),
@@ -286,6 +290,7 @@ export default function AbsensiKaryawan() {
           karyawanId: item.id,
           nama: item.nama,
           jenis: item.jenis,
+          jamMasukKaryawan: item.jam_masuk,
           shift: jam?.shift ?? 'pagi',
           masuk: jam?.masuk ?? '',
           keluar: jam?.keluar ?? '',
@@ -400,6 +405,9 @@ export default function AbsensiKaryawan() {
         return setPesan('Uang makan tidak valid.')
       }
     }
+    if (formKaryawan.jamMasuk.trim() && !/^([01]\d|2[0-3]):[0-5]\d$/.test(formKaryawan.jamMasuk.trim())) {
+      return setPesan('Jam masuk harus berformat HH:MM.')
+    }
     if (formKaryawan.tarifLemburPerJam.trim() && formKaryawan.jenis !== 'bulanan') {
       tarifLembur = Number(formKaryawan.tarifLemburPerJam.replace(',', '.'))
       if (!Number.isFinite(tarifLembur) || tarifLembur <= 0 || tarifLembur > 999999999999.99) {
@@ -430,6 +438,7 @@ export default function AbsensiKaryawan() {
           p_gaji_harian: (formKaryawan.id || hasilNama.nama.length === 1) ? gajiHarian : null,
           p_is_supir: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.isSupir : false,
           p_uang_makan: (formKaryawan.id || hasilNama.nama.length === 1) ? uangMakan : null,
+          p_jam_masuk: (formKaryawan.id || hasilNama.nama.length === 1) ? (formKaryawan.jamMasuk.trim() || null) : null,
           p_nik: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.nik : null,
           p_no_rekening: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.noRekening : null,
           p_nama_bank: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.namaBank : null,
@@ -710,6 +719,7 @@ export default function AbsensiKaryawan() {
       gajiHarian: item.gaji_harian === null ? '' : String(item.gaji_harian),
       isSupir: item.is_supir ?? false,
       uangMakan: item.uang_makan === null ? '' : String(item.uang_makan),
+      jamMasuk: item.jam_masuk === null ? '' : String(item.jam_masuk),
       nik: item.nik ?? '',
       noRekening: item.no_rekening ?? '',
       namaBank: item.nama_bank ?? '',
@@ -1100,6 +1110,16 @@ export default function AbsensiKaryawan() {
               />
             </label>
           )}
+          <label className="ruas min-w-0">
+            <span className="label">Jam masuk (HH:MM)</span>
+            <input
+              type="time"
+              className="input"
+              value={formKaryawan.jamMasuk}
+              onChange={(e) => setFormKaryawan((form) => ({ ...form, jamMasuk: e.target.value }))}
+              disabled={menyimpan || memuatDaftar}
+            />
+          </label>
           {(formKaryawan.jenis === 'borongan' || formKaryawan.jenis === 'harian' || formKaryawan.jenis === 'campuran') && (
             <p className="bantuan">
               {formKaryawan.jenis === 'borongan'
@@ -1343,7 +1363,8 @@ export default function AbsensiKaryawan() {
               {karyawanDetail.divisi && barisDetail('Divisi', karyawanDetail.divisi)}
               {karyawanDetail.gaji_harian !== null && barisDetail('Gaji harian', `Rp.${angka(karyawanDetail.gaji_harian)}`)}
               {karyawanDetail.is_supir && barisDetail('Supir/kernet', 'Ya')}
-              {karyawanDetail.is_supir && karyawanDetail.uang_makan !== null && barisDetail('Uang makan', `Rp.${angka(karyawanDetail.uang_makan)}`)}
+                             {karyawanDetail.is_supir && karyawanDetail.uang_makan !== null && barisDetail('Uang makan', `Rp.${angka(karyawanDetail.uang_makan)}`)}
+               {karyawanDetail.jam_masuk && barisDetail('Jam masuk', karyawanDetail.jam_masuk)}
               {karyawanDetail.jenis !== 'bulanan' && karyawanDetail.tarif_lembur_per_jam !== null && barisDetail('Tarif lembur', `Rp.${angka(karyawanDetail.tarif_lembur_per_jam)} per jam`)}
               {barisDetail('NIK KTP', karyawanDetail.nik)}
               {barisDetail('Nomor rekening', karyawanDetail.no_rekening)}
@@ -1586,13 +1607,20 @@ export default function AbsensiKaryawan() {
               </div>
               {baris.map((item) => {
                 const jamKerja = hitungJamKerja(item.masuk, item.keluar)
+                const batasMasuk =
+                  item.jamMasukKaryawan && /^([01]\d|2[0-3]):[0-5]\d$/.test(item.jamMasukKaryawan)
+                    ? item.jamMasukKaryawan
+                    : pengaturanShift[item.shift].mulai
                 const terlambat =
-                  item.status === 'hadir' && jamTerlambat(item.masuk, pengaturanShift[item.shift].mulai)
+                  item.status === 'hadir' && jamTerlambat(item.masuk, batasMasuk)
                 return (
                   <div key={item.karyawanId} className="absensi-baris">
                     <div className="min-w-0">
                       <p className="absensi-nama">{item.nama}</p>
-                      <p className="bantuan">{LABEL_JENIS_KARYAWAN[item.jenis]}</p>
+                      <p className="bantuan">
+                        {LABEL_JENIS_KARYAWAN[item.jenis]}
+                        {item.jamMasukKaryawan ? ` · jam masuk ${item.jamMasukKaryawan}` : ''}
+                      </p>
                     </div>
 
                     <label className="flex items-center gap-2 lg:justify-center">

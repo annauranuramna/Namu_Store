@@ -168,7 +168,7 @@ export default function BiayaOperasional() {
 
     const hasil = await supabase
       .from('karyawan')
-      .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan')
+      .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,jam_masuk')
       .eq('pemilik', pemilik)
       .order('nama', { ascending: true })
     setMemuatKaryawan(false)
@@ -193,6 +193,7 @@ export default function BiayaOperasional() {
         gaji_harian: r.gaji_harian === null || r.gaji_harian === undefined ? null : Number(r.gaji_harian),
         is_supir: r.is_supir === true || r.is_supir === 'true',
         uang_makan: r.uang_makan === null || r.uang_makan === undefined ? null : Number(r.uang_makan),
+        jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
         nik: null,
         no_rekening: null,
         nama_bank: null,

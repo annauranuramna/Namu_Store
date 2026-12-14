@@ -1295,6 +1295,7 @@ export function buatKlienDemo() {
     const gajiHarian = args.p_gaji_harian === undefined ? null : (args.p_gaji_harian === null ? null : Number(args.p_gaji_harian))
     const isSupir = Object.prototype.hasOwnProperty.call(args, 'p_is_supir') ? Boolean(args.p_is_supir) : null
     const uangMakan = args.p_uang_makan === undefined ? null : (args.p_uang_makan === null ? null : Number(args.p_uang_makan))
+    const jamMasuk = args.p_jam_masuk === undefined ? null : (args.p_jam_masuk === null ? null : String(args.p_jam_masuk).trim() || null)
     if (!nama || nama.length > 200) throw buatGalat('Nama karyawan harus diisi dan maksimal 200 karakter.')
     if (!['bulanan', 'borongan', 'harian', 'campuran'].includes(jenis)) throw buatGalat('Jenis pembayaran karyawan tidak dikenal.')
     if (
@@ -1322,6 +1323,9 @@ export function buatKlienDemo() {
     }
     if (uangMakan !== null && (!Number.isFinite(uangMakan) || uangMakan < 0 || uangMakan > 999999999999.99)) {
       throw buatGalat('Uang makan tidak valid.')
+    }
+    if (jamMasuk !== null && !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(jamMasuk)) {
+      throw buatGalat('Jam masuk harus berformat HH:MM.')
     }
 
     const namaNormal = nama.toLocaleLowerCase('id-ID')
@@ -1380,6 +1384,7 @@ export function buatKlienDemo() {
       gaji_harian: Object.prototype.hasOwnProperty.call(args, 'p_gaji_harian') ? (gajiHarian === null ? null : uang(gajiHarian ?? 0)) : (lama?.gaji_harian ?? null),
       is_supir: isSupir === null ? (lama?.is_supir ?? false) : isSupir,
       uang_makan: Object.prototype.hasOwnProperty.call(args, 'p_uang_makan') ? (uangMakan === null ? null : uang(uangMakan ?? 0)) : (lama?.uang_makan ?? null),
+      jam_masuk: Object.prototype.hasOwnProperty.call(args, 'p_jam_masuk') ? jamMasuk : (lama?.jam_masuk ?? null),
       dibuat_pada: lama?.dibuat_pada ?? new Date().toISOString(),
     }
     if (lama) Object.assign(lama, row)
