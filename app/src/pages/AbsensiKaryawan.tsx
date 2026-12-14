@@ -1932,8 +1932,8 @@ export default function AbsensiKaryawan() {
               })}
             </div>
             <p className="bantuan">
-              Jam kerja = jam keluar dikurangi jam masuk. Satu hari penuh 8 jam. Jam shift, jam masuk, dan jam
-              keluar masih tersimpan di perangkat ini, bukan di database.
+              Jam kerja = jam keluar dikurangi jam masuk. Satu hari penuh 8 jam. Jam shift masih tersimpan di
+              perangkat ini; jam masuk, jam keluar, dan penanda terlambat tersimpan di database.
             </p>
 
             {gajiBelumLengkap && (
