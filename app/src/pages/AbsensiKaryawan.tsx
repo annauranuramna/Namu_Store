@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, CircleAlert, Loader2, Pencil, Plus, Save, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
@@ -171,6 +171,27 @@ export default function AbsensiKaryawan() {
   const [detailId, setDetailId] = useState<string | null>(null)
   const [hargaBorongan, setHargaBorongan] = useState<HargaBoronganKaryawan[]>([])
   const [jumlahBorongan, setJumlahBorongan] = useState<Record<string, number>>({})
+
+  const kunciRekapRef = useRef(`namu-rekap-borongan-v1:${tahunRekap}-${String(bulanRekap).padStart(2, '0')}`)
+
+  useEffect(() => {
+    const kunci = `namu-rekap-borongan-v1:${tahunRekap}-${String(bulanRekap).padStart(2, '0')}`
+    kunciRekapRef.current = kunci
+    try {
+      const teks = window.localStorage.getItem(kunci)
+      setJumlahBorongan(teks ? (JSON.parse(teks) as Record<string, number>) : {})
+    } catch {
+      setJumlahBorongan({})
+    }
+  }, [bulanRekap, tahunRekap])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(kunciRekapRef.current, JSON.stringify(jumlahBorongan))
+    } catch {
+      // Penyimpanan perangkat penuh atau diblokir: rekap tetap bisa dihitung ulang.
+    }
+  }, [jumlahBorongan])
   const [memuatHargaBorongan, setMemuatHargaBorongan] = useState(false)
   const [formHargaBarang, setFormHargaBarang] = useState('')
   const [formHargaNominal, setFormHargaNominal] = useState('')
