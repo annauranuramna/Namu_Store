@@ -2262,3 +2262,84 @@ select.isian {
 .laporan-omset-print-kolom {
   display: none;
 }
+
+/* ---------- Tabel absensi harian (semua karyawan) ---------- */
+.absensi-harian {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.absensi-kepala {
+  display: none;
+}
+
+.absensi-baris {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--garis);
+  border-radius: var(--radius-component);
+  background: rgba(255, 255, 255, 0.86);
+}
+
+.absensi-nama {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.absensi-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--tinta-samar);
+  margin-bottom: 0.2rem;
+}
+
+@media (min-width: 1180px) {
+  .absensi-harian {
+    gap: 0;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius-component);
+    background: rgba(255, 255, 255, 0.86);
+    overflow: hidden;
+  }
+
+  .absensi-kepala {
+    display: grid;
+    grid-template-columns: minmax(9rem, 1.3fr) 4rem 6.4rem 5.6rem 5.6rem 3.6rem 4.6rem minmax(10rem, 1.5fr);
+    gap: 0.55rem;
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid var(--garis);
+    background: rgba(247, 250, 248, 0.94);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--tinta-samar);
+  }
+
+  .absensi-baris {
+    grid-template-columns: minmax(9rem, 1.3fr) 4rem 6.4rem 5.6rem 5.6rem 3.6rem 4.6rem minmax(10rem, 1.5fr);
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.45rem 0.85rem;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 1px solid color-mix(in oklab, var(--color-tinta) 5.5%, transparent);
+    background: transparent;
+  }
+
+  .absensi-baris:last-child {
+    border-bottom: 0;
+  }
+
+  .absensi-baris:hover {
+    background: color-mix(in oklab, var(--color-tinta) 2.5%, transparent);
+  }
+
+  .absensi-label {
+    display: none;
+  }
+}

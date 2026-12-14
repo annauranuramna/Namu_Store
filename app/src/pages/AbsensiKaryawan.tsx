@@ -3,9 +3,20 @@ import { CalendarDays, CircleAlert, Loader2, Pencil, Plus, Save, Search, X } fro
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
-import { cariKaryawanMasuk, karyawanBelumMasuk } from '../lib/absensi-karyawan'
 import {
-  hitungNominalLembur,
+  hitungJamKerja,
+  jamTerlambat,
+  jamTeks,
+  JAM_KERJA_PENUH,
+  LABEL_JENIS_KARYAWAN,
+  LABEL_SHIFT,
+  muatSimpanan,
+  simpanSimpanan,
+  type CatatanJam,
+  type PengaturanShift,
+  type ShiftHarian,
+} from '../lib/absensi-harian'
+import {
   pecahNamaKaryawan,
   STATUS_ABSENSI_KARYAWAN,
   type Karyawan,
@@ -16,9 +27,13 @@ import {
 type BarisAbsensi = {
   karyawanId: string
   nama: string
+  jenis: Karyawan['jenis']
+  shift: ShiftHarian
+  masuk: string
+  keluar: string
+  lembur: string
   status: StatusAbsensiKaryawan | ''
   keterangan: string
-  jamLembur: string
   jenisHari: 'harian' | 'borongan' | ''
 }
 
@@ -92,6 +107,12 @@ function angkaDesimal(teks: string) {
   return Number(nilai.replace(',', '.'))
 }
 
+function setengahHari(item: BarisAbsensi) {
+  if (item.status !== 'hadir') return false
+  const jam = hitungJamKerja(item.masuk, item.keluar)
+  return jam !== null && jam < JAM_KERJA_PENUH
+}
+
 function cocokSaringan(
   item: Karyawan,
   kata: string,
@@ -106,16 +127,12 @@ function cocokSaringan(
   return cocokJenis && cocokCari
 }
 
-type ModeAbsensi = 'masuk' | 'tidak_masuk'
-
 export default function AbsensiKaryawan() {
   const [tanggal, setTanggal] = useState(hariIni)
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
   const [absensiTanggal, setAbsensiTanggal] = useState<CatatanAbsensi[]>([])
   const [baris, setBaris] = useState<BarisAbsensi[]>([])
-  const [modeAbsensi, setModeAbsensi] = useState<ModeAbsensi>('masuk')
-  const [pencarianMasuk, setPencarianMasuk] = useState('')
-  const [pilihanPencarian, setPilihanPencarian] = useState(0)
+  const [pengaturanShift, setPengaturanShift] = useState<PengaturanShift>(() => muatSimpanan().shift)
   const [formKaryawan, setFormKaryawan] = useState<FormKaryawan>(formKaryawanKosong)
   const [memuatDaftar, setMemuatDaftar] = useState(true)
   const [memuatTanggal, setMemuatTanggal] = useState(true)
@@ -201,9 +218,6 @@ export default function AbsensiKaryawan() {
     setPesanBacaTanggal(null)
     setPesan(null)
     setAbsensiTanggal([])
-    setModeAbsensi('masuk')
-    setPencarianMasuk('')
-    setPilihanPencarian(0)
 
     void (async () => {
       const akun = await supabase.auth.getUser()
@@ -263,80 +277,64 @@ export default function AbsensiKaryawan() {
   useEffect(() => {
     if (memuatDaftar || memuatTanggal) return
     const tersimpan = new Map(absensiTanggal.map((r) => [kunciNama(r.nama), r]))
+    const jamTersimpan = muatSimpanan().catatan[tanggal] ?? {}
     setBaris(
-      karyawan
-        .filter((item) => item.jenis === 'bulanan' || item.jenis === 'campuran')
-        .map((item) => {
+      karyawan.map((item) => {
         const catatan = tersimpan.get(kunciNama(item.nama))
+        const jam = jamTersimpan[item.id]
         return {
           karyawanId: item.id,
           nama: item.nama,
+          jenis: item.jenis,
+          shift: jam?.shift ?? 'pagi',
+          masuk: jam?.masuk ?? '',
+          keluar: jam?.keluar ?? '',
+          lembur:
+            catatan?.status === 'hadir' && catatan.jam_lembur ? String(catatan.jam_lembur) : '',
           status: catatan?.status ?? '',
           keterangan: catatan?.keterangan ?? '',
-          jamLembur:
-            catatan?.status === 'hadir' && catatan.jam_lembur ? String(catatan.jam_lembur) : '',
           jenisHari: (catatan?.jenis_hari ?? '') as BarisAbsensi['jenisHari'],
         }
       }),
     )
-  }, [absensiTanggal, karyawan, memuatDaftar, memuatTanggal])
+  }, [absensiTanggal, karyawan, memuatDaftar, memuatTanggal, tanggal])
 
-  function tandaiHadir(karyawanId: string) {
-    setBaris((semua) => {
-      const ada = semua.some((item) => item.karyawanId === karyawanId)
-      if (ada) {
-        return semua.map((item) =>
-          item.karyawanId === karyawanId ? { ...item, status: 'hadir', keterangan: '', jenisHari: item.jenisHari } : item,
-        )
-      }
-      const pegawai = karyawan.find((item) => item.id === karyawanId)
-      if (!pegawai) return semua
-      return [
-        ...semua,
-        {
-          karyawanId: pegawai.id,
-          nama: pegawai.nama,
-          status: 'hadir',
-          keterangan: '',
-          jamLembur: '',
-          jenisHari: '',
-        },
-      ]
+  useEffect(() => {
+    const simpanan = muatSimpanan()
+    simpanSimpanan({ ...simpanan, shift: pengaturanShift })
+  }, [pengaturanShift])
+
+  function ubahBaris(karyawanId: string, ubah: Partial<BarisAbsensi>) {
+    setBaris((semua) =>
+      semua.map((item) => (item.karyawanId === karyawanId ? { ...item, ...ubah } : item)),
+    )
+  }
+
+  function ubahMasuk(item: BarisAbsensi, masuk: boolean) {
+    if (!masuk) {
+      ubahBaris(item.karyawanId, { status: '', keterangan: '', lembur: '', masuk: '', keluar: '' })
+      return
+    }
+    const jam = pengaturanShift[item.shift]
+    ubahBaris(item.karyawanId, {
+      status: 'hadir',
+      keterangan: '',
+      masuk: item.masuk || jam.mulai,
+      keluar: item.keluar || jam.selesai,
     })
-    setPencarianMasuk('')
-    setPilihanPencarian(0)
   }
 
-  function ubahStatus(karyawanId: string, status: StatusAbsensiKaryawan | '') {
-    setBaris((semua) =>
-      semua.map((item) =>
-        item.karyawanId === karyawanId
-          ? {
-              ...item,
-              status,
-              keterangan: status === 'hadir' ? '' : item.keterangan,
-              jamLembur: status === 'hadir' ? item.jamLembur : '',
-              jenisHari: status === 'hadir' ? item.jenisHari : '',
-            }
-          : item,
-      ),
-    )
+  function ubahShift(item: BarisAbsensi, shift: ShiftHarian) {
+    const jam = pengaturanShift[shift]
+    ubahBaris(item.karyawanId, {
+      shift,
+      masuk: item.masuk || jam.mulai,
+      keluar: item.keluar || jam.selesai,
+    })
   }
 
-  function ubahKeterangan(karyawanId: string, keterangan: string) {
-    setBaris((semua) => semua.map((item) => (item.karyawanId === karyawanId ? { ...item, keterangan } : item)))
-  }
-
-  function ubahJamLembur(karyawanId: string, nilai: string) {
-    setBaris((semua) =>
-      semua.map((item) => (item.karyawanId === karyawanId ? { ...item, jamLembur: nilai } : item)),
-    )
-  }
-
-  function ubahJenisHari(karyawanId: string, nilai: 'harian' | 'borongan' | '') {
-    setBaris((semua) =>
-      semua.map((item) => (item.karyawanId === karyawanId ? { ...item, jenisHari: nilai } : item)),
-    )
+  function ubahShiftPengaturan(shift: ShiftHarian, bagian: 'mulai' | 'selesai', nilai: string) {
+    setPengaturanShift((semua) => ({ ...semua, [shift]: { ...semua[shift], [bagian]: nilai } }))
   }
 
   async function simpanKaryawan(e: React.FormEvent<HTMLFormElement>) {
@@ -511,7 +509,7 @@ export default function AbsensiKaryawan() {
     setPesan(null)
     if (pesanBacaDaftar || pesanBacaTanggal) return setPesan('Pastikan daftar karyawan dan absensi berhasil dimuat.')
     if (!tanggal) return setPesan('Tanggal absensi belum diisi.')
-    if (baris.length === 0) return setPesan('Tambahkan karyawan Bulanan atau Campuran pada daftar karyawan.')
+    if (baris.length === 0) return setPesan('Tambahkan karyawan pada daftar karyawan.')
     if (
       karyawan.some(
         (item) =>
@@ -523,58 +521,61 @@ export default function AbsensiKaryawan() {
     }
 
     const namaTercatat = new Set<string>()
-    const daftar = baris.map((item, index) => {
+    const daftar: {
+      nama: string
+      status: StatusAbsensiKaryawan
+      keterangan: string | null
+      jam_lembur: number
+      jenis_hari: 'harian' | 'borongan' | null
+    }[] = []
+    for (const item of baris) {
+      if (item.status === '') continue
       const nama = item.nama.trim()
-      if (!nama) {
-        setPesan(`Isi nama karyawan pada baris ${index + 1}.`)
-        return null
-      }
-      if (nama.length > 200) {
-        setPesan('Nama karyawan maksimal 200 karakter.')
-        return null
-      }
+      if (!nama) return setPesan('Ada nama karyawan yang kosong di daftar.')
+      if (nama.length > 200) return setPesan('Nama karyawan maksimal 200 karakter.')
       const kunci = kunciNama(nama)
       if (namaTercatat.has(kunci)) {
-        setPesan(`Nama karyawan "${nama}" tercatat lebih dari sekali pada tanggal ini.`)
-        return null
+        return setPesan(`Nama karyawan "${nama}" tercatat lebih dari sekali pada tanggal ini.`)
       }
       namaTercatat.add(kunci)
-      if (!STATUS_ABSENSI_KARYAWAN.some((status) => status.id === item.status)) {
-        setPesan(`Pilih status Masuk Kerja atau alasan Tidak Masuk untuk ${nama}.`)
-        return null
-      }
-      if (item.status !== 'hadir' && !item.keterangan.trim()) {
-        setPesan(`Isi keterangan untuk ${nama} yang tidak masuk.`)
-        return null
-      }
-      const jamLembur = item.status === 'hadir' ? angkaDesimal(item.jamLembur) : 0
-      if (jamLembur === null || jamLembur > 99999999.99) {
-        setPesan(`Jam lembur untuk ${nama} harus berupa angka dengan maksimal dua angka desimal.`)
-        return null
-      }
       const pegawai = karyawan.find((p) => p.id === item.karyawanId)
-      const jenisHari =
-        item.status === 'hadir' && pegawai?.jenis === 'campuran'
-          ? (item.jenisHari || null)
-          : null
-      if (pegawai?.jenis === 'campuran' && item.status === 'hadir' && !jenisHari) {
-        setPesan(`Pilih jenis hari (harian/borongan) untuk ${nama} yang masuk.`)
-        return null
+
+      if (item.status !== 'hadir') {
+        const label = STATUS_ABSENSI_KARYAWAN.find((status) => status.id === item.status)?.label
+        daftar.push({
+          nama,
+          status: item.status,
+          keterangan: item.keterangan.trim() || label || 'Tidak masuk',
+          jam_lembur: 0,
+          jenis_hari: null,
+        })
+        continue
       }
-      const tarif = karyawan.find((pegawai) => pegawai.id === item.karyawanId)?.tarif_lembur_per_jam ?? null
-      if (item.status === 'hadir' && hitungNominalLembur(jamLembur, tarif) === null) {
-        setPesan(`Atur tarif lembur per jam untuk ${nama} sebelum mengisi jam lembur.`)
-        return null
+
+      if (hitungJamKerja(item.masuk, item.keluar) === null) {
+        return setPesan(`Isi jam masuk dan jam keluar ${nama}.`)
       }
-      return {
+      const jamLembur = angkaDesimal(item.lembur)
+      if (jamLembur === null || jamLembur > 99999999.99) {
+        return setPesan(`Jam lembur untuk ${nama} harus berupa angka dengan maksimal dua angka desimal.`)
+      }
+      if (pegawai?.jenis === 'campuran' && !item.jenisHari) {
+        return setPesan(`Pilih jenis hari (harian/borongan) untuk ${nama} yang masuk.`)
+      }
+      if (jamLembur > 0 && (pegawai?.tarif_lembur_per_jam ?? null) === null) {
+        return setPesan(`Atur tarif lembur per jam untuk ${nama} sebelum mengisi jam lembur.`)
+      }
+      daftar.push({
         nama,
-        status: item.status,
-        keterangan: item.status === 'hadir' ? null : item.keterangan.trim(),
+        status: 'hadir',
+        keterangan: null,
         jam_lembur: jamLembur,
-        jenis_hari: jenisHari,
-      }
-    })
-    if (daftar.some((item) => item === null)) return
+        jenis_hari: pegawai?.jenis === 'campuran' ? item.jenisHari || null : null,
+      })
+    }
+    if (daftar.length === 0) {
+      return setPesan('Centang karyawan yang masuk, atau pilih status tidak masuk minimal satu nama.')
+    }
 
     setMenyimpan(true)
     const hasil = await supabase.rpc('catat_absensi_karyawan_banyak', {
@@ -602,6 +603,17 @@ export default function AbsensiKaryawan() {
       nominal_lembur: Number(r.nominal_lembur ?? 0),
       jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? r.jenis_hari : null,
     }))
+    const jamBaru: Record<string, CatatanJam> = {}
+    for (const item of baris) {
+      if (!item.masuk || !item.keluar) continue
+      jamBaru[item.karyawanId] = { shift: item.shift, masuk: item.masuk, keluar: item.keluar }
+    }
+    const simpanan = muatSimpanan()
+    simpanSimpanan({
+      shift: pengaturanShift,
+      catatan: { ...simpanan.catatan, [tanggal]: jamBaru },
+    })
+
     setAbsensiTanggal(tersimpan)
     setPesan(`${tersimpan.length} catatan absensi tersimpan.`)
   }
@@ -665,9 +677,9 @@ export default function AbsensiKaryawan() {
       aktif = false
     }
   }, [detailId, karyawan])
-  const idMasuk = baris.filter((item) => item.status === 'hadir').map((item) => item.karyawanId)
-  const pilihanMasuk = cariKaryawanMasuk(karyawan, pencarianMasuk, idMasuk)
-  const belumMasuk = karyawanBelumMasuk(karyawan, idMasuk)
+  const jumlahMasuk = baris.filter((item) => item.status === 'hadir').length
+  const jumlahDicatat = baris.filter((item) => item.status !== '').length
+  const jumlahSetengahHari = baris.filter((item) => setengahHari(item)).length
 
   function ubahCari(nilai: string) {
     setCariDaftar(nilai)
@@ -789,37 +801,6 @@ export default function AbsensiKaryawan() {
         <dd className={isi ? 'text-sm break-words' : 'text-sm text-[var(--tinta-samar)]'}>
           {isi || 'Belum diisi'}
         </dd>
-      </div>
-    )
-  }
-
-  function editorLembur(item: BarisAbsensi) {
-    const pegawai = karyawan.find((barisPegawai) => barisPegawai.id === item.karyawanId)
-    const jam = angkaDesimal(item.jamLembur)
-    const nominal = jam === null ? null : hitungNominalLembur(jam, pegawai?.tarif_lembur_per_jam ?? null)
-    return (
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <label className="ruas min-w-0">
-          <span className="label">Jam lembur</span>
-          <input
-            type="number"
-            min="0"
-            max="99999999.99"
-            step="0.01"
-            value={item.jamLembur}
-            onChange={(e) => ubahJamLembur(item.karyawanId, e.target.value)}
-            disabled={menyimpan || sedangMemuat}
-            className="isian angka"
-            placeholder="0"
-          />
-        </label>
-        <p className="bantuan self-end">
-          Tarif Rp.{angka(pegawai?.tarif_lembur_per_jam ?? 0)} per jam.
-          <br />
-          {nominal === null
-            ? 'Atur tarif karyawan untuk menghitung lembur.'
-            : `Jumlah lembur Rp.${angka(nominal)}.`}
-        </p>
       </div>
     )
   }
@@ -1508,23 +1489,68 @@ export default function AbsensiKaryawan() {
             <div>
               <h2 className="bagian-judul">Absensi harian</h2>
               <p className="bagian-sub">
-                Pilih tanggal. Tandai yang masuk lewat pencarian; karyawan lain perlu status dan keterangan.
+                Semua karyawan tampil. Centang yang masuk, isi jam keluar, lalu simpan satu tanggal sekaligus.
               </p>
             </div>
           </div>
         </div>
 
-        <label className="ruas w-full sm:max-w-xs">
-          <span className="label">Tanggal absensi</span>
-          <input
-            type="date"
-            required
-            value={tanggal}
-            onChange={(e) => setTanggal(e.target.value)}
-            disabled={menyimpan}
-            className="isian"
-          />
-        </label>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
+          <label className="ruas w-full sm:max-w-xs">
+            <span className="label">Tanggal absensi</span>
+            <input
+              type="date"
+              required
+              value={tanggal}
+              onChange={(e) => setTanggal(e.target.value)}
+              disabled={menyimpan}
+              className="isian"
+            />
+          </label>
+          <p className="bantuan sm:text-right">
+            {jumlahMasuk} masuk, {jumlahSetengahHari} setengah hari, {jumlahDicatat} dari {baris.length} karyawan
+            sudah dicatat.
+          </p>
+        </div>
+
+        <details className="kaca-dalam p-3 sm:p-4">
+          <summary className="text-sm font-semibold">Atur jam shift</summary>
+          <p className="bantuan mt-1.5">
+            Jam mulai dipakai untuk menandai terlambat. Terlambat hanya penanda, tidak mengurangi gaji.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {(['pagi', 'siang'] as const).map((shift) => (
+              <div
+                key={shift}
+                className="grid gap-2 rounded-[8px] border border-[var(--garis)] p-3"
+              >
+                <p className="label">Shift {LABEL_SHIFT[shift]}</p>
+                <label className="ruas">
+                  <span className="bantuan">Jam mulai</span>
+                  <input
+                    type="time"
+                    value={pengaturanShift[shift].mulai}
+                    onChange={(e) => ubahShiftPengaturan(shift, 'mulai', e.target.value)}
+                    disabled={menyimpan}
+                    className="isian isian-ringkas"
+                    aria-label={`Jam mulai shift ${LABEL_SHIFT[shift]}`}
+                  />
+                </label>
+                <label className="ruas">
+                  <span className="bantuan">Jam selesai</span>
+                  <input
+                    type="time"
+                    value={pengaturanShift[shift].selesai}
+                    onChange={(e) => ubahShiftPengaturan(shift, 'selesai', e.target.value)}
+                    disabled={menyimpan}
+                    className="isian isian-ringkas"
+                    aria-label={`Jam selesai shift ${LABEL_SHIFT[shift]}`}
+                  />
+                </label>
+              </div>
+            ))}
+          </div>
+        </details>
 
         {pesanBacaTanggal && (
           <p role="alert" className="pesan pesan-salah">
@@ -1542,193 +1568,178 @@ export default function AbsensiKaryawan() {
             <span className="kosong-ikon">
               <CalendarDays size={20} />
             </span>
-            <p className="kosong-judul">Belum ada karyawan Bulanan atau Campuran</p>
-            <p className="kosong-teks">Tambahkan karyawan Bulanan atau Campuran pada daftar di atas untuk mulai mencatat absensi.</p>
+            <p className="kosong-judul">Belum ada karyawan</p>
+            <p className="kosong-teks">Tambahkan karyawan pada daftar di atas untuk mulai mencatat absensi.</p>
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Jenis absensi">
-              <button
-                type="button"
-                className={`tombol min-h-11 ${modeAbsensi === 'masuk' ? 'tombol-utama' : ''}`}
-                aria-pressed={modeAbsensi === 'masuk'}
-                onClick={() => {
-                  setModeAbsensi('masuk')
-                  setPencarianMasuk('')
-                  setPilihanPencarian(0)
-                }}
-              >
-                Masuk Kerja ({idMasuk.length})
-              </button>
-              <button
-                type="button"
-                className={`tombol min-h-11 ${modeAbsensi === 'tidak_masuk' ? 'tombol-utama' : ''}`}
-                aria-pressed={modeAbsensi === 'tidak_masuk'}
-                onClick={() => {
-                  setModeAbsensi('tidak_masuk')
-                  setPencarianMasuk('')
-                  setPilihanPencarian(0)
-                }}
-              >
-                Tidak Masuk ({belumMasuk.length})
-              </button>
-            </div>
-
-            {modeAbsensi === 'masuk' ? (
-              <div className="flex flex-col gap-3">
-                <label className="ruas w-full sm:max-w-xl">
-                  <span className="label">Cari karyawan yang masuk</span>
-                  <span className="relative block">
-                    <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--tinta-lembut)]" />
-                    <input
-                      type="search"
-                      role="combobox"
-                      aria-label="Cari karyawan yang masuk"
-                      aria-expanded={pilihanMasuk.length > 0}
-                      aria-controls="hasil-karyawan-masuk"
-                      aria-activedescendant={pilihanMasuk.length ? `karyawan-masuk-${pilihanPencarian}` : undefined}
-                      aria-autocomplete="list"
-                      autoComplete="off"
-                      value={pencarianMasuk}
-                      onChange={(e) => {
-                        setPencarianMasuk(e.target.value)
-                        setPilihanPencarian(0)
-                      }}
-                      onKeyDown={(e) => {
-                        if (pilihanMasuk.length === 0) return
-                        if (e.key === 'ArrowDown') {
-                          e.preventDefault()
-                          setPilihanPencarian((index) => (index + 1) % pilihanMasuk.length)
-                        } else if (e.key === 'ArrowUp') {
-                          e.preventDefault()
-                          setPilihanPencarian((index) => (index - 1 + pilihanMasuk.length) % pilihanMasuk.length)
-                        } else if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          const pilihan = pilihanMasuk[pilihanPencarian]
-                          if (pilihan) tandaiHadir(pilihan.id)
-                        } else if (e.key === 'Escape') {
-                          setPencarianMasuk('')
-                          setPilihanPencarian(0)
-                        }
-                      }}
-                      disabled={menyimpan || sedangMemuat}
-                      className="isian isian-ikon"
-                      placeholder="Ketik minimal dua huruf"
-                    />
-                  </span>
-                </label>
-                <div id="hasil-karyawan-masuk" role="listbox" aria-label="Hasil pencarian karyawan" className="flex flex-col divide-y divide-[var(--garis)] rounded-[8px] border border-[var(--garis)]">
-                  {pencarianMasuk.trim().length < 2 ? (
-                    <p className="bantuan">Ketik minimal dua huruf untuk mencari karyawan.</p>
-                  ) : pilihanMasuk.length === 0 ? (
-                    <p className="bantuan">Tidak ada nama tersisa yang cocok.</p>
-                  ) : (
-                    pilihanMasuk.map((pegawai, index) => (
-                      <button
-                        id={`karyawan-masuk-${index}`}
-                        key={pegawai.id}
-                        type="button"
-                        role="option"
-                        aria-selected={index === pilihanPencarian}
-                        className="flex min-h-9 items-center px-3 py-1.5 text-left text-sm hover:bg-[var(--permukaan-dalam)]"
-                        onMouseEnter={() => setPilihanPencarian(index)}
-                        onClick={() => tandaiHadir(pegawai.id)}
-                      >
-                        {pegawai.nama}
-                      </button>
-                    ))
-                  )}
-                </div>
-                <div className="flex flex-col gap-2.5">
-                  <h3 className="text-sm font-semibold">Sudah masuk kerja ({idMasuk.length})</h3>
-                  {baris.filter((item) => item.status === 'hadir').map((item) => (
-                    <div key={item.karyawanId} className="kaca-dalam grid min-w-0 gap-3 p-3 sm:p-4">
-                      <div className="flex min-w-0 items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-semibold">{item.nama}</p>
-                          <p className="bantuan">Nama ini tidak muncul lagi di hasil pencarian.</p>
-                        </div>
-                        <button
-                          type="button"
-                          className="tombol min-h-11 shrink-0"
-                          aria-label={`Hapus ${item.nama} dari daftar Masuk Kerja`}
-                          onClick={() => ubahStatus(item.karyawanId, '')}
-                          disabled={menyimpan}
-                        >
-                          <X size={15} />
-                          Hapus
-                        </button>
-                      </div>
-                      {karyawan.find((p) => p.id === item.karyawanId)?.jenis === 'campuran' && (
-                        <label className="ruas min-w-0">
-                          <span className="label">Jenis hari</span>
-                          <select
-                            value={item.jenisHari}
-                            onChange={(e) => ubahJenisHari(item.karyawanId, e.target.value as 'harian' | 'borongan' | '')}
-                            disabled={menyimpan || sedangMemuat}
-                            className="isian"
-                          >
-                            <option value="">Pilih…</option>
-                            <option value="harian">Harian</option>
-                            <option value="borongan">Borongan</option>
-                          </select>
-                        </label>
-                      )}
-                      {editorLembur(item)}
-                    </div>
-                  ))}
-                  {idMasuk.length === 0 && <p className="bantuan">Belum ada nama yang ditambahkan.</p>}
-                </div>
+            <div className="absensi-harian">
+              <div className="absensi-kepala" aria-hidden>
+                <span>Nama</span>
+                <span>Masuk</span>
+                <span>Shift</span>
+                <span>Jam masuk</span>
+                <span>Jam keluar</span>
+                <span>Jam kerja</span>
+                <span>Lembur</span>
+                <span>Keterangan</span>
               </div>
-            ) : (
-              <div className="flex flex-col gap-2.5">
-                <p className="bantuan">
-                  Sisa {belumMasuk.length} karyawan bulanan dan campuran. Pilih alasan dan isi keterangan untuk setiap nama.
-                </p>
-                {belumMasuk.map((pegawai) => {
-                  const item = baris.find((barisAbsensi) => barisAbsensi.karyawanId === pegawai.id)!
-                  return (
-                    <div key={pegawai.id} className="kaca-dalam grid min-w-0 gap-3 p-3 sm:p-4">
-                      <div className="min-w-0">
-                        <p className="font-semibold">{pegawai.nama}</p>
-                        <p className="bantuan">Tidak masuk pada {tanggalTampil(tanggal)}</p>
-                      </div>
-                      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                        <label className="ruas min-w-0">
-                          <span className="label">Status tidak masuk</span>
+              {baris.map((item) => {
+                const jamKerja = hitungJamKerja(item.masuk, item.keluar)
+                const terlambat =
+                  item.status === 'hadir' && jamTerlambat(item.masuk, pengaturanShift[item.shift].mulai)
+                return (
+                  <div key={item.karyawanId} className="absensi-baris">
+                    <div className="min-w-0">
+                      <p className="absensi-nama">{item.nama}</p>
+                      <p className="bantuan">{LABEL_JENIS_KARYAWAN[item.jenis]}</p>
+                    </div>
+
+                    <label className="flex items-center gap-2 lg:justify-center">
+                      <input
+                        type="checkbox"
+                        className="cek-bahan"
+                        checked={item.status === 'hadir'}
+                        onChange={(e) => ubahMasuk(item, e.target.checked)}
+                        disabled={menyimpan || sedangMemuat}
+                        aria-label={`Masuk ${item.nama}`}
+                      />
+                      <span className="absensi-label bantuan">Masuk</span>
+                    </label>
+
+                    <label className="ruas">
+                      <span className="absensi-label bantuan">Shift</span>
+                      <select
+                        value={item.shift}
+                        onChange={(e) => ubahShift(item, e.target.value as ShiftHarian)}
+                        disabled={item.status !== 'hadir' || menyimpan || sedangMemuat}
+                        className="isian isian-ringkas"
+                        aria-label={`Shift ${item.nama}`}
+                      >
+                        <option value="pagi">{LABEL_SHIFT.pagi}</option>
+                        <option value="siang">{LABEL_SHIFT.siang}</option>
+                      </select>
+                    </label>
+
+                    <label className="ruas">
+                      <span className="absensi-label bantuan">Jam masuk</span>
+                      <input
+                        type="time"
+                        value={item.masuk}
+                        onChange={(e) => ubahBaris(item.karyawanId, { masuk: e.target.value })}
+                        disabled={item.status !== 'hadir' || menyimpan || sedangMemuat}
+                        className="isian isian-ringkas"
+                        aria-label={`Jam masuk ${item.nama}`}
+                      />
+                    </label>
+
+                    <label className="ruas">
+                      <span className="absensi-label bantuan">Jam keluar</span>
+                      <input
+                        type="time"
+                        value={item.keluar}
+                        onChange={(e) => ubahBaris(item.karyawanId, { keluar: e.target.value })}
+                        disabled={item.status !== 'hadir' || menyimpan || sedangMemuat}
+                        className="isian isian-ringkas"
+                        aria-label={`Jam keluar ${item.nama}`}
+                      />
+                    </label>
+
+                    <div className="ruas">
+                      <span className="absensi-label bantuan">Jam kerja</span>
+                      <span className="isian-tetap isian-ringkas">
+                        {jamKerja === null ? '–' : `${jamTeks(jamKerja)} jam`}
+                      </span>
+                    </div>
+
+                    <label className="ruas">
+                      <span className="absensi-label bantuan">Lembur (jam)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        max="99999999.99"
+                        step="0.01"
+                        value={item.lembur}
+                        onChange={(e) => ubahBaris(item.karyawanId, { lembur: e.target.value })}
+                        disabled={item.status !== 'hadir' || menyimpan || sedangMemuat}
+                        className="isian isian-ringkas"
+                        placeholder="0"
+                        aria-label={`Jam lembur ${item.nama}`}
+                      />
+                    </label>
+
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <span className="absensi-label bantuan">Keterangan</span>
+                      {item.status === 'hadir' ? (
+                        <>
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className={terlambat ? 'chip chip-selisih' : 'chip'}>
+                              {terlambat ? 'Terlambat' : 'Tepat waktu'}
+                            </span>
+                            {setengahHari(item) && <span className="chip">Setengah hari</span>}
+                          </span>
+                          {item.jenis === 'campuran' && (
+                            <select
+                              value={item.jenisHari}
+                              onChange={(e) =>
+                                ubahBaris(item.karyawanId, {
+                                  jenisHari: e.target.value as 'harian' | 'borongan' | '',
+                                })
+                              }
+                              disabled={menyimpan || sedangMemuat}
+                              className="isian isian-ringkas"
+                              aria-label={`Jenis hari ${item.nama}`}
+                            >
+                              <option value="">Jenis hari…</option>
+                              <option value="harian">Harian</option>
+                              <option value="borongan">Borongan</option>
+                            </select>
+                          )}
+                        </>
+                      ) : (
+                        <>
                           <select
-                            value={item.status === 'hadir' ? '' : item.status}
+                            value={item.status}
                             onChange={(e) =>
-                              ubahStatus(item.karyawanId, e.target.value as StatusAbsensiKaryawan | '')
+                              ubahBaris(item.karyawanId, {
+                                status: e.target.value as StatusAbsensiKaryawan | '',
+                                keterangan: '',
+                              })
                             }
                             disabled={menyimpan || sedangMemuat}
-                            className="isian"
+                            className="isian isian-ringkas"
+                            aria-label={`Status ${item.nama}`}
                           >
-                            <option value="">Pilih alasan status</option>
+                            <option value="">Belum dicatat</option>
                             {STATUS_ABSENSI_KARYAWAN.filter((status) => status.id !== 'hadir').map((status) => (
-                              <option key={status.id} value={status.id}>{status.label}</option>
+                              <option key={status.id} value={status.id}>
+                                {status.label}
+                              </option>
                             ))}
                           </select>
-                        </label>
-                        <label className="ruas min-w-0">
-                          <span className="label">Keterangan</span>
-                          <input
-                            type="text"
-                            required
-                            maxLength={500}
-                            value={item.keterangan}
-                            onChange={(e) => ubahKeterangan(item.karyawanId, e.target.value)}
-                            disabled={menyimpan || sedangMemuat}
-                            className="isian"
-                            placeholder="Contoh: sakit atau izin"
-                          />
-                        </label>
-                      </div>
+                          {item.status !== '' && (
+                            <input
+                              type="text"
+                              maxLength={500}
+                              value={item.keterangan}
+                              onChange={(e) => ubahBaris(item.karyawanId, { keterangan: e.target.value })}
+                              disabled={menyimpan || sedangMemuat}
+                              className="isian isian-ringkas"
+                              placeholder="Catatan (opsional)"
+                              aria-label={`Keterangan ${item.nama}`}
+                            />
+                          )}
+                        </>
+                      )}
                     </div>
-                  )
-                })}
-              </div>
-            )}
+                  </div>
+                )
+              })}
+            </div>
+            <p className="bantuan">
+              Jam kerja = jam keluar dikurangi jam masuk. Satu hari penuh 8 jam. Jam shift, jam masuk, dan jam
+              keluar masih tersimpan di perangkat ini, bukan di database.
+            </p>
 
             {gajiBelumLengkap && (
               <p className="bantuan">Lengkapi gaji, hari kerja, dan tarif lembur semua karyawan Bulanan.</p>
