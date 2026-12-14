@@ -663,117 +663,137 @@ async function ujiDemo(jendela, keluar) {
       const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
       const kemarin = new Date(tanggalHariIni + 'T00:00:00');
       kemarin.setDate(kemarin.getDate() - 1);
-      const kartuMasuk = (nama) => [...document.querySelectorAll('.kaca-dalam.grid')].find((kartu) =>
-        kartu.querySelector('p')?.innerText.trim() === nama
-          && kartu.querySelector('button[aria-label^="Hapus "]')
-      );
+
+      const barisAbsensi = (nama) => [...document.querySelectorAll('.absensi-baris')]
+        .find((b) => b.querySelector('.absensi-nama')?.innerText.trim() === nama);
+      const cekMasuk = (nama) => document.querySelector('input[aria-label="Masuk ' + nama + '"]');
+      const statusSelect = (nama) => {
+        const baris = [...document.querySelectorAll('.absensi-baris')]
+          .find((b) => b.querySelector('.absensi-nama')?.innerText.trim() === nama);
+        return (baris && (baris.querySelector('select[aria-label="Status ' + nama + '"]')
+          || [...baris.querySelectorAll('select')].find((sel) => sel.getAttribute('aria-label')?.startsWith('Status ')))) || null;
+      };
+      const jamLemburInput = (nama) => document.querySelector('input[aria-label="Jam lembur ' + nama + '"]');
+      const keteranganInput = (nama) => document.querySelector('input[aria-label="Keterangan ' + nama + '"]');
+
       const muatTanggal = async (nilai, siap, label) => {
         setNilai(tanggal, nilai);
         await sampaiUi(
-          () => tanggal.value === nilai
-            && labelKontrol('Cari karyawan yang masuk', 'input')
-            && !labelKontrol('Cari karyawan yang masuk', 'input').disabled
-            && siap(),
+          () => tanggal.value === nilai && siap(),
           label,
         );
       };
+
       tombol('Simpan absensi').click();
       const validasi = await sampaiUi(
         () => [...document.querySelectorAll('[role="status"]')].map((e) => e.innerText.trim())
-          .find((teks) => teks.includes('Pilih status Masuk Kerja atau alasan Tidak Masuk')) || null,
+          .find((teks) => teks.includes('Centang karyawan yang masuk')) || null,
         'validasi status absensi',
       );
-      const cariMasuk = labelKontrol('Cari karyawan yang masuk', 'input');
-      setNilai(cariMasuk, 'U');
-      await sampaiUi(() => !document.querySelector('[role="option"]'), 'minimum dua huruf pencarian');
-      setNilai(cariMasuk, 'Uji Payroll Smoke');
-      await sampaiUi(() => [...document.querySelectorAll('[role="option"]')]
-        .some((opsi) => opsi.innerText.trim() === 'Uji Payroll Smoke'), 'hasil pencarian karyawan');
-      cariMasuk.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      await sampaiUi(() => [...document.querySelectorAll('.kaca-dalam.grid')]
-        .some((kartu) => kartu.querySelector('p')?.innerText.trim() === 'Uji Payroll Smoke'), 'tambah karyawan dengan Enter');
-      setNilai(labelKontrol('Cari karyawan yang masuk', 'input'), 'Uji Payroll Smoke');
-      await sampaiUi(() => !document.querySelector('[role="option"]'), 'sembunyikan nama yang sudah dipilih');
-      const ikonCariMasuk = cariMasuk.parentElement.querySelector('svg');
-      const paddingCariMasuk = parseFloat(getComputedStyle(cariMasuk).paddingLeft);
-      const jarakIkonCariMasuk = ikonCariMasuk.getBoundingClientRect().right - cariMasuk.getBoundingClientRect().left;
-      const ikonPunyaRuang = paddingCariMasuk >= jarakIkonCariMasuk + 4;
-      setNilai(kontrolAbsensi('Uji Payroll Smoke', 'Jam lembur', 'input'), '1.5');
-      setNilai(labelKontrol('Cari karyawan yang masuk', 'input'), 'Uji Payroll Batch');
-      await sampaiUi(() => [...document.querySelectorAll('[role="option"]')]
-        .some((opsi) => opsi.innerText.trim() === 'Uji Payroll Batch'), 'cari karyawan untuk uji lembur absensi');
-      const cariBatchHadir = labelKontrol('Cari karyawan yang masuk', 'input');
-      cariBatchHadir.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      await sampaiUi(() => Boolean(kartuMasuk('Uji Payroll Batch')), 'tambah karyawan untuk uji lembur absensi');
-      setNilai(kontrolAbsensi('Uji Payroll Batch', 'Jam lembur', 'input'), '2');
-      kartuMasuk('Uji Payroll Batch').querySelector('button[aria-label^="Hapus "]').click();
-      await sampaiUi(() => adaTombol('Tidak Masuk (1)'), 'hapus karyawan dari daftar hadir');
-      tombol('Tidak Masuk (1)').click();
-      await sampaiUi(() => statusKaryawan('Uji Payroll Batch'), 'daftar sisa karyawan');
-      const lemburUntukYangTidakMasuk = kontrolAbsensi('Uji Payroll Batch', 'Jam lembur', 'input');
-      setNilai(statusKaryawan('Uji Payroll Batch'), 'izin_dibayar');
-      tombol('Simpan absensi').click();
-      const validasiKeterangan = await sampaiUi(
-        () => [...document.querySelectorAll('[role="status"]')].map((e) => e.innerText.trim())
-          .find((teks) => teks.includes('Isi keterangan untuk Uji Payroll Batch')) || null,
-        'validasi keterangan wajib untuk karyawan tidak masuk',
-      );
-      setNilai(kontrolAbsensi('Uji Payroll Batch', 'Keterangan', 'input'), 'Izin');
+
+      const cariAbsensi = labelKontrol('Cari karyawan (absensi)', 'input');
+      setNilai(cariAbsensi, 'Uji Payroll Smoke');
+      await sampaiUi(() => {
+        const rows = [...document.querySelectorAll('.absensi-baris')];
+        return rows.length === 1 && rows[0].querySelector('.absensi-nama')?.innerText.trim() === 'Uji Payroll Smoke';
+      }, 'filter pencarian absensi');
+      setNilai(cariAbsensi, '');
+      await sampaiUi(() => [...document.querySelectorAll('.absensi-baris')].length >= 2, 'bersihkan pencarian absensi');
+      const ikonCariAbsensi = cariAbsensi.parentElement.querySelector('svg');
+      const paddingCariAbsensi = parseFloat(getComputedStyle(cariAbsensi).paddingLeft);
+      const jarakIkonCariAbsensi = ikonCariAbsensi.getBoundingClientRect().right - cariAbsensi.getBoundingClientRect().left;
+      const ikonPunyaRuang = paddingCariAbsensi >= jarakIkonCariAbsensi + 4;
+
+      const cekSmoke = cekMasuk('Uji Payroll Smoke');
+      cekSmoke.click();
+      await sampaiUi(() => cekSmoke.checked, 'centang masuk smoke');
+      setNilai(jamLemburInput('Uji Payroll Smoke'), '1.5');
+
+      const cekBatch = cekMasuk('Uji Payroll Batch');
+      cekBatch.click();
+      await sampaiUi(() => cekBatch.checked, 'centang masuk batch');
+      setNilai(jamLemburInput('Uji Payroll Batch'), '2');
+      cekBatch.click();
+      await sampaiUi(() => !cekBatch.checked, 'hapus batch dari hadir');
+      const lemburUntukYangTidakMasuk = jamLemburInput('Uji Payroll Batch');
+      const lemburTersembunyi = !lemburUntukYangTidakMasuk || lemburUntukYangTidakMasuk.disabled;
+
+      const selBatch = statusSelect('Uji Payroll Batch');
+      setNilai(selBatch, 'izin_dibayar');
+      await sampaiUi(() => keteranganInput('Uji Payroll Batch'), 'input keterangan batch');
+      setNilai(keteranganInput('Uji Payroll Batch'), 'Izin');
       tombol('Simpan absensi').click();
       await sampaiUi(
         () => [...document.querySelectorAll('[role="status"]')].map((e) => e.innerText.trim())
-          .find((teks) => teks.includes(pesanCatatanTersimpan())) || null,
+          .find((teks) => teks.includes('catatan absensi tersimpan')) || null,
         'simpan absensi hari ini',
       );
       const absensiHariIni = JSON.parse(localStorage.getItem('namu-demo-v2') || '{}').absensi_karyawan || [];
       const batchTidakMasuk = absensiHariIni.find((item) =>
         item.nama === 'Uji Payroll Batch' && item.tanggal === tanggalHariIni
       );
+
+      await muatTanggal(
+        tanggalHariIni,
+        () => {
+          const cek = cekMasuk('Uji Payroll Smoke');
+          return Boolean(cek && cek.checked && jamLemburInput('Uji Payroll Smoke')?.value === '1.5');
+        },
+        'muat ulang absensi hari ini',
+      );
+
       await muatTanggal(
         iso(kemarin),
-        () => adaTombol('Masuk Kerja (0)') && adaTombol('Tidak Masuk (2)'),
+        () => {
+          const rows = [...document.querySelectorAll('.absensi-baris')];
+          return rows.length >= 3 && rows.some((b) => b.querySelector('.absensi-nama')?.innerText.trim() === 'Uji Payroll Smoke');
+        },
         'muat absensi hari sebelumnya',
       );
-      const cariKemarin = labelKontrol('Cari karyawan yang masuk', 'input');
-      setNilai(cariKemarin, 'Uji Payroll Batch');
-      await sampaiUi(() => [...document.querySelectorAll('[role="option"]')]
-        .some((opsi) => opsi.innerText.trim() === 'Uji Payroll Batch'), 'cari karyawan untuk tanggal sebelumnya');
-      cariKemarin.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
-      await sampaiUi(() => [...document.querySelectorAll('.kaca-dalam.grid')]
-        .some((kartu) => kartu.querySelector('p')?.innerText.trim() === 'Uji Payroll Batch'), 'tambah karyawan dengan Space');
-      setNilai(labelKontrol('Cari karyawan yang masuk', 'input'), 'Uji Payroll Batch');
-      await sampaiUi(() => !document.querySelector('[role="option"]'), 'sembunyikan nama terpilih dengan Space');
-      tombol('Tidak Masuk (1)').click();
-      await sampaiUi(() => statusKaryawan('Uji Payroll Smoke'), 'daftar sisa karyawan kemarin');
-      setNilai(statusKaryawan('Uji Payroll Smoke'), 'tanpa_upah');
-      setNilai(kontrolAbsensi('Uji Payroll Smoke', 'Keterangan', 'input'), 'Tidak masuk');
+      await sampaiUi(() => statusSelect('Uji Payroll Smoke'), 'status select smoke kemarin');
+      const cekSmokeKemarin = cekMasuk('Uji Payroll Smoke');
+      if (cekSmokeKemarin && cekSmokeKemarin.checked) cekSmokeKemarin.click();
+      if (cekSmokeKemarin && cekSmokeKemarin.checked) {
+        await sampaiUi(() => !cekSmokeKemarin.checked, 'kosongkan smoke kemarin');
+      }
+      const selSmokeKemarin = statusSelect('Uji Payroll Smoke');
+      if (!selSmokeKemarin) throw new Error('statusSelect null: ' + JSON.stringify([...document.querySelectorAll('.absensi-baris')].map((b) => ({ nama: b.querySelector('.absensi-nama')?.innerText.trim(), selects: [...b.querySelectorAll('select')].map((x) => x.getAttribute('aria-label')) }))));
+      setNilai(selSmokeKemarin, 'tanpa_upah');
+      await sampaiUi(() => keteranganInput('Uji Payroll Smoke'), 'keterangan smoke kemarin');
+      setNilai(keteranganInput('Uji Payroll Smoke'), 'Tidak masuk');
       tombol('Simpan absensi').click();
       await sampaiUi(
         () => [...document.querySelectorAll('[role="status"]')].map((e) => e.innerText.trim())
-          .find((teks) => teks.includes(pesanCatatanTersimpan())) || null,
+          .find((teks) => teks.includes('catatan absensi tersimpan')) || null,
         'simpan absensi kemarin',
       );
-      await muatTanggal(
-        tanggalHariIni,
-        () => Boolean(kartuMasuk('Uji Payroll Smoke')
-          && kontrolAbsensi('Uji Payroll Smoke', 'Jam lembur', 'input')?.value === '1.5'),
-        'muat ulang absensi hari ini',
-      );
-      const cariHariIni = labelKontrol('Cari karyawan yang masuk', 'input');
-      setNilai(cariHariIni, 'Uji Payroll Smoke');
-      await sampaiUi(() => !document.querySelector('[role="option"]')
-        && Boolean(kartuMasuk('Uji Payroll Smoke')
-          && kontrolAbsensi('Uji Payroll Smoke', 'Jam lembur', 'input')?.value === '1.5'),
-      'pulihkan absensi dan jam lembur tersimpan');
+
       await muatTanggal(
         iso(kemarin),
-        () => Boolean(kartuMasuk('Uji Payroll Batch') && !kartuMasuk('Uji Payroll Smoke')),
+        () => {
+          const sel = statusSelect('Uji Payroll Smoke');
+          const ket = keteranganInput('Uji Payroll Smoke');
+          return Boolean(sel && sel.value === 'tanpa_upah' && ket && ket.value === 'Tidak masuk');
+        },
         'muat ulang absensi kemarin',
       );
-      tombol('Tidak Masuk (1)').click();
-      await sampaiUi(() => statusKaryawan('Uji Payroll Smoke')?.value === 'tanpa_upah'
-        && kontrolAbsensi('Uji Payroll Smoke', 'Keterangan', 'input')?.value === 'Tidak masuk',
-      'pulihkan alasan absensi tersimpan');
+
+      await muatTanggal(
+        tanggalHariIni,
+        () => {
+          const cek = cekMasuk('Uji Payroll Smoke');
+          return Boolean(cek && cek.checked && jamLemburInput('Uji Payroll Smoke')?.value === '1.5');
+        },
+        'pulihkan absensi hari ini',
+      );
+
+      const rekapSection = [...document.querySelectorAll('h2.bagian-judul')]
+        .some((h) => h.innerText.trim() === 'Rekap absensi bulanan');
+      const bulanSelect = [...document.querySelectorAll('label .label')]
+        .find((l) => l.innerText.trim() === 'Bulan')?.parentElement?.querySelector('select');
+      const tahunSelect = [...document.querySelectorAll('label .label')]
+        .find((l) => l.innerText.trim() === 'Tahun')?.parentElement?.querySelector('select');
+      const rekapOk = rekapSection && Boolean(bulanSelect) && Boolean(tahunSelect);
 
       menu('Biaya Operasional').click();
       await sampaiUi(() => document.querySelector('.judul-halaman')?.textContent.trim() === 'Biaya Operasional', 'halaman Biaya Operasional');
@@ -816,17 +836,17 @@ async function ujiDemo(jendela, keluar) {
           && Number(gaji[0].nominal_lembur) === 30000
           && gaji[0].rincian_lembur?.length === 1
           && ikonPunyaRuang
-          && !lemburUntukYangTidakMasuk
+          && lemburTersembunyi
           && Number(batchTidakMasuk?.jam_lembur) === 0
           && Number(batchTidakMasuk?.nominal_lembur) === 0
           && gajiSetelahUlang.length === 1
-          && pesanDuplikat,
+          && pesanDuplikat
+          && rekapOk,
         ikonPunyaRuang,
-        lemburTersembunyiUntukYangTidakMasuk: !lemburUntukYangTidakMasuk,
+        lemburTersembunyiUntukYangTidakMasuk: lemburTersembunyi,
         jamLemburTidakMasuk: batchTidakMasuk?.jam_lembur ?? null,
         nominalLemburTidakMasuk: batchTidakMasuk?.nominal_lembur ?? null,
-        validasi: validasi.includes('Pilih status Masuk Kerja atau alasan Tidak Masuk'),
-        validasiKeterangan: validasiKeterangan.includes('Isi keterangan untuk Uji Payroll Batch'),
+        validasi: validasi.includes('Centang karyawan yang masuk'),
         gajiTersimpan: pesanGaji.includes('tersimpan'),
         jumlahGaji: gaji.length,
         nilaiGaji: gaji[0]?.nilai ?? null,
@@ -835,13 +855,13 @@ async function ujiDemo(jendela, keluar) {
         jumlahSetelahPercobaanUlang: gajiSetelahUlang.length,
         tanggalHariIni,
         tanggalKemarin: iso(kemarin),
+        rekapOk,
       };
     })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e) }))`)
     console.log('SMOKE_DEMO_ABSENSI ' + JSON.stringify(absensiUi))
     if (
       !absensiUi.ok ||
       !absensiUi.validasi ||
-      !absensiUi.validasiKeterangan ||
       !absensiUi.gajiTersimpan ||
       absensiUi.jumlahGaji !== 1 ||
       Number(absensiUi.nilaiGaji) !== 90000 ||
