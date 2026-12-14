@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarDays, CircleAlert, Loader2, Pencil, Plus, Save, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
@@ -117,6 +117,23 @@ function setengahHari(item: BarisAbsensi) {
   if (item.status !== 'hadir') return false
   const jam = hitungJamKerja(item.masuk, item.keluar)
   return jam !== null && jam < JAM_KERJA_PENUH
+}
+
+function mapCatatan(r: Record<string, unknown>): CatatanAbsensi {
+  return {
+    id: String(r.id),
+    pemilik: String(r.pemilik),
+    nama: String(r.nama),
+    tanggal: String(r.tanggal),
+    status: String(r.status) as StatusAbsensiKaryawan,
+    keterangan: r.keterangan === null || r.keterangan === undefined ? null : String(r.keterangan),
+    jam_lembur: Number(r.jam_lembur ?? 0),
+    nominal_lembur: Number(r.nominal_lembur ?? 0),
+    jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? (r.jenis_hari as 'harian' | 'borongan') : null,
+    terlambat: r.terlambat === true,
+    jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
+    jam_keluar: r.jam_keluar === null || r.jam_keluar === undefined ? null : String(r.jam_keluar),
+  }
 }
 
 function cocokSaringan(
@@ -262,22 +279,7 @@ export default function AbsensiKaryawan() {
           setPesanBacaTanggal(`Absensi gagal dimuat: ${pesanGalat(hasil.error, 'baca')}`)
           return
         }
-        semua.push(
-          ...(hasil.data ?? []).map((r: Record<string, unknown>) => ({
-            id: String(r.id),
-            pemilik: String(r.pemilik),
-            nama: String(r.nama),
-            tanggal: String(r.tanggal),
-            status: String(r.status) as StatusAbsensiKaryawan,
-            keterangan: r.keterangan === null || r.keterangan === undefined ? null : String(r.keterangan),
-            jam_lembur: Number(r.jam_lembur ?? 0),
-            nominal_lembur: Number(r.nominal_lembur ?? 0),
-            jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? (r.jenis_hari as 'harian' | 'borongan') : null,
-            terlambat: r.terlambat === true,
-            jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
-            jam_keluar: r.jam_keluar === null || r.jam_keluar === undefined ? null : String(r.jam_keluar),
-          })),
-        )
+        semua.push(...(hasil.data ?? []).map(mapCatatan))
         if ((hasil.data ?? []).length < 500) break
       }
       setAbsensiTanggal(semua)
@@ -319,22 +321,7 @@ export default function AbsensiKaryawan() {
           setMemuatRekap(false)
           return
         }
-        semua.push(
-          ...(hasil.data ?? []).map((r: Record<string, unknown>) => ({
-            id: String(r.id),
-            pemilik: String(r.pemilik),
-            nama: String(r.nama),
-            tanggal: String(r.tanggal),
-            status: String(r.status) as StatusAbsensiKaryawan,
-            keterangan: r.keterangan === null || r.keterangan === undefined ? null : String(r.keterangan),
-            jam_lembur: Number(r.jam_lembur ?? 0),
-            nominal_lembur: Number(r.nominal_lembur ?? 0),
-            jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? (r.jenis_hari as 'harian' | 'borongan') : null,
-            terlambat: r.terlambat === true,
-            jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
-            jam_keluar: r.jam_keluar === null || r.jam_keluar === undefined ? null : String(r.jam_keluar),
-          })),
-        )
+        semua.push(...(hasil.data ?? []).map(mapCatatan))
         if ((hasil.data ?? []).length < 500) break
       }
       if (aktif) {
@@ -719,66 +706,65 @@ export default function AbsensiKaryawan() {
       (item.gaji_bulanan === null || item.hari_kerja_terjadwal === null),
   )
   const jumlahNamaBaru = formKaryawan.id ? 0 : pecahNamaKaryawan(formKaryawan.nama).nama.length
-  const daftarTersaring = karyawan.filter((item) =>
-    cocokSaringan(item, cariDaftar, saringJenis),
+  const daftarTersaring = useMemo(
+    () => karyawan.filter((item) => cocokSaringan(item, cariDaftar, saringJenis)),
+    [karyawan, cariDaftar, saringJenis],
   )
   const kunciCariAbsensi = cariAbsensi.trim().toLocaleLowerCase('id-ID')
-  const barisTampil =
-    kunciCariAbsensi.length >= 2
-      ? baris.filter((item) => item.nama.toLocaleLowerCase('id-ID').includes(kunciCariAbsensi))
-      : baris
+  const barisTampil = useMemo(
+    () =>
+      kunciCariAbsensi.length >= 2
+        ? baris.filter((item) => item.nama.toLocaleLowerCase('id-ID').includes(kunciCariAbsensi))
+        : baris,
+    [baris, kunciCariAbsensi],
+  )
   const karyawanDetail = detailId ? karyawan.find((item) => item.id === detailId) ?? null : null
 
-  const rekapPerKaryawan = karyawan.map((item) => {
-    const catatan = rekapAbsensi.filter((r) => kunciNama(r.nama) === kunciNama(item.nama))
-    let hadir = 0
-    let telat = 0
-    let setengah = 0
-    let izin = 0
-    let tanpa = 0
-    let tidak = 0
-    for (const r of catatan) {
-      if (r.status === 'hadir') {
-        hadir += 1
-        if (r.terlambat) telat += 1
-        if (r.jam_masuk && r.jam_keluar) {
-          const jam = hitungJamKerja(
-            r.jam_masuk.slice(0, 5),
-            r.jam_keluar.slice(0, 5),
-          )
-          if (jam !== null && jam < JAM_KERJA_PENUH) setengah += 1
+  const rekapPerKaryawan = useMemo(
+    () =>
+      karyawan.map((item) => {
+        const catatan = rekapAbsensi.filter((r) => kunciNama(r.nama) === kunciNama(item.nama))
+        let hadir = 0
+        let telat = 0
+        let setengah = 0
+        let izin = 0
+        let tanpa = 0
+        let tidak = 0
+        for (const r of catatan) {
+          if (r.status === 'hadir') {
+            hadir += 1
+            if (r.terlambat) telat += 1
+            if (r.jam_masuk && r.jam_keluar) {
+              const jam = hitungJamKerja(r.jam_masuk.slice(0, 5), r.jam_keluar.slice(0, 5))
+              if (jam !== null && jam < JAM_KERJA_PENUH) setengah += 1
+            }
+          } else if (r.status === 'izin_dibayar') {
+            izin += 1
+          } else if (r.status === 'tanpa_upah') {
+            tanpa += 1
+          } else if (r.status === 'tidak_dijadwalkan') {
+            tidak += 1
+          }
         }
-      } else if (r.status === 'izin_dibayar') {
-        izin += 1
-      } else if (r.status === 'tanpa_upah') {
-        tanpa += 1
-      } else if (r.status === 'tidak_dijadwalkan') {
-        tidak += 1
-      }
-    }
-    return {
-      id: item.id,
-      nama: item.nama,
-      hadir,
-      telat,
-      setengah,
-      izin,
-      tanpa,
-      tidak,
-      total: catatan.length,
-    }
-  })
-  const rekapTotal = rekapPerKaryawan.reduce(
-    (akum, item) => ({
-      hadir: akum.hadir + item.hadir,
-      telat: akum.telat + item.telat,
-      setengah: akum.setengah + item.setengah,
-      izin: akum.izin + item.izin,
-      tanpa: akum.tanpa + item.tanpa,
-      tidak: akum.tidak + item.tidak,
-      total: akum.total + item.total,
-    }),
-    { hadir: 0, telat: 0, setengah: 0, izin: 0, tanpa: 0, tidak: 0, total: 0 },
+        return { id: item.id, nama: item.nama, hadir, telat, setengah, izin, tanpa, tidak, total: catatan.length }
+      }),
+    [karyawan, rekapAbsensi],
+  )
+  const rekapTotal = useMemo(
+    () =>
+      rekapPerKaryawan.reduce(
+        (akum, item) => ({
+          hadir: akum.hadir + item.hadir,
+          telat: akum.telat + item.telat,
+          setengah: akum.setengah + item.setengah,
+          izin: akum.izin + item.izin,
+          tanpa: akum.tanpa + item.tanpa,
+          tidak: akum.tidak + item.tidak,
+          total: akum.total + item.total,
+        }),
+        { hadir: 0, telat: 0, setengah: 0, izin: 0, tanpa: 0, tidak: 0, total: 0 },
+      ),
+    [rekapPerKaryawan],
   )
 
   useEffect(() => {
