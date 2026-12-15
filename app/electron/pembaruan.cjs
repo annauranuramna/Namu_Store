@@ -58,7 +58,7 @@ function sambungkan(autoUpdater, { dialog, induk, catat, kartu, bolehKartu }) {
         noLink: true,
       })
       if (response === 0) {
-        setImmediate(() => autoUpdater.quitAndInstall(false, true))
+        setImmediate(() => autoUpdater.quitAndInstall(true, true))
       }
     } catch (e) {
       console.error('PEMBARUAN_GALAT dialog: ' + String(e?.message ?? e))
