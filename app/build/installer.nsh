@@ -14,6 +14,16 @@
 !macro customInit
   ReadRegStr $R0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" "QuietUninstallString"
   ${If} $R0 != ""
+    ; Pendekkan TEMP/TMP ke root drive. Installer lama (sebelum perbaikan ini)
+    ; uninstaller-nya memindahkan semua berkas lama ke
+    ; "$PLUGINSDIR\old-install\..." (atomicRMDir). Folder temp pengguna yang
+    ; panjang membuat tujuan rename berkas dalam (mis. sisa build Android
+    ; Capacitor di node_modules) melewati batas MAX_PATH 260 karakter, rename
+    ; gagal permanen, lalu installer menyimpulkan aplikasi "tidak bisa
+    ; ditutup" dan memutar dialog Retry tanpa akhir. TEMP pendek membuat
+    ; tujuan rename itu muat, jadi pembaruan dari versi lama tetap bisa jalan.
+    System::Call 'kernel32::SetEnvironmentVariable(t"TEMP", t"C:")'
+    System::Call 'kernel32::SetEnvironmentVariable(t"TMP", t"C:")'
     UserInfo::GetAccountType
     Pop $R1
     ${If} $R1 != "Admin"
@@ -52,4 +62,16 @@
   ${Loop}
   Pop $R1
   Pop $R0
+!macroend
+
+; Hapus berkas lama langsung di tempat (RMDir) alih-alih atomicRMDir bawaan
+; yang me-rename satu per satu ke folder temp. Rename ke temp itulah yang
+; gagal permanen untuk path dalam saat tujuan melewati MAX_PATH 260
+; karakter, sehingga pembaruan selalu berhenti di dialog "cannot be
+; closed" walau aplikasi sudah ditutup. RMDir berjalan pada path sumber
+; yang pendek dan terbukti bisa membersihkan folder instalasi sepenuhnya.
+; Berlaku mulai uninstaller pada build ini, untuk pembaruan berikutnya.
+!macro customRemoveFiles
+  SetOutPath $TEMP
+  RMDir /r $INSTDIR
 !macroend

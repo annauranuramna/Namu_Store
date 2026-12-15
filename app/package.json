@@ -58,7 +58,9 @@
       "dist/**/*",
       "electron/**/*",
       "!electron/oauth.json",
-      "package.json"
+      "package.json",
+      "!**/@capacitor/**/android/build/**",
+      "!**/@capacitor/android/**/build/**"
     ],
     "win": {
       "target": [
