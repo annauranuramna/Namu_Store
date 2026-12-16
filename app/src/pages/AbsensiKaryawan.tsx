@@ -2019,7 +2019,8 @@ export default function AbsensiKaryawan() {
                               <option value="borongan">Borongan</option>
                             </select>
                           )}
-                          {item.jenis === 'campuran' && item.jenisHari === 'borongan' && (
+                          {(item.jenis === 'borongan' ||
+                            (item.jenis === 'campuran' && item.jenisHari === 'borongan')) && (
                             <div className="flex flex-col gap-1.5">
                               <div className="flex flex-wrap items-end gap-2">
                                 <label className="ruas min-w-0 flex-1">
@@ -2043,8 +2044,8 @@ export default function AbsensiKaryawan() {
                                       ))}
                                   </select>
                                 </label>
-                                <label className="ruas w-24">
-                                  <span className="absensi-label bantuan">Jumlah</span>
+                                <label className="ruas w-28">
+                                  <span className="absensi-label bantuan">Jumlah barang</span>
                                   <input
                                     type="number"
                                     min="0"
@@ -2068,9 +2069,18 @@ export default function AbsensiKaryawan() {
                                 <span className="bantuan">
                                   {(() => {
                                     const hasil = hasilBorongan(item.karyawanId, tanggal)
-                                    return hasil
-                                      ? `Hasil ${hasil.namaBarang}: ${angka(hasil.jumlah)} x Rp.${angka(hasil.harga)} = Rp.${angka(hasil.hasil)}`
-                                      : 'Isi barang dan jumlah untuk melihat hasil.'
+                                    if (hasil) {
+                                      return `Nominal ${hasil.namaBarang}: ${angka(hasil.jumlah)} x Rp.${angka(hasil.harga)} = Rp.${angka(hasil.hasil)}`
+                                    }
+                                    const isi = boronganHarian[tanggal]?.[item.karyawanId]
+                                    const hargaTerpilih = semuaHarga.find(
+                                      (h) =>
+                                        h.karyawan_id === item.karyawanId &&
+                                        h.nama_barang === isi?.barang,
+                                    )
+                                    return hargaTerpilih
+                                      ? `Harga Rp.${angka(hargaTerpilih.harga)} per barang. Isi jumlah barang untuk melihat nominal.`
+                                      : 'Isi barang dan jumlah barang untuk melihat nominal.'
                                   })()}
                                 </span>
                               )}
@@ -2270,10 +2280,15 @@ export default function AbsensiKaryawan() {
                                             r.jam_keluar.slice(0, 5),
                                           )
                                         : null
-                                    const hasil =
-                                      r.jenis_hari === 'borongan'
-                                        ? hasilBorongan(item.id, r.tanggal)
-                                        : null
+                                    const pegawaiRekap = karyawan.find((k) => k.id === item.id)
+                                    const hariBorongan =
+                                      r.jenis_hari === 'borongan' ||
+                                      (r.status === 'hadir' &&
+                                        (pegawaiRekap?.jenis === 'borongan' ||
+                                          Boolean(boronganHarian[r.tanggal]?.[item.id])))
+                                    const hasil = hariBorongan
+                                      ? hasilBorongan(item.id, r.tanggal)
+                                      : null
                                     return (
                                       <li
                                         key={r.id}
@@ -2298,13 +2313,11 @@ export default function AbsensiKaryawan() {
                                             {angka(r.nominal_lembur)}
                                           </span>
                                         )}
-                                        {r.jenis_hari === 'borongan' && (
-                                          <span className="chip">Borongan</span>
-                                        )}
-                                        {r.jenis_hari === 'borongan' && (
+                                        {hariBorongan && <span className="chip">Borongan</span>}
+                                        {hariBorongan && (
                                           <span className="bantuan">
                                             {hasil
-                                              ? `Hasil ${hasil.namaBarang}: ${angka(hasil.jumlah)} x Rp.${angka(hasil.harga)} = Rp.${angka(hasil.hasil)}`
+                                              ? `Nominal ${hasil.namaBarang}: ${angka(hasil.jumlah)} x Rp.${angka(hasil.harga)} = Rp.${angka(hasil.hasil)}`
                                               : 'Hasil belum diisi'}
                                           </span>
                                         )}
