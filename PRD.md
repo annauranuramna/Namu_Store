@@ -40,7 +40,53 @@ Platform:
 | **Akun pertama** | Wajib memakai kode pemilik, otomatis jadi master. |
 | **Akun berikutnya** | Menunggu persetujuan master sebelum bisa melihat data. |
 
-## 5. Ruang lingkup fitur
+## 5. Alur kerja utama
+
+Alur inti aplikasi dari bahan masuk sampai laporan:
+
+```mermaid
+flowchart LR
+  A[Tambah stok bahan/packing] --> B[Daftar Bahan]
+  B --> C[Produksi P1]
+  C --> D[Produksi P2]
+  D --> E[Produksi P3]
+  E --> F[Template Barang jadi]
+  F --> G[Catat produksi]
+  G --> H[Data Pengiriman]
+  H --> I{Barang kembali?}
+  I -- Ya --> J[Data Return]
+  J --> K[Stok / Perbaiki / Rejeck]
+  I -- Tidak --> L[Selesai]
+  H --> M[Laporan Omset]
+  A --> N[Laporan Pembelian]
+  H --> O[Laporan Gabungan]
+```
+
+1. **Bahan masuk** — catat kedatangan di Daftar Bahan sebagai lapisan stok ber-HPP.
+2. **Produksi bertingkat** — bahan dan packing diolah lewat Proses Barang 1, 2, 3, lalu Template Barang. HPP dihitung otomatis.
+3. **Catat produksi** — catat jumlah hasil jadi; stok barang bertambah.
+4. **Kirim** — catat kiriman ke pembeli. Harga jual dan packing dibekukan saat kirim; stok terpotong dan dicek tidak minus.
+5. **Return atau rejeck** — bila ada barang kembali, catat di Data Return (simpan stok, buang, perbaiki, atau Return Urai). Barang cacat dicatat di Data Rejeck Bahan.
+6. **Laporan** — Laporan Pembelian untuk barang masuk, Laporan Gabungan untuk pergerakan stok, Laporan Omset untuk omset, HPP, laba kotor, dan biaya usaha.
+
+Alur pendukung (karyawan dan biaya):
+
+```mermaid
+flowchart LR
+  A[Data Karyawan] --> B[Absensi Harian]
+  B --> C[Gaji Bulanan dari absensi]
+  B --> D[Total borongan harian]
+  D --> E[Biaya Operasional: Gaji borongan]
+  C --> E
+  F[Biaya usaha lain] --> E
+  E --> G[Laporan Omset]
+```
+
+- Gaji Bulanan dihitung dari absensi pada satu periode (potongan hari tanpa upah, tambah lembur).
+- Total borongan harian di Absensi bisa diambil ke Biaya Operasional kategori Gaji borongan.
+- Semua uang keluar dicatat sekali di Biaya Operasional dan ikut Laporan Omset.
+
+## 6. Ruang lingkup fitur
 
 Menu samping ada 12, urutannya tetap:
 
@@ -57,7 +103,7 @@ Menu samping ada 12, urutannya tetap:
 11. Laporan Omset
 12. Tutorial 25 Poin
 
-### 5.1 Daftar Bahan
+### 6.1 Daftar Bahan
 
 - Satu tempat daftar semua barang: bahan mentah, packing, barang jadi dibeli.
 - Tiga tab input: Bahan Barang, Bahan Packing, Barang Jadi.
@@ -68,7 +114,7 @@ Menu samping ada 12, urutannya tetap:
 - Input banyak baris ("Tambah baris") untuk tiga tab input; barang jadi bisa satu simpan banyak barang.
 - Cari, urut judul kolom, total nilai aset, peringatan stok minimum (hanya peringatan).
 
-### 5.2 Produksi
+### 6.2 Produksi
 
 - Enam tab: Proses Barang 1, Proses Barang 2, Proses Barang 3, Template Barang, Catat produksi, Stok barang.
 - Tingkat komposisi ditegakkan di database: P1 dari bahan/packing, P2 boleh P1, P3 boleh P2 dan barang jadi beli, Template Barang boleh P3 dan barang jadi beli.
@@ -77,7 +123,7 @@ Menu samping ada 12, urutannya tetap:
 - Stok barang: stok hasil produksi dan stok barang jadi dibeli, riwayat, nilai modal/jual, peringatan minimum.
 - Penyesuaian stok (SO): beberapa barang sekaligus, jumlah plus/minus, nominal = jumlah × HPP, HPP wajib > 0. Ubah/hapus SO hanya master (staff lewat izin).
 
-### 5.3 Data Pengiriman
+### 6.3 Data Pengiriman
 
 - Catat barang jadi yang dikirim ke pembeli. Template Paket opsional.
 - Harga jual dibekukan saat kirim; faktur dan omset lama tidak berubah walau harga template berubah.
@@ -85,7 +131,7 @@ Menu samping ada 12, urutannya tetap:
 - Tolak kiriman yang melebihi sisa stok, dengan kunci baris agar kiriman bersamaan mengantre.
 - Rekap kirim dan cetak faktur.
 
-### 5.4 Data Return
+### 6.4 Data Return
 
 - Pilih kiriman dan jumlah yang kembali; tiap bahan punya tindakan sendiri: simpan stok, buang, perbaiki. Satu bahan bisa dibagi ke beberapa tindakan.
 - Return Urai untuk barang setengah jadi: tiap komponen dan kemasan dibagi ke Baik, Rusak, atau Buang, memakai snapshot saat kirim. Jumlah harus terbagi tepat sampai 0,001.
@@ -93,18 +139,18 @@ Menu samping ada 12, urutannya tetap:
 - Return bahan tanpa asal-usul yang bisa dilacak ditolak.
 - Hapus return mengembalikan stok dan rugi rejeck.
 
-### 5.5 Pengeluaran Packing
+### 6.5 Pengeluaran Packing
 
 - Mencatat pemakaian packing manual di luar template: tanggal, catatan, bahan, jumlah, beberapa baris.
 - Stok packing terpotong dan nilainya masuk laporan.
 
-### 5.6 Data Rejeck Bahan
+### 6.6 Data Rejeck Bahan
 
 - Mencatat bahan, barang jadi, atau barang setengah jadi yang cacat atau dibuang.
 - Stok terpotong, rugi dihitung dari harga saat itu.
 - Filter waktu hanya menyaring riwayat.
 
-### 5.7 Absensi Karyawan
+### 6.7 Absensi Karyawan
 
 - Daftar karyawan: nama, cara bayar (**Bulanan, Harian, Borongan, Campuran**), divisi, data gaji (gaji bulanan, hari kerja terjadwal, tarif lembur, jam masuk, gaji harian, tarif setengah hari).
 - Karyawan borongan/campuran punya daftar harga borongan per barang: nama barang, jumlah, harga. Barang borongan hanya muncul untuk karyawan yang punya data harga tersebut.
@@ -113,7 +159,7 @@ Menu samping ada 12, urutannya tetap:
 - Rekap absensi: rentang tanggal bebas (Dari tanggal – Sampai tanggal), total per periode, detail per tanggal di bawah tabel.
 - Karyawan Harian dan Borongan tanpa absensi tetap bisa dicatat gajinya di Biaya Operasional.
 
-### 5.8 Biaya Operasional
+### 6.8 Biaya Operasional
 
 - Buku besar uang keluar: satu pembayaran = satu catatan pada tanggal transaksi.
 - Gaji Bulanan dihitung dari absensi: hari absensi harus cocok dengan hari kerja terjadwal; potongan = gaji ÷ hari kerja × hari tanpa upah; gaji dibayar = gaji − potongan + lembur. Satu nama satu periode tidak bisa dicatat dua kali.
@@ -121,19 +167,19 @@ Menu samping ada 12, urutannya tetap:
 - Periode pemakaian untuk biaya yang mencakup masa tertentu: rata-rata harian = nominal ÷ jumlah hari kalender, tanpa membuat catatan harian.
 - Panel "Ambil dari absensi borongan": pilih karyawan borongan/campuran dan periode, total borongan harian dihitung dari absensi dan langsung mengisi keterangan serta nominal.
 
-### 5.9 Laporan Pembelian
+### 6.9 Laporan Pembelian
 
 - Barang masuk dan nominal per hari, minggu (mulai Senin), atau bulan.
 - Nominal memakai harga beli saat barang masuk.
 - Cakupan: bahan dan packing. Barang jadi yang dibeli belum masuk laporan.
 
-### 5.10 Laporan Gabungan
+### 6.10 Laporan Gabungan
 
 - Satu laporan untuk pemakaian bahan dan packing, kiriman, SO, rejeck, dan rugi return per hari/minggu/bulan.
 - Unduh CSV untuk Excel.
 - Nilai total adalah total pergerakan, bukan laba/rugi atau nilai stok akhir.
 
-### 5.11 Laporan Omset
+### 6.11 Laporan Omset
 
 - Omset, HPP barang, HPP packing, dan biaya operasional untuk 7 hari terakhir, bulan ini, atau rentang sendiri.
 - Laba kotor = omset − HPP barang − HPP packing (belum dikurangi rugi return). Tidak ditampilkan bila HPP atau omset belum lengkap.
@@ -141,12 +187,12 @@ Menu samping ada 12, urutannya tetap:
 - Omset memakai harga jual yang dibekukan saat kirim.
 - Cetak laporan mengikuti periode terpilih.
 
-### 5.12 Tutorial 25 Poin
+### 6.12 Tutorial 25 Poin
 
 - Panduan di dalam aplikasi: langkah per poin, status, tombol pintas ke menu terkait.
 - Menjadi sumber status poin yang paling baru.
 
-### 5.13 Akun, izin, cadangan, pembaruan
+### 6.13 Akun, izin, cadangan, pembaruan
 
 - Login Supabase; data tiap akun terpisah (RLS); master melihat semua.
 - Permintaan izin untuk staff: nilai usulan dan alasan, diputuskan master.
@@ -154,7 +200,7 @@ Menu samping ada 12, urutannya tetap:
 - Muat ulang selalu minta konfirmasi.
 - Pembaruan otomatis Windows (GitHub Release, cek saat buka dan tiap 6 jam) dan Android (cek `android-latest.json`, unduh, verifikasi SHA-256).
 
-## 6. Aturan bisnis wajib
+## 7. Aturan bisnis wajib
 
 1. Mutasi append-only; koreksi memakai catatan baru atau izin master.
 2. Stok barang jadi = produksi + barang masuk − kiriman − pemakaian komponen ± SO ± rejeck + return masuk stok.
@@ -167,7 +213,7 @@ Menu samping ada 12, urutannya tetap:
 9. Satu pembayaran operasional dicatat sekali; periode pemakaian hanya untuk rata-rata harian.
 10. Hak ubah/hapus catatan lama hanya master, ditegakkan di RPC dan kebijakan tabel.
 
-## 7. Kebutuhan non-fungsional
+## 8. Kebutuhan non-fungsional
 
 - **Tampilan**: React 19 + Tailwind CSS v4 + CSS custom; font Plus Jakarta Sans; ikon lucide-react; responsif sampai lebar 390px; aturan radius, gap, dan ikon mengikuti `DESIGN.md` dan skill antislop.
 - **Bahasa**: seluruh teks aplikasi berbahasa Indonesia, singkat dan jelas.
@@ -175,7 +221,7 @@ Menu samping ada 12, urutannya tetap:
 - **Keandalan**: build rilis diverifikasi terhadap hash, ukuran, dan versi sebelum unggah; migrasi diuji dulu di PGlite lokal.
 - **Kinerja**: pencarian menyaring setelah dua huruf; data besar disaring per periode.
 
-## 8. Arsitektur dan teknis
+## 9. Arsitektur dan teknis
 
 - Frontend: Electron 45 + React 19 + TypeScript + Vite.
 - Backend: Supabase (Postgres + Auth + RPC + trigger + RLS). Migrasi di `supabase/migrations/` (sampai 0093).
@@ -183,7 +229,7 @@ Menu samping ada 12, urutannya tetap:
 - Uji: `npm run uji:lokal` (PGlite), `npm run uji:galat`, smoke Electron demo, `npm run verifikasi:build`.
 - Rilis: `npm run app:bangun` (installer Windows ke `app/rilis/`), `npm run apk:bangun` (APK). Unggah ke GitHub Release `annauranuramna/Namu_Store`; hapus rilis dan tag versi sebelumnya setiap rilis baru.
 
-## 9. Di luar ruang lingkup (saat ini)
+## 10. Di luar ruang lingkup (saat ini)
 
 - Impor Excel.
 - Pembelian barang jadi di Laporan Pembelian.
@@ -192,7 +238,7 @@ Menu samping ada 12, urutannya tetap:
 - Fotocopy/foto produk, cadangan folder, dan Google Drive di Android.
 - Multi-toko atau multi-gudang.
 
-## 10. Ukuran keberhasilan
+## 11. Ukuran keberhasilan
 
 - Stok dan HPP di aplikasi cocok dengan catatan fisik setelah SO.
 - Tidak ada catatan ganda untuk gaji dan pembayaran operasional.
@@ -200,7 +246,7 @@ Menu samping ada 12, urutannya tetap:
 - Waktu hitung gaji dan total borongan turun karena langsung diambil dari absensi.
 - Aplikasi terpasang bisa memperbarui diri tanpa memasang ulang manual.
 
-## 11. Rencana lanjutan
+## 12. Rencana lanjutan
 
 1. Definisi laba bersih dengan rugi return.
 2. Laporan Pembelian mencakup barang jadi.
