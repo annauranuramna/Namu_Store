@@ -36,6 +36,27 @@ function barisGajiKosong(id: number): BarisGajiForm {
 
 type AbsensiKaryawan = BarisAbsensiKaryawan & { id: string; pemilik: string }
 
+type AbsensiBorongan = {
+  id: string
+  nama: string
+  tanggal: string
+  borongan_harga_id: string | null
+  borongan_nama_barang: string | null
+  borongan_harga: number | null
+  borongan_jumlah: number | null
+}
+
+type HargaBorongan = {
+  id: string
+  karyawan_id: string
+  nama_barang: string
+  harga: number
+}
+
+function kunciNama(nama: string) {
+  return nama.trim().toLocaleLowerCase('id-ID')
+}
+
 function hariIni() {
   const d = new Date()
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
@@ -106,6 +127,13 @@ export default function BiayaOperasional() {
   const [absensiPeriode, setAbsensiPeriode] = useState<AbsensiKaryawan[]>([])
   const [memuatAbsensiPeriode, setMemuatAbsensiPeriode] = useState(false)
   const [pesanBacaAbsensiPeriode, setPesanBacaAbsensiPeriode] = useState<string | null>(null)
+  const [boronganKaryawanId, setBoronganKaryawanId] = useState('')
+  const [boronganMulai, setBoronganMulai] = useState(`${hariIni().slice(0, 8)}01`)
+  const [boronganSelesai, setBoronganSelesai] = useState(hariIni())
+  const [absensiBorongan, setAbsensiBorongan] = useState<AbsensiBorongan[]>([])
+  const [hargaBorongan, setHargaBorongan] = useState<HargaBorongan[]>([])
+  const [memuatBorongan, setMemuatBorongan] = useState(false)
+  const [pesanBacaBorongan, setPesanBacaBorongan] = useState<string | null>(null)
   const [rentang, setRentang] = useState<Rentang>('bulan')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
@@ -260,6 +288,93 @@ export default function BiayaOperasional() {
   }, [])
 
   useEffect(() => {
+    let aktif = true
+    const valid = Boolean(boronganKaryawanId && boronganMulai && boronganSelesai && boronganMulai <= boronganSelesai)
+    if (jenis !== 'gaji_borongan') {
+      setAbsensiBorongan([])
+      setMemuatBorongan(false)
+      setPesanBacaBorongan(null)
+      return () => {
+        aktif = false
+      }
+    }
+    if (!valid) {
+      setAbsensiBorongan([])
+      setMemuatBorongan(false)
+      setPesanBacaBorongan(null)
+      return () => {
+        aktif = false
+      }
+    }
+    setMemuatBorongan(true)
+    setPesanBacaBorongan(null)
+    void (async () => {
+      const akun = await supabase.auth.getUser()
+      if (!aktif) return
+      const pemilik = akun.data.user?.id
+      if (akun.error || !pemilik) {
+        setMemuatBorongan(false)
+        setPesanBacaBorongan('Data absensi borongan gagal dimuat.')
+        return
+      }
+      const [hasilHarga, hasilAbsensi] = await Promise.all([
+        supabase
+          .from('karyawan_borongan_harga')
+          .select('id,karyawan_id,nama_barang,harga')
+          .eq('karyawan_id', boronganKaryawanId),
+        supabase
+          .from('absensi_karyawan')
+          .select('id,nama,tanggal,borongan_harga_id,borongan_nama_barang,borongan_harga,borongan_jumlah')
+          .eq('pemilik', pemilik)
+          .gte('tanggal', boronganMulai)
+          .lte('tanggal', boronganSelesai),
+      ])
+      if (!aktif) return
+      setMemuatBorongan(false)
+      if (hasilHarga.error || hasilAbsensi.error) {
+        setAbsensiBorongan([])
+        setHargaBorongan([])
+        setPesanBacaBorongan('Data absensi borongan gagal dimuat.')
+        return
+      }
+      setHargaBorongan(
+        (hasilHarga.data ?? []).map((r: Record<string, unknown>) => ({
+          id: String(r.id),
+          karyawan_id: String(r.karyawan_id),
+          nama_barang: String(r.nama_barang),
+          harga: Number(r.harga),
+        })),
+      )
+      setAbsensiBorongan(
+        (hasilAbsensi.data ?? []).map((r: Record<string, unknown>) => ({
+          id: String(r.id),
+          nama: String(r.nama),
+          tanggal: String(r.tanggal),
+          borongan_harga_id:
+            r.borongan_harga_id === null || r.borongan_harga_id === undefined
+              ? null
+              : String(r.borongan_harga_id),
+          borongan_nama_barang:
+            r.borongan_nama_barang === null || r.borongan_nama_barang === undefined
+              ? null
+              : String(r.borongan_nama_barang),
+          borongan_harga:
+            r.borongan_harga === null || r.borongan_harga === undefined
+              ? null
+              : Number(r.borongan_harga),
+          borongan_jumlah:
+            r.borongan_jumlah === null || r.borongan_jumlah === undefined
+              ? null
+              : Number(r.borongan_jumlah),
+        })),
+      )
+    })()
+    return () => {
+      aktif = false
+    }
+  }, [jenis, boronganKaryawanId, boronganMulai, boronganSelesai])
+
+  useEffect(() => {
     void muat()
   }, [muat])
 
@@ -369,6 +484,44 @@ export default function BiayaOperasional() {
     gajiDibayar.every((jumlah) => jumlah !== null)
       ? bulatUang(gajiDibayar.reduce((jumlah, nilaiBaris) => jumlah + (nilaiBaris ?? 0), 0))
       : null
+  const pegawaiBorongan = karyawan.find((item) => item.id === boronganKaryawanId) ?? null
+  const rekapBorongan = useMemo(() => {
+    if (!pegawaiBorongan) return { rincian: [], total: 0, jumlahHari: 0 }
+    const kunci = kunciNama(pegawaiBorongan.nama)
+    const peta = new Map<string, { namaBarang: string; harga: number; jumlah: number; hasil: number }>()
+    let total = 0
+    let jumlahHari = 0
+    for (const r of absensiBorongan) {
+      if (kunciNama(r.nama) !== kunci) continue
+      if (!r.borongan_jumlah || r.borongan_jumlah <= 0) continue
+      const harga = r.borongan_harga_id
+        ? hargaBorongan.find((h) => h.id === r.borongan_harga_id)
+        : undefined
+      const namaBarang = harga?.nama_barang ?? r.borongan_nama_barang
+      const hargaSatuan = harga?.harga ?? r.borongan_harga
+      if (!namaBarang || hargaSatuan === null) continue
+      const hasil = r.borongan_jumlah * hargaSatuan
+      const kunciBarang = `${namaBarang}|${hargaSatuan}`
+      const lama = peta.get(kunciBarang)
+      if (lama) {
+        lama.jumlah += r.borongan_jumlah
+        lama.hasil += hasil
+      } else {
+        peta.set(kunciBarang, { namaBarang, harga: hargaSatuan, jumlah: r.borongan_jumlah, hasil })
+      }
+      total += hasil
+      jumlahHari += 1
+    }
+    return { rincian: [...peta.values()], total, jumlahHari }
+  }, [absensiBorongan, boronganKaryawanId, hargaBorongan, karyawan])
+
+  useEffect(() => {
+    if (jenis !== 'gaji_borongan' || !pegawaiBorongan || memuatBorongan) return
+    if (rekapBorongan.total > 0) {
+      setKeterangan(pegawaiBorongan.nama)
+      setNilai(String(rekapBorongan.total))
+    }
+  }, [jenis, pegawaiBorongan, memuatBorongan, rekapBorongan.total])
 
   async function simpan(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -643,6 +796,100 @@ export default function BiayaOperasional() {
               <p role="alert" className="bantuan text-[var(--color-keluar)]">
                 Isi tanggal awal dan akhir. Tanggal akhir tidak boleh sebelum tanggal awal.
               </p>
+            )}
+          </div>
+        )}
+        {jenis === 'gaji_borongan' && (
+          <div className="kaca-dalam flex flex-col gap-3 p-3 sm:p-4">
+            <div>
+              <p className="text-sm font-semibold">Ambil dari absensi borongan</p>
+              <p className="bantuan mt-1">
+                Pilih karyawan dan periode. Jumlah barang dikali harga dari absensi borongan langsung mengisi
+                rincian dan nominal. Nominal masih bisa diubah manual sesudahnya.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="ruas min-w-0">
+                <span className="label">Karyawan borongan</span>
+                <select
+                  value={boronganKaryawanId}
+                  onChange={(e) => setBoronganKaryawanId(e.target.value)}
+                  disabled={menyimpan || memuatKaryawan}
+                  className="isian"
+                >
+                  <option value="">Pilih karyawan…</option>
+                  {karyawan
+                    .filter((item) => item.jenis === 'borongan' || item.jenis === 'campuran')
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.nama}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="ruas min-w-0">
+                <span className="label">Periode borongan, mulai</span>
+                <input
+                  type="date"
+                  value={boronganMulai}
+                  onChange={(e) => setBoronganMulai(e.target.value)}
+                  disabled={menyimpan}
+                  className="isian"
+                />
+              </label>
+              <label className="ruas min-w-0">
+                <span className="label">Periode borongan, sampai</span>
+                <input
+                  type="date"
+                  value={boronganSelesai}
+                  onChange={(e) => setBoronganSelesai(e.target.value)}
+                  disabled={menyimpan}
+                  className="isian"
+                />
+              </label>
+            </div>
+            {pesanBacaBorongan && (
+              <p role="alert" className="pesan pesan-salah">
+                <CircleAlert size={15} className="mt-0.5 shrink-0" />
+                {pesanBacaBorongan}
+              </p>
+            )}
+            {boronganKaryawanId &&
+              boronganMulai &&
+              boronganSelesai &&
+              boronganMulai > boronganSelesai && (
+                <p role="alert" className="bantuan text-[var(--color-keluar)]">
+                  Tanggal akhir tidak boleh sebelum tanggal awal.
+                </p>
+              )}
+            {!boronganKaryawanId ? (
+              <p className="bantuan">Pilih karyawan untuk melihat total hasil borongan dari absensi.</p>
+            ) : memuatBorongan ? (
+              <p className="bantuan">Memuat absensi borongan…</p>
+            ) : rekapBorongan.rincian.length === 0 ? (
+              <p className="bantuan">
+                Belum ada hasil borongan untuk karyawan ini pada periode tersebut. Isi rincian dan nominal manual
+                seperti biasa.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <ul className="flex flex-col gap-1">
+                  {rekapBorongan.rincian.map((item) => (
+                    <li
+                      key={`${item.namaBarang}|${item.harga}`}
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm"
+                    >
+                      <span className="min-w-0">
+                        {item.namaBarang}: {angka(item.jumlah)} x Rp.{angka(item.harga)}
+                      </span>
+                      <span className="angka font-medium">Rp.{angka(item.hasil)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-sm font-semibold">
+                  Total {rekapBorongan.jumlahHari} hari borongan: Rp.{angka(rekapBorongan.total)}
+                </p>
+              </div>
             )}
           </div>
         )}
