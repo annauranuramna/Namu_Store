@@ -788,12 +788,12 @@ async function ujiDemo(jendela, keluar) {
       );
 
       const rekapSection = [...document.querySelectorAll('h2.bagian-judul')]
-        .some((h) => h.innerText.trim() === 'Rekap absensi bulanan');
-      const bulanSelect = [...document.querySelectorAll('label .label')]
-        .find((l) => l.innerText.trim() === 'Bulan')?.parentElement?.querySelector('select');
-      const tahunSelect = [...document.querySelectorAll('label .label')]
-        .find((l) => l.innerText.trim() === 'Tahun')?.parentElement?.querySelector('select');
-      const rekapOk = rekapSection && Boolean(bulanSelect) && Boolean(tahunSelect);
+        .some((h) => h.innerText.trim() === 'Rekap absensi');
+      const rekapMulai = [...document.querySelectorAll('label .label')]
+        .find((l) => l.innerText.trim() === 'Dari tanggal')?.parentElement?.querySelector('input[type="date"]');
+      const rekapSelesai = [...document.querySelectorAll('label .label')]
+        .find((l) => l.innerText.trim() === 'Sampai tanggal')?.parentElement?.querySelector('input[type="date"]');
+      const rekapOk = rekapSection && Boolean(rekapMulai?.value) && Boolean(rekapSelesai?.value);
 
       menu('Biaya Operasional').click();
       await sampaiUi(() => document.querySelector('.judul-halaman')?.textContent.trim() === 'Biaya Operasional', 'halaman Biaya Operasional');
