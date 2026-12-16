@@ -52,6 +52,10 @@ type CatatanAbsensi = {
   terlambat: boolean
   jam_masuk: string | null
   jam_keluar: string | null
+  borongan_harga_id: string | null
+  borongan_nama_barang: string | null
+  borongan_harga: number | null
+  borongan_jumlah: number | null
 }
 
 type FormKaryawan = {
@@ -167,6 +171,22 @@ function mapCatatan(r: Record<string, unknown>): CatatanAbsensi {
     terlambat: r.terlambat === true,
     jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
     jam_keluar: r.jam_keluar === null || r.jam_keluar === undefined ? null : String(r.jam_keluar),
+    borongan_harga_id:
+      r.borongan_harga_id === null || r.borongan_harga_id === undefined
+        ? null
+        : String(r.borongan_harga_id),
+    borongan_nama_barang:
+      r.borongan_nama_barang === null || r.borongan_nama_barang === undefined
+        ? null
+        : String(r.borongan_nama_barang),
+    borongan_harga:
+      r.borongan_harga === null || r.borongan_harga === undefined
+        ? null
+        : Number(r.borongan_harga),
+    borongan_jumlah:
+      r.borongan_jumlah === null || r.borongan_jumlah === undefined
+        ? null
+        : Number(r.borongan_jumlah),
   }
 }
 
@@ -207,26 +227,24 @@ export default function AbsensiKaryawan() {
   const [semuaHarga, setSemuaHarga] = useState<HargaBoronganKaryawan[]>([])
   const [jumlahBorongan, setJumlahBorongan] = useState<Record<string, number>>({})
   const [boronganHarian, setBoronganHarian] = useState<
-    Record<string, Record<string, { barangId?: string; barang?: string; jumlah: string }>>
+    Record<string, { barangId?: string; barang?: string; jumlah: string }>
   >({})
   const [detailRekapId, setDetailRekapId] = useState<string | null>(null)
 
   useEffect(() => {
-    try {
-      const teks = window.localStorage.getItem('namu-borongan-harian-v1')
-      setBoronganHarian(teks ? (JSON.parse(teks) as typeof boronganHarian) : {})
-    } catch {
-      setBoronganHarian({})
+    const peta: typeof boronganHarian = {}
+    for (const r of absensiTanggal) {
+      if (!r.borongan_harga_id && !r.borongan_nama_barang) continue
+      const pegawai = karyawan.find((k) => kunciNama(k.nama) === kunciNama(r.nama))
+      if (!pegawai) continue
+      peta[[tanggal, pegawai.id].join('|')] = {
+        barangId: r.borongan_harga_id ?? '',
+        barang: r.borongan_nama_barang ?? '',
+        jumlah: r.borongan_jumlah !== null ? String(r.borongan_jumlah) : '',
+      }
     }
-  }, [])
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('namu-borongan-harian-v1', JSON.stringify(boronganHarian))
-    } catch {
-      // Penyimpanan perangkat penuh atau diblokir: absensi tetap tersimpan di database.
-    }
-  }, [boronganHarian])
+    setBoronganHarian(peta)
+  }, [absensiTanggal, karyawan, tanggal])
 
   const kunciRekapRef = useRef(kunciBoronganBulanan(rekapMulai, rekapSelesai))
 
@@ -346,7 +364,7 @@ export default function AbsensiKaryawan() {
       for (let awal = 0; ; awal += 500) {
         const hasil = await supabase
           .from('absensi_karyawan')
-          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur,jenis_hari,terlambat,jam_masuk,jam_keluar')
+          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur,jenis_hari,terlambat,jam_masuk,jam_keluar,borongan_harga_id,borongan_nama_barang,borongan_harga,borongan_jumlah')
           .eq('pemilik', pemilik)
           .eq('tanggal', tanggal)
           .order('nama', { ascending: true })
@@ -388,7 +406,7 @@ export default function AbsensiKaryawan() {
       for (let awalRange = 0; ; awalRange += 500) {
         const hasil = await supabase
           .from('absensi_karyawan')
-          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur,jenis_hari,terlambat,jam_masuk,jam_keluar')
+          .select('id,pemilik,nama,tanggal,status,keterangan,jam_lembur,nominal_lembur,jenis_hari,terlambat,jam_masuk,jam_keluar,borongan_harga_id,borongan_nama_barang,borongan_harga,borongan_jumlah')
           .eq('pemilik', pemilik)
           .gte('tanggal', rekapMulai)
           .lte('tanggal', rekapSelesai)
@@ -520,24 +538,22 @@ export default function AbsensiKaryawan() {
     nilai: string,
   ) {
     setBoronganHarian((lama) => {
-      const lamaIsi = lama[tanggal]?.[karyawanId]
+      const kunci = [tanggal, karyawanId].join('|')
+      const lamaIsi = lama[kunci]
       return {
         ...lama,
-        [tanggal]: {
-          ...(lama[tanggal] ?? {}),
-          [karyawanId]: {
-            barangId: lamaIsi?.barangId ?? '',
-            barang: lamaIsi?.barang ?? '',
-            jumlah: lamaIsi?.jumlah ?? '',
-            [bagian]: nilai,
-          },
+        [kunci]: {
+          barangId: lamaIsi?.barangId ?? '',
+          barang: lamaIsi?.barang ?? '',
+          jumlah: lamaIsi?.jumlah ?? '',
+          [bagian]: nilai,
         },
       }
     })
   }
 
   function hasilBorongan(karyawanId: string, tanggalCatatan: string) {
-    const isi = boronganHarian[tanggalCatatan]?.[karyawanId]
+    const isi = boronganHarian[[tanggalCatatan, karyawanId].join('|')]
     if (!isi || (!isi.barangId && !isi.barang)) return null
     const harga = semuaHarga.find(
       (h) =>
@@ -545,8 +561,41 @@ export default function AbsensiKaryawan() {
         (isi.barangId ? h.id === isi.barangId : h.nama_barang === isi.barang),
     )
     const jumlah = Number(isi.jumlah.replace(',', '.'))
-    if (!harga || !Number.isFinite(jumlah) || jumlah <= 0) return null
-    return { namaBarang: harga.nama_barang, jumlah, harga: harga.harga, hasil: jumlah * harga.harga }
+    if (!Number.isFinite(jumlah) || jumlah <= 0) return null
+    if (harga) {
+      return { namaBarang: harga.nama_barang, jumlah, harga: harga.harga, hasil: jumlah * harga.harga }
+    }
+    const pegawai = karyawan.find((k) => k.id === karyawanId)
+    const catatan = pegawai
+      ? absensiTanggal.find(
+          (r) => r.tanggal === tanggalCatatan && kunciNama(r.nama) === kunciNama(pegawai.nama),
+        )
+      : undefined
+    if (catatan?.borongan_nama_barang && catatan.borongan_harga !== null) {
+      return {
+        namaBarang: catatan.borongan_nama_barang,
+        jumlah,
+        harga: catatan.borongan_harga,
+        hasil: jumlah * catatan.borongan_harga,
+      }
+    }
+    return null
+  }
+
+  function hasilBoronganCatatan(r: CatatanAbsensi, karyawanId: string) {
+    if (r.borongan_jumlah === null || r.borongan_jumlah <= 0) return null
+    const hargaSekarang = r.borongan_harga_id
+      ? semuaHarga.find((h) => h.id === r.borongan_harga_id && h.karyawan_id === karyawanId)
+      : undefined
+    const namaBarang = hargaSekarang?.nama_barang ?? r.borongan_nama_barang
+    const harga = hargaSekarang?.harga ?? r.borongan_harga
+    if (!namaBarang || harga === null) return null
+    return {
+      namaBarang,
+      jumlah: r.borongan_jumlah,
+      harga,
+      hasil: r.borongan_jumlah * harga,
+    }
   }
 
   function ubahShift(item: BarisAbsensi, shift: ShiftHarian) {
@@ -760,6 +809,8 @@ export default function AbsensiKaryawan() {
       setengah_hari: boolean
       jam_masuk: string | null
       jam_keluar: string | null
+      borongan_harga_id: string | null
+      borongan_jumlah: number | null
     }[] = []
     for (const item of baris) {
       if (item.status === '') continue
@@ -785,6 +836,8 @@ export default function AbsensiKaryawan() {
           setengah_hari: false,
           jam_masuk: null,
           jam_keluar: null,
+          borongan_harga_id: null,
+          borongan_jumlah: null,
         })
         continue
       }
@@ -806,6 +859,26 @@ export default function AbsensiKaryawan() {
         item.jamMasukKaryawan && /^([01]\d|2[0-3]):[0-5]\d$/.test(item.jamMasukKaryawan)
           ? item.jamMasukKaryawan
           : pengaturanShift[item.shift].mulai
+      const bolehBorongan =
+        pegawai?.jenis === 'borongan' ||
+        (pegawai?.jenis === 'campuran' && item.jenisHari === 'borongan')
+      const isiBorongan = bolehBorongan
+        ? boronganHarian[[tanggal, item.karyawanId].join('|')]
+        : undefined
+      let boronganHargaId: string | null = null
+      let boronganJumlah: number | null = null
+      if ((isiBorongan?.barangId ?? '') || (isiBorongan?.jumlah ?? '').trim()) {
+        const harga = semuaHarga.find(
+          (h) => h.id === isiBorongan?.barangId && h.karyawan_id === item.karyawanId,
+        )
+        if (!harga) return setPesan(`Pilih barang borongan untuk ${nama}.`)
+        const jumlah = angkaDesimal((isiBorongan?.jumlah ?? '').trim())
+        if (jumlah === null || jumlah <= 0) {
+          return setPesan(`Isi jumlah barang borongan untuk ${nama} lebih dari nol.`)
+        }
+        boronganHargaId = harga.id
+        boronganJumlah = jumlah
+      }
       daftar.push({
         nama,
         status: 'hadir',
@@ -816,6 +889,8 @@ export default function AbsensiKaryawan() {
         jam_masuk: item.masuk || null,
         jam_keluar: item.keluar || null,
         setengah_hari: setengahHari(item),
+        borongan_harga_id: boronganHargaId,
+        borongan_jumlah: boronganJumlah,
       })
     }
     if (daftar.length === 0) {
@@ -850,6 +925,22 @@ export default function AbsensiKaryawan() {
       terlambat: r.terlambat === true,
       jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
       jam_keluar: r.jam_keluar === null || r.jam_keluar === undefined ? null : String(r.jam_keluar),
+      borongan_harga_id:
+        r.borongan_harga_id === null || r.borongan_harga_id === undefined
+          ? null
+          : String(r.borongan_harga_id),
+      borongan_nama_barang:
+        r.borongan_nama_barang === null || r.borongan_nama_barang === undefined
+          ? null
+          : String(r.borongan_nama_barang),
+      borongan_harga:
+        r.borongan_harga === null || r.borongan_harga === undefined
+          ? null
+          : Number(r.borongan_harga),
+      borongan_jumlah:
+        r.borongan_jumlah === null || r.borongan_jumlah === undefined
+          ? null
+          : Number(r.borongan_jumlah),
     }))
     const jamBaru: Record<string, CatatanJam> = {}
     for (const item of baris) {
@@ -2095,7 +2186,7 @@ export default function AbsensiKaryawan() {
                                 <label className="ruas min-w-0 flex-1">
                                   <span className="absensi-label bantuan">Barang borongan (opsional)</span>
                                   <select
-                                    value={boronganHarian[tanggal]?.[item.karyawanId]?.barangId ?? ''}
+                                    value={boronganHarian[[tanggal, item.karyawanId].join('|')]?.barangId ?? ''}
                                     onChange={(e) =>
                                       ubahBoronganHarian(item.karyawanId, 'barangId', e.target.value)
                                     }
@@ -2119,7 +2210,7 @@ export default function AbsensiKaryawan() {
                                     type="number"
                                     min="0"
                                     step="any"
-                                    value={boronganHarian[tanggal]?.[item.karyawanId]?.jumlah ?? ''}
+                                    value={boronganHarian[[tanggal, item.karyawanId].join('|')]?.jumlah ?? ''}
                                     onChange={(e) =>
                                       ubahBoronganHarian(item.karyawanId, 'jumlah', e.target.value)
                                     }
@@ -2136,7 +2227,7 @@ export default function AbsensiKaryawan() {
                                   if (hasil) {
                                     return `Nominal ${hasil.namaBarang}: ${angka(hasil.jumlah)} x Rp.${angka(hasil.harga)} = Rp.${angka(hasil.hasil)}`
                                   }
-                                  const isi = boronganHarian[tanggal]?.[item.karyawanId]
+                                  const isi = boronganHarian[[tanggal, item.karyawanId].join('|')]
                                   const hargaTerpilih = semuaHarga.find(
                                     (h) =>
                                       h.karyawan_id === item.karyawanId &&
@@ -2347,12 +2438,11 @@ export default function AbsensiKaryawan() {
                                             r.jam_keluar.slice(0, 5),
                                           )
                                         : null
-                                    const isiBorongan = boronganHarian[r.tanggal]?.[item.id]
                                     const hariBorongan =
                                       r.jenis_hari === 'borongan' ||
-                                      Boolean(isiBorongan?.barangId || isiBorongan?.barang)
+                                      Boolean(r.borongan_harga_id || r.borongan_nama_barang)
                                     const hasil = hariBorongan
-                                      ? hasilBorongan(item.id, r.tanggal)
+                                      ? hasilBoronganCatatan(r, item.id)
                                       : null
                                     return (
                                       <li

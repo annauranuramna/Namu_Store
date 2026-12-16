@@ -7766,6 +7766,134 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 123. borongan harian menyimpan barang, harga, dan jumlah ===
+
+do $$
+declare
+  v_staf uuid := '00000000-0000-4000-8000-000000000032';
+  v_borongan public.karyawan;
+  v_bulanan public.karyawan;
+  v_harga1 public.karyawan_borongan_harga;
+  v_harga2 public.karyawan_borongan_harga;
+  v_baris public.absensi_karyawan;
+  v_jumlah_baris int := 0;
+  v_tersimpan boolean := false;
+  v_ganti_harga boolean := false;
+  v_kosong_menghapus boolean := false;
+  v_jumlah_nol_ditolak boolean := false;
+  v_barang_lain_ditolak boolean := false;
+  v_bukan_borongan_ditolak boolean := false;
+  v_ok boolean := false;
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+
+  v_borongan := public.simpan_karyawan(null, 'Uji Borongan Harian', 'borongan', null, null);
+  v_bulanan := public.simpan_karyawan(null, 'Uji Bulanan Harian', 'bulanan', 120000, 3);
+  v_harga1 := public.simpan_karyawan_borongan_harga(v_borongan.id, 'Dus NHK', 900);
+  v_harga2 := public.simpan_karyawan_borongan_harga(v_borongan.id, 'Dus NHK', 1200);
+  perform public.catat_absensi_karyawan_banyak(
+    date '2027-08-01',
+    jsonb_build_array(jsonb_build_object('nama', v_bulanan.nama, 'status', 'hadir'))
+  );
+
+  select * into v_baris
+    from public.catat_absensi_karyawan_banyak(
+      date '2027-08-01',
+      jsonb_build_array(jsonb_build_object(
+        'nama', v_borongan.nama, 'status', 'hadir',
+        'borongan_harga_id', v_harga1.id, 'borongan_jumlah', 12
+      ))
+    );
+  v_tersimpan := v_baris.borongan_harga_id = v_harga1.id
+    and v_baris.borongan_nama_barang = 'Dus NHK'
+    and v_baris.borongan_harga = 900
+    and v_baris.borongan_jumlah = 12;
+
+  select * into v_baris
+    from public.catat_absensi_karyawan_banyak(
+      date '2027-08-01',
+      jsonb_build_array(jsonb_build_object(
+        'nama', v_borongan.nama, 'status', 'hadir',
+        'borongan_harga_id', v_harga2.id, 'borongan_jumlah', 10
+      ))
+    );
+  v_ganti_harga := v_baris.borongan_harga_id = v_harga2.id
+    and v_baris.borongan_harga = 1200
+    and v_baris.borongan_jumlah = 10;
+  select count(*) into v_jumlah_baris
+    from public.absensi_karyawan
+   where pemilik = v_staf and nama = v_borongan.nama and tanggal = date '2027-08-01';
+
+  begin
+    perform public.catat_absensi_karyawan_banyak(
+      date '2027-08-01',
+      jsonb_build_array(jsonb_build_object(
+        'nama', v_borongan.nama, 'status', 'hadir',
+        'borongan_harga_id', v_harga1.id, 'borongan_jumlah', 0
+      ))
+    );
+  exception when raise_exception then
+    v_jumlah_nol_ditolak := true;
+  end;
+
+  begin
+    perform public.catat_absensi_karyawan_banyak(
+      date '2027-08-01',
+      jsonb_build_array(jsonb_build_object(
+        'nama', v_bulanan.nama, 'status', 'hadir',
+        'borongan_harga_id', v_harga1.id, 'borongan_jumlah', 2
+      ))
+    );
+  exception when raise_exception then
+    v_bukan_borongan_ditolak := true;
+  end;
+
+  begin
+    perform public.catat_absensi_karyawan_banyak(
+      date '2027-08-01',
+      jsonb_build_array(jsonb_build_object(
+        'nama', v_borongan.nama, 'status', 'hadir',
+        'borongan_harga_id', gen_random_uuid(), 'borongan_jumlah', 2
+      ))
+    );
+  exception when raise_exception then
+    v_barang_lain_ditolak := true;
+  end;
+
+  select * into v_baris
+    from public.catat_absensi_karyawan_banyak(
+      date '2027-08-01',
+      jsonb_build_array(jsonb_build_object('nama', v_borongan.nama, 'status', 'hadir'))
+    );
+  v_kosong_menghapus := v_baris.borongan_harga_id is null
+    and v_baris.borongan_nama_barang is null
+    and v_baris.borongan_harga is null
+    and v_baris.borongan_jumlah is null;
+
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  v_ok := v_tersimpan and v_ganti_harga and v_jumlah_baris = 1
+    and v_kosong_menghapus and v_jumlah_nol_ditolak and v_barang_lain_ditolak
+    and v_bukan_borongan_ditolak;
+
+  insert into uji (nama, lulus, catatan)
+  values ('123. borongan harian menyimpan barang, harga, dan jumlah',
+          v_ok, 'simpan=' || v_tersimpan || ', ganti harga=' || v_ganti_harga
+               || ', baris tanggal sama=' || v_jumlah_baris
+               || ', kosong menghapus=' || v_kosong_menghapus
+               || ', tolak jumlah nol/barang lain/bukan borongan='
+               || v_jumlah_nol_ditolak || '/' || v_barang_lain_ditolak || '/'
+               || v_bukan_borongan_ditolak);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('123. borongan harian menyimpan barang, harga, dan jumlah',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;
