@@ -208,6 +208,7 @@ export default function AbsensiKaryawan() {
   const [tanggal, setTanggal] = useState(hariIni)
   const [rekapMulai, setRekapMulai] = useState(awalBulanIni)
   const [rekapSelesai, setRekapSelesai] = useState(akhirBulanIni)
+  const [penandaRekap, setPenandaRekap] = useState(0)
   const [rekapAbsensi, setRekapAbsensi] = useState<CatatanAbsensi[]>([])
   const [memuatRekap, setMemuatRekap] = useState(false)
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
@@ -428,7 +429,7 @@ export default function AbsensiKaryawan() {
     return () => {
       aktif = false
     }
-  }, [rekapMulai, rekapSelesai])
+  }, [rekapMulai, rekapSelesai, penandaRekap])
 
   useEffect(() => {
     if (memuatDaftar) return
@@ -954,6 +955,7 @@ export default function AbsensiKaryawan() {
     })
 
     setAbsensiTanggal(tersimpan)
+    setPenandaRekap((n) => n + 1)
     setPesan(`${tersimpan.length} catatan absensi tersimpan.`)
   }
 
@@ -1025,6 +1027,9 @@ export default function AbsensiKaryawan() {
       ),
     [karyawan, rekapAbsensi],
   )
+  const detailRekapKaryawan = detailRekapId
+    ? rekapPerKaryawan.find((item) => item.id === detailRekapId) ?? null
+    : null
   const rekapTotal = useMemo(
     () =>
       rekapPerKaryawan.reduce(
@@ -2130,7 +2135,7 @@ export default function AbsensiKaryawan() {
 
                     <div className="ruas">
                       <span className="absensi-label bantuan">Jam kerja</span>
-                      <span className="isian-tetap isian-ringkas">
+                      <span className="isian-tetap isian-ringkas whitespace-nowrap">
                         {jamKerja === null ? '–' : `${jamTeks(jamKerja)} jam`}
                       </span>
                     </div>
@@ -2183,7 +2188,7 @@ export default function AbsensiKaryawan() {
                             semuaHarga.some((h) => h.karyawan_id === item.karyawanId) && (
                             <div className="flex flex-col gap-1.5">
                               <div className="flex flex-wrap items-end gap-2">
-                                <label className="ruas min-w-0 flex-1">
+                                <label className="ruas min-w-0 flex-1 basis-full">
                                   <span className="absensi-label bantuan">Barang borongan (opsional)</span>
                                   <select
                                     value={boronganHarian[[tanggal, item.karyawanId].join('|')]?.barangId ?? ''}
@@ -2204,7 +2209,7 @@ export default function AbsensiKaryawan() {
                                       ))}
                                   </select>
                                 </label>
-                                <label className="ruas w-28">
+                                <label className="ruas w-32">
                                   <span className="absensi-label bantuan">Jumlah barang</span>
                                   <input
                                     type="number"
@@ -2412,82 +2417,6 @@ export default function AbsensiKaryawan() {
                           </button>
                         </td>
                       </tr>
-                      {terbuka && (
-                        <tr>
-                          <td colSpan={9}>
-                            {(() => {
-                              const catatan = rekapAbsensi
-                                .filter((r) => kunciNama(r.nama) === kunciNama(item.nama))
-                                .slice()
-                                .sort((a, b) => a.tanggal.localeCompare(b.tanggal))
-                              if (catatan.length === 0) {
-                                return (
-                                  <p className="bantuan">Belum ada catatan absensi pada rentang tanggal ini.</p>
-                                )
-                              }
-                              return (
-                                <ul className="flex flex-col gap-1.5">
-                                  {catatan.map((r) => {
-                                    const label =
-                                      STATUS_ABSENSI_KARYAWAN.find((s) => s.id === r.status)?.label ??
-                                      r.status
-                                    const jamKerja =
-                                      r.jam_masuk && r.jam_keluar
-                                        ? hitungJamKerja(
-                                            r.jam_masuk.slice(0, 5),
-                                            r.jam_keluar.slice(0, 5),
-                                          )
-                                        : null
-                                    const hariBorongan =
-                                      r.jenis_hari === 'borongan' ||
-                                      Boolean(r.borongan_harga_id || r.borongan_nama_barang)
-                                    const hasil = hariBorongan
-                                      ? hasilBoronganCatatan(r, item.id)
-                                      : null
-                                    return (
-                                      <li
-                                        key={r.id}
-                                        className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--garis)] pb-1.5 text-sm last:border-b-0 last:pb-0"
-                                      >
-                                        <span className="angka font-medium">
-                                          {tanggalTampil(r.tanggal)}
-                                        </span>
-                                        <span>{label}</span>
-                                        {r.status === 'hadir' && r.terlambat && (
-                                          <span className="chip chip-selisih">Terlambat</span>
-                                        )}
-                                        {r.jam_masuk && r.jam_keluar && (
-                                          <span className="bantuan">
-                                            {r.jam_masuk.slice(0, 5)}–{r.jam_keluar.slice(0, 5)}
-                                            {jamKerja !== null ? ` · ${jamTeks(jamKerja)} jam` : ''}
-                                          </span>
-                                        )}
-                                        {r.jam_lembur > 0 && (
-                                          <span className="bantuan">
-                                            Lembur {jamTeks(r.jam_lembur)} jam · Rp.
-                                            {angka(r.nominal_lembur)}
-                                          </span>
-                                        )}
-                                        {hariBorongan && <span className="chip">Borongan</span>}
-                                        {hariBorongan && (
-                                          <span className="bantuan">
-                                            {hasil
-                                              ? `Nominal ${hasil.namaBarang}: ${angka(hasil.jumlah)} x Rp.${angka(hasil.harga)} = Rp.${angka(hasil.hasil)}`
-                                              : 'Hasil belum diisi'}
-                                          </span>
-                                        )}
-                                        {r.keterangan && (
-                                          <span className="bantuan">{r.keterangan}</span>
-                                        )}
-                                      </li>
-                                    )
-                                  })}
-                                </ul>
-                              )
-                            })()}
-                          </td>
-                        </tr>
-                      )}
                     </Fragment>
                   )
                 })}
@@ -2504,6 +2433,85 @@ export default function AbsensiKaryawan() {
                 </tr>
               </tbody>
             </table>
+          </div>
+        )}
+
+        {detailRekapKaryawan && (
+          <div className="kaca-dalam flex flex-col gap-2.5 p-3 sm:p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold">{detailRekapKaryawan.nama}</h3>
+                <p className="bantuan">
+                  Rincian absensi {tanggalTampil(rekapMulai)} s/d {tanggalTampil(rekapSelesai)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="tombol min-h-9"
+                onClick={() => setDetailRekapId(null)}
+              >
+                Tutup
+              </button>
+            </div>
+            {(() => {
+              const catatan = rekapAbsensi
+                .filter((r) => kunciNama(r.nama) === kunciNama(detailRekapKaryawan.nama))
+                .slice()
+                .sort((a, b) => a.tanggal.localeCompare(b.tanggal))
+              if (catatan.length === 0) {
+                return <p className="bantuan">Belum ada catatan absensi pada rentang tanggal ini.</p>
+              }
+              return (
+                <ul className="flex flex-col gap-1.5">
+                  {catatan.map((r) => {
+                    const label =
+                      STATUS_ABSENSI_KARYAWAN.find((s) => s.id === r.status)?.label ?? r.status
+                    const jamKerja =
+                      r.jam_masuk && r.jam_keluar
+                        ? hitungJamKerja(r.jam_masuk.slice(0, 5), r.jam_keluar.slice(0, 5))
+                        : null
+                    const hariBorongan =
+                      r.jenis_hari === 'borongan' ||
+                      Boolean(r.borongan_harga_id || r.borongan_nama_barang)
+                    const hasil = hariBorongan
+                      ? hasilBoronganCatatan(r, detailRekapKaryawan.id)
+                      : null
+                    return (
+                      <li
+                        key={r.id}
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--garis)] pb-1.5 text-sm last:border-b-0 last:pb-0"
+                      >
+                        <span className="angka font-medium">{tanggalTampil(r.tanggal)}</span>
+                        <span>{label}</span>
+                        {r.status === 'hadir' && r.terlambat && (
+                          <span className="chip chip-selisih">Terlambat</span>
+                        )}
+                        {r.jam_masuk && r.jam_keluar && (
+                          <span className="bantuan">
+                            {r.jam_masuk.slice(0, 5)}–{r.jam_keluar.slice(0, 5)}
+                            {jamKerja !== null ? ` · ${jamTeks(jamKerja)} jam` : ''}
+                          </span>
+                        )}
+                        {r.jam_lembur > 0 && (
+                          <span className="bantuan">
+                            Lembur {jamTeks(r.jam_lembur)} jam · Rp.{angka(r.nominal_lembur)}
+                          </span>
+                        )}
+                        {hariBorongan && <span className="chip">Borongan</span>}
+                        {hariBorongan && (
+                          <span className="bantuan">
+                            {hasil
+                              ? `Nominal ${hasil.namaBarang}: ${angka(hasil.jumlah)} x Rp.${angka(hasil.harga)} = Rp.${angka(hasil.hasil)}`
+                              : 'Hasil belum diisi'}
+                          </span>
+                        )}
+                        {r.keterangan && <span className="bantuan">{r.keterangan}</span>}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )
+            })()}
           </div>
         )}
       </section>

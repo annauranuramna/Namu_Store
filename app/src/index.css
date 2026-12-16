@@ -2341,7 +2341,7 @@ select.isian {
 
   .absensi-kepala {
     display: grid;
-    grid-template-columns: minmax(9rem, 1.3fr) 4rem 6.4rem 5.6rem 5.6rem 3.6rem 4.6rem minmax(10rem, 1.5fr);
+    grid-template-columns: minmax(9rem, 1.3fr) 4rem 6.4rem 5.6rem 5.6rem 4.3rem 4.6rem minmax(10rem, 1.5fr);
     gap: 0.55rem;
     padding: 0.6rem 0.85rem;
     border-bottom: 1px solid var(--garis);
@@ -2354,7 +2354,7 @@ select.isian {
   }
 
   .absensi-baris {
-    grid-template-columns: minmax(9rem, 1.3fr) 4rem 6.4rem 5.6rem 5.6rem 3.6rem 4.6rem minmax(10rem, 1.5fr);
+    grid-template-columns: minmax(9rem, 1.3fr) 4rem 6.4rem 5.6rem 5.6rem 4.3rem 4.6rem minmax(10rem, 1.5fr);
     align-items: center;
     gap: 0.55rem;
     padding: 0.45rem 0.85rem;
