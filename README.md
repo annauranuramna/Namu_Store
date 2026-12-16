@@ -2,7 +2,7 @@
 
 Aplikasi desktop gudang dan produksi untuk toko online: bahan, produksi bertingkat, pengiriman, return, rejeck, dan laporan. Electron 45 + React 19 + TypeScript + Supabase.
 
-- **PRD aplikasi:** [`PRD.md`](PRD.md)
+- **PRD (Product Requirements Document):** [`PRD.md`](PRD.md)
 - **Catatan lengkap proyek, riwayat, dan cara pakai fitur:** [`CATATAN-PROYEK.md`](CATATAN-PROYEK.md)
 - **Aturan kerja untuk kontributor/AI:** [`AGENTS.md`](AGENTS.md)
 - **Arah desain:** [`DESIGN.md`](DESIGN.md)

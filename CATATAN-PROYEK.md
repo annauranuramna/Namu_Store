@@ -1,8 +1,8 @@
 # Catatan Proyek Namu Store
 
-Dokumen ini menceritakan aplikasi Namu Store dari nol sampai kondisi **4 Desember 2026**: apa yang sudah jadi, cara memakainya, aturan hitungan yang tidak boleh diubah, dan di mana pekerjaan berhenti. Ditulis supaya AI atau pengembang berikutnya bisa langsung melanjutkan tanpa menggali ulang seluruh riwayat.
+Dokumen ini menceritakan aplikasi Namu Store dari nol sampai kondisi **16 Desember 2026**: apa yang sudah jadi, cara memakainya, aturan hitungan yang tidak boleh diubah, dan di mana pekerjaan berhenti. Ditulis supaya AI atau pengembang berikutnya bisa langsung melanjutkan tanpa menggali ulang seluruh riwayat.
 
-Versi di `app/package.json` adalah **0.4.5**. Installer 0.4.5 dibangun 3 Desember 2026 (`app/rilis/latest.yml`). Migrasi di repo sampai **0068**.
+Versi di `app/package.json` adalah **0.5.26**. Installer 0.5.26 dan APK Android 0.5.26 dibangun 16 Desember 2026 (`app/rilis/latest.yml`, `app/rilis/android-latest.json`). Rilis GitHub terbaru `v0.5.26` (rilis lama dan tag sebelumnya sudah dihapus). Migrasi di repo sampai **0093**.
 
 **Cara membaca status di dokumen ini.** Ada tiga tingkat kepastian. *Terverifikasi dari berkas* berarti isi kode, migrasi, atau berkas rilis dibaca langsung pada penulisan catatan ini. *Tercatat* berarti diambil dari dokumen proyek lain. *Belum diverifikasi* berarti belum dijalankan atau dicek ulang, dan ditandai jelas di §8. Catatan ini ditulis dengan membaca berkas saja; tidak ada tes, build, atau perintah git yang dijalankan.
 
@@ -51,7 +51,11 @@ Tahap 1 sampai 11 mengikuti commit git (tercatat di versi lama catatan ini). Tah
 | 18. Biaya usaha dan karyawan | Biaya Operasional, periode pemakaian, daftar Karyawan (Bulanan/Borongan), Absensi, lembur, gaji dihitung dari absensi. | `0063`–`0068` |
 | 19. Laporan gabungan dan cetak | Laporan Gabungan dengan unduh CSV untuk Excel, tombol Muat ulang berkonfirmasi, cetak laporan omset, panduan 25 poin di dalam aplikasi. | `src/lib/laporan-gabungan.ts`, `muat-ulang.ts`, `tutorial.ts` |
 
-Versi rilis: 0.3.9 (20 Nov) → 0.4.0 dan 0.4.1 (26 dan 27 Nov, tercatat di git) → 0.4.2 sampai 0.4.5 (installer 0.4.3, 0.4.4, 0.4.5 ada di `app/rilis/`; isi per versi tidak tercatat di git). Rilis terakhir: `app/rilis/Namu-Store-Setup-0.4.5.exe`, 122 MB, tanggal rilis 3 Des 2026 pukul 16.19 UTC.
+| 20. Return Urai berlapis dan bundling | Return setengah jadi bertingkat, return packing berdiri sendiri, potongan untuk semua bahan, cara pakai barang setengah jadi, dan fitur bundling dengan permintaan izinnya. | `0069`–`0081` |
+| 21. Karyawan dan absensi lengkap | Jenis karyawan Harian dan Campuran, detail karyawan, biaya bonus/THR, harga borongan per barang, jam masuk, absensi terlambat, setengah hari, dan borongan harian di Supabase. | `0082`–`0093` |
+| 22. Aplikasi Android dan pembaruan | APK Android lewat Capacitor; pembaruan diam-diam terpasang lalu aplikasi terbuka ulang otomatis; PRD dan diagram alur kerja ditambahkan. | `app/PAKEM-APK.md`, `PRD.md` |
+
+Versi rilis: 0.3.9 (20 Nov) → 0.4.0 dan 0.4.1 (26 dan 27 Nov, tercatat di git) → 0.4.2 sampai 0.4.5 (installer 0.4.3, 0.4.4, 0.4.5 ada di `app/rilis/`; isi per versi tidak tercatat di git) → 0.5.19 sampai 0.5.26 (installer dan APK ada di `app/rilis/`). Rilis terakhir: `app/rilis/Namu-Store-Setup-0.5.26.exe` dan `app/rilis/Namu-Store-0.5.26.apk`, tanggal rilis 16 Des 2026 pukul 10.20 UTC. Unggahan rilis: `annauranuramna/Namu_Store` tag `v0.5.26` (rilis sebelumnya dihapus).
 
 ---
 
@@ -120,8 +124,8 @@ Bahan atau barang yang cacat atau dibuang. Pilih **Bahan, Barang jadi, atau Bara
 
 ### 3.7 Absensi Karyawan
 
-- **Daftar karyawan**: **Tambah Baris** untuk beberapa nama sekaligus; pilih **Bulanan** atau **Borongan**. Karyawan Bulanan butuh gaji bulanan, hari kerja terjadwal sebulan, dan tarif lembur per jam. Karyawan Borongan tidak memakai absensi.
-- **Absensi Harian**: pilih tanggal dan **Masuk Kerja**. Cari nama (minimal dua huruf), Enter atau Space untuk menambahkan. Buka **Tidak Masuk** untuk sisa karyawan; status: tanpa upah, izin dibayar, atau tidak dijadwalkan, dan **keterangan wajib** untuk yang tidak masuk (`0068`). Jam lembur dikalikan tarif yang tersimpan. Satu nama satu catatan per tanggal; mengganti tanggal memuat catatan hari itu.
+- **Daftar karyawan**: **Tambah Baris** untuk beberapa nama sekaligus; pilih **Bulanan**, **Borongan**, **Harian**, atau **Campuran** (`0083`, `0087`). Karyawan Bulanan butuh gaji bulanan, hari kerja terjadwal sebulan, dan tarif lembur per jam. Karyawan Borongan dan Harian tidak memakai absensi. Karyawan Campuran dicatat lewat absensi dengan jenis hari Harian atau Borongan. Harga borongan per jenis barang diatur di Detail karyawan (`0086`); bonus/THR ada di `0085`.
+- **Absensi Harian**: pilih tanggal dan **Masuk Kerja**. Cari nama (minimal dua huruf), Enter atau Space untuk menambahkan. Buka **Tidak Masuk** untuk sisa karyawan; status: tanpa upah, izin dibayar, atau tidak dijadwalkan, dan **keterangan wajib** untuk yang tidak masuk (`0068`). Jam masuk, terlambat, setengah hari, dan lembur dicatat per hari (`0090`–`0092`); jam lembur dikalikan tarif tersimpan. Borongan harian disimpan di Supabase (`0093`) dan totalnya bisa diambil ke Biaya Operasional. Satu nama satu catatan per tanggal; mengganti tanggal memuat catatan hari itu.
 - Nama karyawan yang diubah ikut memperbarui absensi dan catatan gaji lamanya (`0066`).
 
 ### 3.8 Biaya Operasional
@@ -129,6 +133,7 @@ Bahan atau barang yang cacat atau dibuang. Pilih **Bahan, Barang jadi, atau Bara
 Ledger uang keluar usaha. **Satu pembayaran = satu catatan** pada tanggal transaksi.
 
 - **Gaji karyawan Bulanan** dihitung dari absensi: pilih nama dan periode gaji; jumlah hari absensi pada periode harus **cocok persis** dengan hari kerja terjadwal. Potongan = gaji bulanan ÷ hari kerja terjadwal × hari tanpa upah. Gaji dibayar = gaji bulanan − potongan + lembur. Izin dibayar tidak dipotong. Gaji untuk nama dan periode yang sama tidak bisa dicatat dua kali. Rincian lembur per tanggal bisa dibuka dari riwayat (`0065`, `0067`).
+- **Gaji borongan**: panel borongan di Biaya Operasional bisa menarik total hasil borongan harian dari Absensi ke kategori gaji borongan.
 - **Kategori lain**: listrik, kuota/Wi-Fi, marketing/iklan, infaq/sedekah, kendaraan, mesin cetak, jasa ongkir/bongkar, gaji borongan, uang jalan luar kota, bangunan, admin bank, lainnya, dan **alat produksi** (pembelian alat dicatat di kategori terpisah). Skema menerima juga `sewa`, `internet`, `transportasi` (`0063`).
 - **Periode pemakaian** (`0064`): untuk listrik, internet, dan biaya yang mencakup masa tertentu, isi tanggal awal dan akhir. Aplikasi menghitung rata-rata harian = nominal ÷ jumlah hari kalender (awal dan akhir ikut). Rata-rata itu tidak membuat catatan harian.
 
@@ -205,11 +210,11 @@ F:\Tools\Namu Store
 │  │                             penyimpanan.cjs, preload.cjs
 │  ├─ scripts/                   uji-lokal, uji-galat, uji-desktop, cek-seed-demo, api-sql,
 │  │                             dan uji khusus (barang beli, biaya, laporan, rejeck, return, dll.)
-│  ├─ rilis/                     installer NSIS 0.4.3 sampai 0.4.5 (diabaikan git)
+│  ├─ rilis/                     installer NSIS dan APK sampai 0.5.26 (diabaikan git)
 │  ├─ rilis-candidate/           kandidat rilis, termasuk 0.4.5 (build 3 Des lebih awal)
 │  ├─ rilis-demo-portabel/       keluaran `app:bangun-demo-portabel`
 │  └─ env-demo/                  penanda mode demo
-├─ supabase/migrations/          0001-0068 (nomor 0019 tidak ada), skema + trigger + RPC
+├─ supabase/migrations/          0001-0093 (nomor 0019 tidak ada), skema + trigger + RPC
 ├─ supabase/tests/fondo.sql      uji database (dijalankan lewat uji:lokal)
 ├─ supabase/local/harness.sql    harness uji lokal
 ├─ AGENTS.md, DESIGN.md          aturan kerja AI dan arah desain
@@ -248,6 +253,17 @@ Berkas yang **tidak boleh di-commit atau dibagikan**: `.env`, `AKUN-Namu-Store.t
 | 0066 | `karyawan` (Bulanan/Borongan) + `simpan_karyawan`, gaji dari daftar karyawan |
 | 0067 | Lembur di absensi dan gaji; gaji satu periode tidak bisa dobel; kunci advisory |
 | 0068 | Tarif lembur per karyawan, absensi kolektif, keterangan wajib bila tidak masuk |
+| 0069 | Snapshot daun Return Urai |
+| 0070 | Snapshot return setengah jadi |
+| 0071–0076 | Return packing kembali, return setengah bertingkat, return buang ke keuangan, return barang jadi baik/rusak/buang, return packing berdiri sendiri dan keamanannya |
+| 0077–0079 | Potongan untuk semua bahan, cara pakai barang setengah jadi, cara pakai komponen setengah |
+| 0080, 0081 | Bundling dan izin bundling |
+| 0082–0085 | Detail karyawan, karyawan Harian, data karyawan lengkap, biaya bonus/THR |
+| 0086 | Harga borongan per jenis barang |
+| 0087 | Karyawan Campuran |
+| 0088, 0089 | Absensi semua karyawan, harga divisi untuk karyawan Campuran |
+| 0090–0092 | Jam masuk karyawan, absensi terlambat, gaji setengah hari |
+| 0093 | Absensi borongan harian |
 
 Status penerapan ke Supabase produksi: lihat §8. Setiap migrasi yang diterapkan dicatat di tabel `public.migrasi`.
 
@@ -288,7 +304,7 @@ Catatan lingkungan:
 
 ## 7. Status 24 poin klien
 
-Status mengikuti `app/src/lib/tutorial.ts` (dibaca 4 Des 2026).
+Status mengikuti `app/src/lib/tutorial.ts` (status terbaru diperiksa 16 Des 2026).
 
 | Poin | Isi | Status |
 |---|---|---|
@@ -319,19 +335,19 @@ Status mengikuti `app/src/lib/tutorial.ts` (dibaca 4 Des 2026).
 
 ---
 
-## 8. Di mana pekerjaan berhenti (4 Des 2026)
+## 8. Di mana pekerjaan berhenti (16 Des 2026)
 
 ### Terverifikasi dari berkas
 
-- **Versi dan rilis**: `app/package.json` 0.4.5 (diubah 3 Des 15.34). `app/rilis/latest.yml` 0.4.5, rilis 3 Des 16.19 UTC. `app/rilis-candidate/latest.yml` juga 0.4.5 tetapi build lebih awal (15.36 UTC) dengan hash berbeda, jadi dua berkas bernama sama itu **bukan berkas yang sama**. Pakai yang di `app/rilis/`.
-- **Migrasi di repo**: 0001 sampai 0068, dibaca isinya pada 0043 dan 0052 sampai 0068.
-- **Git**: log di `.git/logs/HEAD` berakhir pada commit "Naikkan versi aplikasi ke 0.4.1" (27 Nov 2026, 13.22). Artinya pekerjaan sesudahnya (0.4.2 sampai 0.4.5, migrasi yang lebih baru, absensi, biaya operasional, dan sebagainya) **tidak tercatat commit** menurut log itu. Ini hanya pembacaan berkas log; `git status` belum dijalankan.
+- **Versi dan rilis**: `app/package.json` 0.5.26. `app/rilis/latest.yml` 0.5.26, rilis 16 Des 2026 pukul 10.20 UTC, `Namu-Store-Setup-0.5.26.exe` 122 MB. `app/rilis/android-latest.json` 0.5.26 untuk `Namu-Store-0.5.26.apk` (3,6 MB).
+- **Migrasi di repo**: 0001 sampai 0093 (nomor 0019 tidak ada).
+- **Git**: pekerjaan sampai 0.5.26 sudah tercatat commit (commit terakhir sebelum PRD: "Naikkan versi ke 0.5.26", `04b2180`). Commit dokumen sesudahnya (aturan rilis, PRD, tautan PRD, alur kerja) masih lokal dan belum di-push.
 - **Menu**: 12 menu di `App.tsx` dan `tab.ts`, cocok dengan §3.
 - **Temuan audit 21 Nov yang sudah tertangani di kode/migrasi**: B4 (omset memakai harga jual hari ini) lewat `0053`; B10 (penanda pakai bahan hanya di demo) lewat `0043`; B1, B2, B3, B5, B6, B7, B9 diperbaiki pada audit itu sendiri.
 
 ### Tercatat, belum dicek ulang
 
-- **Penerapan ke Supabase produksi**: catatan lama menyebut 0001 sampai 0042 terpasang (25 Nov). `penjelasan-revisi-sistem.md` mencatat migrasi `0051` sampai `0055` sudah diterapkan dan diverifikasi di produksi pada 30 Nov, dan migrasi untuk poin 19 dan 20 (`0056`, `0057`) belum. Yang **belum ada catatannya**: `0043` sampai `0050` (kemungkinan sudah, karena `0051` terpasang, tetapi tidak tertulis), serta `0058` sampai `0068`. Cek tabel `public.migrasi` lewat jalur resmi (§6) dengan izin pemilik. Kalau installer 0.4.5 dipakai terhadap database yang belum menerima migrasi itu, fitur seperti Return Urai, Absensi, dan Biaya Operasional akan gagal di mode asli.
+- **Penerapan ke Supabase produksi**: catatan lama menyebut 0001 sampai 0042 terpasang (25 Nov), dan `penjelasan-revisi-sistem.md` mencatat `0051` sampai `0055` terpasang pada 30 Nov. Pemakaian fitur 0.5.26 (absensi borongan dan lainnya) berarti migrasi sampai `0093` sudah terpasang, tetapi isi `public.migrasi` **belum dicek** untuk catatan ini. Cek lewat jalur resmi (§6) dengan izin pemilik.
 - **Uji otomatis**: terakhir tercatat `uji:lokal` 90/90 dan `uji:galat` 25/25 pada 25 Nov. Jumlahnya hampir pasti bertambah karena migrasi baru; **belum dijalankan ulang** untuk catatan ini.
 - **Temuan review Qoder 18 Nov** (`.qoder/better-harness-runs/2026-11-18-review/findings.json`): seed demo gagal karena stok bahan kurang, `cek-seed-demo.mjs` masih memakai bentuk lama (11 template padahal sekarang lebih), smoke Electron melewati Proses Barang 3, dan `AGENTS.md` belum memuat perintah uji. Status perbaikannya belum dicek.
 - **Celah `penyesuaian_stok_barang`** (insert/update/delete langsung ke `authenticated` sejak `0038`): `0045` sampai `0047` memperketat ubah/hapus ke master, jadi sebagian celah tampaknya tertutup. Apakah **insert langsung** masih bisa melewati RPC belum dicek.
@@ -339,7 +355,7 @@ Status mengikuti `app/src/lib/tutorial.ts` (dibaca 4 Des 2026).
 - **Belum diuji**: kontensi dua koneksi sungguhan (kunci baris `for update` dan `pg_advisory_xact_lock` pada gaji). PGlite hanya satu koneksi, jadi uji lokal membuktikan kunci ada di definisi fungsi, bukan bahwa dua transaksi benar-benar mengantre. Perlu Postgres/Supabase nyata.
 - **Smoke rilis ke exe terpasang**: sebelumnya berhenti di login karena `DEMO_PASSWORD` di `.env` tidak cocok. Perbaiki `.env` dulu (jangan minta sandi lewat chat).
 - **Peluncur demo**: `app/Namu Store Demo (contoh data).vbs` dulu membaca `app/rilis-demo-baru3/Namu-Store-Demo.exe`, sedangkan `app:bangun-demo-portabel` menulis ke `app/rilis-demo-portabel/`. Folder `rilis-demo-baru3` tidak ada lagi di pohon berkas; **belum dicek** peluncur menunjuk ke mana sekarang.
-- **Rilis GitHub**: belum dicek apakah 0.4.5 sudah diunggah ke `annauranuramna/Namu_Store`. Auto-update bergantung pada itu.
+- **Rilis GitHub**: `v0.5.26` sudah diunggah ke `annauranuramna/Namu_Store` dengan 5 aset (installer, blockmap, `latest.yml`, APK, `android-latest.json`). Rilis dan tag sebelumnya sudah dihapus.
 
 ### Kebersihan folder
 
@@ -350,7 +366,7 @@ Banyak berkas sementara di akar repo: `debug.log`, `vite-*.log`, `app/dev-server
 ## 9. Langkah berikutnya yang wajar
 
 1. **Pastikan kode aman**: jalankan `git status`; commit pekerjaan 27 Nov sampai 3 Des (dengan izin pemilik) supaya tidak hanya hidup di folder kerja. Periksa `.gitignore` untuk `.env`, `AKUN-Namu-Store.txt`, dan `oauth.json`.
-2. **Cocokkan database dan aplikasi**: cek `public.migrasi` di produksi, terapkan migrasi yang belum ada (minta izin pemilik dulu), lalu baru bagikan installer 0.4.5.
+2. **Cocokkan database dan aplikasi**: cek `public.migrasi` di produksi, terapkan migrasi yang belum ada (minta izin pemilik dulu), lalu baru bagikan installer 0.5.26.
 3. **Jalankan verifikasi penuh** dan catat angka barunya di §8: `tsc`, `uji:lokal`, `uji:galat`, `cek-seed-demo`, `build:demo`, smoke demo.
 4. **Uji manual di demo dan exe**: SO plus/minus dengan harga, Ubah/Hapus SO sebagai master dan permintaan izin sebagai staff, Absensi dan gaji dengan lembur, cetak faktur, Return Urai, rejeck barang jadi.
 5. **Uji kontensi** di Postgres/Supabase nyata dengan dua koneksi (kirim vs SO, dua SO, dua gaji untuk periode yang sama).
