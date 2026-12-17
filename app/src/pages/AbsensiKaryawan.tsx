@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, CircleAlert, Loader2, Pencil, Plus, Save, Search, Trash2, Users, X } from 'lucide-react'
+import { CalendarDays, CircleAlert, Download, Loader2, Pencil, Plus, Save, Search, Trash2, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
@@ -18,6 +18,7 @@ import {
 } from '../lib/absensi-harian'
 import {
   bacaItemBorongan,
+  buatCsvRekapAbsensi,
   pecahNamaKaryawan,
   STATUS_ABSENSI_KARYAWAN,
   type ItemBoronganAbsensi,
@@ -291,6 +292,7 @@ export default function AbsensiKaryawan() {
   const [boronganHarian, setBoronganHarian] = useState<Record<string, BarisBorongan[]>>({})
   const [detailRekapId, setDetailRekapId] = useState<string | null>(null)
   const [tampilanRekap, setTampilanRekap] = useState<'karyawan' | 'tanggal'>('karyawan')
+  const [pesanEksporRekap, setPesanEksporRekap] = useState<string | null>(null)
   const [kelompokBorongan, setKelompokBorongan] = useState<KelompokBorongan[]>([])
   const [mingguanBorongan, setMingguanBorongan] = useState<MingguanBorongan[]>([])
   const [memuatKelompok, setMemuatKelompok] = useState(true)
@@ -997,6 +999,80 @@ export default function AbsensiKaryawan() {
       rincian.push({ namaBarang, jumlah: item.jumlah, harga, hasil: item.jumlah * harga })
     }
     return rincian
+  }
+
+  function eksporCsvRekap() {
+    try {
+      const rincian = rekapAbsensi
+        .slice()
+        .sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.nama.localeCompare(b.nama))
+        .map((r) => {
+          const jamKerja =
+            r.jam_masuk && r.jam_keluar
+              ? hitungJamKerja(r.jam_masuk.slice(0, 5), r.jam_keluar.slice(0, 5))
+              : null
+          const setengahHariIni =
+            r.status === 'hadir' && jamKerja !== null && jamKerja < JAM_KERJA_PENUH
+          const pegawai = karyawan.find((k) => kunciNama(k.nama) === kunciNama(r.nama))
+          const hariBorongan =
+            r.status === 'hadir' &&
+            (r.jenis_hari === 'borongan' ||
+              pegawai?.jenis === 'borongan' ||
+              r.borongan_item.length > 0)
+          const hasil = hariBorongan && pegawai ? hasilBoronganCatatan(r, pegawai.id) : []
+          const teksHasil = hariBorongan
+            ? hasil.length === 0
+              ? 'Tanpa barang dikerjakan'
+              : hasil
+                  .map(
+                    (h) =>
+                      `${h.namaBarang} ${h.jumlah} x Rp.${h.harga} = Rp.${h.hasil}`,
+                  )
+                  .join('; ')
+            : ''
+          return {
+            tanggal: r.tanggal,
+            nama: r.nama,
+            status: STATUS_ABSENSI_KARYAWAN.find((s) => s.id === r.status)?.label ?? r.status,
+            jamMasuk: r.jam_masuk ? r.jam_masuk.slice(0, 5) : '',
+            jamKeluar: r.jam_keluar ? r.jam_keluar.slice(0, 5) : '',
+            jamKerja,
+            setengahHari: setengahHariIni,
+            borongan: teksHasil,
+            jamLembur: r.jam_lembur,
+            nominalLembur: r.nominal_lembur,
+            keterangan: r.keterangan ?? '',
+          }
+        })
+      const ringkasan = rekapPerKaryawan.map((item) => ({
+        nama: item.nama,
+        hadir: item.hadir,
+        telat: item.telat,
+        setengah: item.setengah,
+        izin: item.izin,
+        tanpa: item.tanpa,
+        tidak: item.tidak,
+        total: item.total,
+        upah: item.upah,
+        lembur: item.lembur,
+      }))
+      const csv = buatCsvRekapAbsensi(
+        rincian,
+        ringkasan,
+        rekapTotal.upah,
+        rekapTotal.lembur,
+        `${rekapMulai} s/d ${rekapSelesai}`,
+      )
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+      const tautan = document.createElement('a')
+      tautan.href = url
+      tautan.download = `rekap-absensi-${rekapMulai}-${rekapSelesai}.csv`
+      tautan.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 0)
+      setPesanEksporRekap(null)
+    } catch {
+      setPesanEksporRekap('File rekap gagal dibuat. Coba unduh lagi.')
+    }
   }
 
   function ubahShift(item: BarisAbsensi, shift: ShiftHarian) {
@@ -3265,7 +3341,32 @@ export default function AbsensiKaryawan() {
               </p>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="chip chip-kaca">{rekapTotal.total} catatan</span>
+            <button
+              type="button"
+              onClick={eksporCsvRekap}
+              disabled={
+                memuatRekap ||
+                !rekapMulai ||
+                !rekapSelesai ||
+                rekapMulai > rekapSelesai ||
+                rekapTotal.total === 0
+              }
+              className="tombol tombol-halus"
+            >
+              <Download size={16} />
+              Unduh CSV untuk Excel
+            </button>
+          </div>
         </div>
+
+        {pesanEksporRekap && (
+          <p role="alert" className="pesan pesan-salah">
+            <CircleAlert size={15} className="mt-0.5 shrink-0" />
+            {pesanEksporRekap}
+          </p>
+        )}
 
         <div className="segmen self-start" role="group" aria-label="Tampilan rekap absensi">
           <button

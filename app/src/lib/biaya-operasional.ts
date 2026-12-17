@@ -374,3 +374,145 @@ export type HargaBoronganKaryawan = {
   harga: number
   dibuat_pada: string
 }
+
+export type RincianCsvRekapAbsensi = {
+  tanggal: string
+  nama: string
+  status: string
+  jamMasuk: string
+  jamKeluar: string
+  jamKerja: number | null
+  setengahHari: boolean
+  borongan: string
+  jamLembur: number
+  nominalLembur: number
+  keterangan: string
+}
+
+export type RingkasanCsvRekapAbsensi = {
+  nama: string
+  hadir: number
+  telat: number
+  setengah: number
+  izin: number
+  tanpa: number
+  tidak: number
+  total: number
+  upah: number | null
+  lembur: number
+}
+
+function teksCsvRekap(nilai: string) {
+  const aman = /^[=+\-@\t\r]/.test(nilai) ? `'${nilai}` : nilai
+  return `"${aman.replaceAll('"', '""')}"`
+}
+
+function angkaCsvRekap(nilai: number | null, pecahan: number) {
+  const angka = nilai !== null && Number.isFinite(nilai)
+    ? nilai.toLocaleString('id-ID', { useGrouping: false, maximumFractionDigits: pecahan })
+    : ''
+  return `"${angka}"`
+}
+
+export function buatCsvRekapAbsensi(
+  rincian: readonly RincianCsvRekapAbsensi[],
+  ringkasan: readonly RingkasanCsvRekapAbsensi[],
+  totalUpah: number | null,
+  totalLembur: number,
+  periode: string,
+) {
+  const kepala = [
+    'Bagian',
+    'Tanggal',
+    'Nama',
+    'Status',
+    'Jam masuk',
+    'Jam keluar',
+    'Jam kerja',
+    'Setengah hari',
+    'Borongan',
+    'Hadir',
+    'Telat',
+    'Izin dibayar',
+    'Tanpa upah',
+    'Tidak dijadwalkan',
+    'Total catatan',
+    'Lembur (jam)',
+    'Nominal lembur (Rp)',
+    'Upah (Rp)',
+    'Keterangan',
+  ]
+  const barisRincian = rincian.map((r) =>
+    [
+      teksCsvRekap('Rincian tanggal'),
+      teksCsvRekap(r.tanggal),
+      teksCsvRekap(r.nama),
+      teksCsvRekap(r.status),
+      teksCsvRekap(r.jamMasuk),
+      teksCsvRekap(r.jamKeluar),
+      angkaCsvRekap(r.jamKerja, 2),
+      teksCsvRekap(r.setengahHari ? 'Ya' : ''),
+      teksCsvRekap(r.borongan),
+      teksCsvRekap(''),
+      teksCsvRekap(''),
+      teksCsvRekap(''),
+      teksCsvRekap(''),
+      teksCsvRekap(''),
+      teksCsvRekap(''),
+      angkaCsvRekap(r.jamLembur, 2),
+      angkaCsvRekap(r.nominalLembur, 2),
+      teksCsvRekap(''),
+      teksCsvRekap(r.keterangan),
+    ].join(';'),
+  )
+  const barisRingkasan = ringkasan.map((r) =>
+    [
+      teksCsvRekap('Rekap karyawan'),
+      teksCsvRekap(periode),
+      teksCsvRekap(r.nama),
+      teksCsvRekap(''),
+      teksCsvRekap(''),
+      teksCsvRekap(''),
+      teksCsvRekap(''),
+      teksCsvRekap(''),
+      teksCsvRekap(''),
+      angkaCsvRekap(r.hadir, 0),
+      angkaCsvRekap(r.telat, 0),
+      angkaCsvRekap(r.izin, 0),
+      angkaCsvRekap(r.tanpa, 0),
+      angkaCsvRekap(r.tidak, 0),
+      angkaCsvRekap(r.total, 0),
+      teksCsvRekap(''),
+      angkaCsvRekap(r.lembur, 2),
+      angkaCsvRekap(r.upah, 2),
+      teksCsvRekap(''),
+    ].join(';'),
+  )
+  const barisTotal = [
+    teksCsvRekap('Total'),
+    teksCsvRekap(periode),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    teksCsvRekap(''),
+    angkaCsvRekap(totalLembur, 2),
+    angkaCsvRekap(totalUpah, 2),
+    teksCsvRekap(''),
+  ].join(';')
+  return `\uFEFF${[
+    kepala.map(teksCsvRekap).join(';'),
+    ...barisRincian,
+    ...barisRingkasan,
+    barisTotal,
+  ].join('\r\n')}`
+}
