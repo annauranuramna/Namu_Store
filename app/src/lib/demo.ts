@@ -8,6 +8,7 @@
 import { DEMO, DEMO_BAWAAN, KUNCI_DEMO, peranDemo } from './mode'
 import {
   type BarisAbsensiKaryawan,
+  bagiUpahKelompok,
   hitungGajiDibayar,
   hitungNominalLembur,
   JENIS_BIAYA_OPERASIONAL,
@@ -87,6 +88,17 @@ function hariIni() {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 }
 
+// Tanggal ISO ditambah sekian hari, dipakai periode 7 hari borongan kelompok.
+function tambahHari(iso: string, hari: number) {
+  const waktu = new Date(`${iso}T00:00:00.000Z`)
+  waktu.setUTCDate(waktu.getUTCDate() + hari)
+  return waktu.toISOString().slice(0, 10)
+}
+
+function tanggalValid(iso: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && tambahHari(iso, 0) === iso
+}
+
 type SimpananDemo = {
   versi: 1
   contoh_sekolah?: boolean
@@ -112,6 +124,11 @@ type SimpananDemo = {
   absensi_karyawan?: Baris[]
   // Daftar karyawan (migrasi 0066). Simpanan lama dibentuk dari riwayat nama.
   karyawan?: Baris[]
+  // Borongan kelompok mingguan (migrasi 0095). Simpanan lama belum punya kuncinya.
+  borongan_kelompok?: Baris[]
+  borongan_kelompok_anggota?: Baris[]
+  borongan_kelompok_mingguan?: Baris[]
+  borongan_kelompok_mingguan_anggota?: Baris[]
   template_packing?: Baris[]
   template_packing_bagian?: Baris[]
   template?: Baris[]
@@ -690,6 +707,10 @@ export function buatKlienDemo() {
   const absensiKaryawan: Baris[] = []
   const daftarKaryawan: Baris[] = []
   const daftarBoronganHarga: Baris[] = []
+  const boronganKelompok: Baris[] = []
+  const boronganKelompokAnggota: Baris[] = []
+  const boronganKelompokMingguan: Baris[] = []
+  const boronganKelompokMingguanAnggota: Baris[] = []
 
   const profil: Baris[] = [
     { id: 'demo-admin', nama: 'Sari Wulandari', peran: 'admin', aktif: true },
@@ -799,6 +820,10 @@ export function buatKlienDemo() {
         simpanan.biaya_operasional,
         simpanan.absensi_karyawan,
         simpanan.karyawan,
+        simpanan.borongan_kelompok,
+        simpanan.borongan_kelompok_anggota,
+        simpanan.borongan_kelompok_mingguan,
+        simpanan.borongan_kelompok_mingguan_anggota,
         simpanan.template_packing,
         simpanan.template_packing_bagian,
         simpanan.template,
@@ -948,6 +973,22 @@ export function buatKlienDemo() {
   if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.absensi_karyawan)) {
     absensiKaryawan.splice(0, absensiKaryawan.length, ...simpanan.absensi_karyawan)
   }
+  if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.borongan_kelompok)) {
+    boronganKelompok.splice(0, boronganKelompok.length, ...simpanan.borongan_kelompok)
+  }
+  if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.borongan_kelompok_anggota)) {
+    boronganKelompokAnggota.splice(0, boronganKelompokAnggota.length, ...simpanan.borongan_kelompok_anggota)
+  }
+  if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.borongan_kelompok_mingguan)) {
+    boronganKelompokMingguan.splice(0, boronganKelompokMingguan.length, ...simpanan.borongan_kelompok_mingguan)
+  }
+  if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.borongan_kelompok_mingguan_anggota)) {
+    boronganKelompokMingguanAnggota.splice(
+      0,
+      boronganKelompokMingguanAnggota.length,
+      ...simpanan.borongan_kelompok_mingguan_anggota,
+    )
+  }
   if (!simpananKosongUntukLatihan && Array.isArray(simpanan?.karyawan)) {
     daftarKaryawan.splice(0, daftarKaryawan.length, ...simpanan.karyawan)
   } else {
@@ -1016,6 +1057,10 @@ export function buatKlienDemo() {
         biaya_operasional: biayaOperasional,
         absensi_karyawan: absensiKaryawan,
         karyawan: daftarKaryawan,
+        borongan_kelompok: boronganKelompok,
+        borongan_kelompok_anggota: boronganKelompokAnggota,
+        borongan_kelompok_mingguan: boronganKelompokMingguan,
+        borongan_kelompok_mingguan_anggota: boronganKelompokMingguanAnggota,
         template_packing: templatePacking,
         template_packing_bagian: paketBagian,
         template,
@@ -1131,6 +1176,10 @@ export function buatKlienDemo() {
     if (nama === 'absensi_karyawan') return absensiKaryawan
     if (nama === 'karyawan') return daftarKaryawan
     if (nama === 'karyawan_borongan_harga') return daftarBoronganHarga
+    if (nama === 'borongan_kelompok') return boronganKelompok
+    if (nama === 'borongan_kelompok_anggota') return boronganKelompokAnggota
+    if (nama === 'borongan_kelompok_mingguan') return boronganKelompokMingguan
+    if (nama === 'borongan_kelompok_mingguan_anggota') return boronganKelompokMingguanAnggota
     if (nama === 'template_packing') return templatePacking
     if (nama === 'template_packing_bagian') return paketBagian
     if (nama === 'template') return template
@@ -1417,6 +1466,213 @@ export function buatKlienDemo() {
     const idx = daftarBoronganHarga.findIndex((item) => String(item.id) === id && String(item.pemilik) === uidSekarang)
     if (idx < 0) throw buatGalat('Harga borongan tidak ditemukan pada akun ini.')
     daftarBoronganHarga.splice(idx, 1)
+    return null
+  }
+
+  function simpanBoronganKelompok(args: Record<string, any>) {
+    const id = args.p_id ? String(args.p_id) : ''
+    const nama = String(args.p_nama ?? '').trim()
+    const anggota = Array.isArray(args.p_anggota) ? (args.p_anggota as Baris[]) : []
+    if (!nama || nama.length > 200) throw buatGalat('Nama kelompok harus diisi dan maksimal 200 karakter.')
+    if (anggota.length === 0) throw buatGalat('Tambahkan minimal satu anggota kelompok.')
+    if (anggota.length > 50) throw buatGalat('Anggota kelompok maksimal 50 orang.')
+    if (anggota.some((item) => !item || typeof item !== 'object')) {
+      throw buatGalat('Daftar anggota kelompok tidak valid.')
+    }
+    const daftar: Baris[] = []
+    const kunci = new Set<string>()
+    let leader = 0
+    for (const item of anggota) {
+      const namaAnggota = String(item?.nama ?? '').trim()
+      if (!namaAnggota || namaAnggota.length > 200) {
+        throw buatGalat('Nama anggota kelompok harus diisi dan maksimal 200 karakter.')
+      }
+      const k = namaAnggota.toLocaleLowerCase('id-ID')
+      if (kunci.has(k)) {
+        throw buatGalat(`Nama anggota "${namaAnggota}" tercatat lebih dari sekali dalam kelompok.`)
+      }
+      kunci.add(k)
+      const pemimpin = item?.pemimpin === true || item?.pemimpin === 'true'
+      if (pemimpin) leader += 1
+      daftar.push({ nama: namaAnggota, pemimpin, urutan: daftar.length + 1 })
+    }
+    if (leader !== 1) throw buatGalat('Pilih satu anggota sebagai leader kelompok.')
+    const namaKunci = nama.toLocaleLowerCase('id-ID')
+    if (
+      boronganKelompok.some(
+        (g) =>
+          String(g.pemilik) === uidSekarang &&
+          String(g.nama).trim().toLocaleLowerCase('id-ID') === namaKunci &&
+          String(g.id) !== id,
+      )
+    ) {
+      throw buatGalat(`Kelompok dengan nama "${nama}" sudah ada.`)
+    }
+    let row: Baris | undefined
+    if (!id) {
+      row = { id: idBaru('bkl'), pemilik: uidSekarang, nama, dibuat_pada: new Date().toISOString() }
+      boronganKelompok.push(row)
+    } else {
+      row = boronganKelompok.find(
+        (g) => String(g.id) === id && String(g.pemilik) === uidSekarang,
+      )
+      if (!row) throw buatGalat('Kelompok borongan tidak ditemukan pada akun ini.')
+      row.nama = nama
+      for (let i = boronganKelompokAnggota.length - 1; i >= 0; i -= 1) {
+        if (String(boronganKelompokAnggota[i].kelompok_id) === id) boronganKelompokAnggota.splice(i, 1)
+      }
+    }
+    for (const a of daftar) {
+      boronganKelompokAnggota.push({
+        id: idBaru('bka'),
+        pemilik: uidSekarang,
+        kelompok_id: row.id,
+        nama: a.nama,
+        pemimpin: a.pemimpin,
+        urutan: a.urutan,
+        dibuat_pada: new Date().toISOString(),
+      })
+    }
+    return salin(row)
+  }
+
+  function hapusBoronganKelompok(args: Record<string, any>) {
+    const id = String(args.p_id ?? '')
+    const grup = boronganKelompok.find(
+      (g) => String(g.id) === id && String(g.pemilik) === uidSekarang,
+    )
+    if (!grup) throw buatGalat('Kelompok borongan tidak ditemukan pada akun ini.')
+    if (
+      boronganKelompokMingguan.some(
+        (m) => String(m.kelompok_id) === id && String(m.pemilik) === uidSekarang,
+      )
+    ) {
+      throw buatGalat('Kelompok masih punya catatan borongan mingguan. Hapus catatan mingguannya dulu.')
+    }
+    boronganKelompok.splice(boronganKelompok.indexOf(grup), 1)
+    for (let i = boronganKelompokAnggota.length - 1; i >= 0; i -= 1) {
+      if (String(boronganKelompokAnggota[i].kelompok_id) === id) boronganKelompokAnggota.splice(i, 1)
+    }
+    return null
+  }
+
+  function simpanBoronganKelompokMingguan(args: Record<string, any>) {
+    const kelompokId = String(args.p_kelompok_id ?? '')
+    const grup = boronganKelompok.find(
+      (g) => String(g.id) === kelompokId && String(g.pemilik) === uidSekarang,
+    )
+    if (!grup) throw buatGalat('Kelompok borongan tidak ditemukan pada akun ini.')
+    const mulai = String(args.p_mulai ?? '')
+    if (!tanggalValid(mulai)) throw buatGalat('Tanggal mulai minggu belum diisi.')
+    const selesai = tambahHari(mulai, 6)
+    const total = Number(args.p_total)
+    if (!Number.isFinite(total) || total <= 0 || total > 999999999999.99) {
+      throw buatGalat('Total pendapatan harus lebih dari nol.')
+    }
+    if (Math.round(total * 100) / 100 !== total) {
+      throw buatGalat('Total pendapatan maksimal dua angka desimal.')
+    }
+    const anggotaMasuk = Array.isArray(args.p_anggota) ? (args.p_anggota as Baris[]) : []
+    if (anggotaMasuk.length === 0) throw buatGalat('Tambahkan minimal satu anggota kelompok.')
+    if (anggotaMasuk.length > 50) throw buatGalat('Anggota kelompok maksimal 50 orang.')
+    const anggotaGrup = boronganKelompokAnggota
+      .filter((a) => String(a.kelompok_id) === kelompokId && String(a.pemilik) === uidSekarang)
+      .sort((a, b) => Number(a.urutan ?? 0) - Number(b.urutan ?? 0))
+    if (anggotaMasuk.length !== anggotaGrup.length) {
+      throw buatGalat('Anggota kelompok sudah berubah. Muat ulang halaman lalu simpan lagi.')
+    }
+    const dipakai = new Set<string>()
+    const baris: Baris[] = []
+    for (const item of anggotaMasuk) {
+      if (!item || typeof item !== 'object') throw buatGalat('Daftar anggota kelompok tidak valid.')
+      const nama = String(item?.nama ?? '').trim()
+      if (!nama) throw buatGalat('Isi nama anggota kelompok.')
+      const kunci = nama.toLocaleLowerCase('id-ID')
+      if (dipakai.has(kunci)) throw buatGalat(`Anggota "${nama}" tercatat lebih dari sekali.`)
+      dipakai.add(kunci)
+      const anggota = anggotaGrup.find(
+        (a) => String(a.nama).trim().toLocaleLowerCase('id-ID') === kunci,
+      )
+      if (!anggota) throw buatGalat(`Anggota ${nama} tidak ditemukan pada kelompok ini.`)
+      const teksHari = String(item?.hari_masuk ?? '').trim()
+      const hari = teksHari === '' ? 0 : Number(teksHari)
+      if (!Number.isFinite(hari) || !Number.isInteger(hari) || hari < 0 || hari > 7) {
+        throw buatGalat(`Hari masuk ${anggota.nama} harus bilangan bulat 0 sampai 7.`)
+      }
+      baris.push({
+        nama: String(anggota.nama),
+        pemimpin: anggota.pemimpin === true,
+        hari_masuk: hari,
+        urutan: Number(anggota.urutan ?? 0),
+      })
+    }
+    if (dipakai.size !== anggotaGrup.length) {
+      throw buatGalat('Anggota kelompok sudah berubah. Muat ulang halaman lalu simpan lagi.')
+    }
+    const totalHari = baris.reduce((n, b) => n + Number(b.hari_masuk), 0)
+    if (totalHari === 0) throw buatGalat('Isi hari masuk minimal satu anggota.')
+    const upah = bagiUpahKelompok(total, baris.map((b) => Number(b.hari_masuk)))
+    let header = boronganKelompokMingguan.find(
+      (m) =>
+        String(m.kelompok_id) === kelompokId &&
+        String(m.mulai) === mulai &&
+        String(m.pemilik) === uidSekarang,
+    )
+    if (header) {
+      header.selesai = selesai
+      header.total_pendapatan = uang(total)
+      header.total_hari = totalHari
+      header.diperbarui_pada = new Date().toISOString()
+    } else {
+      header = {
+        id: idBaru('bkm'),
+        pemilik: uidSekarang,
+        kelompok_id: kelompokId,
+        mulai,
+        selesai,
+        total_pendapatan: uang(total),
+        total_hari: totalHari,
+        dibuat_pada: new Date().toISOString(),
+        diperbarui_pada: new Date().toISOString(),
+      }
+      boronganKelompokMingguan.push(header)
+    }
+    for (let i = boronganKelompokMingguanAnggota.length - 1; i >= 0; i -= 1) {
+      if (String(boronganKelompokMingguanAnggota[i].mingguan_id) === String(header.id)) {
+        boronganKelompokMingguanAnggota.splice(i, 1)
+      }
+    }
+    const hasil: Baris[] = []
+    baris.forEach((b, i) => {
+      const row: Baris = {
+        id: idBaru('bma'),
+        pemilik: uidSekarang,
+        mingguan_id: header.id,
+        nama: b.nama,
+        pemimpin: b.pemimpin,
+        hari_masuk: b.hari_masuk,
+        upah: upah[i],
+        urutan: b.urutan,
+        dibuat_pada: new Date().toISOString(),
+      }
+      boronganKelompokMingguanAnggota.push(row)
+      hasil.push(salin(row))
+    })
+    return hasil
+  }
+
+  function hapusBoronganKelompokMingguan(args: Record<string, any>) {
+    const id = String(args.p_id ?? '')
+    const idx = boronganKelompokMingguan.findIndex(
+      (m) => String(m.id) === id && String(m.pemilik) === uidSekarang,
+    )
+    if (idx < 0) throw buatGalat('Catatan borongan mingguan tidak ditemukan pada akun ini.')
+    boronganKelompokMingguan.splice(idx, 1)
+    for (let i = boronganKelompokMingguanAnggota.length - 1; i >= 0; i -= 1) {
+      if (String(boronganKelompokMingguanAnggota[i].mingguan_id) === id) {
+        boronganKelompokMingguanAnggota.splice(i, 1)
+      }
+    }
     return null
   }
 
@@ -5671,6 +5927,26 @@ export function buatKlienDemo() {
       }
       if (nama === 'hapus_karyawan_borongan_harga') {
         hapusKaryawanBoronganHarga(args)
+        simpanDemo()
+        return { data: null, error: null }
+      }
+      if (nama === 'simpan_borongan_kelompok') {
+        const hasil = simpanBoronganKelompok(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'hapus_borongan_kelompok') {
+        hapusBoronganKelompok(args)
+        simpanDemo()
+        return { data: null, error: null }
+      }
+      if (nama === 'simpan_borongan_kelompok_mingguan') {
+        const hasil = simpanBoronganKelompokMingguan(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'hapus_borongan_kelompok_mingguan') {
+        hapusBoronganKelompokMingguan(args)
         simpanDemo()
         return { data: null, error: null }
       }

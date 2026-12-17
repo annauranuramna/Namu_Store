@@ -8002,12 +8002,267 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 125. borongan kelompok mingguan ===
+
+do $$
+declare
+  v_kelompok public.borongan_kelompok;
+  v_mingguan_id uuid;
+  v_upah_a numeric;
+  v_upah_b numeric;
+  v_upah_c numeric;
+  v_upah_d numeric;
+  v_jumlah_upah numeric;
+  v_total_hari int;
+  v_jumlah_mingguan int;
+  v_jumlah_anggota int;
+  v_jumlah_detail int;
+  v_duplikat_ditolak boolean := false;
+  v_leader_ditolak boolean := false;
+  v_hari_lebih_ditolak boolean := false;
+  v_hari_nol_ditolak boolean := false;
+  v_anggota_asing_ditolak boolean := false;
+  v_total_nol_ditolak boolean := false;
+  v_kelompok_terpakai_ditolak boolean := false;
+  v_anggota_awal boolean := false;
+  v_gajian_pertama boolean := false;
+  v_gajian_ulang boolean := false;
+  v_hapus_mingguan boolean := false;
+  v_hapus_kelompok boolean := false;
+  v_ok boolean := false;
+  v_detail text := '';
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+
+  v_kelompok := public.simpan_borongan_kelompok(
+    null,
+    'Uji Group Merah',
+    jsonb_build_array(
+      jsonb_build_object('nama', 'A', 'pemimpin', true),
+      jsonb_build_object('nama', 'B', 'pemimpin', false),
+      jsonb_build_object('nama', 'C', 'pemimpin', false),
+      jsonb_build_object('nama', 'D', 'pemimpin', false)
+    )
+  );
+  select count(*) into v_jumlah_anggota
+    from public.borongan_kelompok_anggota
+   where kelompok_id = v_kelompok.id;
+  v_anggota_awal := v_jumlah_anggota = 4;
+
+  begin
+    perform public.simpan_borongan_kelompok(
+      null,
+      'Uji Group Gagal',
+      jsonb_build_array(
+        jsonb_build_object('nama', 'A', 'pemimpin', true),
+        jsonb_build_object('nama', 'a', 'pemimpin', false)
+      )
+    );
+  exception when raise_exception then
+    v_duplikat_ditolak := true;
+  end;
+
+  begin
+    perform public.simpan_borongan_kelompok(
+      null,
+      'Uji Group Gagal',
+      jsonb_build_array(
+        jsonb_build_object('nama', 'A', 'pemimpin', false),
+        jsonb_build_object('nama', 'B', 'pemimpin', false)
+      )
+    );
+  exception when raise_exception then
+    v_leader_ditolak := true;
+  end;
+
+  perform public.simpan_borongan_kelompok_mingguan(
+    v_kelompok.id,
+    date '2027-08-02',
+    2100000,
+    jsonb_build_array(
+      jsonb_build_object('nama', 'A', 'hari_masuk', 7),
+      jsonb_build_object('nama', 'B', 'hari_masuk', 5),
+      jsonb_build_object('nama', 'C', 'hari_masuk', 5),
+      jsonb_build_object('nama', 'D', 'hari_masuk', 4)
+    )
+  );
+  select id, total_hari into v_mingguan_id, v_total_hari
+    from public.borongan_kelompok_mingguan
+   where kelompok_id = v_kelompok.id and mulai = date '2027-08-02';
+  select upah into v_upah_a
+    from public.borongan_kelompok_mingguan_anggota
+   where mingguan_id = v_mingguan_id and nama = 'A';
+  select upah into v_upah_b
+    from public.borongan_kelompok_mingguan_anggota
+   where mingguan_id = v_mingguan_id and nama = 'B';
+  select upah into v_upah_c
+    from public.borongan_kelompok_mingguan_anggota
+   where mingguan_id = v_mingguan_id and nama = 'C';
+  select upah into v_upah_d
+    from public.borongan_kelompok_mingguan_anggota
+   where mingguan_id = v_mingguan_id and nama = 'D';
+  select sum(upah) into v_jumlah_upah
+    from public.borongan_kelompok_mingguan_anggota
+   where mingguan_id = v_mingguan_id;
+  v_gajian_pertama := v_total_hari = 21
+    and v_upah_a = 700000 and v_upah_b = 500000 and v_upah_c = 500000 and v_upah_d = 400000
+    and v_jumlah_upah = 2100000
+    and (select selesai from public.borongan_kelompok_mingguan where id = v_mingguan_id) = date '2027-08-08';
+  v_detail := 'anggota=' || v_jumlah_anggota || ', hari=' || coalesce(v_total_hari::text, 'null')
+    || ', upah=' || coalesce(v_upah_a::text, 'null') || '/' || coalesce(v_upah_b::text, 'null')
+    || '/' || coalesce(v_upah_c::text, 'null') || '/' || coalesce(v_upah_d::text, 'null')
+    || ', jumlah=' || coalesce(v_jumlah_upah::text, 'null');
+
+  -- Simpan ulang minggu yang sama: memperbarui catatan, sisa pembulatan ke anggota terakhir yang masuk.
+  perform public.simpan_borongan_kelompok_mingguan(
+    v_kelompok.id,
+    date '2027-08-02',
+    1000,
+    jsonb_build_array(
+      jsonb_build_object('nama', 'A', 'hari_masuk', 1),
+      jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+      jsonb_build_object('nama', 'C', 'hari_masuk', 1),
+      jsonb_build_object('nama', 'D', 'hari_masuk', 0)
+    )
+  );
+  select count(*) into v_jumlah_mingguan
+    from public.borongan_kelompok_mingguan
+   where kelompok_id = v_kelompok.id and mulai = date '2027-08-02';
+  select upah into v_upah_a
+    from public.borongan_kelompok_mingguan_anggota
+   where mingguan_id = v_mingguan_id and nama = 'A';
+  select upah into v_upah_c
+    from public.borongan_kelompok_mingguan_anggota
+   where mingguan_id = v_mingguan_id and nama = 'C';
+  select upah into v_upah_d
+    from public.borongan_kelompok_mingguan_anggota
+   where mingguan_id = v_mingguan_id and nama = 'D';
+  select sum(upah) into v_jumlah_upah
+    from public.borongan_kelompok_mingguan_anggota
+   where mingguan_id = v_mingguan_id;
+  v_gajian_ulang := v_jumlah_mingguan = 1
+    and v_upah_a = 333.33 and v_upah_c = 333.34 and v_upah_d = 0
+    and v_jumlah_upah = 1000;
+  v_detail := v_detail || ' | ulang=' || coalesce(v_upah_a::text, 'null') || '/'
+    || coalesce(v_upah_c::text, 'null') || '/' || coalesce(v_upah_d::text, 'null')
+    || ', mingguan=' || v_jumlah_mingguan;
+
+  begin
+    perform public.simpan_borongan_kelompok_mingguan(
+      v_kelompok.id, date '2027-08-09', 1000,
+      jsonb_build_array(
+        jsonb_build_object('nama', 'A', 'hari_masuk', 8),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 1)
+      )
+    );
+  exception when raise_exception then
+    v_hari_lebih_ditolak := true;
+  end;
+
+  begin
+    perform public.simpan_borongan_kelompok_mingguan(
+      v_kelompok.id, date '2027-08-09', 1000,
+      jsonb_build_array(
+        jsonb_build_object('nama', 'A', 'hari_masuk', 0),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 0),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 0),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 0)
+      )
+    );
+  exception when raise_exception then
+    v_hari_nol_ditolak := true;
+  end;
+
+  begin
+    perform public.simpan_borongan_kelompok_mingguan(
+      v_kelompok.id, date '2027-08-09', 1000,
+      jsonb_build_array(
+        jsonb_build_object('nama', 'A', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'Z', 'hari_masuk', 1)
+      )
+    );
+  exception when raise_exception then
+    v_anggota_asing_ditolak := true;
+  end;
+
+  begin
+    perform public.simpan_borongan_kelompok_mingguan(
+      v_kelompok.id, date '2027-08-09', 0,
+      jsonb_build_array(
+        jsonb_build_object('nama', 'A', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 1)
+      )
+    );
+  exception when raise_exception then
+    v_total_nol_ditolak := true;
+  end;
+
+  begin
+    perform public.hapus_borongan_kelompok(v_kelompok.id);
+  exception when raise_exception then
+    v_kelompok_terpakai_ditolak := true;
+  end;
+
+  perform public.hapus_borongan_kelompok_mingguan(v_mingguan_id);
+  select count(*) into v_jumlah_detail
+    from public.borongan_kelompok_mingguan_anggota
+   where mingguan_id = v_mingguan_id;
+  select count(*) into v_jumlah_mingguan
+    from public.borongan_kelompok_mingguan
+   where id = v_mingguan_id;
+  v_hapus_mingguan := v_jumlah_mingguan = 0 and v_jumlah_detail = 0;
+
+  perform public.hapus_borongan_kelompok(v_kelompok.id);
+  select count(*) into v_jumlah_detail
+    from public.borongan_kelompok_anggota
+   where kelompok_id = v_kelompok.id;
+  select count(*) into v_jumlah_anggota
+    from public.borongan_kelompok
+   where id = v_kelompok.id;
+  v_hapus_kelompok := v_jumlah_anggota = 0 and v_jumlah_detail = 0;
+
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  v_ok := v_anggota_awal
+    and v_gajian_pertama and v_gajian_ulang
+    and v_duplikat_ditolak and v_leader_ditolak
+    and v_hari_lebih_ditolak and v_hari_nol_ditolak
+    and v_anggota_asing_ditolak and v_total_nol_ditolak
+    and v_kelompok_terpakai_ditolak and v_hapus_mingguan and v_hapus_kelompok;
+
+  insert into uji (nama, lulus, catatan)
+  values ('125. borongan kelompok mingguan membagi upah menurut hari masuk',
+          v_ok, v_detail
+            || ' | ulang=' || v_gajian_ulang
+            || ' | tolak dobel/leader=' || v_duplikat_ditolak || '/' || v_leader_ditolak
+            || ' | tolak hari8/nol/asing/total0=' || v_hari_lebih_ditolak || '/' || v_hari_nol_ditolak
+            || '/' || v_anggota_asing_ditolak || '/' || v_total_nol_ditolak
+            || ' | tolak hapus terpakai=' || v_kelompok_terpakai_ditolak
+            || ' | hapus mingguan/kelompok=' || v_hapus_mingguan || '/' || v_hapus_kelompok);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('125. borongan kelompok mingguan membagi upah menurut hari masuk',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;
 delete from public.pengiriman_barang;
 delete from public.pengiriman;
 delete from public.pengeluaran_packing;
+delete from public.borongan_kelompok_mingguan;
+delete from public.borongan_kelompok;
 delete from public.absensi_karyawan;
 delete from public.karyawan;
 delete from public.biaya_operasional;

@@ -366,6 +366,27 @@ export function bacaItemBorongan(r: Record<string, unknown>): ItemBoronganAbsens
   return []
 }
 
+/** Upah tiap anggota kelompok borongan: total pendapatan dibagi menurut hari masuk. Sisa pembulatan masuk ke anggota terakhir yang punya hari masuk. */
+export function bagiUpahKelompok(total: number, hari: readonly number[]): number[] {
+  const totalHari = hari.reduce((jumlah, h) => jumlah + (h > 0 ? h : 0), 0)
+  if (!Number.isFinite(total) || total <= 0 || totalHari <= 0) return hari.map(() => 0)
+  const totalSen = Math.round(total * 100)
+  if (!Number.isSafeInteger(totalSen)) return hari.map(() => 0)
+  const upahSen = hari.map((h) =>
+    h > 0 ? Math.floor((2 * totalSen * h + totalHari) / (2 * totalHari)) : 0,
+  )
+  const selisih = totalSen - upahSen.reduce((jumlah, u) => jumlah + u, 0)
+  if (selisih !== 0) {
+    for (let i = hari.length - 1; i >= 0; i -= 1) {
+      if (hari[i] > 0) {
+        upahSen[i] += selisih
+        break
+      }
+    }
+  }
+  return upahSen.map((u) => u / 100)
+}
+
 export type HargaBoronganKaryawan = {
   id: string
   pemilik: string

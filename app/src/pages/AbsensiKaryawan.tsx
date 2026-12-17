@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, CircleAlert, Loader2, Pencil, Plus, Save, Search, X } from 'lucide-react'
+import { CalendarDays, CircleAlert, Loader2, Pencil, Plus, Save, Search, Trash2, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
@@ -17,6 +17,7 @@ import {
   type ShiftHarian,
 } from '../lib/absensi-harian'
 import {
+  bagiUpahKelompok,
   bacaItemBorongan,
   pecahNamaKaryawan,
   STATUS_ABSENSI_KARYAWAN,
@@ -62,6 +63,19 @@ type CatatanAbsensi = {
 }
 
 type BarisBorongan = { barangId: string; jumlah: string }
+
+type AnggotaKelompokBorongan = { nama: string; pemimpin: boolean }
+type KelompokBorongan = { id: string; nama: string; anggota: AnggotaKelompokBorongan[] }
+type AnggotaMingguanBorongan = { nama: string; pemimpin: boolean; hariMasuk: number; upah: number }
+type MingguanBorongan = {
+  id: string
+  kelompokId: string
+  mulai: string
+  selesai: string
+  totalPendapatan: number
+  totalHari: number
+  anggota: AnggotaMingguanBorongan[]
+}
 
 type FormKaryawan = {
   id: string | null
@@ -125,6 +139,28 @@ function akhirBulanIni() {
   const d = new Date()
   const akhir = new Date(d.getFullYear(), d.getMonth() + 1, 0)
   return `${akhir.getFullYear()}-${String(akhir.getMonth() + 1).padStart(2, '0')}-${String(akhir.getDate()).padStart(2, '0')}`
+}
+
+function awalMingguIni() {
+  const d = new Date()
+  const selisih = (d.getDay() + 6) % 7
+  const senin = new Date(d.getFullYear(), d.getMonth(), d.getDate() - selisih)
+  return `${senin.getFullYear()}-${String(senin.getMonth() + 1).padStart(2, '0')}-${String(senin.getDate()).padStart(2, '0')}`
+}
+
+function tambahHariTanggal(iso: string, hari: number) {
+  const [tahun, bulan, tanggal] = iso.split('-').map(Number)
+  if (!tahun || !bulan || !tanggal) return iso
+  const d = new Date(Date.UTC(tahun, bulan - 1, tanggal + hari))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+}
+
+function hariMasukValid(teks: string) {
+  const isi = teks.trim()
+  if (isi === '') return 0
+  if (!/^\d+$/.test(isi)) return null
+  const nilai = Number(isi)
+  return Number.isSafeInteger(nilai) && nilai >= 0 && nilai <= 7 ? nilai : null
 }
 
 function kunciBoronganBulanan(mulai: string, selesai: string) {
@@ -245,6 +281,27 @@ export default function AbsensiKaryawan() {
   const [jumlahBorongan, setJumlahBorongan] = useState<Record<string, number>>({})
   const [boronganHarian, setBoronganHarian] = useState<Record<string, BarisBorongan[]>>({})
   const [detailRekapId, setDetailRekapId] = useState<string | null>(null)
+  const [kelompokBorongan, setKelompokBorongan] = useState<KelompokBorongan[]>([])
+  const [mingguanBorongan, setMingguanBorongan] = useState<MingguanBorongan[]>([])
+  const [memuatKelompok, setMemuatKelompok] = useState(true)
+  const [pesanBacaKelompok, setPesanBacaKelompok] = useState<string | null>(null)
+  const [penandaKelompok, setPenandaKelompok] = useState(0)
+  const [kelompokDipilihId, setKelompokDipilihId] = useState('')
+  const [formKelompokTerbuka, setFormKelompokTerbuka] = useState(false)
+  const [formKelompokId, setFormKelompokId] = useState<string | null>(null)
+  const [formKelompokNama, setFormKelompokNama] = useState('')
+  const [formKelompokAnggota, setFormKelompokAnggota] = useState<AnggotaKelompokBorongan[]>([
+    { nama: '', pemimpin: true },
+    { nama: '', pemimpin: false },
+  ])
+  const [menyimpanKelompok, setMenyimpanKelompok] = useState(false)
+  const [pesanKelompok, setPesanKelompok] = useState<string | null>(null)
+  const [mingguMulai, setMingguMulai] = useState(awalMingguIni)
+  const [totalPendapatan, setTotalPendapatan] = useState('')
+  const [hariMasukMingguan, setHariMasukMingguan] = useState<Record<string, string>>({})
+  const [menyimpanMingguan, setMenyimpanMingguan] = useState(false)
+  const [pesanMingguan, setPesanMingguan] = useState<string | null>(null)
+  const [detailMingguanId, setDetailMingguanId] = useState<string | null>(null)
 
   useEffect(() => {
     const peta: typeof boronganHarian = {}
@@ -483,6 +540,277 @@ export default function AbsensiKaryawan() {
       )
     })()
   }, [memuatDaftar])
+
+  useEffect(() => {
+    let aktif = true
+    setMemuatKelompok(true)
+    setPesanBacaKelompok(null)
+    void (async () => {
+      const akun = await supabase.auth.getUser()
+      if (!aktif) return
+      if (akun.error || !akun.data.user?.id) {
+        setMemuatKelompok(false)
+        setPesanBacaKelompok('Kelompok borongan gagal dimuat: akun aktif tidak ditemukan.')
+        return
+      }
+      const pemilik = akun.data.user.id
+      const [hasilKelompok, hasilAnggota, hasilMingguan, hasilMingguanAnggota] = await Promise.all([
+        supabase.from('borongan_kelompok').select('id,pemilik,nama').eq('pemilik', pemilik).order('nama', { ascending: true }),
+        supabase
+          .from('borongan_kelompok_anggota')
+          .select('id,pemilik,kelompok_id,nama,pemimpin,urutan')
+          .eq('pemilik', pemilik)
+          .order('urutan', { ascending: true }),
+        supabase
+          .from('borongan_kelompok_mingguan')
+          .select('id,pemilik,kelompok_id,mulai,selesai,total_pendapatan,total_hari')
+          .eq('pemilik', pemilik)
+          .order('mulai', { ascending: false }),
+        supabase
+          .from('borongan_kelompok_mingguan_anggota')
+          .select('id,pemilik,mingguan_id,nama,pemimpin,hari_masuk,upah,urutan')
+          .eq('pemilik', pemilik)
+          .order('urutan', { ascending: true }),
+      ])
+      if (!aktif) return
+      const galat =
+        hasilKelompok.error ?? hasilAnggota.error ?? hasilMingguan.error ?? hasilMingguanAnggota.error
+      if (galat) {
+        setMemuatKelompok(false)
+        setPesanBacaKelompok(`Borongan kelompok gagal dimuat: ${pesanGalat(galat, 'baca')}`)
+        return
+      }
+      const anggotaMentah = (hasilAnggota.data ?? []) as unknown as Record<string, unknown>[]
+      setKelompokBorongan(
+        ((hasilKelompok.data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
+          id: String(r.id),
+          nama: String(r.nama),
+          anggota: anggotaMentah
+            .filter((a) => String(a.kelompok_id) === String(r.id))
+            .map((a) => ({ nama: String(a.nama), pemimpin: a.pemimpin === true })),
+        })),
+      )
+      const detailMentah = (hasilMingguanAnggota.data ?? []) as unknown as Record<string, unknown>[]
+      setMingguanBorongan(
+        ((hasilMingguan.data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
+          id: String(r.id),
+          kelompokId: String(r.kelompok_id),
+          mulai: String(r.mulai),
+          selesai: String(r.selesai),
+          totalPendapatan: Number(r.total_pendapatan),
+          totalHari: Number(r.total_hari),
+          anggota: detailMentah
+            .filter((a) => String(a.mingguan_id) === String(r.id))
+            .map((a) => ({
+              nama: String(a.nama),
+              pemimpin: a.pemimpin === true,
+              hariMasuk: Number(a.hari_masuk),
+              upah: Number(a.upah),
+            })),
+        })),
+      )
+      setMemuatKelompok(false)
+    })()
+    return () => {
+      aktif = false
+    }
+  }, [penandaKelompok])
+
+  useEffect(() => {
+    if (kelompokBorongan.length === 0) {
+      if (kelompokDipilihId) setKelompokDipilihId('')
+      return
+    }
+    if (!kelompokBorongan.some((g) => g.id === kelompokDipilihId)) {
+      setKelompokDipilihId(kelompokBorongan[0].id)
+    }
+  }, [kelompokBorongan, kelompokDipilihId])
+
+  const kelompokAktif = useMemo(
+    () => kelompokBorongan.find((g) => g.id === kelompokDipilihId) ?? null,
+    [kelompokBorongan, kelompokDipilihId],
+  )
+  const mingguSelesai = tambahHariTanggal(mingguMulai, 6)
+  const mingguanAktif = useMemo(
+    () => mingguanBorongan.find((m) => m.kelompokId === kelompokDipilihId && m.mulai === mingguMulai) ?? null,
+    [mingguanBorongan, kelompokDipilihId, mingguMulai],
+  )
+  const riwayatMingguan = useMemo(
+    () =>
+      mingguanBorongan
+        .filter((m) => m.kelompokId === kelompokDipilihId)
+        .slice()
+        .sort((a, b) => b.mulai.localeCompare(a.mulai)),
+    [mingguanBorongan, kelompokDipilihId],
+  )
+
+  useEffect(() => {
+    if (!kelompokAktif) {
+      setTotalPendapatan('')
+      setHariMasukMingguan({})
+      return
+    }
+    const peta: Record<string, string> = {}
+    for (const anggota of kelompokAktif.anggota) {
+      const tersimpan = mingguanAktif?.anggota.find(
+        (a) => kunciNama(a.nama) === kunciNama(anggota.nama),
+      )
+      peta[kunciNama(anggota.nama)] = tersimpan ? String(tersimpan.hariMasuk) : ''
+    }
+    setHariMasukMingguan(peta)
+    setTotalPendapatan(mingguanAktif ? String(mingguanAktif.totalPendapatan) : '')
+  }, [kelompokAktif, mingguanAktif])
+
+  function bukaFormKelompokBaru() {
+    setFormKelompokId(null)
+    setFormKelompokNama('')
+    setFormKelompokAnggota([{ nama: '', pemimpin: true }, { nama: '', pemimpin: false }])
+    setPesanKelompok(null)
+    setFormKelompokTerbuka(true)
+  }
+
+  function bukaFormKelompokUbah(g: KelompokBorongan) {
+    setFormKelompokId(g.id)
+    setFormKelompokNama(g.nama)
+    setFormKelompokAnggota(
+      g.anggota.length > 0 ? g.anggota.map((a) => ({ ...a })) : [{ nama: '', pemimpin: true }],
+    )
+    setPesanKelompok(null)
+    setFormKelompokTerbuka(true)
+  }
+
+  function tutupFormKelompok() {
+    setFormKelompokTerbuka(false)
+    setFormKelompokId(null)
+    setPesanKelompok(null)
+  }
+
+  function ubahFormAnggota(index: number, nama: string) {
+    setFormKelompokAnggota((daftar) => daftar.map((a, i) => (i === index ? { ...a, nama } : a)))
+  }
+
+  function pilihLeader(index: number) {
+    setFormKelompokAnggota((daftar) => daftar.map((a, i) => ({ ...a, pemimpin: i === index })))
+  }
+
+  function tambahFormAnggota() {
+    setFormKelompokAnggota((daftar) => [...daftar, { nama: '', pemimpin: false }])
+  }
+
+  function hapusFormAnggota(index: number) {
+    setFormKelompokAnggota((daftar) => {
+      const sisa = daftar.filter((_, i) => i !== index)
+      if (sisa.length === 0) return [{ nama: '', pemimpin: true }]
+      if (!sisa.some((a) => a.pemimpin)) return sisa.map((a, i) => ({ ...a, pemimpin: i === 0 }))
+      return sisa
+    })
+  }
+
+  async function simpanKelompok(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (menyimpanKelompok) return
+    setPesanKelompok(null)
+    const nama = formKelompokNama.trim()
+    if (!nama) return setPesanKelompok('Isi nama kelompok.')
+    if (formKelompokAnggota.length === 0) return setPesanKelompok('Tambahkan minimal satu anggota kelompok.')
+    const anggota = formKelompokAnggota.map((a) => ({ nama: a.nama.trim(), pemimpin: a.pemimpin }))
+    if (anggota.some((a) => !a.nama)) {
+      return setPesanKelompok('Isi nama semua anggota atau hapus baris yang kosong.')
+    }
+    const kunci = new Set<string>()
+    for (const a of anggota) {
+      const k = kunciNama(a.nama)
+      if (kunci.has(k)) return setPesanKelompok(`Nama anggota "${a.nama}" tercatat lebih dari sekali.`)
+      kunci.add(k)
+    }
+    if (anggota.filter((a) => a.pemimpin).length !== 1) {
+      return setPesanKelompok('Pilih satu anggota sebagai leader kelompok.')
+    }
+    setMenyimpanKelompok(true)
+    const hasil = await supabase.rpc('simpan_borongan_kelompok', {
+      p_id: formKelompokId,
+      p_nama: nama,
+      p_anggota: anggota,
+    })
+    setMenyimpanKelompok(false)
+    if (hasil.error) return setPesanKelompok(`Kelompok gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
+    const idTersimpan =
+      hasil.data && typeof hasil.data === 'object' && 'id' in hasil.data
+        ? String((hasil.data as { id: unknown }).id)
+        : formKelompokId
+    if (idTersimpan) setKelompokDipilihId(idTersimpan)
+    setFormKelompokTerbuka(false)
+    setFormKelompokId(null)
+    setPesanKelompok(`Kelompok ${nama} tersimpan.`)
+    setPenandaKelompok((n) => n + 1)
+  }
+
+  async function hapusKelompok(g: KelompokBorongan) {
+    if (menyimpanKelompok) return
+    if (!window.confirm(`Hapus kelompok ${g.nama}?`)) return
+    setPesanKelompok(null)
+    setMenyimpanKelompok(true)
+    const hasil = await supabase.rpc('hapus_borongan_kelompok', { p_id: g.id })
+    setMenyimpanKelompok(false)
+    if (hasil.error) return setPesanKelompok(`Kelompok gagal dihapus: ${pesanGalat(hasil.error, 'tulis')}`)
+    setFormKelompokTerbuka(false)
+    setDetailMingguanId(null)
+    setPesanKelompok(`Kelompok ${g.nama} dihapus.`)
+    setPenandaKelompok((n) => n + 1)
+  }
+
+  async function simpanMingguan(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (menyimpanMingguan || !kelompokAktif) return
+    setPesanMingguan(null)
+    if (!mingguMulai) return setPesanMingguan('Isi tanggal mulai minggu.')
+    const total = totalPendapatan.trim() === '' ? NaN : Number(totalPendapatan)
+    if (!Number.isFinite(total) || total <= 0) {
+      return setPesanMingguan('Isi total pendapatan 7 hari lebih dari nol.')
+    }
+    if (Math.round(total * 100) / 100 !== total) {
+      return setPesanMingguan('Total pendapatan maksimal dua angka desimal.')
+    }
+    const anggota: { nama: string; hari_masuk: number }[] = []
+    for (const a of kelompokAktif.anggota) {
+      const hari = hariMasukValid(hariMasukMingguan[kunciNama(a.nama)] ?? '')
+      if (hari === null) {
+        return setPesanMingguan(`Hari masuk ${a.nama} harus bilangan bulat 0 sampai 7.`)
+      }
+      anggota.push({ nama: a.nama, hari_masuk: hari })
+    }
+    if (anggota.every((a) => a.hari_masuk === 0)) {
+      return setPesanMingguan('Isi hari masuk minimal satu anggota.')
+    }
+    setMenyimpanMingguan(true)
+    const hasil = await supabase.rpc('simpan_borongan_kelompok_mingguan', {
+      p_kelompok_id: kelompokAktif.id,
+      p_mulai: mingguMulai,
+      p_total: total,
+      p_anggota: anggota,
+    })
+    setMenyimpanMingguan(false)
+    if (hasil.error) {
+      return setPesanMingguan(`Borongan mingguan gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
+    }
+    setPesanMingguan(
+      `Borongan ${kelompokAktif.nama} ${tanggalTampil(mingguMulai)} s/d ${tanggalTampil(mingguSelesai)} tersimpan.`,
+    )
+    setPenandaKelompok((n) => n + 1)
+  }
+
+  async function hapusMingguan(m: MingguanBorongan) {
+    if (menyimpanMingguan) return
+    if (!window.confirm(`Hapus catatan borongan ${tanggalTampil(m.mulai)} s/d ${tanggalTampil(m.selesai)}?`)) return
+    setPesanMingguan(null)
+    setMenyimpanMingguan(true)
+    const hasil = await supabase.rpc('hapus_borongan_kelompok_mingguan', { p_id: m.id })
+    setMenyimpanMingguan(false)
+    if (hasil.error) return setPesanMingguan(`Catatan gagal dihapus: ${pesanGalat(hasil.error, 'tulis')}`)
+    setDetailMingguanId(null)
+    setPesanMingguan('Catatan borongan mingguan dihapus.')
+    setPenandaKelompok((n) => n + 1)
+  }
 
   useEffect(() => {
     if (memuatDaftar || memuatTanggal) return
@@ -1258,6 +1586,20 @@ export default function AbsensiKaryawan() {
       </div>
     )
   }
+
+  const anggotaMingguanTampil = kelompokAktif
+    ? kelompokAktif.anggota.map((a) => {
+        const teks = hariMasukMingguan[kunciNama(a.nama)] ?? ''
+        return { ...a, teks, hari: hariMasukValid(teks) }
+      })
+    : []
+  const totalHariMingguan = anggotaMingguanTampil.reduce((n, a) => n + (a.hari ?? 0), 0)
+  const totalPendapatanAngka = totalPendapatan.trim() === '' ? NaN : Number(totalPendapatan)
+  const totalValidMingguan = Number.isFinite(totalPendapatanAngka) && totalPendapatanAngka > 0
+  const upahMingguanTampil = bagiUpahKelompok(
+    totalValidMingguan ? totalPendapatanAngka : 0,
+    anggotaMingguanTampil.map((a) => a.hari ?? 0),
+  )
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -2400,6 +2742,409 @@ export default function AbsensiKaryawan() {
                 </p>
               )}
             </div>
+          </>
+        )}
+      </section>
+
+      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+        <div className="bagian-kepala">
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              <Users size={15} />
+            </span>
+            <div>
+              <h2 className="bagian-judul">Borongan kelompok</h2>
+              <p className="bagian-sub">
+                Pekerja borongan di rumah. Leader mengisi hari masuk tiap anggota dan total pendapatan
+                7 hari; upah dibagi menurut hari masuk.
+              </p>
+            </div>
+          </div>
+          {formKelompokTerbuka ? (
+            <button
+              type="button"
+              className="tombol min-h-11"
+              disabled={menyimpanKelompok}
+              onClick={tutupFormKelompok}
+            >
+              <X size={15} />
+              Tutup form
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="tombol min-h-11"
+              disabled={menyimpanKelompok || memuatKelompok}
+              onClick={bukaFormKelompokBaru}
+            >
+              <Plus size={15} />
+              Tambah kelompok
+            </button>
+          )}
+        </div>
+
+        {pesanBacaKelompok && (
+          <p role="alert" className="pesan pesan-salah">
+            <CircleAlert size={15} className="mt-0.5 shrink-0" />
+            {pesanBacaKelompok}
+          </p>
+        )}
+
+        {pesanKelompok && !formKelompokTerbuka && (
+          <p role="status" className="bantuan">
+            {pesanKelompok}
+          </p>
+        )}
+
+        {formKelompokTerbuka && (
+          <form className="kaca-dalam flex flex-col gap-3 p-3" onSubmit={simpanKelompok}>
+            <label className="ruas">
+              <span className="label">Nama kelompok</span>
+              <input
+                type="text"
+                value={formKelompokNama}
+                onChange={(e) => setFormKelompokNama(e.target.value)}
+                disabled={menyimpanKelompok}
+                className="isian"
+                placeholder="Contoh: Group Merah"
+                maxLength={200}
+              />
+            </label>
+            <div className="flex flex-col gap-2">
+              <span className="label">Anggota dan leader</span>
+              {formKelompokAnggota.map((anggota, index) => (
+                <div key={index} className="flex flex-wrap items-end gap-2">
+                  <label className="ruas min-w-0 flex-1 basis-full">
+                    <span className="absensi-label bantuan">Nama anggota {index + 1}</span>
+                    <input
+                      type="text"
+                      value={anggota.nama}
+                      onChange={(e) => ubahFormAnggota(index, e.target.value)}
+                      disabled={menyimpanKelompok}
+                      className="isian"
+                      aria-label={`Nama anggota ${index + 1}`}
+                      maxLength={200}
+                    />
+                  </label>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                    <input
+                      type="radio"
+                      name="leader-kelompok"
+                      className="cek-bahan"
+                      checked={anggota.pemimpin}
+                      onChange={() => pilihLeader(index)}
+                      disabled={menyimpanKelompok}
+                      aria-label={`Jadikan leader anggota ${index + 1}`}
+                    />
+                    <span className="absensi-label bantuan">Leader</span>
+                  </label>
+                  {formKelompokAnggota.length > 1 && (
+                    <button
+                      type="button"
+                      className="tombol min-h-9"
+                      disabled={menyimpanKelompok}
+                      onClick={() => hapusFormAnggota(index)}
+                      aria-label={`Hapus anggota ${index + 1}`}
+                    >
+                      Hapus
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                className="tombol min-h-9 self-start"
+                disabled={menyimpanKelompok || formKelompokAnggota.length >= 50}
+                onClick={tambahFormAnggota}
+              >
+                <Plus size={14} />
+                Tambah anggota
+              </button>
+            </div>
+            {pesanKelompok && (
+              <p role="alert" className="bantuan">
+                {pesanKelompok}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button type="submit" className="tombol tombol-utama min-h-11" disabled={menyimpanKelompok}>
+                {menyimpanKelompok ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                Simpan kelompok
+              </button>
+              <button
+                type="button"
+                className="tombol min-h-11"
+                disabled={menyimpanKelompok}
+                onClick={tutupFormKelompok}
+              >
+                Batal
+              </button>
+            </div>
+          </form>
+        )}
+
+        {memuatKelompok ? (
+          <div className="kosong justify-center py-4">
+            <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
+            <p className="kosong-judul">Memuat kelompok borongan</p>
+          </div>
+        ) : kelompokBorongan.length === 0 ? (
+          <p className="bantuan">
+            Belum ada kelompok borongan. Klik Tambah kelompok untuk mengisi nama kelompok, anggota, dan leader.
+          </p>
+        ) : (
+          <>
+            {!formKelompokTerbuka && (
+              <div className="flex flex-col gap-2">
+                {kelompokBorongan.map((g) => {
+                  const leader = g.anggota.find((a) => a.pemimpin)?.nama ?? '-'
+                  return (
+                    <div key={g.id} className="kaca-dalam flex flex-wrap items-start justify-between gap-2 p-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium break-words">{g.nama}</p>
+                        <p className="bantuan">
+                          Leader: {leader} · Anggota: {g.anggota.map((a) => a.nama).join(', ')}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="tombol min-h-11"
+                          disabled={menyimpanKelompok}
+                          onClick={() => bukaFormKelompokUbah(g)}
+                          aria-label={`Ubah kelompok ${g.nama}`}
+                        >
+                          <Pencil size={14} />
+                          Ubah
+                        </button>
+                        <button
+                          type="button"
+                          className="tombol min-h-11"
+                          disabled={menyimpanKelompok}
+                          onClick={() => void hapusKelompok(g)}
+                          aria-label={`Hapus kelompok ${g.nama}`}
+                        >
+                          <Trash2 size={14} />
+                          Hapus
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {kelompokAktif && (
+              <form className="kaca-dalam flex flex-col gap-3 p-3" onSubmit={simpanMingguan} noValidate>
+                <p className="text-sm font-semibold">Upah mingguan</p>
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
+                  <label className="ruas w-full sm:max-w-xs">
+                    <span className="label">Kelompok</span>
+                    <select
+                      value={kelompokDipilihId}
+                      onChange={(e) => {
+                        setKelompokDipilihId(e.target.value)
+                        setDetailMingguanId(null)
+                        setPesanMingguan(null)
+                      }}
+                      disabled={menyimpanMingguan}
+                      className="isian"
+                    >
+                      {kelompokBorongan.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.nama}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="ruas w-full sm:max-w-[13rem]">
+                    <span className="label">Mulai tanggal (7 hari)</span>
+                    <input
+                      type="date"
+                      value={mingguMulai}
+                      onChange={(e) => {
+                        setMingguMulai(e.target.value)
+                        setDetailMingguanId(null)
+                        setPesanMingguan(null)
+                      }}
+                      disabled={menyimpanMingguan}
+                      className="isian"
+                    />
+                  </label>
+                  <label className="ruas w-full sm:max-w-xs">
+                    <span className="label">Total pendapatan 7 hari</span>
+                    <RupiahInput
+                      nilai={totalPendapatan}
+                      onNilai={setTotalPendapatan}
+                      disabled={menyimpanMingguan}
+                      aria-label="Total pendapatan 7 hari"
+                    />
+                  </label>
+                </div>
+                <p className="bantuan">
+                  {mingguMulai
+                    ? `Periode ${tanggalTampil(mingguMulai)} s/d ${tanggalTampil(mingguSelesai)}. Isi hari masuk tiap anggota (0–7), lalu simpan.`
+                    : 'Isi tanggal mulai minggu.'}
+                </p>
+                <div className="tabel-gulir">
+                  <table className="tabel">
+                    <thead>
+                      <tr>
+                        <th>Anggota</th>
+                        <th className="angka">Hari masuk</th>
+                        <th className="angka">Upah</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {anggotaMingguanTampil.map((a, index) => (
+                        <tr key={a.nama}>
+                          <td>
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              {a.nama}
+                              {a.pemimpin && <span className="chip">Leader</span>}
+                            </span>
+                          </td>
+                          <td>
+                            <input
+                              type="number"
+                              min={0}
+                              max={7}
+                              step={1}
+                              value={a.teks}
+                              onChange={(e) =>
+                                setHariMasukMingguan((lama) => ({
+                                  ...lama,
+                                  [kunciNama(a.nama)]: e.target.value,
+                                }))
+                              }
+                              disabled={menyimpanMingguan}
+                              className="isian isian-ringkas w-24"
+                              placeholder="0"
+                              aria-label={`Hari masuk ${a.nama}`}
+                            />
+                          </td>
+                          <td className="angka">
+                            {a.hari !== null && totalValidMingguan && totalHariMingguan > 0
+                              ? `Rp.${angka(upahMingguanTampil[index])}`
+                              : '–'}
+                          </td>
+                        </tr>
+                      ))}
+                      <tr>
+                        <td className="font-semibold">Total</td>
+                        <td className="angka font-semibold">{totalHariMingguan} hari</td>
+                        <td className="angka font-semibold">
+                          {totalValidMingguan ? `Rp.${angka(totalPendapatanAngka)}` : '–'}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p className="bantuan">
+                  Upah = total pendapatan × hari masuk ÷ total hari masuk. Sisa pembulatan masuk ke anggota
+                  terakhir yang punya hari masuk.
+                </p>
+                {mingguanAktif && (
+                  <p className="bantuan">Minggu ini sudah tercatat. Ubah isian lalu simpan untuk memperbarui.</p>
+                )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button type="submit" className="tombol tombol-utama min-h-11" disabled={menyimpanMingguan}>
+                    {menyimpanMingguan ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                    Simpan upah mingguan
+                  </button>
+                  {pesanMingguan && (
+                    <p role="status" className="bantuan">
+                      {pesanMingguan}
+                    </p>
+                  )}
+                </div>
+              </form>
+            )}
+
+            {kelompokAktif && (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-semibold">Riwayat upah mingguan</p>
+                {riwayatMingguan.length === 0 ? (
+                  <p className="bantuan">Belum ada catatan upah mingguan untuk kelompok ini.</p>
+                ) : (
+                  <div className="tabel-gulir">
+                    <table className="tabel">
+                      <thead>
+                        <tr>
+                          <th>Periode</th>
+                          <th className="angka">Total pendapatan</th>
+                          <th className="angka">Total hari</th>
+                          <th>Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {riwayatMingguan.map((m) => {
+                          const terbuka = detailMingguanId === m.id
+                          return (
+                            <Fragment key={m.id}>
+                              <tr>
+                                <td>
+                                  {tanggalTampil(m.mulai)} s/d {tanggalTampil(m.selesai)}
+                                </td>
+                                <td className="angka">Rp.{angka(m.totalPendapatan)}</td>
+                                <td className="angka">{m.totalHari} hari</td>
+                                <td>
+                                  <div className="flex flex-wrap gap-2">
+                                    <button
+                                      type="button"
+                                      className="tombol min-h-11"
+                                      aria-expanded={terbuka}
+                                      onClick={() => setDetailMingguanId(terbuka ? null : m.id)}
+                                    >
+                                      {terbuka ? 'Tutup' : 'Lihat'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="tombol min-h-11"
+                                      disabled={menyimpanMingguan}
+                                      onClick={() => void hapusMingguan(m)}
+                                      aria-label={`Hapus catatan ${tanggalTampil(m.mulai)} s/d ${tanggalTampil(m.selesai)}`}
+                                    >
+                                      <Trash2 size={14} />
+                                      Hapus
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                              {terbuka && (
+                                <tr className="baris-rincian">
+                                  <td colSpan={4}>
+                                    <div className="flex w-full flex-col gap-2 text-left">
+                                      <p className="bantuan">
+                                        {kelompokAktif.nama} · {tanggalTampil(m.mulai)} s/d{' '}
+                                        {tanggalTampil(m.selesai)}
+                                      </p>
+                                      <ul className="flex flex-col gap-1.5">
+                                        {m.anggota.map((a, i) => (
+                                          <li
+                                            key={`${a.nama}-${i}`}
+                                            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--garis)] pb-1.5 text-sm last:border-b-0 last:pb-0"
+                                          >
+                                            <span className="font-medium">{a.nama}</span>
+                                            {a.pemimpin && <span className="chip">Leader</span>}
+                                            <span className="bantuan">{a.hariMasuk} hari</span>
+                                            <span className="bantuan angka">Rp.{angka(a.upah)}</span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
           </>
         )}
       </section>
