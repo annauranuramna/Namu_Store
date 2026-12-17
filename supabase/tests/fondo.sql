@@ -8029,6 +8029,10 @@ declare
   v_gajian_ulang boolean := false;
   v_hapus_mingguan boolean := false;
   v_hapus_kelompok boolean := false;
+  v_biaya_pertama boolean := false;
+  v_biaya_ulang boolean := false;
+  v_biaya_hapus boolean := false;
+  v_jumlah_biaya int;
   v_ok boolean := false;
   v_detail text := '';
 begin
@@ -8114,6 +8118,23 @@ begin
     || '/' || coalesce(v_upah_c::text, 'null') || '/' || coalesce(v_upah_d::text, 'null')
     || ', jumlah=' || coalesce(v_jumlah_upah::text, 'null');
 
+  -- Upah mingguan ikut tercatat sebagai biaya Gaji borongan pada tanggal akhir minggu.
+  v_biaya_pertama := (
+    select count(*) = 1
+      and bool_and(jenis = 'gaji_borongan')
+      and bool_and(tanggal = date '2027-08-08')
+      and bool_and(nilai = 2100000)
+      and bool_and(keterangan = 'Borongan kelompok Uji Group Merah 02-08-2027 s/d 08-08-2027')
+      and bool_and(pemilik = '00000000-0000-4000-8000-000000000032'::uuid)
+    from public.biaya_operasional
+    where borongan_kelompok_mingguan_id = v_mingguan_id
+  );
+  select count(*) into v_jumlah_biaya
+    from public.biaya_operasional
+   where pemilik = '00000000-0000-4000-8000-000000000032'::uuid
+     and keterangan like '%Uji Group Merah%';
+  v_biaya_pertama := v_biaya_pertama and v_jumlah_biaya = 1;
+
   -- Simpan ulang minggu yang sama: memperbarui catatan, sisa pembulatan ke anggota terakhir yang masuk.
   perform public.simpan_borongan_kelompok_mingguan(
     v_kelompok.id,
@@ -8147,6 +8168,20 @@ begin
   v_detail := v_detail || ' | ulang=' || coalesce(v_upah_a::text, 'null') || '/'
     || coalesce(v_upah_c::text, 'null') || '/' || coalesce(v_upah_d::text, 'null')
     || ', mingguan=' || v_jumlah_mingguan;
+
+  v_biaya_ulang := (
+    select count(*) = 1
+      and bool_and(jenis = 'gaji_borongan')
+      and bool_and(tanggal = date '2027-08-08')
+      and bool_and(nilai = 1000)
+    from public.biaya_operasional
+    where borongan_kelompok_mingguan_id = v_mingguan_id
+  );
+  select count(*) into v_jumlah_biaya
+    from public.biaya_operasional
+   where pemilik = '00000000-0000-4000-8000-000000000032'::uuid
+     and keterangan like '%Uji Group Merah%';
+  v_biaya_ulang := v_biaya_ulang and v_jumlah_biaya = 1;
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
@@ -8218,6 +8253,10 @@ begin
     from public.borongan_kelompok_mingguan
    where id = v_mingguan_id;
   v_hapus_mingguan := v_jumlah_mingguan = 0 and v_jumlah_detail = 0;
+  select count(*) into v_jumlah_biaya
+    from public.biaya_operasional
+   where borongan_kelompok_mingguan_id = v_mingguan_id;
+  v_biaya_hapus := v_jumlah_biaya = 0;
 
   perform public.hapus_borongan_kelompok(v_kelompok.id);
   select count(*) into v_jumlah_detail
@@ -8236,7 +8275,8 @@ begin
     and v_duplikat_ditolak and v_leader_ditolak
     and v_hari_lebih_ditolak and v_hari_nol_ditolak
     and v_anggota_asing_ditolak and v_total_nol_ditolak
-    and v_kelompok_terpakai_ditolak and v_hapus_mingguan and v_hapus_kelompok;
+    and v_kelompok_terpakai_ditolak and v_hapus_mingguan and v_hapus_kelompok
+    and v_biaya_pertama and v_biaya_ulang and v_biaya_hapus;
 
   insert into uji (nama, lulus, catatan)
   values ('125. borongan kelompok mingguan membagi upah menurut hari masuk',
@@ -8246,7 +8286,9 @@ begin
             || ' | tolak hari8/nol/asing/total0=' || v_hari_lebih_ditolak || '/' || v_hari_nol_ditolak
             || '/' || v_anggota_asing_ditolak || '/' || v_total_nol_ditolak
             || ' | tolak hapus terpakai=' || v_kelompok_terpakai_ditolak
-            || ' | hapus mingguan/kelompok=' || v_hapus_mingguan || '/' || v_hapus_kelompok);
+            || ' | hapus mingguan/kelompok=' || v_hapus_mingguan || '/' || v_hapus_kelompok
+            || ' | biaya pertama/ulang/hapus=' || v_biaya_pertama || '/' || v_biaya_ulang
+            || '/' || v_biaya_hapus);
 exception when others then
   reset role;
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';

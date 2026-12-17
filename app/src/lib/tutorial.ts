@@ -325,12 +325,13 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Borongan kelompok diatur di bagian Borongan kelompok pada halaman Absensi Karyawan. Tekan Tambah kelompok, isi Nama kelompok dan nama tiap anggota, pilih satu Leader, lalu Simpan kelompok. Tekan Tambah anggota untuk menambah baris. Kelompok yang masih punya catatan mingguan tidak bisa dihapus; hapus catatan mingguannya dulu.',
       'Untuk upah mingguan, pilih Kelompok, isi Mulai tanggal (periode 7 hari), isi Total pendapatan 7 hari, lalu isi Hari masuk tiap anggota (bilangan bulat 0–7). Upah tiap anggota dihitung otomatis: total pendapatan × hari masuk ÷ total hari masuk. Sisa pembulatan masuk ke anggota terakhir yang punya hari masuk. Tekan Simpan upah mingguan.',
       'Satu kelompok hanya punya satu catatan untuk tiap tanggal mulai. Simpan ulang dengan tanggal mulai yang sama untuk memperbarui. Di Riwayat upah mingguan, tekan Lihat untuk melihat hari masuk dan upah tiap anggota, atau Hapus untuk membatalkan catatan.',
+      'Saat upah mingguan disimpan, totalnya otomatis tercatat di menu Biaya Operasional dengan kategori Gaji borongan pada tanggal akhir minggu. Menyimpan ulang catatan mingguan memperbarui nominalnya, dan menghapus catatan mingguan ikut menghapus biaya itu. Catatan otomatis ini tidak perlu dihapus atau dicatat ulang manual.',
       'Bonus dan THR dicatat di Biaya Operasional dengan kategori bonus_karyawan dan thr_karyawan.',
       'Hari kerja sebulan bisa dihitung otomatis dengan tombol Hitung (26 hari + jumlah Minggu pada bulan itu).',
       'Absensi harian memuat semua karyawan. Gaji Borongan dan Harian dicatat lewat Biaya Operasional. Pencarian nama menampilkan daftar vertikal yang rapi, hanya nama.',
     ],
     catatan:
-      'Upah borongan kelompok dicatat di Absensi Karyawan dan belum otomatis masuk ke Biaya Operasional.',
+      'Upah borongan kelompok mingguan dicatat sekali per minggu sebagai Gaji borongan, jadi jangan catat upah yang sama lagi secara manual.',
     tujuan: { tab: 'absensi', label: 'Absensi Karyawan' },
   },
 ]

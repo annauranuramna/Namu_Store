@@ -1469,6 +1469,11 @@ export function buatKlienDemo() {
     return null
   }
 
+  function keteranganBiayaMingguan(nama: string, mulai: string, selesai: string) {
+    const tampil = (tanggal: string) => tanggal.split('-').reverse().join('-')
+    return `Borongan kelompok ${nama.trim().slice(0, 150)} ${tampil(mulai)} s/d ${tampil(selesai)}`
+  }
+
   function simpanBoronganKelompok(args: Record<string, any>) {
     const id = args.p_id ? String(args.p_id) : ''
     const nama = String(args.p_nama ?? '').trim()
@@ -1518,6 +1523,13 @@ export function buatKlienDemo() {
       )
       if (!row) throw buatGalat('Kelompok borongan tidak ditemukan pada akun ini.')
       row.nama = nama
+      for (const m of boronganKelompokMingguan) {
+        if (String(m.kelompok_id) !== id) continue
+        const biaya = biayaOperasional.find(
+          (b) => String(b.borongan_kelompok_mingguan_id ?? '') === String(m.id),
+        )
+        if (biaya) biaya.keterangan = keteranganBiayaMingguan(nama, String(m.mulai), String(m.selesai))
+      }
       for (let i = boronganKelompokAnggota.length - 1; i >= 0; i -= 1) {
         if (String(boronganKelompokAnggota[i].kelompok_id) === id) boronganKelompokAnggota.splice(i, 1)
       }
@@ -1637,6 +1649,28 @@ export function buatKlienDemo() {
       }
       boronganKelompokMingguan.push(header)
     }
+    const keteranganBiaya = keteranganBiayaMingguan(String(grup.nama), mulai, selesai)
+    const biayaMingguan = biayaOperasional.find(
+      (b) => String(b.borongan_kelompok_mingguan_id ?? '') === String(header.id),
+    )
+    if (biayaMingguan) {
+      biayaMingguan.keterangan = keteranganBiaya
+      biayaMingguan.tanggal = selesai
+      biayaMingguan.nilai = uang(total)
+    } else {
+      biayaOperasional.push({
+        id: idBaru('bop'),
+        pemilik: uidSekarang,
+        jenis: 'gaji_borongan',
+        keterangan: keteranganBiaya,
+        tanggal: selesai,
+        nilai: uang(total),
+        periode_mulai: null,
+        periode_selesai: null,
+        borongan_kelompok_mingguan_id: String(header.id),
+        dibuat_pada: new Date().toISOString(),
+      })
+    }
     for (let i = boronganKelompokMingguanAnggota.length - 1; i >= 0; i -= 1) {
       if (String(boronganKelompokMingguanAnggota[i].mingguan_id) === String(header.id)) {
         boronganKelompokMingguanAnggota.splice(i, 1)
@@ -1668,6 +1702,11 @@ export function buatKlienDemo() {
     )
     if (idx < 0) throw buatGalat('Catatan borongan mingguan tidak ditemukan pada akun ini.')
     boronganKelompokMingguan.splice(idx, 1)
+    for (let i = biayaOperasional.length - 1; i >= 0; i -= 1) {
+      if (String(biayaOperasional[i].borongan_kelompok_mingguan_id ?? '') === id) {
+        biayaOperasional.splice(i, 1)
+      }
+    }
     for (let i = boronganKelompokMingguanAnggota.length - 1; i >= 0; i -= 1) {
       if (String(boronganKelompokMingguanAnggota[i].mingguan_id) === id) {
         boronganKelompokMingguanAnggota.splice(i, 1)

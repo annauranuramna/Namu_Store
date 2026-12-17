@@ -831,6 +831,10 @@ export default function BiayaOperasional() {
                 Pilih karyawan dan periode. Jumlah barang dikali harga dari absensi borongan langsung mengisi
                 rincian dan nominal. Nominal masih bisa diubah manual sesudahnya.
               </p>
+              <p className="bantuan mt-1">
+                Upah borongan kelompok mingguan dari menu Absensi Karyawan tercatat otomatis di sini sebagai Gaji
+                borongan pada tanggal akhir minggu. Jangan catat ulang.
+              </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="ruas min-w-0">
