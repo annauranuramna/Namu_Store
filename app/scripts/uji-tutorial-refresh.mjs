@@ -36,7 +36,7 @@ assert.ok(PANDUAN[22].langkah.some((langkah) => langkah.includes('Bulanan, Boron
 assert.ok(PANDUAN[24].langkah.some((langkah) => langkah.includes('Tambah barang')))
 assert.ok(PANDUAN[24].langkah.some((langkah) => langkah.includes('Borongan kelompok')))
 assert.ok(PANDUAN[24].langkah.some((langkah) => langkah.includes('Simpan upah kelompok')))
-assert.ok(PANDUAN[24].langkah.some((langkah) => langkah.includes('tidak harus 7 hari')))
+assert.ok(PANDUAN[24].langkah.some((langkah) => langkah.includes('Bulan gajian')))
 assert.ok(PANDUAN[24].langkah.some((langkah) => langkah.includes('otomatis tercatat di menu Biaya Operasional')))
 
 const navigasi = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')

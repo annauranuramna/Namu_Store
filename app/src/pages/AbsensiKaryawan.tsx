@@ -17,7 +17,6 @@ import {
   type ShiftHarian,
 } from '../lib/absensi-harian'
 import {
-  bagiUpahKelompok,
   bacaItemBorongan,
   pecahNamaKaryawan,
   STATUS_ABSENSI_KARYAWAN,
@@ -139,6 +138,19 @@ function akhirBulanIni() {
   const d = new Date()
   const akhir = new Date(d.getFullYear(), d.getMonth() + 1, 0)
   return `${akhir.getFullYear()}-${String(akhir.getMonth() + 1).padStart(2, '0')}-${String(akhir.getDate()).padStart(2, '0')}`
+}
+
+function akhirBulan(mulai: string) {
+  if (!/^\d{4}-\d{2}-01$/.test(mulai)) return ''
+  const d = new Date(`${mulai}T00:00:00`)
+  const akhir = new Date(d.getFullYear(), d.getMonth() + 1, 0)
+  return `${akhir.getFullYear()}-${String(akhir.getMonth() + 1).padStart(2, '0')}-${String(akhir.getDate()).padStart(2, '0')}`
+}
+
+function labelBulan(iso: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso
+  const d = new Date(`${iso}T00:00:00`)
+  return d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
 }
 
 function jumlahHariTanggal(mulai: string, selesai: string) {
@@ -293,9 +305,11 @@ export default function AbsensiKaryawan() {
   ])
   const [menyimpanKelompok, setMenyimpanKelompok] = useState(false)
   const [pesanKelompok, setPesanKelompok] = useState<string | null>(null)
-  const [mingguMulai, setMingguMulai] = useState('')
-  const [mingguSelesai, setMingguSelesai] = useState('')
-  const [totalPendapatan, setTotalPendapatan] = useState('')
+  const [bulanGajian, setBulanGajian] = useState(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  })
+  const [pendapatanMingguan, setPendapatanMingguan] = useState<Record<string, string>>({})
   const [hariMasukMingguan, setHariMasukMingguan] = useState<Record<string, string>>({})
   const [menyimpanMingguan, setMenyimpanMingguan] = useState(false)
   const [pesanMingguan, setPesanMingguan] = useState<string | null>(null)
@@ -628,6 +642,8 @@ export default function AbsensiKaryawan() {
     () => kelompokBorongan.find((g) => g.id === kelompokDipilihId) ?? null,
     [kelompokBorongan, kelompokDipilihId],
   )
+  const mingguMulai = bulanGajian ? `${bulanGajian}-01` : ''
+  const mingguSelesai = mingguMulai ? akhirBulan(mingguMulai) : ''
   const jumlahHariMingguan = jumlahHariTanggal(mingguMulai, mingguSelesai)
   const mingguanAktif = useMemo(
     () => mingguanBorongan.find((m) => m.kelompokId === kelompokDipilihId && m.mulai === mingguMulai) ?? null,
@@ -644,22 +660,23 @@ export default function AbsensiKaryawan() {
 
   useEffect(() => {
     if (!kelompokAktif) {
-      setTotalPendapatan('')
       setHariMasukMingguan({})
+      setPendapatanMingguan({})
       return
     }
-    const peta: Record<string, string> = {}
+    const petaHari: Record<string, string> = {}
+    const petaUang: Record<string, string> = {}
     for (const anggota of kelompokAktif.anggota) {
       const tersimpan = mingguanAktif?.anggota.find(
         (a) => kunciNama(a.nama) === kunciNama(anggota.nama),
       )
-      peta[kunciNama(anggota.nama)] = tersimpan ? String(tersimpan.hariMasuk) : ''
+      petaHari[kunciNama(anggota.nama)] = tersimpan ? String(tersimpan.hariMasuk) : ''
+      petaUang[kunciNama(anggota.nama)] = tersimpan ? String(tersimpan.upah) : ''
     }
-    setHariMasukMingguan(peta)
-    setTotalPendapatan(mingguanAktif ? String(mingguanAktif.totalPendapatan) : '')
+    setHariMasukMingguan(petaHari)
+    setPendapatanMingguan(petaUang)
     if (mingguanAktif) {
-      setMingguMulai(mingguanAktif.mulai)
-      setMingguSelesai(mingguanAktif.selesai)
+      setBulanGajian(mingguanAktif.mulai.slice(0, 7))
     }
   }, [kelompokAktif, mingguanAktif])
 
@@ -765,39 +782,39 @@ export default function AbsensiKaryawan() {
     e.preventDefault()
     if (menyimpanMingguan || !kelompokAktif) return
     setPesanMingguan(null)
-    if (!mingguMulai || !mingguSelesai) {
-      return setPesanMingguan('Isi tanggal mulai dan tanggal selesai periode.')
-    }
-    if (mingguSelesai < mingguMulai) {
-      return setPesanMingguan('Tanggal selesai tidak boleh sebelum tanggal mulai.')
+    if (!bulanGajian) {
+      return setPesanMingguan('Pilih bulan gajian.')
     }
     const jumlahHari = jumlahHariTanggal(mingguMulai, mingguSelesai)
-    if (!jumlahHari) return setPesanMingguan('Periode tanggal tidak valid.')
-    if (jumlahHari > 367) return setPesanMingguan('Periode borongan maksimal 367 hari.')
-    const total = totalPendapatan.trim() === '' ? NaN : Number(totalPendapatan)
-    if (!Number.isFinite(total) || total <= 0) {
-      return setPesanMingguan('Isi total pendapatan lebih dari nol.')
-    }
-    if (Math.round(total * 100) / 100 !== total) {
-      return setPesanMingguan('Total pendapatan maksimal dua angka desimal.')
-    }
-    const anggota: { nama: string; hari_masuk: number }[] = []
+    if (!jumlahHari) return setPesanMingguan('Bulan gajian tidak valid.')
+    const anggota: { nama: string; hari_masuk: number; upah: number }[] = []
     for (const a of kelompokAktif.anggota) {
       const hari = hariMasukValid(hariMasukMingguan[kunciNama(a.nama)] ?? '', jumlahHari)
       if (hari === null) {
         return setPesanMingguan(`Hari masuk ${a.nama} harus bilangan bulat 0 sampai ${jumlahHari}.`)
       }
-      anggota.push({ nama: a.nama, hari_masuk: hari })
+      const upahTeks = (pendapatanMingguan[kunciNama(a.nama)] ?? '').trim()
+      const upahAngka = upahTeks === '' ? 0 : Number(upahTeks)
+      if (!Number.isFinite(upahAngka) || upahAngka < 0) {
+        return setPesanMingguan(`Pendapatan ${a.nama} harus angka 0 atau lebih.`)
+      }
+      if (Math.round(upahAngka * 100) / 100 !== upahAngka) {
+        return setPesanMingguan(`Pendapatan ${a.nama} maksimal dua angka desimal.`)
+      }
+      anggota.push({ nama: a.nama, hari_masuk: hari, upah: upahAngka })
     }
-    if (anggota.every((a) => a.hari_masuk === 0)) {
-      return setPesanMingguan('Isi hari masuk minimal satu anggota.')
+    if (anggota.every((a) => a.hari_masuk === 0) && anggota.every((a) => a.upah === 0)) {
+      return setPesanMingguan('Isi hari masuk atau pendapatan minimal satu anggota.')
     }
+    const totalHari = anggota.reduce((n, a) => n + a.hari_masuk, 0)
+    const totalUang = anggota.reduce((n, a) => n + a.upah, 0)
+    if (totalHari <= 0) return setPesanMingguan('Isi hari masuk minimal satu anggota.')
+    if (totalUang <= 0) return setPesanMingguan('Isi pendapatan lebih dari nol.')
     setMenyimpanMingguan(true)
     const hasil = await supabase.rpc('simpan_borongan_kelompok_mingguan', {
       p_kelompok_id: kelompokAktif.id,
       p_mulai: mingguMulai,
       p_selesai: mingguSelesai,
-      p_total: total,
       p_anggota: anggota,
     })
     setMenyimpanMingguan(false)
@@ -805,14 +822,14 @@ export default function AbsensiKaryawan() {
       return setPesanMingguan(`Borongan kelompok gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
     }
     setPesanMingguan(
-      `Borongan ${kelompokAktif.nama} ${tanggalTampil(mingguMulai)} s/d ${tanggalTampil(mingguSelesai)} tersimpan.`,
+      `Borongan ${kelompokAktif.nama} bulan ${labelBulan(mingguMulai)} tersimpan.`,
     )
     setPenandaKelompok((n) => n + 1)
   }
 
   async function hapusMingguan(m: MingguanBorongan) {
     if (menyimpanMingguan) return
-    if (!window.confirm(`Hapus catatan borongan ${tanggalTampil(m.mulai)} s/d ${tanggalTampil(m.selesai)}?`)) return
+    if (!window.confirm(`Hapus catatan borongan ${labelBulan(m.mulai)}?`)) return
     setPesanMingguan(null)
     setMenyimpanMingguan(true)
     const hasil = await supabase.rpc('hapus_borongan_kelompok_mingguan', { p_id: m.id })
@@ -1601,16 +1618,18 @@ export default function AbsensiKaryawan() {
   const anggotaMingguanTampil = kelompokAktif
     ? kelompokAktif.anggota.map((a) => {
         const teks = hariMasukMingguan[kunciNama(a.nama)] ?? ''
-        return { ...a, teks, hari: hariMasukValid(teks, jumlahHariMingguan ?? 0) }
+        const uang = pendapatanMingguan[kunciNama(a.nama)] ?? ''
+        return {
+          ...a,
+          teks,
+          hari: hariMasukValid(teks, jumlahHariMingguan ?? 0),
+          uang,
+          upah: uang.trim() === '' ? 0 : Number(uang),
+        }
       })
     : []
   const totalHariMingguan = anggotaMingguanTampil.reduce((n, a) => n + (a.hari ?? 0), 0)
-  const totalPendapatanAngka = totalPendapatan.trim() === '' ? NaN : Number(totalPendapatan)
-  const totalValidMingguan = Number.isFinite(totalPendapatanAngka) && totalPendapatanAngka > 0
-  const upahMingguanTampil = bagiUpahKelompok(
-    totalValidMingguan ? totalPendapatanAngka : 0,
-    anggotaMingguanTampil.map((a) => a.hari ?? 0),
-  )
+  const totalPendapatanAngka = anggotaMingguanTampil.reduce((n, a) => n + (Number.isFinite(a.upah) ? a.upah : 0), 0)
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -2766,8 +2785,8 @@ export default function AbsensiKaryawan() {
             <div>
               <h2 className="bagian-judul">Borongan kelompok</h2>
               <p className="bagian-sub">
-                Pekerja borongan di rumah. Leader mengisi hari masuk tiap anggota dan total pendapatan
-                untuk periode yang dipilih; upah dibagi menurut hari masuk.
+                Pekerja borongan di rumah. Leader menyerahkan daftar bulanan: hari masuk dan pendapatan
+                tiap anggota dimasukkan ke sini.
               </p>
             </div>
           </div>
@@ -2969,49 +2988,24 @@ export default function AbsensiKaryawan() {
                     </select>
                   </label>
                   <label className="ruas w-full sm:max-w-[13rem]">
-                    <span className="label">Mulai tanggal</span>
+                    <span className="label">Bulan gajian</span>
                     <input
-                      type="date"
-                      value={mingguMulai}
+                      type="month"
+                      value={bulanGajian}
                       onChange={(e) => {
-                        setMingguMulai(e.target.value)
+                        setBulanGajian(e.target.value)
                         setDetailMingguanId(null)
                         setPesanMingguan(null)
                       }}
                       disabled={menyimpanMingguan}
                       className="isian"
-                    />
-                  </label>
-                  <label className="ruas w-full sm:max-w-[13rem]">
-                    <span className="label">Selesai tanggal</span>
-                    <input
-                      type="date"
-                      value={mingguSelesai}
-                      onChange={(e) => {
-                        setMingguSelesai(e.target.value)
-                        setDetailMingguanId(null)
-                        setPesanMingguan(null)
-                      }}
-                      disabled={menyimpanMingguan}
-                      className="isian"
-                    />
-                  </label>
-                  <label className="ruas w-full sm:max-w-xs">
-                    <span className="label">Total pendapatan</span>
-                    <RupiahInput
-                      nilai={totalPendapatan}
-                      onNilai={setTotalPendapatan}
-                      disabled={menyimpanMingguan}
-                      aria-label="Total pendapatan"
                     />
                   </label>
                 </div>
                 <p className="bantuan">
                   {jumlahHariMingguan
-                    ? `Periode ${tanggalTampil(mingguMulai)} s/d ${tanggalTampil(mingguSelesai)} (${jumlahHariMingguan} hari). Isi hari masuk tiap anggota (0–${jumlahHariMingguan}), lalu simpan.`
-                    : mingguMulai && mingguSelesai
-                      ? 'Tanggal selesai tidak boleh sebelum tanggal mulai.'
-                      : 'Pilih tanggal mulai dan tanggal selesai periode kerja borongan.'}
+                    ? `Bulan ${labelBulan(mingguMulai)} (${jumlahHariMingguan} hari). Isi hari masuk dan pendapatan tiap anggota sesuai laporan leader, lalu simpan.`
+                    : 'Pilih bulan gajian.'}
                 </p>
                 <div className="tabel-gulir">
                   <table className="tabel">
@@ -3019,11 +3013,11 @@ export default function AbsensiKaryawan() {
                       <tr>
                         <th>Anggota</th>
                         <th className="angka">Hari masuk</th>
-                        <th className="angka">Upah</th>
+                        <th className="angka">Pendapatan (Rp)</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {anggotaMingguanTampil.map((a, index) => (
+                      {anggotaMingguanTampil.map((a) => (
                         <tr key={a.nama}>
                           <td>
                             <span className="flex flex-wrap items-center gap-1.5">
@@ -3050,29 +3044,35 @@ export default function AbsensiKaryawan() {
                               aria-label={`Hari masuk ${a.nama}`}
                             />
                           </td>
-                          <td className="angka">
-                            {a.hari !== null && totalValidMingguan && totalHariMingguan > 0
-                              ? `Rp.${angka(upahMingguanTampil[index])}`
-                              : '–'}
+                          <td>
+                            <RupiahInput
+                              nilai={a.uang}
+                              onNilai={(v) =>
+                                setPendapatanMingguan((lama) => ({
+                                  ...lama,
+                                  [kunciNama(a.nama)]: v,
+                                }))
+                              }
+                              disabled={menyimpanMingguan}
+                              aria-label={`Pendapatan ${a.nama}`}
+                            />
                           </td>
                         </tr>
                       ))}
                       <tr>
                         <td className="font-semibold">Total</td>
                         <td className="angka font-semibold">{totalHariMingguan} hari</td>
-                        <td className="angka font-semibold">
-                          {totalValidMingguan ? `Rp.${angka(totalPendapatanAngka)}` : '–'}
-                        </td>
+                        <td className="angka font-semibold">Rp.{angka(totalPendapatanAngka)}</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
                 <p className="bantuan">
-                  Upah = total pendapatan × hari masuk ÷ total hari masuk. Sisa pembulatan masuk ke anggota
-                  terakhir yang punya hari masuk.
+                  Isi sesuai laporan leader: jumlah hari hadir dan jumlah pendapatan tiap anggota. Total
+                  semua anggota tercatat sebagai Gaji borongan di Biaya Operasional.
                 </p>
                 {mingguanAktif && (
-                  <p className="bantuan">Periode ini sudah tercatat. Ubah isian lalu simpan untuk memperbarui.</p>
+                  <p className="bantuan">Bulan ini sudah tercatat. Ubah isian lalu simpan untuk memperbarui.</p>
                 )}
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button type="submit" className="tombol tombol-utama min-h-11" disabled={menyimpanMingguan}>
@@ -3110,9 +3110,7 @@ export default function AbsensiKaryawan() {
                           return (
                             <Fragment key={m.id}>
                               <tr>
-                                <td>
-                                  {tanggalTampil(m.mulai)} s/d {tanggalTampil(m.selesai)}
-                                </td>
+                                <td>{labelBulan(m.mulai)}</td>
                                 <td className="angka">Rp.{angka(m.totalPendapatan)}</td>
                                 <td className="angka">{m.totalHari} hari</td>
                                 <td>
@@ -3130,7 +3128,7 @@ export default function AbsensiKaryawan() {
                                       className="tombol min-h-11"
                                       disabled={menyimpanMingguan}
                                       onClick={() => void hapusMingguan(m)}
-                                      aria-label={`Hapus catatan ${tanggalTampil(m.mulai)} s/d ${tanggalTampil(m.selesai)}`}
+                                      aria-label={`Hapus catatan ${labelBulan(m.mulai)}`}
                                     >
                                       <Trash2 size={14} />
                                       Hapus
@@ -3143,8 +3141,7 @@ export default function AbsensiKaryawan() {
                                   <td colSpan={4}>
                                     <div className="flex w-full flex-col gap-2 text-left">
                                       <p className="bantuan">
-                                        {kelompokAktif.nama} · {tanggalTampil(m.mulai)} s/d{' '}
-                                        {tanggalTampil(m.selesai)}
+                                        {kelompokAktif.nama} · {labelBulan(m.mulai)}
                                       </p>
                                       <ul className="flex flex-col gap-1.5">
                                         {m.anggota.map((a, i) => (

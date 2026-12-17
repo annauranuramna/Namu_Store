@@ -8,7 +8,6 @@
 import { DEMO, DEMO_BAWAAN, KUNCI_DEMO, peranDemo } from './mode'
 import {
   type BarisAbsensiKaryawan,
-  bagiUpahKelompok,
   hitungGajiDibayar,
   hitungNominalLembur,
   JENIS_BIAYA_OPERASIONAL,
@@ -1581,15 +1580,8 @@ export function buatKlienDemo() {
     if (selesai < mulai) throw buatGalat('Tanggal selesai tidak boleh sebelum tanggal mulai.')
     const jumlahHari =
       Math.round((Date.parse(`${selesai}T00:00:00Z`) - Date.parse(`${mulai}T00:00:00Z`)) / 86_400_000) + 1
-    if (!Number.isSafeInteger(jumlahHari) || jumlahHari < 1) throw buatGalat('Periode tanggal tidak valid.')
+    if (!Number.isSafeInteger(jumlahHari) || jumlahHari < 1) throw buatGalat('Bulan gajian tidak valid.')
     if (jumlahHari > 367) throw buatGalat('Periode borongan maksimal 367 hari.')
-    const total = Number(args.p_total)
-    if (!Number.isFinite(total) || total <= 0 || total > 999999999999.99) {
-      throw buatGalat('Total pendapatan harus lebih dari nol.')
-    }
-    if (Math.round(total * 100) / 100 !== total) {
-      throw buatGalat('Total pendapatan maksimal dua angka desimal.')
-    }
     const anggotaMasuk = Array.isArray(args.p_anggota) ? (args.p_anggota as Baris[]) : []
     if (anggotaMasuk.length === 0) throw buatGalat('Tambahkan minimal satu anggota kelompok.')
     if (anggotaMasuk.length > 50) throw buatGalat('Anggota kelompok maksimal 50 orang.')
@@ -1600,7 +1592,7 @@ export function buatKlienDemo() {
       throw buatGalat('Anggota kelompok sudah berubah. Muat ulang halaman lalu simpan lagi.')
     }
     const dipakai = new Set<string>()
-    const baris: Baris[] = []
+    const baris: { nama: string; pemimpin: boolean; hari_masuk: number; upah: number; urutan: number }[] = []
     for (const item of anggotaMasuk) {
       if (!item || typeof item !== 'object') throw buatGalat('Daftar anggota kelompok tidak valid.')
       const nama = String(item?.nama ?? '').trim()
@@ -1617,19 +1609,28 @@ export function buatKlienDemo() {
       if (!Number.isFinite(hari) || !Number.isInteger(hari) || hari < 0 || hari > jumlahHari) {
         throw buatGalat(`Hari masuk ${anggota.nama} harus bilangan bulat 0 sampai ${jumlahHari}.`)
       }
+      const upah = Number(item?.upah)
+      if (!Number.isFinite(upah) || upah < 0 || upah > 999999999999.99) {
+        throw buatGalat(`Pendapatan ${anggota.nama} harus angka 0 atau lebih.`)
+      }
+      if (Math.round(upah * 100) / 100 !== upah) {
+        throw buatGalat(`Pendapatan ${anggota.nama} maksimal dua angka desimal.`)
+      }
       baris.push({
         nama: String(anggota.nama),
         pemimpin: anggota.pemimpin === true,
         hari_masuk: hari,
+        upah,
         urutan: Number(anggota.urutan ?? 0),
       })
     }
     if (dipakai.size !== anggotaGrup.length) {
       throw buatGalat('Anggota kelompok sudah berubah. Muat ulang halaman lalu simpan lagi.')
     }
-    const totalHari = baris.reduce((n, b) => n + Number(b.hari_masuk), 0)
+    const totalHari = baris.reduce((n, b) => n + b.hari_masuk, 0)
     if (totalHari === 0) throw buatGalat('Isi hari masuk minimal satu anggota.')
-    const upah = bagiUpahKelompok(total, baris.map((b) => Number(b.hari_masuk)))
+    const total = baris.reduce((n, b) => n + b.upah, 0)
+    if (total <= 0) throw buatGalat('Isi pendapatan lebih dari nol.')
     let header = boronganKelompokMingguan.find(
       (m) =>
         String(m.kelompok_id) === kelompokId &&
@@ -1683,7 +1684,7 @@ export function buatKlienDemo() {
       }
     }
     const hasil: Baris[] = []
-    baris.forEach((b, i) => {
+    baris.forEach((b) => {
       const row: Baris = {
         id: idBaru('bma'),
         pemilik: uidSekarang,
@@ -1691,7 +1692,7 @@ export function buatKlienDemo() {
         nama: b.nama,
         pemimpin: b.pemimpin,
         hari_masuk: b.hari_masuk,
-        upah: upah[i],
+        upah: b.upah,
         urutan: b.urutan,
         dibuat_pada: new Date().toISOString(),
       }
