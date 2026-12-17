@@ -364,10 +364,10 @@ async function ujiDemo(jendela, keluar) {
       !awal.menu[8].includes('Laporan Pembelian') ||
       !awal.menu[9].includes('Laporan Gabungan') ||
       !awal.menu[10].includes('Laporan Omset') ||
-      !awal.menu[11].includes('Tutorial 25 Poin')
+      !awal.menu[11].includes('Tutorial')
     ) {
       throw new Error(
-        'urutan menu tidak sesuai alur: Daftar Bahan + Produksi + Data Pengiriman + Data Return + Pengeluaran Packing + Data Rejeck Bahan + Absensi Karyawan + Biaya Operasional + Laporan Pembelian + Laporan Gabungan + Laporan Omset + Tutorial 25 Poin: ' +
+        'urutan menu tidak sesuai alur: Daftar Bahan + Produksi + Data Pengiriman + Data Return + Pengeluaran Packing + Data Rejeck Bahan + Absensi Karyawan + Biaya Operasional + Laporan Pembelian + Laporan Gabungan + Laporan Omset + Tutorial: ' +
           JSON.stringify(awal.menu),
       )
     }
@@ -497,7 +497,7 @@ async function ujiDemo(jendela, keluar) {
           ['Biaya Operasional', () => document.querySelector('input[type="date"]') && document.querySelector('input[type="number"]') && document.querySelector('select')],
           ['Laporan Gabungan', () => document.querySelector('.judul-halaman')?.textContent.trim() === 'Laporan Gabungan'],
           ['Laporan Omset', () => document.querySelector('.judul-halaman')?.textContent.trim() === 'Laporan Omset'],
-          ['Tutorial 25 Poin', () => document.querySelectorAll('details').length === 25],
+          ['Tutorial', () => document.querySelectorAll('details').length > 0],
         ]) {
           menu(nama).click();
           await sampaiUi(tungguSampai, 'halaman ' + nama);
@@ -890,10 +890,11 @@ async function ujiDemo(jendela, keluar) {
       const menu = (nama) => [...document.querySelectorAll('aside nav button')].find((b) =>
         b.innerText.replace(/\\s+/g, ' ').trim().startsWith(nama)
       );
-      menu('Tutorial 25 Poin').click();
-      await sampaiUi(() => document.querySelectorAll('details').length === 25, '25 poin tutorial');
+      menu('Tutorial').click();
+      await sampaiUi(() => document.querySelectorAll('details').length > 0, 'poin tutorial');
+      const jumlahPoin = document.querySelectorAll('details').length;
       let tautanDiuji = 0;
-      for (let i = 0; i < 25; i += 1) {
+      for (let i = 0; i < jumlahPoin; i += 1) {
         const detail = [...document.querySelectorAll('details')][i];
         const ringkasan = detail && detail.querySelector('summary');
         if (!ringkasan) throw new Error('ringkasan poin ' + (i + 1) + ' tidak ada');
@@ -912,15 +913,15 @@ async function ujiDemo(jendela, keluar) {
         }, 'tujuan tutorial ' + tujuan);
         if (halaman !== tujuan) throw new Error('tujuan tutorial salah: ' + halaman + ' bukan ' + tujuan);
         tautanDiuji += 1;
-        if (i < 24) {
-          menu('Tutorial 25 Poin').click();
-          await sampaiUi(() => document.querySelectorAll('details').length === 25, 'tutorial kembali');
+        if (i < jumlahPoin - 1) {
+          menu('Tutorial').click();
+          await sampaiUi(() => document.querySelectorAll('details').length === jumlahPoin, 'tutorial kembali');
         }
       }
-      return { ok: true, poin: 25, tautanDiuji };
+      return { ok: true, poin: jumlahPoin, tautanDiuji };
     })().catch((e) => ({ ok: false, pesan: String((e && e.message) || e) }))`)
     console.log('SMOKE_DEMO_TUTORIAL ' + JSON.stringify(tutorialUi))
-    if (!tutorialUi.ok || tutorialUi.poin !== 25 || tutorialUi.tautanDiuji < 20)
+    if (!tutorialUi.ok || tutorialUi.poin < 1 || tutorialUi.tautanDiuji < Math.min(20, tutorialUi.poin))
       throw new Error('tutorial tidak lolos click-through: ' + JSON.stringify(tutorialUi))
 
     const refreshUi = await jendela.webContents.executeJavaScript(`(async () => {
@@ -9227,7 +9228,7 @@ async function ujiCobaDemoLatihan(jendela, keluar) {
         ['Laporan Gabungan', 'Laporan Gabungan', 'Celengan Kaleng', true],
         ['Pengeluaran Packing', 'Pengeluaran Packing', 'Packing ulang pesanan batal', true],
         ['Data Rejeck Bahan', 'Data Rejeck Bahan', 'Kena noda minyak', true],
-        ['Tutorial 25 Poin', 'Tutorial 25 Poin', 'Poin 1', false],
+        ['Tutorial', 'Tutorial', 'Poin 1', false],
       ];
       const hasil = [];
       for (const [menu, judul, contoh, perluBaris] of daftar) {

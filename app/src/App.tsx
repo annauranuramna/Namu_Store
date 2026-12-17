@@ -87,7 +87,7 @@ const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'laporan-beli', label: 'Laporan Pembelian', sub: 'Barang masuk & nominal', ikon: PackagePlus },
   { id: 'keluar', label: 'Laporan Gabungan', sub: 'Pemakaian, kiriman, SO & rugi', ikon: PackageMinus },
   { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, biaya usaha', ikon: Calculator },
-  { id: 'tutorial', label: 'Tutorial 25 Poin', sub: 'Cara memakai aplikasi', ikon: BookOpen },
+  { id: 'tutorial', label: 'Tutorial', sub: 'Cara memakai aplikasi', ikon: BookOpen },
 ]
 
 const TAB_HP: { id: Tab; label: string; ikon: LucideIcon }[] = [
@@ -163,7 +163,7 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
   },
   tutorial: {
     eyebrow: 'Panduan penggunaan',
-    judul: 'Tutorial 25 Poin',
+    judul: 'Tutorial',
     teks: 'Pilih poin untuk melihat langkah penggunaan dan membuka menu yang berkaitan.',
   },
 }

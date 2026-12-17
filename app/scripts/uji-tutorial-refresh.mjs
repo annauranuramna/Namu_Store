@@ -4,10 +4,10 @@ import { PANDUAN } from '../src/lib/tutorial.ts'
 import { TAB_IDS } from '../src/lib/tab.ts'
 import { muatUlangDenganKonfirmasi } from '../src/lib/muat-ulang.ts'
 
-assert.equal(PANDUAN.length, 25)
+assert.ok(PANDUAN.length >= 25, 'Tutorial minimal 25 poin')
 assert.deepEqual(
   PANDUAN.map(({ nomor }) => nomor),
-  Array.from({ length: 25 }, (_, i) => i + 1),
+  Array.from({ length: PANDUAN.length }, (_, i) => i + 1),
 )
 
 for (const poin of PANDUAN) {
@@ -67,4 +67,4 @@ muatUlangDenganKonfirmasi(
 )
 assert.deepEqual(panggilan, ['konfirmasi', 'muat ulang'], 'Muat ulang hanya berjalan setelah disetujui')
 
-console.log('Tutorial 25 poin dan konfirmasi refresh lulus.')
+console.log('Tutorial dan konfirmasi refresh lulus.')
