@@ -285,7 +285,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
     langkah: [
       'Buka Laporan Omset dan pilih periode.',
       'Periksa Omset, HPP barang, dan HPP packing. HPP barang memakai HPP per buah pada kiriman dikali jumlahnya.',
-      'Di Absensi Karyawan, tekan Tambah Baris untuk memasukkan beberapa nama. Pilih Bulanan, Borongan, Harian, atau Campuran. Isi Divisi untuk semua jenis. Untuk karyawan Bulanan, isi gaji, hari kerja sesuai jadwal sebulan, dan tarif lembur per jam. Tarif ini berlaku untuk semua nama pada baris; ubah rincian per orang dari daftar jika berbeda. Karyawan Borongan dan Harian tidak perlu absensi. Karyawan Campuran dicatat lewat absensi harian dengan jenis hari harian atau borongan. Untuk Borongan dan Campuran, harga per barang diisi lewat tombol Lihat pada daftar karyawan.',
+      'Di Absensi Karyawan, tekan Tambah Baris untuk memasukkan beberapa nama. Pilih Bulanan, Borongan, Harian, atau Campuran. Isi Divisi untuk semua jenis. Untuk karyawan Bulanan, isi gaji, hari kerja sesuai jadwal sebulan, dan tarif lembur per jam. Tarif ini berlaku untuk semua nama pada baris; ubah rincian per orang dari daftar jika berbeda. Absensi harian memuat semua karyawan. Untuk karyawan Borongan dan Campuran, harga per barang diisi lewat tombol Lihat pada daftar karyawan, lalu barang yang dikerjakan dipilih saat absensi.',
       'Pada bagian Absensi Harian, pilih tanggal dan Masuk Kerja. Cari nama dengan minimal dua huruf, lalu tekan Enter atau Space untuk menambahkannya. Nama yang sudah dipilih tidak muncul lagi. Buka Tidak Masuk untuk memeriksa sisa karyawan, pilih status dan isi keterangan untuk setiap orang. Jam lembur dihitung memakai tarif tersimpan. Ganti tanggal untuk memuat catatan hari itu; catatan sebelumnya tetap tersimpan.',
       'Di Biaya Operasional, cari karyawan Bulanan dengan mengetik minimal dua huruf, lalu pilih nama dan periode gaji. Jumlah hari kerja pada periode harus cocok dengan absensi. Potongan = gaji bulanan ÷ hari kerja per bulan × hari tanpa upah. Gaji dibayar = gaji bulanan − potongan + lembur sesuai tarif per jam. Izin/cuti dibayar tidak dipotong.',
       'Simpan gaji satu kali dari Biaya Operasional. Nilainya langsung tercatat sebagai biaya usaha; rincian lembur per tanggal bisa dibuka dari riwayat. Tidak perlu memasukkan gaji yang sama lagi.',
@@ -320,10 +320,17 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Centang Supir/kernet dan isi Uang makan untuk pegawai yang mendapat tunjangan makan.',
       'Isi Gaji harian dan Tarif lembur (opsional) untuk Borongan, Harian, dan Campuran. Tarif lembur berlaku jika ada jam lembur.',
       'Harga borongan per jenis barang diatur di Detail karyawan, bagian Harga per jenis barang.',
+      'Saat absensi harian untuk karyawan Borongan atau Campuran dengan Jenis hari Borongan, pilih Barang borongan lalu isi Jumlah barang. Tekan Tambah barang untuk mencatat barang lain di hari yang sama. Nominal tiap barang dan totalnya tampil di bawah baris. Pilih Tanpa barang dikerjakan bila tidak ada hasil.',
+      'Rincian absensi dibuka dari Rekap absensi: atur rentang tanggal, lalu tekan Lihat pada baris karyawan. Rincian muncul sebaris di bawah namanya, berisi tanggal, status, jam kerja, lembur, dan hasil borongan (barang × harga).',
+      'Borongan kelompok diatur di bagian Borongan kelompok pada halaman Absensi Karyawan. Tekan Tambah kelompok, isi Nama kelompok dan nama tiap anggota, pilih satu Leader, lalu Simpan kelompok. Tekan Tambah anggota untuk menambah baris. Kelompok yang masih punya catatan mingguan tidak bisa dihapus; hapus catatan mingguannya dulu.',
+      'Untuk upah mingguan, pilih Kelompok, isi Mulai tanggal (periode 7 hari), isi Total pendapatan 7 hari, lalu isi Hari masuk tiap anggota (bilangan bulat 0–7). Upah tiap anggota dihitung otomatis: total pendapatan × hari masuk ÷ total hari masuk. Sisa pembulatan masuk ke anggota terakhir yang punya hari masuk. Tekan Simpan upah mingguan.',
+      'Satu kelompok hanya punya satu catatan untuk tiap tanggal mulai. Simpan ulang dengan tanggal mulai yang sama untuk memperbarui. Di Riwayat upah mingguan, tekan Lihat untuk melihat hari masuk dan upah tiap anggota, atau Hapus untuk membatalkan catatan.',
       'Bonus dan THR dicatat di Biaya Operasional dengan kategori bonus_karyawan dan thr_karyawan.',
       'Hari kerja sebulan bisa dihitung otomatis dengan tombol Hitung (26 hari + jumlah Minggu pada bulan itu).',
-      'Absensi harian hanya memuat karyawan Bulanan dan Campuran. Gaji Borongan dan Harian dicatat lewat Biaya Operasional. Pencarian nama menampilkan daftar vertikal yang rapi, hanya nama.',
+      'Absensi harian memuat semua karyawan. Gaji Borongan dan Harian dicatat lewat Biaya Operasional. Pencarian nama menampilkan daftar vertikal yang rapi, hanya nama.',
     ],
+    catatan:
+      'Upah borongan kelompok dicatat di Absensi Karyawan dan belum otomatis masuk ke Biaya Operasional.',
     tujuan: { tab: 'absensi', label: 'Absensi Karyawan' },
   },
 ]

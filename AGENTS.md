@@ -9,6 +9,7 @@ Semua AI agent (Qoder, GitHub Copilot, dan lain-lain) **wajib membaca** file ini
 - Commit setiap tugas atau perbaikan selesai, langsung di akhir pekerjaan, sebagai catatan riwayat. Jangan menunggu permintaan commit baru. Jangan push ke remote tanpa permintaan.
 - Jangan commit folder alat agent (`.qoder/`), berkas cadangan (`*.bak-*`), atau dokumen sumber berformat biner.
 - Jangan longgarkan trigger, tes database, atau aturan HPP/stok/cycle guard agar pemeriksaan lama lulus.
+- Setiap aturan atau fitur baru yang dilihat pengguna wajib ditambahkan ke tutorial di `app/src/lib/tutorial.ts` (`PANDUAN`) pada tugas yang sama, dengan langkah berbahasa Indonesia yang bisa diikuti pengguna.
 - Migrasi ke Supabase produksi hanya dengan izin eksplisit; uji dulu lewat `npm run uji:lokal` dari `app/`.
 
 ## Stack teknis yang harus diketahui AI
