@@ -290,6 +290,7 @@ export default function AbsensiKaryawan() {
   const [jumlahBorongan, setJumlahBorongan] = useState<Record<string, number>>({})
   const [boronganHarian, setBoronganHarian] = useState<Record<string, BarisBorongan[]>>({})
   const [detailRekapId, setDetailRekapId] = useState<string | null>(null)
+  const [tampilanRekap, setTampilanRekap] = useState<'karyawan' | 'tanggal'>('karyawan')
   const [kelompokBorongan, setKelompokBorongan] = useState<KelompokBorongan[]>([])
   const [mingguanBorongan, setMingguanBorongan] = useState<MingguanBorongan[]>([])
   const [memuatKelompok, setMemuatKelompok] = useState(true)
@@ -1474,6 +1475,41 @@ export default function AbsensiKaryawan() {
       ),
     [rekapPerKaryawan],
   )
+  const rekapPerTanggal = useMemo(() => {
+    const urutanStatus: Record<StatusAbsensiKaryawan, number> = {
+      hadir: 0,
+      izin_dibayar: 1,
+      tanpa_upah: 2,
+      tidak_dijadwalkan: 3,
+    }
+    const peta = new Map<string, CatatanAbsensi[]>()
+    for (const r of rekapAbsensi) {
+      const daftar = peta.get(r.tanggal)
+      if (daftar) daftar.push(r)
+      else peta.set(r.tanggal, [r])
+    }
+    return [...peta.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([tanggalRekap, daftar]) => {
+        const catatan = daftar.slice().sort(
+          (a, b) => urutanStatus[a.status] - urutanStatus[b.status] || a.nama.localeCompare(b.nama),
+        )
+        let hadir = 0
+        let telat = 0
+        let izin = 0
+        let tanpa = 0
+        let tidak = 0
+        for (const r of catatan) {
+          if (r.status === 'hadir') {
+            hadir += 1
+            if (r.terlambat) telat += 1
+          } else if (r.status === 'izin_dibayar') izin += 1
+          else if (r.status === 'tanpa_upah') tanpa += 1
+          else if (r.status === 'tidak_dijadwalkan') tidak += 1
+        }
+        return { tanggal: tanggalRekap, catatan, hadir, telat, izin, tanpa, tidak }
+      })
+  }, [rekapAbsensi])
 
   useEffect(() => {
     if (!detailId) {
@@ -3225,10 +3261,27 @@ export default function AbsensiKaryawan() {
             <div>
               <h2 className="bagian-judul">Rekap absensi</h2>
               <p className="bagian-sub">
-                Pilih rentang tanggal. Jumlah hadir, telat, setengah hari, izin, tanpa upah, dan tidak dijadwalkan per karyawan, beserta upah dan lembur.
+                Pilih rentang tanggal. Lihat per karyawan atau per tanggal: siapa yang hadir, telat, izin, atau tidak masuk.
               </p>
             </div>
           </div>
+        </div>
+
+        <div className="segmen self-start" role="group" aria-label="Tampilan rekap absensi">
+          <button
+            type="button"
+            onClick={() => setTampilanRekap('karyawan')}
+            aria-pressed={tampilanRekap === 'karyawan'}
+          >
+            Per karyawan
+          </button>
+          <button
+            type="button"
+            onClick={() => setTampilanRekap('tanggal')}
+            aria-pressed={tampilanRekap === 'tanggal'}
+          >
+            Per tanggal
+          </button>
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
@@ -3266,6 +3319,103 @@ export default function AbsensiKaryawan() {
             <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
             <p className="kosong-judul">Memuat rekap absensi</p>
           </div>
+        ) : tampilanRekap === 'tanggal' ? (
+          rekapPerTanggal.length === 0 ? (
+            <p className="bantuan">Belum ada catatan absensi pada rentang tanggal ini.</p>
+          ) : (
+            <div className="tabel-gulir">
+              <table className="tabel">
+                <thead>
+                  <tr>
+                    <th>Nama</th>
+                    <th>Status</th>
+                    <th>Jam kerja</th>
+                    <th className="angka">Lembur</th>
+                    <th>Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rekapPerTanggal.map((hari) => (
+                    <Fragment key={hari.tanggal}>
+                      <tr>
+                        <td colSpan={5} className="text-xs font-semibold text-[var(--tinta-lembut)]">
+                          {tanggalTampil(hari.tanggal)} · {hari.hadir} hadir, {hari.telat} telat, {hari.izin} izin,{' '}
+                          {hari.tanpa} tanpa upah, {hari.tidak} tidak dijadwalkan
+                        </td>
+                      </tr>
+                      {hari.catatan.map((r) => {
+                        const label =
+                          STATUS_ABSENSI_KARYAWAN.find((s) => s.id === r.status)?.label ?? r.status
+                        const jamKerja =
+                          r.jam_masuk && r.jam_keluar
+                            ? hitungJamKerja(r.jam_masuk.slice(0, 5), r.jam_keluar.slice(0, 5))
+                            : null
+                        const pegawai = karyawan.find((k) => kunciNama(k.nama) === kunciNama(r.nama))
+                        const setengahHariIni =
+                          r.status === 'hadir' && jamKerja !== null && jamKerja < JAM_KERJA_PENUH
+                        const hariBorongan =
+                          r.status === 'hadir' &&
+                          (r.jenis_hari === 'borongan' ||
+                            pegawai?.jenis === 'borongan' ||
+                            r.borongan_item.length > 0)
+                        const hasil =
+                          hariBorongan && pegawai ? hasilBoronganCatatan(r, pegawai.id) : []
+                        const totalHasil = hasil.reduce((akum, h) => akum + h.hasil, 0)
+                        return (
+                          <tr key={r.id}>
+                            <td>{r.nama}</td>
+                            <td>
+                              <span className="flex flex-wrap items-center gap-1.5">
+                                <span>{label}</span>
+                                {r.status === 'hadir' && r.terlambat && (
+                                  <span className="chip chip-selisih">Terlambat</span>
+                                )}
+                                {setengahHariIni && <span className="chip">Setengah hari</span>}
+                                {hariBorongan && <span className="chip">Borongan</span>}
+                              </span>
+                            </td>
+                            <td>
+                              {r.jam_masuk && r.jam_keluar ? (
+                                <span className="bantuan">
+                                  {r.jam_masuk.slice(0, 5)}–{r.jam_keluar.slice(0, 5)}
+                                  {jamKerja !== null ? ` · ${jamTeks(jamKerja)} jam` : ''}
+                                </span>
+                              ) : (
+                                '-'
+                              )}
+                            </td>
+                            <td className="angka">
+                              {r.jam_lembur > 0
+                                ? `${jamTeks(r.jam_lembur)} jam · Rp.${angka(r.nominal_lembur)}`
+                                : '-'}
+                            </td>
+                            <td>
+                              <span className="flex flex-col gap-1">
+                                {r.keterangan && <span>{r.keterangan}</span>}
+                                {hariBorongan && (
+                                  <span className="bantuan">
+                                    {hasil.length === 0
+                                      ? 'Tanpa barang dikerjakan'
+                                      : `Hasil: ${hasil
+                                          .map(
+                                            (h) =>
+                                              `${h.namaBarang} ${angka(h.jumlah)} x Rp.${angka(h.harga)} = Rp.${angka(h.hasil)}`,
+                                          )
+                                          .join(' · ')}${hasil.length > 1 ? ` · Total Rp.${angka(totalHasil)}` : ''}`}
+                                  </span>
+                                )}
+                                {!r.keterangan && !hariBorongan && '-'}
+                              </span>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
         ) : (
           <div className="tabel-gulir">
             <table className="tabel">
