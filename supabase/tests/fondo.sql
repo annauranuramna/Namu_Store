@@ -8341,7 +8341,7 @@ begin
     and v_periode_bebas and v_hari_lewat_ditolak and v_selesai_sebelum_ditolak;
 
   insert into uji (nama, lulus, catatan)
-  values ('125. borongan kelompok mingguan membagi upah menurut hari masuk',
+  values ('125. borongan kelompok mingguan mencatat upah per anggota sesuai laporan leader',
           v_ok, v_detail
             || ' | ulang=' || v_gajian_ulang
             || ' | tolak dobel/leader=' || v_duplikat_ditolak || '/' || v_leader_ditolak
@@ -8357,7 +8357,7 @@ exception when others then
   reset role;
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
-  values ('125. borongan kelompok mingguan membagi upah menurut hari masuk',
+  values ('125. borongan kelompok mingguan mencatat upah per anggota sesuai laporan leader',
           false, 'galat: ' || sqlerrm);
 end $$;
 
