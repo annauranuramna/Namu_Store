@@ -45,6 +45,7 @@ import { jalankanCadangan } from './lib/cadangan'
 import { periksaPembaruanAndroid } from './lib/pembaruan-android'
 import type { Peran } from './lib/izin'
 import { muatUlangDenganKonfirmasi } from './lib/muat-ulang'
+import { pasangTabelHp } from './lib/tabel-hp'
 import type { Tab } from './lib/tab'
 import { PANDUAN } from './lib/tutorial'
 import DaftarBahan from './pages/DaftarBahan'
@@ -238,6 +239,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('bahan')
   const [kirimanAwal, setKirimanAwal] = useState<string | null>(null)
   const [pesan, setPesan] = useState('')
+
+  useEffect(() => pasangTabelHp(), [])
   const [namaKlaim, setNamaKlaim] = useState('')
   const [kodePemilik, setKodePemilik] = useState('')
   // Naik setiap keputusan izin disimpan, supaya halaman yang sedang terbuka memuat ulang datanya.
@@ -924,13 +927,15 @@ export default function App() {
             <h1 className="judul-halaman">{KEPALA[tab].judul}</h1>
             <p className="keterangan-halaman">{KEPALA[tab].teks}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="kepala-aksi flex flex-wrap items-center gap-2">
             <button type="button" className="tombol tombol-halus min-h-11" onClick={muatUlangAplikasi}>
               <RefreshCw size={16} /> Muat ulang
             </button>
-            <button type="button" className="tombol tombol-halus min-h-11" onClick={resetDataDemo}>
-              <Trash2 size={16} /> Reset data
-            </button>
+            {DEMO && (
+              <button type="button" className="tombol tombol-halus min-h-11" onClick={resetDataDemo}>
+                <Trash2 size={16} /> Reset data
+              </button>
+            )}
             <p className="chip-tanggal tanggal-kepala">
               <CalendarDays size={14} /> {tanggalHariIni}
             </p>
