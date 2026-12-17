@@ -1371,20 +1371,52 @@ export default function AbsensiKaryawan() {
         let izin = 0
         let tanpa = 0
         let tidak = 0
+        let upahSen = 0
+        let lemburSen = 0
+        let upahBelumLengkap = false
         for (const r of catatan) {
+          const jamKerjaHari =
+            r.jam_masuk && r.jam_keluar
+              ? hitungJamKerja(r.jam_masuk.slice(0, 5), r.jam_keluar.slice(0, 5))
+              : null
+          const hadirSetengah = r.status === 'hadir' && jamKerjaHari !== null && jamKerjaHari < JAM_KERJA_PENUH
           if (r.status === 'hadir') {
             hadir += 1
             if (r.terlambat) telat += 1
-            if (r.jam_masuk && r.jam_keluar) {
-              const jam = hitungJamKerja(r.jam_masuk.slice(0, 5), r.jam_keluar.slice(0, 5))
-              if (jam !== null && jam < JAM_KERJA_PENUH) setengah += 1
-            }
+            if (hadirSetengah) setengah += 1
           } else if (r.status === 'izin_dibayar') {
             izin += 1
           } else if (r.status === 'tanpa_upah') {
             tanpa += 1
           } else if (r.status === 'tidak_dijadwalkan') {
             tidak += 1
+          }
+          lemburSen += Math.round((Number.isFinite(r.nominal_lembur) ? r.nominal_lembur : 0) * 100)
+          if (r.status !== 'hadir' && r.status !== 'izin_dibayar') continue
+          const hariBorongan =
+            r.status === 'hadir' &&
+            (r.jenis_hari === 'borongan' || item.jenis === 'borongan' || r.borongan_item.length > 0)
+          if (hariBorongan) {
+            const hasil = hasilBoronganCatatan(r, item.id)
+            upahSen += Math.round(hasil.reduce((akum, h) => akum + h.hasil, 0) * 100)
+            continue
+          }
+          if (item.jenis === 'bulanan') {
+            if (item.gaji_bulanan === null || item.hari_kerja_terjadwal === null || item.hari_kerja_terjadwal <= 0) {
+              upahBelumLengkap = true
+              continue
+            }
+            const unit = hadirSetengah ? 50 : 100
+            upahSen += Math.round(
+              (Math.round(item.gaji_bulanan * 100) * unit) / (100 * item.hari_kerja_terjadwal),
+            )
+          } else {
+            if (item.gaji_harian === null) {
+              upahBelumLengkap = true
+              continue
+            }
+            const unit = hadirSetengah ? 50 : 100
+            upahSen += Math.round((Math.round(item.gaji_harian * 100) * unit) / 100)
           }
         }
         return {
@@ -1399,6 +1431,8 @@ export default function AbsensiKaryawan() {
           tanpa,
           tidak,
           total: catatan.length,
+          upah: upahBelumLengkap ? null : upahSen / 100,
+          lembur: lemburSen / 100,
         }
       })
       .sort(
@@ -1407,7 +1441,7 @@ export default function AbsensiKaryawan() {
             URUTAN_KELOMPOK.indexOf(b.kelompok as (typeof URUTAN_KELOMPOK)[number]) ||
           a.nama.localeCompare(b.nama),
       ),
-    [karyawan, rekapAbsensi],
+    [karyawan, rekapAbsensi, semuaHarga],
   )
   const detailRekapKaryawan = detailRekapId
     ? rekapPerKaryawan.find((item) => item.id === detailRekapId) ?? null
@@ -1423,8 +1457,20 @@ export default function AbsensiKaryawan() {
           tanpa: akum.tanpa + item.tanpa,
           tidak: akum.tidak + item.tidak,
           total: akum.total + item.total,
+          upah: item.upah === null || akum.upah === null ? null : akum.upah + item.upah,
+          lembur: akum.lembur + item.lembur,
         }),
-        { hadir: 0, telat: 0, setengah: 0, izin: 0, tanpa: 0, tidak: 0, total: 0 },
+        {
+          hadir: 0,
+          telat: 0,
+          setengah: 0,
+          izin: 0,
+          tanpa: 0,
+          tidak: 0,
+          total: 0,
+          upah: 0 as number | null,
+          lembur: 0,
+        },
       ),
     [rekapPerKaryawan],
   )
@@ -3179,7 +3225,7 @@ export default function AbsensiKaryawan() {
             <div>
               <h2 className="bagian-judul">Rekap absensi</h2>
               <p className="bagian-sub">
-                Pilih rentang tanggal. Jumlah hadir, telat, setengah hari, izin, tanpa upah, dan tidak dijadwalkan per karyawan.
+                Pilih rentang tanggal. Jumlah hadir, telat, setengah hari, izin, tanpa upah, dan tidak dijadwalkan per karyawan, beserta upah dan lembur.
               </p>
             </div>
           </div>
@@ -3211,7 +3257,7 @@ export default function AbsensiKaryawan() {
               ? 'Tanggal akhir harus sama atau setelah tanggal awal.'
               : memuatRekap
                 ? 'Memuat rekap...'
-                : `${rekapTotal.total} catatan, ${rekapTotal.hadir} hadir, ${rekapTotal.telat} telat`}
+                : `${rekapTotal.total} catatan, ${rekapTotal.hadir} hadir, ${rekapTotal.telat} telat. Upah Rp.${rekapTotal.upah === null ? '-' : angka(rekapTotal.upah)}, lembur Rp.${angka(rekapTotal.lembur)}, total gaji Rp.${rekapTotal.upah === null ? '-' : angka(rekapTotal.upah + rekapTotal.lembur)}`}
           </p>
         </div>
 
@@ -3233,6 +3279,8 @@ export default function AbsensiKaryawan() {
                   <th className="angka">Tanpa upah</th>
                   <th className="angka">Tidak dijadwalkan</th>
                   <th className="angka">Total</th>
+                  <th className="angka">Upah</th>
+                  <th className="angka">Lembur</th>
                   <th>Detail</th>
                 </tr>
               </thead>
@@ -3245,7 +3293,7 @@ export default function AbsensiKaryawan() {
                     <Fragment key={item.id}>
                       {awalKelompok && (
                         <tr>
-                          <td colSpan={9} className="text-xs font-semibold text-[var(--tinta-lembut)]">
+                          <td colSpan={11} className="text-xs font-semibold text-[var(--tinta-lembut)]">
                             {item.kelompok}
                           </td>
                         </tr>
@@ -3259,6 +3307,8 @@ export default function AbsensiKaryawan() {
                         <td className="angka">{item.tanpa}</td>
                         <td className="angka">{item.tidak}</td>
                         <td className="angka">{item.total}</td>
+                        <td className="angka">{item.upah === null ? '-' : `Rp.${angka(item.upah)}`}</td>
+                        <td className="angka">{item.lembur > 0 ? `Rp.${angka(item.lembur)}` : '-'}</td>
                         <td>
                           <button
                             type="button"
@@ -3272,7 +3322,7 @@ export default function AbsensiKaryawan() {
                       </tr>
                       {terbuka && detailRekapKaryawan && (
                         <tr className="baris-rincian">
-                          <td colSpan={9}>
+                          <td colSpan={11}>
                             <div className="flex w-full flex-col gap-2.5 text-left">
                               <p className="bantuan">
                                 Rincian absensi {tanggalTampil(rekapMulai)} s/d {tanggalTampil(rekapSelesai)}
@@ -3362,6 +3412,10 @@ export default function AbsensiKaryawan() {
                   <td className="angka font-semibold">{rekapTotal.tanpa}</td>
                   <td className="angka font-semibold">{rekapTotal.tidak}</td>
                   <td className="angka font-semibold">{rekapTotal.total}</td>
+                  <td className="angka font-semibold">
+                    {rekapTotal.upah === null ? '-' : `Rp.${angka(rekapTotal.upah)}`}
+                  </td>
+                  <td className="angka font-semibold">{rekapTotal.lembur > 0 ? `Rp.${angka(rekapTotal.lembur)}` : '-'}</td>
                   <td />
                 </tr>
               </tbody>
