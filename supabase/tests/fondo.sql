@@ -8032,6 +8032,10 @@ declare
   v_biaya_pertama boolean := false;
   v_biaya_ulang boolean := false;
   v_biaya_hapus boolean := false;
+  v_periode_bebas boolean := false;
+  v_hari_lewat_ditolak boolean := false;
+  v_selesai_sebelum_ditolak boolean := false;
+  v_mingguan_id2 uuid;
   v_jumlah_biaya int;
   v_ok boolean := false;
   v_detail text := '';
@@ -8083,6 +8087,7 @@ begin
   perform public.simpan_borongan_kelompok_mingguan(
     v_kelompok.id,
     date '2027-08-02',
+    date '2027-08-08',
     2100000,
     jsonb_build_array(
       jsonb_build_object('nama', 'A', 'hari_masuk', 7),
@@ -8135,10 +8140,11 @@ begin
      and keterangan like '%Uji Group Merah%';
   v_biaya_pertama := v_biaya_pertama and v_jumlah_biaya = 1;
 
-  -- Simpan ulang minggu yang sama: memperbarui catatan, sisa pembulatan ke anggota terakhir yang masuk.
+  -- Simpan ulang periode yang sama: memperbarui catatan, sisa pembulatan ke anggota terakhir yang masuk.
   perform public.simpan_borongan_kelompok_mingguan(
     v_kelompok.id,
     date '2027-08-02',
+    date '2027-08-08',
     1000,
     jsonb_build_array(
       jsonb_build_object('nama', 'A', 'hari_masuk', 1),
@@ -8185,7 +8191,7 @@ begin
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
-      v_kelompok.id, date '2027-08-09', 1000,
+      v_kelompok.id, date '2027-08-09', date '2027-08-15', 1000,
       jsonb_build_array(
         jsonb_build_object('nama', 'A', 'hari_masuk', 8),
         jsonb_build_object('nama', 'B', 'hari_masuk', 1),
@@ -8197,9 +8203,66 @@ begin
     v_hari_lebih_ditolak := true;
   end;
 
+  -- Periode bebas: 4 hari, hari masuk 4 diterima dan hari 5 ditolak.
+  perform public.simpan_borongan_kelompok_mingguan(
+    v_kelompok.id, date '2027-09-01', date '2027-09-04', 500,
+    jsonb_build_array(
+      jsonb_build_object('nama', 'A', 'hari_masuk', 4),
+      jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+      jsonb_build_object('nama', 'C', 'hari_masuk', 0),
+      jsonb_build_object('nama', 'D', 'hari_masuk', 0)
+    )
+  );
+  select id into v_mingguan_id2
+    from public.borongan_kelompok_mingguan
+   where kelompok_id = v_kelompok.id and mulai = date '2027-09-01';
+  v_periode_bebas := v_mingguan_id2 is not null
+    and (select selesai = date '2027-09-04' and total_hari = 5
+           from public.borongan_kelompok_mingguan where id = v_mingguan_id2)
+    and (select upah = 400 from public.borongan_kelompok_mingguan_anggota
+          where mingguan_id = v_mingguan_id2 and nama = 'A')
+    and (select upah = 100 from public.borongan_kelompok_mingguan_anggota
+          where mingguan_id = v_mingguan_id2 and nama = 'B')
+    and (select count(*) = 1 from public.biaya_operasional
+          where borongan_kelompok_mingguan_id = v_mingguan_id2
+            and tanggal = date '2027-09-04' and nilai = 500);
+
   begin
     perform public.simpan_borongan_kelompok_mingguan(
-      v_kelompok.id, date '2027-08-09', 1000,
+      v_kelompok.id, date '2027-09-01', date '2027-09-04', 500,
+      jsonb_build_array(
+        jsonb_build_object('nama', 'A', 'hari_masuk', 5),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 0),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 0)
+      )
+    );
+  exception when raise_exception then
+    v_hari_lewat_ditolak := true;
+  end;
+
+  begin
+    perform public.simpan_borongan_kelompok_mingguan(
+      v_kelompok.id, date '2027-09-10', date '2027-09-09', 500,
+      jsonb_build_array(
+        jsonb_build_object('nama', 'A', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 0),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 0)
+      )
+    );
+  exception when raise_exception then
+    v_selesai_sebelum_ditolak := true;
+  end;
+
+  perform public.hapus_borongan_kelompok_mingguan(v_mingguan_id2);
+  v_periode_bebas := v_periode_bebas and not exists (
+    select 1 from public.biaya_operasional where borongan_kelompok_mingguan_id = v_mingguan_id2
+  );
+
+  begin
+    perform public.simpan_borongan_kelompok_mingguan(
+      v_kelompok.id, date '2027-08-09', date '2027-08-15', 1000,
       jsonb_build_array(
         jsonb_build_object('nama', 'A', 'hari_masuk', 0),
         jsonb_build_object('nama', 'B', 'hari_masuk', 0),
@@ -8213,7 +8276,7 @@ begin
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
-      v_kelompok.id, date '2027-08-09', 1000,
+      v_kelompok.id, date '2027-08-09', date '2027-08-15', 1000,
       jsonb_build_array(
         jsonb_build_object('nama', 'A', 'hari_masuk', 1),
         jsonb_build_object('nama', 'B', 'hari_masuk', 1),
@@ -8227,7 +8290,7 @@ begin
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
-      v_kelompok.id, date '2027-08-09', 0,
+      v_kelompok.id, date '2027-08-09', date '2027-08-15', 0,
       jsonb_build_array(
         jsonb_build_object('nama', 'A', 'hari_masuk', 1),
         jsonb_build_object('nama', 'B', 'hari_masuk', 1),
@@ -8276,7 +8339,8 @@ begin
     and v_hari_lebih_ditolak and v_hari_nol_ditolak
     and v_anggota_asing_ditolak and v_total_nol_ditolak
     and v_kelompok_terpakai_ditolak and v_hapus_mingguan and v_hapus_kelompok
-    and v_biaya_pertama and v_biaya_ulang and v_biaya_hapus;
+    and v_biaya_pertama and v_biaya_ulang and v_biaya_hapus
+    and v_periode_bebas and v_hari_lewat_ditolak and v_selesai_sebelum_ditolak;
 
   insert into uji (nama, lulus, catatan)
   values ('125. borongan kelompok mingguan membagi upah menurut hari masuk',
@@ -8288,7 +8352,9 @@ begin
             || ' | tolak hapus terpakai=' || v_kelompok_terpakai_ditolak
             || ' | hapus mingguan/kelompok=' || v_hapus_mingguan || '/' || v_hapus_kelompok
             || ' | biaya pertama/ulang/hapus=' || v_biaya_pertama || '/' || v_biaya_ulang
-            || '/' || v_biaya_hapus);
+            || '/' || v_biaya_hapus
+            || ' | periode 4 hari/tolak hari5/selesai=' || v_periode_bebas || '/'
+            || v_hari_lewat_ditolak || '/' || v_selesai_sebelum_ditolak);
 exception when others then
   reset role;
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';

@@ -1575,8 +1575,14 @@ export function buatKlienDemo() {
     )
     if (!grup) throw buatGalat('Kelompok borongan tidak ditemukan pada akun ini.')
     const mulai = String(args.p_mulai ?? '')
-    if (!tanggalValid(mulai)) throw buatGalat('Tanggal mulai minggu belum diisi.')
-    const selesai = tambahHari(mulai, 6)
+    if (!tanggalValid(mulai)) throw buatGalat('Tanggal mulai periode belum diisi.')
+    const selesai = String(args.p_selesai ?? '')
+    if (!tanggalValid(selesai)) throw buatGalat('Tanggal selesai periode belum diisi.')
+    if (selesai < mulai) throw buatGalat('Tanggal selesai tidak boleh sebelum tanggal mulai.')
+    const jumlahHari =
+      Math.round((Date.parse(`${selesai}T00:00:00Z`) - Date.parse(`${mulai}T00:00:00Z`)) / 86_400_000) + 1
+    if (!Number.isSafeInteger(jumlahHari) || jumlahHari < 1) throw buatGalat('Periode tanggal tidak valid.')
+    if (jumlahHari > 367) throw buatGalat('Periode borongan maksimal 367 hari.')
     const total = Number(args.p_total)
     if (!Number.isFinite(total) || total <= 0 || total > 999999999999.99) {
       throw buatGalat('Total pendapatan harus lebih dari nol.')
@@ -1608,8 +1614,8 @@ export function buatKlienDemo() {
       if (!anggota) throw buatGalat(`Anggota ${nama} tidak ditemukan pada kelompok ini.`)
       const teksHari = String(item?.hari_masuk ?? '').trim()
       const hari = teksHari === '' ? 0 : Number(teksHari)
-      if (!Number.isFinite(hari) || !Number.isInteger(hari) || hari < 0 || hari > 7) {
-        throw buatGalat(`Hari masuk ${anggota.nama} harus bilangan bulat 0 sampai 7.`)
+      if (!Number.isFinite(hari) || !Number.isInteger(hari) || hari < 0 || hari > jumlahHari) {
+        throw buatGalat(`Hari masuk ${anggota.nama} harus bilangan bulat 0 sampai ${jumlahHari}.`)
       }
       baris.push({
         nama: String(anggota.nama),
