@@ -316,6 +316,56 @@ function totalSesuaiPeriode<T extends BiayaOperasionalPeriode>(
   return sen / 100
 }
 
+export type ItemBoronganAbsensi = {
+  hargaId: string | null
+  namaBarang: string | null
+  harga: number | null
+  jumlah: number | null
+}
+
+function teksAtauNull(nilai: unknown) {
+  return nilai === null || nilai === undefined ? null : String(nilai)
+}
+
+function angkaAtauNull(nilai: unknown) {
+  if (nilai === null || nilai === undefined || nilai === '') return null
+  const angka = Number(nilai)
+  return Number.isFinite(angka) ? angka : null
+}
+
+/** Baca rincian barang borongan satu catatan absensi. Data lama hanya punya kolom tunggal. */
+export function bacaItemBorongan(r: Record<string, unknown>): ItemBoronganAbsensi[] {
+  let mentah = r.borongan_item
+  if (typeof mentah === 'string') {
+    try {
+      mentah = JSON.parse(mentah)
+    } catch {
+      mentah = null
+    }
+  }
+  if (Array.isArray(mentah)) {
+    const daftar: ItemBoronganAbsensi[] = []
+    for (const item of mentah) {
+      if (!item || typeof item !== 'object') continue
+      const baris = item as Record<string, unknown>
+      daftar.push({
+        hargaId: teksAtauNull(baris.borongan_harga_id),
+        namaBarang: teksAtauNull(baris.nama_barang),
+        harga: angkaAtauNull(baris.harga),
+        jumlah: angkaAtauNull(baris.jumlah),
+      })
+    }
+    if (daftar.length > 0) return daftar
+  }
+  const jumlah = angkaAtauNull(r.borongan_jumlah)
+  const hargaId = teksAtauNull(r.borongan_harga_id)
+  const namaBarang = teksAtauNull(r.borongan_nama_barang)
+  if (jumlah !== null && (hargaId !== null || namaBarang !== null)) {
+    return [{ hargaId, namaBarang, harga: angkaAtauNull(r.borongan_harga), jumlah }]
+  }
+  return []
+}
+
 export type HargaBoronganKaryawan = {
   id: string
   pemilik: string

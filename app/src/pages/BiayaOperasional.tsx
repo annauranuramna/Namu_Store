@@ -15,7 +15,9 @@ import {
   rincianRataRataBiaya,
   totalBiayaOperasional,
   totalPembelianAlatProduksi,
+  bacaItemBorongan,
   type BarisAbsensiKaryawan,
+  type ItemBoronganAbsensi,
   type BiayaOperasional,
   type Karyawan,
   type JenisBiayaOperasional,
@@ -44,6 +46,28 @@ type AbsensiBorongan = {
   borongan_nama_barang: string | null
   borongan_harga: number | null
   borongan_jumlah: number | null
+  borongan_item: ItemBoronganAbsensi[]
+}
+
+async function bacaAbsensiBorongan(pemilik: string, mulai: string, selesai: string) {
+  const kolomDasar =
+    'id,nama,tanggal,borongan_harga_id,borongan_nama_barang,borongan_harga,borongan_jumlah'
+  const buat = (kolom: string) =>
+    supabase
+      .from('absensi_karyawan')
+      .select(kolom)
+      .eq('pemilik', pemilik)
+      .gte('tanggal', mulai)
+      .lte('tanggal', selesai)
+  let hasil = await buat(`${kolomDasar},borongan_item`)
+  if (
+    hasil.error &&
+    (hasil.error.code === '42703' ||
+      /column .*borongan_item.* does not exist/i.test(hasil.error.message ?? ''))
+  ) {
+    hasil = await buat(kolomDasar)
+  }
+  return hasil
 }
 
 type HargaBorongan = {
@@ -322,12 +346,7 @@ export default function BiayaOperasional() {
           .from('karyawan_borongan_harga')
           .select('id,karyawan_id,nama_barang,harga')
           .eq('karyawan_id', boronganKaryawanId),
-        supabase
-          .from('absensi_karyawan')
-          .select('id,nama,tanggal,borongan_harga_id,borongan_nama_barang,borongan_harga,borongan_jumlah')
-          .eq('pemilik', pemilik)
-          .gte('tanggal', boronganMulai)
-          .lte('tanggal', boronganSelesai),
+        bacaAbsensiBorongan(pemilik, boronganMulai, boronganSelesai),
       ])
       if (!aktif) return
       setMemuatBorongan(false)
@@ -346,7 +365,7 @@ export default function BiayaOperasional() {
         })),
       )
       setAbsensiBorongan(
-        (hasilAbsensi.data ?? []).map((r: Record<string, unknown>) => ({
+        ((hasilAbsensi.data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
           id: String(r.id),
           nama: String(r.nama),
           tanggal: String(r.tanggal),
@@ -366,6 +385,7 @@ export default function BiayaOperasional() {
             r.borongan_jumlah === null || r.borongan_jumlah === undefined
               ? null
               : Number(r.borongan_jumlah),
+          borongan_item: bacaItemBorongan(r),
         })),
       )
     })()
@@ -493,24 +513,28 @@ export default function BiayaOperasional() {
     let jumlahHari = 0
     for (const r of absensiBorongan) {
       if (kunciNama(r.nama) !== kunci) continue
-      if (!r.borongan_jumlah || r.borongan_jumlah <= 0) continue
-      const harga = r.borongan_harga_id
-        ? hargaBorongan.find((h) => h.id === r.borongan_harga_id)
-        : undefined
-      const namaBarang = harga?.nama_barang ?? r.borongan_nama_barang
-      const hargaSatuan = harga?.harga ?? r.borongan_harga
-      if (!namaBarang || hargaSatuan === null) continue
-      const hasil = r.borongan_jumlah * hargaSatuan
-      const kunciBarang = `${namaBarang}|${hargaSatuan}`
-      const lama = peta.get(kunciBarang)
-      if (lama) {
-        lama.jumlah += r.borongan_jumlah
-        lama.hasil += hasil
-      } else {
-        peta.set(kunciBarang, { namaBarang, harga: hargaSatuan, jumlah: r.borongan_jumlah, hasil })
+      let adaHasil = false
+      for (const item of r.borongan_item) {
+        if (!item.jumlah || item.jumlah <= 0) continue
+        const harga = item.hargaId
+          ? hargaBorongan.find((h) => h.id === item.hargaId)
+          : undefined
+        const namaBarang = harga?.nama_barang ?? item.namaBarang
+        const hargaSatuan = harga?.harga ?? item.harga
+        if (!namaBarang || hargaSatuan === null) continue
+        const hasil = item.jumlah * hargaSatuan
+        const kunciBarang = `${namaBarang}|${hargaSatuan}`
+        const lama = peta.get(kunciBarang)
+        if (lama) {
+          lama.jumlah += item.jumlah
+          lama.hasil += hasil
+        } else {
+          peta.set(kunciBarang, { namaBarang, harga: hargaSatuan, jumlah: item.jumlah, hasil })
+        }
+        total += hasil
+        adaHasil = true
       }
-      total += hasil
-      jumlahHari += 1
+      if (adaHasil) jumlahHari += 1
     }
     return { rincian: [...peta.values()], total, jumlahHari }
   }, [absensiBorongan, boronganKaryawanId, hargaBorongan, karyawan])

@@ -1570,46 +1570,90 @@ export function buatKlienDemo() {
       }
       const bolehBorongan =
         pegawai.jenis === 'borongan' || (pegawai.jenis === 'campuran' && jenisHari === 'borongan')
-      const idBorongan =
-        typeof item.borongan_harga_id === 'string' && item.borongan_harga_id.trim()
-          ? item.borongan_harga_id.trim()
-          : null
-      const jumlahBorongan =
-        item.borongan_jumlah === null ||
-        item.borongan_jumlah === undefined ||
-        String(item.borongan_jumlah).trim() === ''
-          ? null
-          : Number(item.borongan_jumlah)
       let boronganHargaId: string | null = null
       let boronganNama: string | null = null
       let boronganHarga: number | null = null
       let boronganJumlah: number | null = null
-      if (status === 'hadir' && (idBorongan !== null || jumlahBorongan !== null)) {
-        if (!bolehBorongan) {
-          throw buatGalat('Data borongan hanya untuk karyawan borongan atau karyawan campuran dengan jenis hari borongan.')
+      let boronganItem: Array<{
+        borongan_harga_id: string
+        nama_barang: string
+        harga: number
+        jumlah: number
+      }> | null = null
+      const periksaBarang = (idMentah: unknown, jumlahMentah: unknown) => {
+        const id = typeof idMentah === 'string' && idMentah.trim() ? idMentah.trim() : null
+        const jumlah =
+          jumlahMentah === null || jumlahMentah === undefined || String(jumlahMentah).trim() === ''
+            ? null
+            : Number(jumlahMentah)
+        if (id === null || jumlah === null) {
+          throw buatGalat(`Lengkapi barang dan jumlah barang borongan untuk ${nama}.`)
         }
         if (
-          jumlahBorongan === null ||
-          !Number.isFinite(jumlahBorongan) ||
-          jumlahBorongan <= 0 ||
-          Math.round(jumlahBorongan * 100) / 100 !== jumlahBorongan ||
-          jumlahBorongan > 999999999999.99
+          !Number.isFinite(jumlah) ||
+          jumlah <= 0 ||
+          Math.round(jumlah * 100) / 100 !== jumlah ||
+          jumlah > 999999999999.99
         ) {
           throw buatGalat(`Jumlah barang borongan untuk ${nama} harus lebih dari nol dengan maksimal dua angka desimal.`)
         }
         const hargaRow = daftarBoronganHarga.find(
           (h) =>
-            String(h.id) === idBorongan &&
+            String(h.id) === id &&
             String(h.karyawan_id) === String(pegawai.id) &&
             String(h.pemilik) === uidSekarang,
         )
         if (!hargaRow) {
           throw buatGalat(`Barang borongan untuk ${nama} tidak ditemukan pada data karyawan.`)
         }
-        boronganHargaId = String(hargaRow.id)
-        boronganNama = String(hargaRow.nama_barang)
-        boronganHarga = Number(hargaRow.harga)
-        boronganJumlah = jumlahBorongan
+        if (boronganItem?.some((b) => b.borongan_harga_id === String(hargaRow.id))) {
+          throw buatGalat(`Barang borongan ${String(hargaRow.nama_barang)} untuk ${nama} dipilih lebih dari sekali.`)
+        }
+        return {
+          borongan_harga_id: String(hargaRow.id),
+          nama_barang: String(hargaRow.nama_barang),
+          harga: Number(hargaRow.harga),
+          jumlah,
+        }
+      }
+      if (status === 'hadir' && Array.isArray(item.borongan_item)) {
+        if (item.borongan_item.length > 50) {
+          throw buatGalat(`Barang borongan untuk ${nama} maksimal 50 baris.`)
+        }
+        if (item.borongan_item.length > 0 && !bolehBorongan) {
+          throw buatGalat('Data borongan hanya untuk karyawan borongan atau karyawan campuran dengan jenis hari borongan.')
+        }
+        boronganItem = []
+        for (const elemen of item.borongan_item) {
+          if (!elemen || typeof elemen !== 'object' || Array.isArray(elemen)) {
+            throw buatGalat(`Baris barang borongan untuk ${nama} tidak valid.`)
+          }
+          boronganItem.push(periksaBarang(elemen.borongan_harga_id, elemen.borongan_jumlah))
+        }
+      } else if (status === 'hadir') {
+        const idBorongan =
+          typeof item.borongan_harga_id === 'string' && item.borongan_harga_id.trim()
+            ? item.borongan_harga_id.trim()
+            : null
+        const jumlahBorongan =
+          item.borongan_jumlah === null ||
+          item.borongan_jumlah === undefined ||
+          String(item.borongan_jumlah).trim() === ''
+            ? null
+            : Number(item.borongan_jumlah)
+        if (idBorongan !== null || jumlahBorongan !== null) {
+          if (!bolehBorongan) {
+            throw buatGalat('Data borongan hanya untuk karyawan borongan atau karyawan campuran dengan jenis hari borongan.')
+          }
+          boronganItem = [periksaBarang(idBorongan, jumlahBorongan)]
+        }
+      }
+      if (boronganItem && boronganItem.length > 0) {
+        const utama = boronganItem[0]
+        boronganHargaId = utama.borongan_harga_id
+        boronganNama = utama.nama_barang
+        boronganHarga = utama.harga
+        boronganJumlah = utama.jumlah
       }
       const jamLembur = Number(item.jam_lembur ?? 0)
       const nominalLembur = hitungNominalLembur(jamLembur, pegawai.tarif_lembur_per_jam ?? null)
@@ -1632,10 +1676,11 @@ export function buatKlienDemo() {
         borongan_nama_barang: boronganNama,
         borongan_harga: boronganHarga,
         borongan_jumlah: boronganJumlah,
+        borongan_item: boronganItem ?? [],
       }
     })
 
-    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur, jenis_hari, terlambat, setengah_hari, jam_masuk, jam_keluar, borongan_harga_id, borongan_nama_barang, borongan_harga, borongan_jumlah }) => {
+    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur, jenis_hari, terlambat, setengah_hari, jam_masuk, jam_keluar, borongan_harga_id, borongan_nama_barang, borongan_harga, borongan_jumlah, borongan_item }) => {
       const sudahAda = absensiKaryawan.find(
         (baris) =>
           String(baris.pemilik) === uidSekarang &&
@@ -1656,6 +1701,7 @@ export function buatKlienDemo() {
         sudahAda.borongan_nama_barang = borongan_nama_barang
         sudahAda.borongan_harga = borongan_harga
         sudahAda.borongan_jumlah = borongan_jumlah
+        sudahAda.borongan_item = borongan_item
         return sudahAda
       }
       const baru = {
@@ -1676,6 +1722,7 @@ export function buatKlienDemo() {
         borongan_nama_barang,
         borongan_harga,
         borongan_jumlah,
+        borongan_item,
         dibuat_pada: new Date().toISOString(),
       }
       absensiKaryawan.push(baru)

@@ -2705,6 +2705,26 @@ details[open] > .ringkas-toggle::before {
     justify-content: center;
   }
 
+  /* Baris rincian yang terbuka dari tombol Lihat menempel di bawah kartu karyawan. */
+  .tabel-hp-kartu tbody tr.baris-rincian:has(td[colspan]) {
+    margin-top: -0.5rem;
+    padding: 0.7rem 0.9rem;
+    align-items: stretch;
+    text-align: left;
+    background: color-mix(in oklab, var(--color-masuk) 4%, white);
+  }
+
+  .tabel-hp-kartu tbody tr.baris-rincian:has(td[colspan]) td {
+    display: block;
+    padding: 0;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .tabel-hp-kartu tbody tr.baris-rincian td::before {
+    display: none;
+  }
+
   .tabel-hp-kartu td.aksi-lengket {
     position: static;
     justify-content: flex-end;
