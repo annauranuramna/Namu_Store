@@ -1002,7 +1002,7 @@ export default function BiayaOperasional() {
                         Hapus
                       </button>
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+                    <div className="grid-rincian grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
                       <label className="ruas min-w-0">
                         <span className="label">Cari karyawan bulanan</span>
                         <input

@@ -2510,6 +2510,40 @@ select.isian {
   }
 }
 
+/* Tombol buka-tutup ringkasan (data pribadi karyawan). */
+
+.ringkas-toggle {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--color-tinta);
+}
+
+.ringkas-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.ringkas-toggle::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  margin-left: 0.1rem;
+  border-right: 2px solid var(--tinta-samar);
+  border-bottom: 2px solid var(--tinta-samar);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+details[open] > .ringkas-toggle::before {
+  transform: rotate(45deg);
+}
+
 /* ---------- Tabel baca-saja di ponsel sebagai kartu ---------- */
 
 @media (max-width: 700px) {
@@ -2523,7 +2557,15 @@ select.isian {
   .tabel-hp-kartu {
     display: block;
     width: 100%;
+    min-width: 0 !important;
     font-size: 0.88rem;
+  }
+
+  .tabel-hp-kartu caption {
+    display: block;
+    width: 100%;
+    padding: 0 0 0.55rem;
+    text-align: left;
   }
 
   .tabel-hp-kartu thead {
@@ -2602,6 +2644,50 @@ select.isian {
     font-weight: 650;
   }
 
+  /* Sel berisi kotak isian: label di atas, kotak melebar penuh supaya mudah disentuh. */
+  .tabel-hp-kartu tbody td:has(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+  .tabel-hp-kartu tbody td:has(.penghitung) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    padding-block: 0.45rem;
+    text-align: left;
+  }
+
+  .tabel-hp-kartu tbody td:has(input:not([type="checkbox"]):not([type="radio"]), select, textarea)::before,
+  .tabel-hp-kartu tbody td:has(.penghitung)::before {
+    max-width: none;
+  }
+
+  .tabel-hp-kartu tbody td input:not([type="checkbox"]):not([type="radio"]),
+  .tabel-hp-kartu tbody td select,
+  .tabel-hp-kartu tbody td textarea {
+    width: 100%;
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .tabel-hp-kartu tbody td .penghitung {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .tabel-hp-kartu tbody td .penghitung .isian {
+    flex: 1;
+    width: auto;
+  }
+
+  /* Sel centang: kotak di kanan, label di kiri. */
+  .tabel-hp-kartu tbody td:has(.cek-bahan) {
+    align-items: center;
+    padding-block: 0.45rem;
+  }
+
+  .tabel-hp-kartu tbody td:has(.cek-bahan) .cek-bahan {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+
   .tabel-hp-kartu tbody td[data-label=""]::before {
     display: none;
   }
@@ -2666,6 +2752,76 @@ select.isian {
 
   .tabel-hp-kartu tfoot td[data-label=""]::before {
     display: none;
+  }
+
+  /* Rincian gaji per karyawan di Biaya Operasional: dua kolom di ponsel supaya tidak memanjang. */
+  .grid-rincian {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem 0.6rem;
+    align-items: start;
+  }
+
+  .grid-rincian > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .grid-rincian .isian,
+  .grid-rincian output.isian {
+    min-height: 2.6rem;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.82rem;
+  }
+
+  .grid-rincian .label {
+    font-size: 0.7rem;
+  }
+
+  .grid-rincian .bantuan {
+    font-size: 0.7rem;
+  }
+
+  .kaca-dalam details > summary {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+  }
+
+  /* Kartu absensi harian dipadatkan menjadi dua kolom; nama dan keterangan tetap penuh. */
+  .absensi-baris {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem 0.6rem;
+    padding: 0.75rem 0.8rem;
+  }
+
+  .absensi-baris > :first-child,
+  .absensi-baris > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .absensi-baris .absensi-label {
+    font-size: 0.68rem;
+  }
+
+  .absensi-baris label.flex.items-center {
+    align-self: end;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius-control);
+    background: rgba(255, 255, 255, 0.84);
+  }
+
+  .form-tumpuk {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form-tumpuk .ruas {
+    width: 100% !important;
+  }
+
+  .form-tumpuk .tombol {
+    width: 100%;
   }
 
   /* Tabel yang masih berisi isian: geser mendatar tetap ada, tetapi lebih lega. */

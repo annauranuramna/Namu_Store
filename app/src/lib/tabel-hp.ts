@@ -1,5 +1,5 @@
-// Tabel baca-saja di ponsel ditampilkan sebagai kartu bertumpuk supaya kolomnya tidak
-// perlu digeser ke samping. Tabel yang berisi isian tetap digulir mendatar.
+// Tabel di ponsel ditampilkan sebagai kartu bertumpuk supaya kolomnya tidak perlu digeser
+// ke samping. Tabel berisi isian tetap memakai kartu; kotak isiannya melebar penuh.
 
 function labelKepala(tabel: HTMLTableElement): string[] {
   const baris = tabel.tHead?.rows[0]
@@ -11,7 +11,6 @@ function bisaKartu(tabel: HTMLTableElement): boolean {
   if (tabel.closest('.faktur-kertas')) return false
   if (!tabel.tHead || !tabel.tBodies.length) return false
   if (tabel.querySelector('table')) return false
-  if (tabel.querySelector('.isian, input, select, textarea, [contenteditable="true"]')) return false
   return true
 }
 

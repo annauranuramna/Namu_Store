@@ -1550,7 +1550,11 @@ export default function AbsensiKaryawan() {
             </p>
           )}
           {(formKaryawan.id || pecahNamaKaryawan(formKaryawan.nama).nama.length <= 1) && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <details className="kaca-dalam p-3 sm:p-4">
+              <summary className="ringkas-toggle">
+                Data pribadi (NIK, rekening, NPWP, BPJS, foto KTP)
+              </summary>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="ruas min-w-0">
                 <span className="label">NIK KTP</span>
                 <input
@@ -1671,7 +1675,8 @@ export default function AbsensiKaryawan() {
                   <img src={formKaryawan.fotoKtp} alt="Pratinjau KTP" className="mt-2 h-24 w-auto rounded border" />
                 )}
               </label>
-            </div>
+              </div>
+            </details>
           )}
           {!formKaryawan.id && pecahNamaKaryawan(formKaryawan.nama).nama.length > 1 && (
             <p className="bantuan">
@@ -1781,13 +1786,32 @@ export default function AbsensiKaryawan() {
                              {karyawanDetail.is_supir && karyawanDetail.uang_makan !== null && barisDetail('Uang makan', `Rp.${angka(karyawanDetail.uang_makan)}`)}
                {karyawanDetail.jam_masuk && barisDetail('Jam masuk', karyawanDetail.jam_masuk)}
               {karyawanDetail.jenis !== 'bulanan' && karyawanDetail.tarif_lembur_per_jam !== null && barisDetail('Tarif lembur', `Rp.${angka(karyawanDetail.tarif_lembur_per_jam)} per jam`)}
-              {barisDetail('NIK KTP', karyawanDetail.nik)}
-              {barisDetail('Nomor rekening', karyawanDetail.no_rekening)}
-              {barisDetail('Nama bank', karyawanDetail.nama_bank)}
-              {barisDetail('Atas nama rekening', karyawanDetail.atas_nama_rekening)}
-              {barisDetail('NPWP', karyawanDetail.npwp)}
-              {barisDetail('BPJS', karyawanDetail.bpjs)}
             </dl>
+            <details className="border-t border-[var(--garis)] pt-3">
+              <summary className="ringkas-toggle">
+                Data pribadi (NIK, rekening, NPWP, BPJS, foto KTP)
+              </summary>
+              <dl className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+                {barisDetail('NIK KTP', karyawanDetail.nik)}
+                {barisDetail('Nomor rekening', karyawanDetail.no_rekening)}
+                {barisDetail('Nama bank', karyawanDetail.nama_bank)}
+                {barisDetail('Atas nama rekening', karyawanDetail.atas_nama_rekening)}
+                {barisDetail('NPWP', karyawanDetail.npwp)}
+                {barisDetail('BPJS', karyawanDetail.bpjs)}
+              </dl>
+              <div className="mt-3">
+                <p className="bantuan">Foto KTP</p>
+                {karyawanDetail.foto_ktp ? (
+                  <img
+                    src={karyawanDetail.foto_ktp}
+                    alt={`Foto KTP ${karyawanDetail.nama}`}
+                    className="mt-1.5 h-32 w-auto max-w-full rounded-[8px] border border-[var(--garis)] object-contain"
+                  />
+                ) : (
+                  <p className="text-sm text-[var(--tinta-samar)]">Belum ada foto.</p>
+                )}
+              </div>
+            </details>
             {(karyawanDetail.jenis === 'borongan' || karyawanDetail.jenis === 'campuran') && (
               <div className="flex flex-col gap-2 border-t border-[var(--garis)] pt-3">
                 <h4 className="text-sm font-semibold">Harga per jenis barang</h4>
@@ -1818,7 +1842,7 @@ export default function AbsensiKaryawan() {
                     ))}
                   </ul>
                 )}
-                <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => void simpanHargaBorongan(e)}>
+                <form className="form-tumpuk flex flex-wrap items-end gap-2" onSubmit={(e) => void simpanHargaBorongan(e)}>
                   <label className="ruas min-w-0 flex-1">
                     <span className="label">Nama barang</span>
                     <input
@@ -1845,18 +1869,6 @@ export default function AbsensiKaryawan() {
                 </form>
               </div>
             )}
-            <div>
-              <p className="bantuan">Foto KTP</p>
-              {karyawanDetail.foto_ktp ? (
-                <img
-                  src={karyawanDetail.foto_ktp}
-                  alt={`Foto KTP ${karyawanDetail.nama}`}
-                  className="mt-1.5 h-32 w-auto max-w-full rounded-[8px] border border-[var(--garis)] object-contain"
-                />
-              ) : (
-                <p className="text-sm text-[var(--tinta-samar)]">Belum ada foto.</p>
-              )}
-            </div>
           </div>
         )}
 
