@@ -803,9 +803,6 @@ export default function AbsensiKaryawan() {
       }
       anggota.push({ nama: a.nama, hari_masuk: hari, upah: upahAngka })
     }
-    if (anggota.every((a) => a.hari_masuk === 0) && anggota.every((a) => a.upah === 0)) {
-      return setPesanMingguan('Isi hari masuk atau pendapatan minimal satu anggota.')
-    }
     const totalHari = anggota.reduce((n, a) => n + a.hari_masuk, 0)
     const totalUang = anggota.reduce((n, a) => n + a.upah, 0)
     if (totalHari <= 0) return setPesanMingguan('Isi hari masuk minimal satu anggota.')

@@ -1624,9 +1624,6 @@ export function buatKlienDemo() {
         urutan: Number(anggota.urutan ?? 0),
       })
     }
-    if (dipakai.size !== anggotaGrup.length) {
-      throw buatGalat('Anggota kelompok sudah berubah. Muat ulang halaman lalu simpan lagi.')
-    }
     const totalHari = baris.reduce((n, b) => n + b.hari_masuk, 0)
     if (totalHari === 0) throw buatGalat('Isi hari masuk minimal satu anggota.')
     const total = baris.reduce((n, b) => n + b.upah, 0)
