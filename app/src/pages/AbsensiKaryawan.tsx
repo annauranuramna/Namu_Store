@@ -3995,7 +3995,7 @@ export default function AbsensiKaryawan() {
       </section>
 
       <section
-        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'rekap-borongan' ? '' : 'section-tertutup'}`}
+        className={`kaca flex flex-col gap-2 p-4 sm:p-5 ${bagianTerbuka === 'rekap-borongan' ? '' : 'section-tertutup'}`}
       >
         <div
           className="bagian-kepala cursor-pointer select-none"
@@ -4027,8 +4027,8 @@ export default function AbsensiKaryawan() {
           <span className="chip chip-kaca">{rekapBoronganPeriode.length} karyawan</span>
         </div>
 
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
-          <label className="ruas w-full sm:max-w-xs">
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="ruas w-40">
             <span className="label">Dari tanggal</span>
             <input
               type="date"
@@ -4038,7 +4038,7 @@ export default function AbsensiKaryawan() {
               className="isian"
             />
           </label>
-          <label className="ruas w-full sm:max-w-xs">
+          <label className="ruas w-40">
             <span className="label">Sampai tanggal</span>
             <input
               type="date"
@@ -4048,12 +4048,12 @@ export default function AbsensiKaryawan() {
               className="isian"
             />
           </label>
-          <p className="bantuan sm:text-right">
+          <p className="bantuan self-end pb-2">
             {!boronganMulai || !boronganSelesai || boronganMulai > boronganSelesai
               ? 'Tanggal akhir harus sama atau setelah tanggal awal.'
               : memuatBorongan
-                ? 'Memuat rekap borongan...'
-                : `${rekapBoronganPeriode.length} karyawan borongan`}
+                ? 'Memuat...'
+                : `${rekapBoronganPeriode.length} karyawan`}
           </p>
         </div>
 
