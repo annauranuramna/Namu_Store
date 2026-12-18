@@ -1913,7 +1913,8 @@ export default function AbsensiKaryawan() {
               type="button"
               className="tombol min-h-11"
               disabled={menyimpan}
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation()
                 setFormTerbuka(false)
                 setFormKaryawan(formKaryawanKosong())
                 setPesan(null)
@@ -1927,7 +1928,8 @@ export default function AbsensiKaryawan() {
               type="button"
               className="tombol tombol-utama min-h-11"
               disabled={menyimpan || memuatDaftar}
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation()
                 setFormKaryawan(formKaryawanKosong())
                 setDetailId(null)
                 setPesan(null)
@@ -3136,7 +3138,10 @@ export default function AbsensiKaryawan() {
               type="button"
               className="tombol min-h-11"
               disabled={menyimpanKelompok}
-              onClick={tutupFormKelompok}
+              onClick={(e) => {
+                e.stopPropagation()
+                tutupFormKelompok()
+              }}
             >
               <X size={15} />
               Tutup form
@@ -3146,7 +3151,10 @@ export default function AbsensiKaryawan() {
               type="button"
               className="tombol min-h-11"
               disabled={menyimpanKelompok || memuatKelompok}
-              onClick={bukaFormKelompokBaru}
+              onClick={(e) => {
+                e.stopPropagation()
+                bukaFormKelompokBaru()
+              }}
             >
               <Plus size={15} />
               Tambah kelompok
@@ -3540,7 +3548,10 @@ export default function AbsensiKaryawan() {
             <span className="chip chip-kaca">{rekapTotal.total} catatan</span>
             <button
               type="button"
-              onClick={eksporCsvRekap}
+              onClick={(e) => {
+                e.stopPropagation()
+                eksporCsvRekap()
+              }}
               disabled={
                 memuatRekap ||
                 !rekapMulai ||
