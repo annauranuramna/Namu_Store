@@ -1640,6 +1640,7 @@ export default function AbsensiKaryawan() {
       if (r.status !== 'hadir') continue
       const pegawai = karyawan.find((k) => kunciNama(k.nama) === kunciNama(r.nama))
       if (!pegawai) continue
+      if (pegawai.jenis !== 'borongan') continue
       const hasil = hasilBoronganCatatan(r, pegawai.id)
       if (hasil.length === 0) continue
       const kunci = kunciNama(r.nama)
@@ -3901,7 +3902,7 @@ export default function AbsensiKaryawan() {
                           : item.items
                               .map(
                                 (h) =>
-                                  `${h.namaBarang}: ${angka(h.jumlah)} (Rp.${angka(h.hasil)})`,
+                                  `${h.namaBarang}: ${angka(h.jumlah)} × Rp.${angka(h.harga)} = Rp.${angka(h.hasil)}`,
                               )
                               .join(' · ')}
                       </span>
