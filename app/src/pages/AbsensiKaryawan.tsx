@@ -3995,7 +3995,7 @@ export default function AbsensiKaryawan() {
       </section>
 
       <section
-        className={`kaca flex flex-col gap-2 p-4 sm:p-5 ${bagianTerbuka === 'rekap-borongan' ? '' : 'section-tertutup'}`}
+        className={`kaca flex flex-col gap-2 p-3 sm:p-4 ${bagianTerbuka === 'rekap-borongan' ? '' : 'section-tertutup'}`}
       >
         <div
           className="bagian-kepala cursor-pointer select-none"
