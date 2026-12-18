@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   CheckCircle2,
+  ChevronDown,
   CircleAlert,
   Loader2,
   PackageX,
@@ -119,6 +120,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
   const [rentang, setRentang] = useState<Rentang>('7hari')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('catat-rejeck')
 
   const batas: [string, string] =
     rentang === '7hari'
@@ -565,14 +567,30 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-4 p-4 sm:p-5 ${bagianTerbuka === 'catat-rejeck' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'catat-rejeck' ? null : 'catat-rejeck'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               {ubahId ? <Pencil size={15} /> : <Plus size={15} />}
             </span>
             <div>
-              <h2 className="bagian-judul">{ubahId ? 'Perbaiki catatan' : 'Catat rejeck'}</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                {ubahId ? 'Perbaiki catatan' : 'Catat rejeck'}
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'catat-rejeck' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 {ubahId
                   ? 'Perbaiki isinya lalu tekan Simpan perubahan. Stok disesuaikan sendiri dengan selisihnya.'
@@ -876,14 +894,30 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'dibuang-return' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'dibuang-return' ? null : 'dibuang-return'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <PackageX size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Dibuang dari return</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Dibuang dari return
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'dibuang-return' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
                               <p className="bagian-sub">
                   Barang return yang dibuang saat dibongkar. Setengah jadi dan bahan di sini juga
                   tercatat di Daftar rejeck di bawah — jangan dijumlah dua kali. Packing hanya
@@ -940,14 +974,30 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'daftar-rejeck' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'daftar-rejeck' ? null : 'daftar-rejeck'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <PackageX size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Daftar rejeck</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Daftar rejeck
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'daftar-rejeck' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Yang terbaru ada paling atas.                 Harga saat catatan dibuat ikut disimpan, jadi nilai rugi lama tidak
                 berubah kalau harga naik.
