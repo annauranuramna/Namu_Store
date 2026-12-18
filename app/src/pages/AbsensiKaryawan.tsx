@@ -1631,6 +1631,49 @@ export default function AbsensiKaryawan() {
       ),
     [rekapPerKaryawan],
   )
+  const rekapBoronganPeriode = useMemo(() => {
+    const namaPeta = new Map<string, string>()
+    const hariPeta = new Map<string, number>()
+    const itemPeta = new Map<string, Map<string, { namaBarang: string; jumlah: number; harga: number; hasil: number }>>()
+    const totalPeta = new Map<string, number>()
+    for (const r of rekapAbsensi) {
+      if (r.status !== 'hadir') continue
+      const pegawai = karyawan.find((k) => kunciNama(k.nama) === kunciNama(r.nama))
+      if (!pegawai) continue
+      const hasil = hasilBoronganCatatan(r, pegawai.id)
+      if (hasil.length === 0) continue
+      const kunci = kunciNama(r.nama)
+      if (!namaPeta.has(kunci)) namaPeta.set(kunci, r.nama)
+      hariPeta.set(kunci, (hariPeta.get(kunci) ?? 0) + 1)
+      let itemMap = itemPeta.get(kunci)
+      if (!itemMap) {
+        itemMap = new Map()
+        itemPeta.set(kunci, itemMap)
+      }
+      let total = totalPeta.get(kunci) ?? 0
+      for (const h of hasil) {
+        const kunciItem = `${h.namaBarang}|${h.harga}`
+        const lama = itemMap.get(kunciItem)
+        if (lama) {
+          lama.jumlah += h.jumlah
+          lama.hasil += h.hasil
+        } else {
+          itemMap.set(kunciItem, { namaBarang: h.namaBarang, jumlah: h.jumlah, harga: h.harga, hasil: h.hasil })
+        }
+        total += h.hasil
+      }
+      totalPeta.set(kunci, total)
+    }
+    const daftar = [...namaPeta.keys()].map((kunci) => ({
+      nama: namaPeta.get(kunci) ?? kunci,
+      items: [...(itemPeta.get(kunci)?.values() ?? [])],
+      hari: hariPeta.get(kunci) ?? 0,
+      total: totalPeta.get(kunci) ?? 0,
+    }))
+    daftar.sort((a, b) => a.nama.localeCompare(b.nama))
+    return daftar
+  }, [rekapAbsensi, karyawan, semuaHarga])
+
   const rekapPerTanggal = useMemo(() => {
     const urutanStatus: Record<StatusAbsensiKaryawan, number> = {
       hadir: 0,
@@ -3811,6 +3854,77 @@ export default function AbsensiKaryawan() {
           </div>
         )}
 
+      </section>
+
+      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+        <div className="bagian-kepala">
+          <div className="flex items-start gap-2.5">
+            <span className="ikon-petak" aria-hidden>
+              <CalendarDays size={15} />
+            </span>
+            <div>
+              <h2 className="bagian-judul">Rekap borongan</h2>
+              <p className="bagian-sub">
+                Jumlah barang dikerjakan dan upah borongan per karyawan pada periode Rekap absensi di atas. Gaji harian
+                terpisah di Rekap absensi.
+              </p>
+            </div>
+          </div>
+          <span className="chip chip-kaca">{rekapBoronganPeriode.length} karyawan</span>
+        </div>
+        {memuatRekap ? (
+          <div className="kosong flex-1 justify-center">
+            <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
+            <p className="kosong-judul">Memuat rekap borongan</p>
+          </div>
+        ) : rekapBoronganPeriode.length === 0 ? (
+          <p className="bantuan">Belum ada hasil borongan pada rentang tanggal ini.</p>
+        ) : (
+          <div className="tabel-gulir">
+            <table className="tabel">
+              <thead>
+                <tr>
+                  <th>Karyawan</th>
+                  <th>Rincian barang</th>
+                  <th className="angka">Hari borongan</th>
+                  <th className="angka">Upah borongan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rekapBoronganPeriode.map((item) => (
+                  <tr key={item.nama}>
+                    <td className="font-medium">{item.nama}</td>
+                    <td>
+                      <span className="bantuan">
+                        {item.items.length === 0
+                          ? 'Tanpa barang dikerjakan'
+                          : item.items
+                              .map(
+                                (h) =>
+                                  `${h.namaBarang}: ${angka(h.jumlah)} (Rp.${angka(h.hasil)})`,
+                              )
+                              .join(' · ')}
+                      </span>
+                    </td>
+                    <td className="angka">{item.hari}</td>
+                    <td className="angka font-semibold">Rp.{angka(item.total)}</td>
+                  </tr>
+                ))}
+                <tr className="baris-total-rekap">
+                  <td className="font-semibold" colSpan={2}>
+                    Total
+                  </td>
+                  <td className="angka font-semibold">
+                    {rekapBoronganPeriode.reduce((akum, item) => akum + item.hari, 0)}
+                  </td>
+                  <td className="angka font-semibold">
+                    Rp.{angka(rekapBoronganPeriode.reduce((akum, item) => akum + item.total, 0))}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
