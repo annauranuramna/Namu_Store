@@ -4102,11 +4102,8 @@ export default function AbsensiKaryawan() {
                               <span className="bantuan">Tanpa barang dikerjakan</span>
                             ) : (
                               item.items.map((h, idx) => (
-                                <div key={idx} className="flex items-center justify-between text-sm leading-tight">
-                                  <span>{h.namaBarang}</span>
-                                  <span className="bantuan">
-                                    {angka(h.jumlah)} × Rp.{angka(h.harga)} = Rp.{angka(h.hasil)}
-                                  </span>
+                                <div key={idx} className="text-sm leading-tight">
+                                  {h.namaBarang}: {angka(h.jumlah)} × Rp.{angka(h.harga)} = Rp.{angka(h.hasil)}
                                 </div>
                               ))
                             )}
