@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Boxes,
+  ChevronDown,
   CheckCircle2,
   CircleAlert,
   ClipboardList,
@@ -295,6 +296,7 @@ export default function DataReturn({
   const [packingBaik, setPackingBaik] = useState('')
   const [packingRusak, setPackingRusak] = useState('')
   const [packingBuang, setPackingBuang] = useState('')
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('barang-return')
 
   // Jendela tanggal dihitung ulang tiap render, bukan ditahan dari saat halaman dibuka:
   // aplikasi gudang ditinggal menyala melewati tengah malam, dan "7 hari terakhir" harus ikut
@@ -1466,14 +1468,30 @@ export default function DataReturn({
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'barang-return' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'barang-return' ? null : 'barang-return'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <Undo2 size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Barang return dari pembeli</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Barang return dari pembeli
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'barang-return' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Pilih periodenya dulu. Angka di bawah ikut periode itu: jumlah yang dikirim, jumlah return, dan jumlah
                 yang benar-benar berhasil, dan ruginya.
@@ -1535,14 +1553,30 @@ export default function DataReturn({
         </div>
       </section>
 
-      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-4 p-4 sm:p-5 ${bagianTerbuka === 'catat-return' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'catat-return' ? null : 'catat-return'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <Plus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Catat return</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Catat return
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'catat-return' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Pilih kiriman dan jumlah return.                 Barang jadi dapat diurai jika snapshot daun produk dan kemasan lengkap tersimpan saat kiriman dicatat. Rincian dan HPP mengikuti catatan itu. Kiriman lama tanpa snapshot lengkap hanya bisa diretur utuh.
               </p>
@@ -2185,14 +2219,30 @@ export default function DataReturn({
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'daftar-return' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'daftar-return' ? null : 'daftar-return'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <Undo2 size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Daftar return</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Daftar return
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'daftar-return' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Yang terbaru ada paling atas. Salah catat? Hapus catatannya lalu catat ulang dari atas. Stok dan rugi
                 rejecknya ikut kembali seperti semula.
@@ -2325,14 +2375,30 @@ export default function DataReturn({
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-4 p-4 sm:p-5 ${bagianTerbuka === 'return-kemasan' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'return-kemasan' ? null : 'return-kemasan'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <Boxes size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Return kemasan</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Return kemasan
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'return-kemasan' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Catat kemasan (dus, box, dan lainnya) yang kembali dari pembeli. Bagian Baik masuk lagi ke stok kemasan,
                 Rusak menunggu perbaikan, Buang dicatat sebagai rugi.
