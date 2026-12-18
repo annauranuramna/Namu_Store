@@ -1123,49 +1123,6 @@ select.isian {
   background: rgba(255, 255, 255, 0.86);
 }
 
-/* Rekap absensi per karyawan punya 11 kolom. Sel dipadatkan dan judul kolom boleh turun
-   baris supaya tabel muat di monitor 19 inci tanpa perlu geser ke samping. Di layar
-   ponsel (<=700px) tabel ini tetap berubah jadi kartu lewat tabel-hp. */
-@media (min-width: 701px) {
-  .tabel-rekap-karyawan thead th {
-    padding: 0.55rem 0.55rem;
-    letter-spacing: 0.04em;
-    white-space: normal;
-    line-height: 1.25;
-    vertical-align: bottom;
-  }
-
-  .tabel-rekap-karyawan thead th.angka,
-  .tabel-rekap-karyawan tbody td.angka {
-    text-align: right;
-  }
-
-  .tabel-rekap-karyawan tbody td {
-    padding: 0.55rem 0.55rem;
-    white-space: nowrap;
-  }
-
-  .tabel-rekap-karyawan tbody td:first-child {
-    min-width: 8.5rem;
-    white-space: normal;
-  }
-
-  .tabel-rekap-karyawan tbody tr.baris-kelompok td {
-    padding: 0.5rem 0.55rem;
-    white-space: normal;
-  }
-
-  .tabel-rekap-karyawan tbody tr.baris-rincian td {
-    padding: 0.65rem 0.55rem;
-    white-space: normal;
-  }
-
-  .tabel-rekap-karyawan .tombol {
-    min-height: 2rem;
-    padding: 0.25rem 0.6rem;
-    font-size: 0.78rem;
-  }
-}
 
 .tabel {
   width: 100%;
@@ -2900,6 +2857,172 @@ details[open] > .ringkas-toggle::before {
   .tabel:not(.tabel-hp-kartu) tbody td,
   .tabel:not(.tabel-hp-kartu) tfoot td {
     padding: 0.55rem 0.7rem;
+  }
+}
+
+/* Rekap absensi per karyawan punya 11 kolom. Sel dipadatkan dan judul kolom boleh turun
+   baris supaya tabel muat di monitor 19 inci tanpa perlu geser ke samping. Di layar
+   ponsel (<=700px) tabel ini tetap berubah jadi kartu lewat tabel-hp. Aturan diletakkan
+   di akhir berkas agar menang atas aturan dasar .tabel. */
+@media (min-width: 701px) {
+  .tabel.tabel-rekap-karyawan thead th {
+    padding: 0.55rem 0.45rem;
+    letter-spacing: 0.04em;
+    white-space: normal;
+    line-height: 1.25;
+    vertical-align: bottom;
+  }
+
+  .tabel.tabel-rekap-karyawan thead th.angka,
+  .tabel.tabel-rekap-karyawan tbody td.angka {
+    text-align: right;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody td {
+    padding: 0.55rem 0.45rem;
+    white-space: nowrap;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody td:first-child {
+    min-width: 7.5rem;
+    white-space: normal;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-kelompok td {
+    padding: 0.5rem 0.45rem;
+    white-space: normal;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-rincian td {
+    padding: 0.65rem 0.45rem;
+    white-space: normal;
+  }
+
+  .tabel.tabel-rekap-karyawan .tombol {
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.78rem;
+  }
+}
+
+/* Jendela sedang (701-1279px): rekap per karyawan tampil sebagai kartu bertumpuk supaya
+   tetap tidak perlu geser ke samping. Di bawah 700px aturan tabel-hp yang sudah ada
+   mengambil alih. */
+@media (min-width: 701px) and (max-width: 1279px) {
+  .tabel-gulir:has(.tabel-rekap-karyawan) {
+    overflow: visible;
+    max-height: none;
+    border: 0;
+    background: transparent;
+  }
+
+  .tabel.tabel-rekap-karyawan {
+    display: block;
+    width: 100%;
+    font-size: 0.86rem;
+  }
+
+  .tabel.tabel-rekap-karyawan thead {
+    display: none;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr {
+    display: flex;
+    flex-direction: column;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius-component);
+    background: #fff;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr:hover td {
+    background: transparent;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-kelompok {
+    padding: 0 0.15rem;
+    border: 0;
+    background: transparent;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-kelompok td {
+    padding: 0.15rem 0;
+    white-space: normal;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding: 0.28rem 0;
+    border: 0;
+    text-align: right;
+    white-space: normal;
+    line-height: 1.4;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody td::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 48%;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-align: left;
+    color: var(--tinta-samar);
+  }
+
+  .tabel.tabel-rekap-karyawan tbody td[data-label=""]::before {
+    display: none;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody td:empty {
+    display: none;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-karyawan-rekap td:first-child {
+    min-width: 0;
+    font-size: 0.95rem;
+    font-weight: 650;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-karyawan-rekap td:first-child::before {
+    display: none;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-rincian {
+    margin-top: -0.35rem;
+    background: color-mix(in oklab, var(--color-masuk) 4%, white);
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-rincian td {
+    display: block;
+    padding: 0;
+    text-align: left;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-rincian td::before {
+    display: none;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-total-rekap {
+    background: color-mix(in oklab, var(--color-masuk) 5%, white);
+    font-weight: 700;
+  }
+
+  .tabel.tabel-rekap-karyawan tbody tr.baris-total-rekap td:first-child::before {
+    display: none;
+  }
+
+  .tabel.tabel-rekap-karyawan .tombol {
+    min-height: 2rem;
   }
 }
 
