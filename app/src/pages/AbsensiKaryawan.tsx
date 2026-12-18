@@ -3519,7 +3519,7 @@ export default function AbsensiKaryawan() {
           )
         ) : (
           <div className="tabel-gulir">
-            <table className="tabel">
+            <table className="tabel tabel-rekap-karyawan">
               <thead>
                 <tr>
                   <th>Nama</th>
@@ -3543,13 +3543,13 @@ export default function AbsensiKaryawan() {
                   return (
                     <Fragment key={item.id}>
                       {awalKelompok && (
-                        <tr>
+                        <tr className="baris-kelompok">
                           <td colSpan={11} className="text-xs font-semibold text-[var(--tinta-lembut)]">
                             {item.kelompok}
                           </td>
                         </tr>
                       )}
-                      <tr>
+                      <tr className="baris-karyawan-rekap">
                         <td>{item.nama}</td>
                         <td className="angka">{item.hadir}</td>
                         <td className="angka">{item.telat}</td>
@@ -3654,7 +3654,7 @@ export default function AbsensiKaryawan() {
                     </Fragment>
                   )
                 })}
-                <tr>
+                <tr className="baris-total-rekap">
                   <td className="font-semibold">Total</td>
                   <td className="angka font-semibold">{rekapTotal.hadir}</td>
                   <td className="angka font-semibold">{rekapTotal.telat}</td>

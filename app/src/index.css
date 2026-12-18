@@ -1123,6 +1123,50 @@ select.isian {
   background: rgba(255, 255, 255, 0.86);
 }
 
+/* Rekap absensi per karyawan punya 11 kolom. Sel dipadatkan dan judul kolom boleh turun
+   baris supaya tabel muat di monitor 19 inci tanpa perlu geser ke samping. Di layar
+   ponsel (<=700px) tabel ini tetap berubah jadi kartu lewat tabel-hp. */
+@media (min-width: 701px) {
+  .tabel-rekap-karyawan thead th {
+    padding: 0.55rem 0.55rem;
+    letter-spacing: 0.04em;
+    white-space: normal;
+    line-height: 1.25;
+    vertical-align: bottom;
+  }
+
+  .tabel-rekap-karyawan thead th.angka,
+  .tabel-rekap-karyawan tbody td.angka {
+    text-align: right;
+  }
+
+  .tabel-rekap-karyawan tbody td {
+    padding: 0.55rem 0.55rem;
+    white-space: nowrap;
+  }
+
+  .tabel-rekap-karyawan tbody td:first-child {
+    min-width: 8.5rem;
+    white-space: normal;
+  }
+
+  .tabel-rekap-karyawan tbody tr.baris-kelompok td {
+    padding: 0.5rem 0.55rem;
+    white-space: normal;
+  }
+
+  .tabel-rekap-karyawan tbody tr.baris-rincian td {
+    padding: 0.65rem 0.55rem;
+    white-space: normal;
+  }
+
+  .tabel-rekap-karyawan .tombol {
+    min-height: 2rem;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.78rem;
+  }
+}
+
 .tabel {
   width: 100%;
   border-collapse: separate;
