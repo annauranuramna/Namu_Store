@@ -1862,6 +1862,7 @@ export function buatKlienDemo() {
       const jenisHari = item.jenis_hari === 'harian' || item.jenis_hari === 'borongan' ? item.jenis_hari : null
       const terlambat = item.terlambat === true && status === 'hadir'
       const setengahHari = item.setengah_hari === true && status === 'hadir'
+      const isSupir = item.is_supir === true && status === 'hadir'
       const jamMasuk = typeof item.jam_masuk === 'string' && item.jam_masuk.trim() ? item.jam_masuk.trim() : null
       const jamKeluar = typeof item.jam_keluar === 'string' && item.jam_keluar.trim() ? item.jam_keluar.trim() : null
       if (pegawai.jenis === 'campuran' && status === 'hadir' && !jenisHari) {
@@ -1969,6 +1970,7 @@ export function buatKlienDemo() {
         jenis_hari: jenisHari,
         terlambat,
         setengah_hari: setengahHari,
+        is_supir: isSupir,
         jam_masuk: jamMasuk,
         jam_keluar: jamKeluar,
         borongan_harga_id: boronganHargaId,
@@ -1979,7 +1981,7 @@ export function buatKlienDemo() {
       }
     })
 
-    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur, jenis_hari, terlambat, setengah_hari, jam_masuk, jam_keluar, borongan_harga_id, borongan_nama_barang, borongan_harga, borongan_jumlah, borongan_item }) => {
+    const hasil = daftarValid.map(({ nama, status, keterangan, jam_lembur, nominal_lembur, jenis_hari, terlambat, setengah_hari, is_supir, jam_masuk, jam_keluar, borongan_harga_id, borongan_nama_barang, borongan_harga, borongan_jumlah, borongan_item }) => {
       const sudahAda = absensiKaryawan.find(
         (baris) =>
           String(baris.pemilik) === uidSekarang &&
@@ -1994,6 +1996,7 @@ export function buatKlienDemo() {
         sudahAda.jenis_hari = jenis_hari
         sudahAda.terlambat = terlambat
         sudahAda.setengah_hari = setengah_hari
+        sudahAda.is_supir = is_supir
         sudahAda.jam_masuk = jam_masuk
         sudahAda.jam_keluar = jam_keluar
         sudahAda.borongan_harga_id = borongan_harga_id
@@ -2015,6 +2018,7 @@ export function buatKlienDemo() {
         jenis_hari,
         terlambat,
         setengah_hari,
+        is_supir,
         jam_masuk,
         jam_keluar,
         borongan_harga_id,

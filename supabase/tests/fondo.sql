@@ -8361,6 +8361,70 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 126. supir/kernet per hari pada absensi ===
+
+do $$
+declare
+  v_karyawan public.karyawan;
+  v_hari public.absensi_karyawan;
+  v_hadir_supir boolean;
+  v_tidak_supir boolean;
+  v_hapus_centang boolean;
+  v_ok boolean := false;
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+
+  v_karyawan := public.simpan_karyawan_dengan_tarif_lembur(
+    p_id => null, p_nama => 'Uji Supir Harian', p_jenis => 'harian',
+    p_gaji_harian => 100000, p_is_supir => true, p_uang_makan => 25000
+  );
+  select * into v_hari
+    from public.catat_absensi_karyawan_banyak(
+      date '2027-08-03',
+      jsonb_build_array(jsonb_build_object(
+        'nama', v_karyawan.nama, 'status', 'hadir',
+        'jam_masuk', '08:00', 'jam_keluar', '16:00', 'is_supir', true
+      ))
+    );
+  v_hadir_supir := v_hari.is_supir;
+
+  -- Hari berikutnya tidak dicentang: dianggap karyawan produksi.
+  select * into v_hari
+    from public.catat_absensi_karyawan_banyak(
+      date '2027-08-04',
+      jsonb_build_array(jsonb_build_object(
+        'nama', v_karyawan.nama, 'status', 'hadir',
+        'jam_masuk', '08:00', 'jam_keluar', '16:00'
+      ))
+    );
+  v_tidak_supir := not v_hari.is_supir;
+
+  -- Isian supir dibuang saat karyawan tidak hadir, dan biaya uang makan tidak bertambah.
+  select * into v_hari
+    from public.catat_absensi_karyawan_banyak(
+      date '2027-08-04',
+      jsonb_build_array(jsonb_build_object(
+        'nama', v_karyawan.nama, 'status', 'tanpa_upah', 'keterangan', 'Tidak masuk', 'is_supir', true
+      ))
+    );
+  v_hapus_centang := not v_hari.is_supir;
+
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  v_ok := v_hadir_supir and v_tidak_supir and v_hapus_centang;
+  insert into uji (nama, lulus, catatan)
+  values ('126. penanda supir/kernet per hari pada absensi',
+          v_ok, 'hadir supir=' || v_hadir_supir || ', hari biasa=' || v_tidak_supir
+            || ', tidak hadir=' || v_hapus_centang);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('126. penanda supir/kernet per hari pada absensi', false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;
