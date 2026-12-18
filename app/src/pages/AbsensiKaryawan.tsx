@@ -4097,21 +4097,31 @@ export default function AbsensiKaryawan() {
                     {detailBorongan === item.nama && (
                       <tr>
                         <td colSpan={4} className="bg-[var(--color-permukaan-2)]">
-                          <div className="flex flex-col gap-0.5 py-0.5">
-                            {item.items.length === 0 ? (
-                              <span className="bantuan">Tanpa barang dikerjakan</span>
-                            ) : (
-                              item.items.map((h, idx) => (
-                                <div key={idx} className="text-sm leading-tight">
-                                  {h.namaBarang}: {angka(h.jumlah)} × Rp.{angka(h.harga)} = Rp.{angka(h.hasil)}
-                                </div>
-                              ))
-                            )}
-                            <div className="mt-0.5 flex items-center justify-between border-t border-[var(--color-garis)] pt-0.5 text-sm font-semibold">
-                              <span>Total</span>
-                              <span>Rp.{angka(item.total)}</span>
-                            </div>
-                          </div>
+                          <table className="w-full text-sm leading-tight">
+                            <tbody>
+                              {item.items.length === 0 ? (
+                                <tr>
+                                  <td colSpan={7} className="bantuan">Tanpa barang dikerjakan</td>
+                                </tr>
+                              ) : (
+                                item.items.map((h, idx) => (
+                                  <tr key={idx}>
+                                    <td className="w-24 font-medium">{h.namaBarang}</td>
+                                    <td className="w-4 text-right">:</td>
+                                    <td className="w-12 text-right tabular-nums">{angka(h.jumlah)}</td>
+                                    <td className="w-6 text-center">×</td>
+                                    <td className="w-16 text-right tabular-nums">Rp.{angka(h.harga)}</td>
+                                    <td className="w-4 text-center">=</td>
+                                    <td className="w-20 text-right tabular-nums font-medium">Rp.{angka(h.hasil)}</td>
+                                  </tr>
+                                ))
+                              )}
+                              <tr className="border-t border-[var(--color-garis)]">
+                                <td colSpan={6} className="pt-0.5 font-semibold">Total</td>
+                                <td className="pt-0.5 text-right tabular-nums font-semibold">Rp.{angka(item.total)}</td>
+                              </tr>
+                            </tbody>
+                          </table>
                         </td>
                       </tr>
                     )}
