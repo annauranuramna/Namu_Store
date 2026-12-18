@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CheckCircle2, CircleAlert, Loader2, PackageMinus, Plus, Trash2 } from 'lucide-react'
+import { CheckCircle2, ChevronDown, CircleAlert, Loader2, PackageMinus, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, angkaSaja, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
@@ -111,6 +111,7 @@ export default function PengeluaranPacking() {
   const [kelompok, setKelompok] = useState<Kelompok>('hari')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('catat-packing')
 
   const muat = useCallback(async () => {
     setMemuat(true)
@@ -323,14 +324,30 @@ export default function PengeluaranPacking() {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5 packing-keluar">
-      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-4 p-4 sm:p-5 ${bagianTerbuka === 'catat-packing' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'catat-packing' ? null : 'catat-packing'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <PackageMinus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Catat packing terpakai</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Catat packing terpakai
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'catat-packing' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Catat packing yang dipakai di luar template. Stok packing langsung berkurang dan nilainya dihitung
                 dari harga lapisan yang benar-benar keluar.
@@ -481,14 +498,30 @@ export default function PengeluaranPacking() {
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'laporan-packing' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'laporan-packing' ? null : 'laporan-packing'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <PackageMinus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Laporan pemakaian packing</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Laporan pemakaian packing
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'laporan-packing' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Lihat nilai packing manual per hari, per minggu, atau per bulan. Nilainya tetap mengikuti harga
                 saat packing dipakai, bukan harga terbaru.
@@ -639,14 +672,30 @@ export default function PengeluaranPacking() {
         ) : null}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'stok-return' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'stok-return' ? null : 'stok-return'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <PackageMinus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Stok masuk dari return kemasan</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Stok masuk dari return kemasan
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'stok-return' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Kemasan yang kembali dalam kondisi Baik (dari Data Return) masuk lagi ke stok packing. Angka desimal
                 (pecahan) juga dicatat sesuai jumlah yang masih bisa dipakai.
@@ -697,14 +746,30 @@ export default function PengeluaranPacking() {
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'riwayat-packing' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'riwayat-packing' ? null : 'riwayat-packing'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <PackageMinus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Riwayat pemakaian packing</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Riwayat pemakaian packing
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'riwayat-packing' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Satu baris untuk setiap catatan manual pada periode yang dipilih, lengkap dengan catatannya.
               </p>
