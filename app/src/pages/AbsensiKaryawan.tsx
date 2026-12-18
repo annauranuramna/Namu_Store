@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarDays, CircleAlert, Download, Loader2, Pencil, Plus, Save, Search, Trash2, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
@@ -176,13 +176,6 @@ function hariMasukValid(teks: string, maks: number) {
   return Number.isSafeInteger(nilai) && nilai >= 0 && nilai <= maks ? nilai : null
 }
 
-function kunciBoronganBulanan(mulai: string, selesai: string) {
-  if (mulai.slice(0, 7) === selesai.slice(0, 7)) {
-    return `namu-rekap-borongan-v1:${mulai.slice(0, 7)}`
-  }
-  return `namu-rekap-borongan-v1:${mulai}_${selesai}`
-}
-
 const URUTAN_KELOMPOK = [
   'Bulanan',
   'Harian supir/kernet',
@@ -293,7 +286,6 @@ export default function AbsensiKaryawan() {
   const [detailId, setDetailId] = useState<string | null>(null)
   const [hargaBorongan, setHargaBorongan] = useState<HargaBoronganKaryawan[]>([])
   const [semuaHarga, setSemuaHarga] = useState<HargaBoronganKaryawan[]>([])
-  const [jumlahBorongan, setJumlahBorongan] = useState<Record<string, number>>({})
   const [boronganHarian, setBoronganHarian] = useState<Record<string, BarisBorongan[]>>({})
   const [detailRekapId, setDetailRekapId] = useState<string | null>(null)
   const [tampilanRekap, setTampilanRekap] = useState<'karyawan' | 'tanggal'>('karyawan')
@@ -338,26 +330,6 @@ export default function AbsensiKaryawan() {
     setBoronganHarian(peta)
   }, [absensiTanggal, karyawan, tanggal])
 
-  const kunciRekapRef = useRef(kunciBoronganBulanan(rekapMulai, rekapSelesai))
-
-  useEffect(() => {
-    const kunci = kunciBoronganBulanan(rekapMulai, rekapSelesai)
-    kunciRekapRef.current = kunci
-    try {
-      const teks = window.localStorage.getItem(kunci)
-      setJumlahBorongan(teks ? (JSON.parse(teks) as Record<string, number>) : {})
-    } catch {
-      setJumlahBorongan({})
-    }
-  }, [rekapMulai, rekapSelesai])
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(kunciRekapRef.current, JSON.stringify(jumlahBorongan))
-    } catch {
-      // Penyimpanan perangkat penuh atau diblokir: rekap tetap bisa dihitung ulang.
-    }
-  }, [jumlahBorongan])
   const [memuatHargaBorongan, setMemuatHargaBorongan] = useState(false)
   const [formHargaBarang, setFormHargaBarang] = useState('')
   const [formHargaNominal, setFormHargaNominal] = useState('')
@@ -3928,83 +3900,6 @@ export default function AbsensiKaryawan() {
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
-          <div className="flex items-start gap-2.5">
-            <span className="ikon-petak" aria-hidden>
-              <CalendarDays size={15} />
-            </span>
-            <div>
-              <h2 className="bagian-judul">Rekap borongan bulanan</h2>
-              <p className="bagian-sub">
-                Jumlah barang, harga per pcs, dan hasil per karyawan borongan.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {hargaBorongan.length === 0 ? (
-          <p className="bantuan">Belum ada harga borongan. Atur di Data karyawan.</p>
-        ) : (
-          <div className="tabel-gulir">
-            <table className="tabel">
-              <thead>
-                <tr>
-                  <th>Karyawan</th>
-                  <th>Barang</th>
-                  <th className="angka">Harga per pcs</th>
-                  <th className="angka">Jumlah barang</th>
-                  <th className="angka">Hasil</th>
-                </tr>
-              </thead>
-              <tbody>
-                {hargaBorongan.map((item) => {
-                  const kunci = `${item.karyawan_id}:${item.nama_barang}`
-                  const jumlah = jumlahBorongan[kunci] ?? 0
-                  const hasil = jumlah * item.harga
-                  return (
-                    <tr key={item.id}>
-                      <td>{karyawan.find((k) => k.id === item.karyawan_id)?.nama || '-'}</td>
-                      <td>{item.nama_barang}</td>
-                      <td className="angka">Rp.{angka(item.harga)}</td>
-                      <td className="angka">
-                        <input
-                          type="number"
-                          min={0}
-                          value={jumlah === 0 ? '' : jumlah}
-                          onChange={(e) =>
-                            setJumlahBorongan((lama) => ({
-                              ...lama,
-                              [kunci]: Number(e.target.value) || 0,
-                            }))
-                          }
-                          className="isian w-24"
-                          aria-label={`Jumlah ${item.nama_barang}`}
-                        />
-                      </td>
-                      <td className="angka">Rp.{angka(hasil)}</td>
-                    </tr>
-                  )
-                })}
-                <tr>
-                  <td className="font-semibold" colSpan={4}>
-                    Total
-                  </td>
-                  <td className="angka font-semibold">
-                    Rp.
-                    {angka(
-                      hargaBorongan.reduce((akum, item) => {
-                        const kunci = `${item.karyawan_id}:${item.nama_barang}`
-                        return akum + (jumlahBorongan[kunci] ?? 0) * item.harga
-                      }, 0),
-                    )}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
     </div>
   )
 }
