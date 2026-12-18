@@ -4097,12 +4097,12 @@ export default function AbsensiKaryawan() {
                     {detailBorongan === item.nama && (
                       <tr>
                         <td colSpan={4} className="bg-[var(--color-permukaan-2)]">
-                          <div className="flex flex-col gap-1 py-1">
+                          <div className="flex flex-col gap-0.5 py-0.5">
                             {item.items.length === 0 ? (
                               <span className="bantuan">Tanpa barang dikerjakan</span>
                             ) : (
                               item.items.map((h, idx) => (
-                                <div key={idx} className="flex items-center justify-between text-sm">
+                                <div key={idx} className="flex items-center justify-between text-sm leading-tight">
                                   <span>{h.namaBarang}</span>
                                   <span className="bantuan">
                                     {angka(h.jumlah)} × Rp.{angka(h.harga)} = Rp.{angka(h.hasil)}
@@ -4110,7 +4110,7 @@ export default function AbsensiKaryawan() {
                                 </div>
                               ))
                             )}
-                            <div className="mt-1 flex items-center justify-between border-t border-[var(--color-garis)] pt-1 text-sm font-semibold">
+                            <div className="mt-0.5 flex items-center justify-between border-t border-[var(--color-garis)] pt-0.5 text-sm font-semibold">
                               <span>Total</span>
                               <span>Rp.{angka(item.total)}</span>
                             </div>
