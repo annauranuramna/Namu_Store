@@ -317,7 +317,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
     langkah: [
       'Jenis karyawan kini ada empat: Bulanan, Borongan, Harian, dan Campuran. Pilih sesuai cara bayar pegawai.',
       'Karyawan Campuran bisa harian pada hari tertentu dan borongan pada hari lain. Saat absensi, pilih Jenis hari (Harian/Borongan) untuk setiap hari masuk.',
-      'Centang Supir/kernet dan isi Uang makan untuk pegawai yang bisa bertugas sebagai supir/kernet. Nominal ini menjadi uang makan satu hari saat dia bertugas sebagai supir/kernet.',
+      'Centang Supir/kernet dan isi Uang makan untuk pegawai yang bisa bertugas sebagai supir/kernet. Nominal ini menjadi uang makan satu hari saat dia bertugas sebagai supir/kernet. Setelah data tersimpan, status Supir/kernet bisa dimatikan atau dihidupkan lagi lewat tombol di detail karyawan; nominal Uang makan tetap tersimpan.',
       'Isi Gaji harian dan Tarif lembur (opsional) untuk Borongan, Harian, dan Campuran. Tarif lembur berlaku jika ada jam lembur.',
       'Harga borongan per jenis barang diatur di Detail karyawan, bagian Harga per jenis barang.',
       'Saat absensi harian untuk karyawan Borongan atau Campuran dengan Jenis hari Borongan, pilih Barang borongan lalu isi Jumlah barang. Tekan Tambah barang untuk mencatat barang lain di hari yang sama. Nominal tiap barang dan totalnya tampil di bawah baris. Pilih Tanpa barang dikerjakan bila tidak ada hasil.',

@@ -1431,7 +1431,7 @@ export function buatKlienDemo() {
       divisi: Object.prototype.hasOwnProperty.call(args, 'p_divisi') ? divisi : (lama?.divisi ?? null),
       gaji_harian: Object.prototype.hasOwnProperty.call(args, 'p_gaji_harian') ? (gajiHarian === null ? null : uang(gajiHarian ?? 0)) : (lama?.gaji_harian ?? null),
       is_supir: isSupir === null ? (lama?.is_supir ?? false) : isSupir,
-      uang_makan: Object.prototype.hasOwnProperty.call(args, 'p_uang_makan') ? (uangMakan === null ? null : uang(uangMakan ?? 0)) : (lama?.uang_makan ?? null),
+      uang_makan: uangMakan === null ? (lama?.uang_makan ?? null) : uang(uangMakan),
       jam_masuk: Object.prototype.hasOwnProperty.call(args, 'p_jam_masuk') ? jamMasuk : (lama?.jam_masuk ?? null),
       dibuat_pada: lama?.dibuat_pada ?? new Date().toISOString(),
     }

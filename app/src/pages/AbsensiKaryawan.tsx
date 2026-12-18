@@ -285,6 +285,7 @@ export default function AbsensiKaryawan() {
   const [memuatDaftar, setMemuatDaftar] = useState(true)
   const [memuatTanggal, setMemuatTanggal] = useState(true)
   const [menyimpan, setMenyimpan] = useState(false)
+  const [menyimpanSupir, setMenyimpanSupir] = useState(false)
   const [pesanBacaDaftar, setPesanBacaDaftar] = useState<string | null>(null)
   const [pesanBacaTanggal, setPesanBacaTanggal] = useState<string | null>(null)
   const [pesan, setPesan] = useState<string | null>(null)
@@ -1274,6 +1275,53 @@ export default function AbsensiKaryawan() {
           : `${tersimpan.length} karyawan tersimpan, tetapi daftar belum bisa dimuat ulang.`,
       )
     }
+  }
+
+  async function ubahStatusSupir(item: Karyawan, aktif: boolean) {
+    if (menyimpanSupir || menyimpan) return
+    setPesan(null)
+    if (aktif && !(item.uang_makan !== null && item.uang_makan > 0)) {
+      ubahKaryawan(item)
+      setPesan('Isi Uang makan, lalu simpan untuk mengaktifkan Supir/kernet.')
+      return
+    }
+    setMenyimpanSupir(true)
+    const hasil = await supabase.rpc('simpan_karyawan_dengan_tarif_lembur', {
+      p_id: item.id,
+      p_nama: item.nama,
+      p_jenis: item.jenis,
+      p_gaji_bulanan: item.jenis === 'bulanan' ? item.gaji_bulanan : null,
+      p_hari_kerja_terjadwal: item.jenis === 'bulanan' ? item.hari_kerja_terjadwal : null,
+      p_tarif_lembur_per_jam: item.tarif_lembur_per_jam,
+      p_nik: item.nik,
+      p_no_rekening: item.no_rekening,
+      p_nama_bank: item.nama_bank,
+      p_atas_nama_rekening: item.atas_nama_rekening,
+      p_foto_ktp: item.foto_ktp,
+      p_npwp: item.npwp,
+      p_bpjs: item.bpjs,
+      p_divisi: item.divisi,
+      p_gaji_harian: item.gaji_harian,
+      p_is_supir: aktif,
+      p_uang_makan: item.uang_makan,
+      p_jam_masuk: item.jam_masuk,
+    })
+    if (hasil.error) {
+      setMenyimpanSupir(false)
+      setPesan(`Status supir/kernet gagal diubah: ${pesanGalat(hasil.error, 'tulis')}`)
+      return
+    }
+    const termuat = await muatDaftar()
+    setMenyimpanSupir(false)
+    if (!termuat) {
+      setPesan(`Status supir/kernet ${item.nama} tersimpan, tetapi daftar belum bisa dimuat ulang.`)
+      return
+    }
+    setPesan(
+      aktif
+        ? `${item.nama} sekarang bertanda Supir/kernet.`
+        : `${item.nama} tidak lagi bertanda Supir/kernet.`,
+    )
   }
 
   async function simpanAbsensi() {
@@ -2333,6 +2381,18 @@ export default function AbsensiKaryawan() {
                 >
                   <Pencil size={14} />
                   Ubah
+                </button>
+                <button
+                  type="button"
+                  className="tombol min-h-11"
+                  disabled={menyimpan || menyimpanSupir || memuatDaftar}
+                  onClick={() => void ubahStatusSupir(karyawanDetail, !karyawanDetail.is_supir)}
+                >
+                  {menyimpanSupir
+                    ? 'Menyimpan…'
+                    : karyawanDetail.is_supir
+                      ? 'Matikan supir/kernet'
+                      : 'Jadikan supir/kernet'}
                 </button>
                 <button
                   type="button"
