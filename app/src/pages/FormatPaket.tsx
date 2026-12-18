@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Boxes, CheckCircle2, CircleAlert, Loader2, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Boxes, CheckCircle2, ChevronDown, CircleAlert, Loader2, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, galatHapus, numerik, pesanGalat } from '../lib/format'
 import { DEMO } from '../lib/mode'
@@ -90,6 +90,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
   // Bahan packing yang sudah dipakai resep produksi, supaya pemakaian ganda bisa diingatkan.
   const [packingResep, setPackingResep] = useState<Set<string>>(new Set())
   const [ubahId, setUbahId] = useState<string | null>(null)
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('buat-paket')
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
@@ -633,14 +634,30 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-4 p-4 sm:p-5 ${bagianTerbuka === 'buat-paket' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'buat-paket' ? null : 'buat-paket'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               {ubahId ? <Pencil size={15} /> : <Plus size={15} />}
             </span>
             <div>
-              <h2 className="bagian-judul">{ubahId ? 'Ubah template paket' : 'Buat template paket'}</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                {ubahId ? 'Ubah template paket' : 'Buat template paket'}
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'buat-paket' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Satu template dipakai berulang kali di daftar kirim. Isi muat berapa barang yang naik di satu paket, lalu
                 pilih bahan dari kategori yang sesuai. Satu template bisa memakai bahan barang dan bahan packing.
@@ -1016,14 +1033,30 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'daftar-paket' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'daftar-paket' ? null : 'daftar-paket'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <Package size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Daftar template paket</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Daftar template paket
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'daftar-paket' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Muncul di pilihan setiap baris kirim. Biayanya mengikuti harga bahan yang berlaku.
               </p>

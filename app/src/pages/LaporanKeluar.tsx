@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CircleAlert, Download, Loader2, PackageMinus } from 'lucide-react'
+import { ChevronDown, CircleAlert, Download, Loader2, PackageMinus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
@@ -111,6 +111,7 @@ export default function LaporanKeluar() {
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
   const [pesanEkspor, setPesanEkspor] = useState<string | null>(null)
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('laporan-gabungan')
 
   // Jendela tanggal dihitung ulang tiap render supaya "7 hari terakhir" ikut bergulir kalau
   // aplikasi ditinggal menyala melewati tengah malam.
@@ -483,14 +484,30 @@ export default function LaporanKeluar() {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'laporan-gabungan' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'laporan-gabungan' ? null : 'laporan-gabungan'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <PackageMinus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Laporan gabungan</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Laporan gabungan
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'laporan-gabungan' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Lihat bahan, packing, barang yang dikirim, penyesuaian stok, rejeck, dan kerugian return dalam satu
                 laporan. Pilih periode dan kelompoknya, lalu unduh rincian beserta ringkasan untuk dibuka di Excel.
@@ -583,14 +600,30 @@ export default function LaporanKeluar() {
         </div>
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'rincian-laporan' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'rincian-laporan' ? null : 'rincian-laporan'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <PackageMinus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Rincian laporan</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Rincian laporan
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'rincian-laporan' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Satu baris per barang. Bahan dan packing produksi memakai harga saat dipakai, jadi tidak ikut berubah
                 kalau harganya naik belakangan. Packing manual memakai nilai lapisan yang dibekukan saat dicatat.

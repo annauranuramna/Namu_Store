@@ -270,6 +270,11 @@ export default function AbsensiKaryawan() {
   const [penandaRekap, setPenandaRekap] = useState(0)
   const [rekapAbsensi, setRekapAbsensi] = useState<CatatanAbsensi[]>([])
   const [memuatRekap, setMemuatRekap] = useState(false)
+  const [boronganMulai, setBoronganMulai] = useState(awalBulanIni)
+  const [boronganSelesai, setBoronganSelesai] = useState(akhirBulanIni)
+  const [rekapBoronganAbsensi, setRekapBoronganAbsensi] = useState<CatatanAbsensi[]>([])
+  const [memuatBorongan, setMemuatBorongan] = useState(false)
+  const [detailBorongan, setDetailBorongan] = useState<string | null>(null)
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
   const [absensiTanggal, setAbsensiTanggal] = useState<CatatanAbsensi[]>([])
   const [baris, setBaris] = useState<BarisAbsensi[]>([])
@@ -511,6 +516,57 @@ export default function AbsensiKaryawan() {
       aktif = false
     }
   }, [rekapMulai, rekapSelesai, penandaRekap])
+
+  useEffect(() => {
+    let aktif = true
+    setRekapBoronganAbsensi([])
+    if (!boronganMulai || !boronganSelesai || boronganMulai > boronganSelesai) {
+      setMemuatBorongan(false)
+      return
+    }
+    setMemuatBorongan(true)
+    void (async () => {
+      const akun = await supabase.auth.getUser()
+      if (akun.error || !akun.data.user?.id) {
+        if (aktif) setMemuatBorongan(false)
+        return
+      }
+      const pemilik = akun.data.user.id
+      const semua: CatatanAbsensi[] = []
+      let pakaiKolomBaru = true
+      for (let awalRange = 0; ; awalRange += 500) {
+        const buatKueri = (kolom: string) =>
+          supabase
+            .from('absensi_karyawan')
+            .select(kolom)
+            .eq('pemilik', pemilik)
+            .gte('tanggal', boronganMulai)
+            .lte('tanggal', boronganSelesai)
+            .order('tanggal', { ascending: true })
+            .range(awalRange, awalRange + 499)
+        let hasil = await buatKueri(pakaiKolomBaru ? KOLOM_ABSENSI : KOLOM_ABSENSI_DASAR)
+        if (pakaiKolomBaru && hasil.error && kolomBaruBelumAda(hasil.error)) {
+          pakaiKolomBaru = false
+          hasil = await buatKueri(KOLOM_ABSENSI_DASAR)
+        }
+        if (!aktif) return
+        if (hasil.error) {
+          setMemuatBorongan(false)
+          return
+        }
+        const halaman = (hasil.data ?? []) as unknown as Record<string, unknown>[]
+        semua.push(...halaman.map(mapCatatan))
+        if (halaman.length < 500) break
+      }
+      if (aktif) {
+        setRekapBoronganAbsensi(semua)
+        setMemuatBorongan(false)
+      }
+    })()
+    return () => {
+      aktif = false
+    }
+  }, [boronganMulai, boronganSelesai])
 
   useEffect(() => {
     if (memuatDaftar) return
@@ -1610,7 +1666,7 @@ export default function AbsensiKaryawan() {
     const hariPeta = new Map<string, number>()
     const itemPeta = new Map<string, Map<string, { namaBarang: string; jumlah: number; harga: number; hasil: number }>>()
     const totalPeta = new Map<string, number>()
-    for (const r of rekapAbsensi) {
+    for (const r of rekapBoronganAbsensi) {
       if (r.status !== 'hadir') continue
       const pegawai = karyawan.find((k) => kunciNama(k.nama) === kunciNama(r.nama))
       if (!pegawai) continue
@@ -1647,7 +1703,7 @@ export default function AbsensiKaryawan() {
     }))
     daftar.sort((a, b) => a.nama.localeCompare(b.nama))
     return daftar
-  }, [rekapAbsensi, karyawan, semuaHarga])
+  }, [rekapBoronganAbsensi, karyawan, semuaHarga])
 
   const rekapPerTanggal = useMemo(() => {
     const urutanStatus: Record<StatusAbsensiKaryawan, number> = {
@@ -3963,14 +4019,45 @@ export default function AbsensiKaryawan() {
                 />
               </h2>
               <p className="bagian-sub">
-                Jumlah barang dikerjakan dan upah borongan per karyawan pada periode Rekap absensi di atas. Gaji harian
-                terpisah di Rekap absensi.
+                Jumlah barang dikerjakan dan upah borongan per karyawan. Pilih rentang tanggal, lalu klik Detail untuk
+                melihat rincian barang per karyawan. Gaji harian terpisah di Rekap absensi.
               </p>
             </div>
           </div>
           <span className="chip chip-kaca">{rekapBoronganPeriode.length} karyawan</span>
         </div>
-        {memuatRekap ? (
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
+          <label className="ruas w-full sm:max-w-xs">
+            <span className="label">Dari tanggal</span>
+            <input
+              type="date"
+              value={boronganMulai}
+              onChange={(e) => setBoronganMulai(e.target.value)}
+              disabled={memuatBorongan}
+              className="isian"
+            />
+          </label>
+          <label className="ruas w-full sm:max-w-xs">
+            <span className="label">Sampai tanggal</span>
+            <input
+              type="date"
+              value={boronganSelesai}
+              onChange={(e) => setBoronganSelesai(e.target.value)}
+              disabled={memuatBorongan}
+              className="isian"
+            />
+          </label>
+          <p className="bantuan sm:text-right">
+            {!boronganMulai || !boronganSelesai || boronganMulai > boronganSelesai
+              ? 'Tanggal akhir harus sama atau setelah tanggal awal.'
+              : memuatBorongan
+                ? 'Memuat rekap borongan...'
+                : `${rekapBoronganPeriode.length} karyawan borongan`}
+          </p>
+        </div>
+
+        {memuatBorongan ? (
           <div className="kosong flex-1 justify-center">
             <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
             <p className="kosong-judul">Memuat rekap borongan</p>
@@ -3983,41 +4070,65 @@ export default function AbsensiKaryawan() {
               <thead>
                 <tr>
                   <th>Karyawan</th>
-                  <th>Rincian barang</th>
                   <th className="angka">Hari borongan</th>
                   <th className="angka">Upah borongan</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
                 {rekapBoronganPeriode.map((item) => (
-                  <tr key={item.nama}>
-                    <td className="font-medium">{item.nama}</td>
-                    <td>
-                      <span className="bantuan">
-                        {item.items.length === 0
-                          ? 'Tanpa barang dikerjakan'
-                          : item.items
-                              .map(
-                                (h) =>
-                                  `${h.namaBarang}: ${angka(h.jumlah)} × Rp.${angka(h.harga)} = Rp.${angka(h.hasil)}`,
-                              )
-                              .join(' · ')}
-                      </span>
-                    </td>
-                    <td className="angka">{item.hari}</td>
-                    <td className="angka font-semibold">Rp.{angka(item.total)}</td>
-                  </tr>
+                  <Fragment key={item.nama}>
+                    <tr>
+                      <td className="font-medium">{item.nama}</td>
+                      <td className="angka">{item.hari}</td>
+                      <td className="angka font-semibold">Rp.{angka(item.total)}</td>
+                      <td className="angka">
+                        <button
+                          type="button"
+                          className="tombol tombol-halus"
+                          onClick={() =>
+                            setDetailBorongan((b) => (b === item.nama ? null : item.nama))
+                          }
+                        >
+                          {detailBorongan === item.nama ? 'Tutup' : 'Detail'}
+                        </button>
+                      </td>
+                    </tr>
+                    {detailBorongan === item.nama && (
+                      <tr>
+                        <td colSpan={4} className="bg-[var(--color-permukaan-2)]">
+                          <div className="flex flex-col gap-1 py-1">
+                            {item.items.length === 0 ? (
+                              <span className="bantuan">Tanpa barang dikerjakan</span>
+                            ) : (
+                              item.items.map((h, idx) => (
+                                <div key={idx} className="flex items-center justify-between text-sm">
+                                  <span>{h.namaBarang}</span>
+                                  <span className="bantuan">
+                                    {angka(h.jumlah)} × Rp.{angka(h.harga)} = Rp.{angka(h.hasil)}
+                                  </span>
+                                </div>
+                              ))
+                            )}
+                            <div className="mt-1 flex items-center justify-between border-t border-[var(--color-garis)] pt-1 text-sm font-semibold">
+                              <span>Total</span>
+                              <span>Rp.{angka(item.total)}</span>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))}
                 <tr className="baris-total-rekap">
-                  <td className="font-semibold" colSpan={2}>
-                    Total
-                  </td>
+                  <td className="font-semibold">Total</td>
                   <td className="angka font-semibold">
                     {rekapBoronganPeriode.reduce((akum, item) => akum + item.hari, 0)}
                   </td>
                   <td className="angka font-semibold">
                     Rp.{angka(rekapBoronganPeriode.reduce((akum, item) => akum + item.total, 0))}
                   </td>
+                  <td />
                 </tr>
               </tbody>
             </table>

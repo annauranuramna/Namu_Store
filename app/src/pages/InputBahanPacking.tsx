@@ -73,6 +73,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
   const [ubahId, setUbahId] = useState<string | null>(null)
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('tambah-packing')
   const [bukaTambah, setBukaTambah] = useState(false)
   const [kategoriBaru, setKategoriBaru] = useState('')
   const [bukaKelola, setBukaKelola] = useState(false)
@@ -869,14 +870,31 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
           }}
         />
       )}
-      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
-        <div ref={atasForm} className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-4 p-4 sm:p-5 ${bagianTerbuka === 'tambah-packing' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          ref={atasForm}
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'tambah-packing' ? null : 'tambah-packing'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               {ubahId ? <Pencil size={15} /> : <Plus size={15} />}
             </span>
             <div>
-              <h2 className="bagian-judul">{ubahId ? 'Ubah bahan packing' : 'Tambah bahan packing'}</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                {ubahId ? 'Ubah bahan packing' : 'Tambah bahan packing'}
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'tambah-packing' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 {ubahId
                   ? 'Perbaiki isinya lalu tekan Simpan perubahan. Tekan Batal kalau salah pilih.'
@@ -1284,14 +1302,30 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
         </div>
       )}
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'daftar-packing' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'daftar-packing' ? null : 'daftar-packing'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <Boxes size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Daftar bahan packing</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Daftar bahan packing
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'daftar-packing' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Urut kategori lalu nama, A-Z. Klik judul kolom untuk urutan lain, klik lagi untuk membalik arah.
                 Barang yang punya beberapa harga ditandai. Klik barisnya untuk melihat stok tiap harga,

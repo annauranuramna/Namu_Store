@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CircleAlert, Loader2, PackagePlus } from 'lucide-react'
+import { ChevronDown, CircleAlert, Loader2, PackagePlus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
@@ -90,6 +90,7 @@ export default function LaporanPembelian() {
   const [kelompok, setKelompok] = useState<Kelompok>('hari')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('pembelian-gabungan')
 
   // Jendela tanggal dihitung ulang tiap render supaya "7 hari terakhir" ikut bergulir kalau
   // aplikasi ditinggal menyala melewati tengah malam.
@@ -223,14 +224,30 @@ export default function LaporanPembelian() {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'pembelian-gabungan' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'pembelian-gabungan' ? null : 'pembelian-gabungan'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <PackagePlus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Pembelian bahan &amp; packing</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Pembelian bahan &amp; packing
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'pembelian-gabungan' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Semua barang masuk tercatat otomatis dari Tambah Stok, lengkap dengan tanggal dan harga
                 belinya. Pilih periodenya, lalu kelompokkan per hari, minggu, atau bulan.
@@ -315,14 +332,30 @@ export default function LaporanPembelian() {
         </div>
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'rincian-pembelian' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'rincian-pembelian' ? null : 'rincian-pembelian'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <PackagePlus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Rincian pembelian</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Rincian pembelian
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'rincian-pembelian' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Satu baris per barang. Nominal memakai harga beli saat barang masuk, jadi tidak ikut
                 berubah kalau harganya naik belakangan. Baris terakhir totalnya.
