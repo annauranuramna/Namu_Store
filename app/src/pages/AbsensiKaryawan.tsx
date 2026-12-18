@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarDays, CircleAlert, Download, Loader2, Pencil, Plus, Save, Search, Trash2, Users, X } from 'lucide-react'
+import { CalendarDays, ChevronDown, CircleAlert, Download, Loader2, Pencil, Plus, Save, Search, Trash2, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
@@ -1902,7 +1902,14 @@ export default function AbsensiKaryawan() {
               <Pencil size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Data karyawan</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Data karyawan
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'data-karyawan' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Cari nama, lihat rincian, lalu ubah data yang perlu diperbaiki.
               </p>
@@ -2621,7 +2628,14 @@ export default function AbsensiKaryawan() {
               <CalendarDays size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Absensi harian</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Absensi harian
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'absensi-harian' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Semua karyawan tampil. Centang yang masuk, isi jam keluar, lalu simpan satu tanggal sekaligus.
               </p>
@@ -3126,7 +3140,14 @@ export default function AbsensiKaryawan() {
               <Users size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Borongan kelompok</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Borongan kelompok
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'borongan-kelompok' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Pekerja borongan di rumah. Leader menyerahkan daftar bulanan: hari masuk dan pendapatan
                 tiap anggota dimasukkan ke sini.
@@ -3538,7 +3559,14 @@ export default function AbsensiKaryawan() {
               <CalendarDays size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Rekap absensi</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Rekap absensi
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'rekap-absensi' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Pilih rentang tanggal. Lihat per karyawan atau per tanggal: siapa yang hadir, telat, izin, atau tidak masuk.
               </p>
@@ -3926,7 +3954,14 @@ export default function AbsensiKaryawan() {
               <CalendarDays size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">Rekap borongan</h2>
+              <h2 className="bagian-judul flex items-center gap-1.5">
+                Rekap borongan
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${bagianTerbuka === 'rekap-borongan' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </h2>
               <p className="bagian-sub">
                 Jumlah barang dikerjakan dan upah borongan per karyawan pada periode Rekap absensi di atas. Gaji harian
                 terpisah di Rekap absensi.
