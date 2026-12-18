@@ -2431,11 +2431,28 @@ select.isian {
 }
 
 /* ---------- Section tertutup (accordion) ---------- */
-.section-tertutup > :not(.bagian-kepala) {
-  display: none;
+.kaca:has(.bagian-kepala).section-tertutup {
+  gap: 0 !important;
 }
 
-.section-tertutup .bagian-kepala {
+.kaca:has(.bagian-kepala).section-tertutup > :not(.bagian-kepala) {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.35s ease, opacity 0.2s ease;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.kaca:has(.bagian-kepala):not(.section-tertutup) > :not(.bagian-kepala) {
+  max-height: 5000px;
+  opacity: 1;
+  transition: max-height 0.35s ease, opacity 0.2s ease;
+}
+
+.kaca:has(.bagian-kepala).section-tertutup .bagian-kepala {
   margin-bottom: 0;
 }
 
