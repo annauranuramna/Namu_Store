@@ -285,6 +285,7 @@ export default function AbsensiKaryawan() {
   const [formTerbuka, setFormTerbuka] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [expandedAbsensiId, setExpandedAbsensiId] = useState<string | null>(null)
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('data-karyawan')
   const [hargaBorongan, setHargaBorongan] = useState<HargaBoronganKaryawan[]>([])
   const [semuaHarga, setSemuaHarga] = useState<HargaBoronganKaryawan[]>([])
   const [boronganHarian, setBoronganHarian] = useState<Record<string, BarisBorongan[]>>({})
@@ -1885,8 +1886,17 @@ export default function AbsensiKaryawan() {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-4 p-4 sm:p-5 ${bagianTerbuka === 'data-karyawan' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'data-karyawan' ? null : 'data-karyawan'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <Pencil size={15} />
@@ -2593,8 +2603,17 @@ export default function AbsensiKaryawan() {
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'absensi-harian' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'absensi-harian' ? null : 'absensi-harian'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <CalendarDays size={15} />
@@ -3089,8 +3108,17 @@ export default function AbsensiKaryawan() {
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'borongan-kelompok' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'borongan-kelompok' ? null : 'borongan-kelompok'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <Users size={15} />
@@ -3486,8 +3514,17 @@ export default function AbsensiKaryawan() {
         )}
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'rekap-absensi' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'rekap-absensi' ? null : 'rekap-absensi'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <CalendarDays size={15} />
@@ -3862,8 +3899,17 @@ export default function AbsensiKaryawan() {
 
       </section>
 
-      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-        <div className="bagian-kepala">
+      <section
+        className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'rekap-borongan' ? '' : 'section-tertutup'}`}
+      >
+        <div
+          className="bagian-kepala cursor-pointer select-none"
+          onClick={() =>
+            setBagianTerbuka((b) => (b === 'rekap-borongan' ? null : 'rekap-borongan'))
+          }
+          role="button"
+          tabIndex={0}
+        >
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>
               <CalendarDays size={15} />

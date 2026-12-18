@@ -2430,6 +2430,15 @@ select.isian {
   display: none;
 }
 
+/* ---------- Section tertutup (accordion) ---------- */
+.section-tertutup > :not(.bagian-kepala) {
+  display: none;
+}
+
+.section-tertutup .bagian-kepala {
+  margin-bottom: 0;
+}
+
 /* ---------- Tabel absensi harian (semua karyawan) ---------- */
 .absensi-harian {
   display: flex;
