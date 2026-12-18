@@ -295,6 +295,22 @@ body {
   border-color: color-mix(in oklab, var(--color-tinta) 20%, transparent);
 }
 
+/* Kalender bawaan untuk isian tanggal: jangan hilangkan ikon kalender. */
+.isian[type="date"] {
+  appearance: auto;
+  padding-right: 0.6rem;
+}
+
+.isian[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 0.16s ease;
+}
+
+.isian[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
 .isian:focus {
   outline: none;
   background: #fff;

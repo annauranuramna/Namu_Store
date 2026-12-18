@@ -275,6 +275,7 @@ export default function AbsensiKaryawan() {
   const [rekapBoronganAbsensi, setRekapBoronganAbsensi] = useState<CatatanAbsensi[]>([])
   const [memuatBorongan, setMemuatBorongan] = useState(false)
   const [detailBorongan, setDetailBorongan] = useState<string | null>(null)
+  const [cariBorongan, setCariBorongan] = useState('')
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
   const [absensiTanggal, setAbsensiTanggal] = useState<CatatanAbsensi[]>([])
   const [baris, setBaris] = useState<BarisAbsensi[]>([])
@@ -4024,7 +4025,7 @@ export default function AbsensiKaryawan() {
               </p>
             </div>
           </div>
-          <span className="chip chip-kaca">{rekapBoronganPeriode.length} karyawan</span>
+          <span className="chip chip-kaca">{rekapBoronganPeriode.filter((item) => item.nama.toLowerCase().includes(cariBorongan.toLowerCase())).length} karyawan</span>
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
@@ -4048,12 +4049,23 @@ export default function AbsensiKaryawan() {
               className="isian"
             />
           </label>
+          <label className="ruas w-48">
+            <span className="label">Cari nama</span>
+            <input
+              type="search"
+              value={cariBorongan}
+              onChange={(e) => setCariBorongan(e.target.value)}
+              disabled={memuatBorongan}
+              className="isian"
+              placeholder="Ketik nama karyawan"
+            />
+          </label>
           <p className="bantuan self-end pb-2">
             {!boronganMulai || !boronganSelesai || boronganMulai > boronganSelesai
               ? 'Tanggal akhir harus sama atau setelah tanggal awal.'
               : memuatBorongan
                 ? 'Memuat...'
-                : `${rekapBoronganPeriode.length} karyawan`}
+                : `${rekapBoronganPeriode.filter((item) => item.nama.toLowerCase().includes(cariBorongan.toLowerCase())).length} karyawan`}
           </p>
         </div>
 
@@ -4062,7 +4074,7 @@ export default function AbsensiKaryawan() {
             <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
             <p className="kosong-judul">Memuat rekap borongan</p>
           </div>
-        ) : rekapBoronganPeriode.length === 0 ? (
+        ) : rekapBoronganPeriode.filter((item) => item.nama.toLowerCase().includes(cariBorongan.toLowerCase())).length === 0 ? (
           <p className="bantuan">Belum ada hasil borongan pada rentang tanggal ini.</p>
         ) : (
           <div className="tabel-gulir">
@@ -4076,7 +4088,9 @@ export default function AbsensiKaryawan() {
                 </tr>
               </thead>
               <tbody>
-                {rekapBoronganPeriode.map((item) => (
+                {rekapBoronganPeriode
+                  .filter((item) => item.nama.toLowerCase().includes(cariBorongan.toLowerCase()))
+                  .map((item) => (
                   <Fragment key={item.nama}>
                     <tr>
                       <td className="font-medium">{item.nama}</td>
@@ -4130,10 +4144,10 @@ export default function AbsensiKaryawan() {
                 <tr className="baris-total-rekap">
                   <td className="font-semibold">Total</td>
                   <td className="angka font-semibold">
-                    {rekapBoronganPeriode.reduce((akum, item) => akum + item.hari, 0)}
+                                         {rekapBoronganPeriode.filter((item) => item.nama.toLowerCase().includes(cariBorongan.toLowerCase())).reduce((akum, item) => akum + item.hari, 0)}
                   </td>
                   <td className="angka font-semibold">
-                    Rp.{angka(rekapBoronganPeriode.reduce((akum, item) => akum + item.total, 0))}
+                                         Rp.{angka(rekapBoronganPeriode.filter((item) => item.nama.toLowerCase().includes(cariBorongan.toLowerCase())).reduce((akum, item) => akum + item.total, 0))}
                   </td>
                   <td />
                 </tr>
