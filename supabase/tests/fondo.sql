@@ -8425,6 +8425,55 @@ exception when others then
   values ('126. penanda supir/kernet per hari pada absensi', false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 127. gaji supir/kernet per hari (opsional) ===
+
+do $$
+declare
+  v_karyawan public.karyawan;
+  v_tersimpan boolean;
+  v_dikosongkan boolean;
+  v_ditolak boolean := false;
+  v_ok boolean := false;
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+
+  v_karyawan := public.simpan_karyawan_dengan_tarif_lembur(
+    p_id => null, p_nama => 'Uji Supir Upah', p_jenis => 'campuran',
+    p_gaji_harian => 10000, p_is_supir => true, p_uang_makan => 15000, p_upah_supir => 20000
+  );
+  v_tersimpan := v_karyawan.upah_supir = 20000;
+
+  -- Simpan ulang dengan upah supir kosong: kembali memakai gaji harian biasa.
+  v_karyawan := public.simpan_karyawan_dengan_tarif_lembur(
+    p_id => v_karyawan.id, p_nama => v_karyawan.nama, p_jenis => 'campuran',
+    p_gaji_harian => 10000, p_is_supir => true, p_uang_makan => 15000, p_upah_supir => null
+  );
+  v_dikosongkan := v_karyawan.upah_supir is null;
+
+  begin
+    perform public.simpan_karyawan(
+      null, 'Uji Supir Upah Nol', 'harian', p_gaji_harian => 10000, p_is_supir => true, p_upah_supir => 0
+    );
+  exception when others then
+    v_ditolak := true;
+  end;
+
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  v_ok := v_tersimpan and v_dikosongkan and v_ditolak;
+  insert into uji (nama, lulus, catatan)
+  values ('127. gaji supir/kernet per hari bisa diisi, dikosongkan, dan nol ditolak',
+          v_ok, 'tersimpan=' || v_tersimpan || ', dikosongkan=' || v_dikosongkan
+            || ', nol ditolak=' || v_ditolak);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('127. gaji supir/kernet per hari bisa diisi, dikosongkan, dan nol ditolak', false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;

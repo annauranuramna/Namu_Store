@@ -60,6 +60,7 @@ export type Karyawan = {
   jam_masuk: string | null
   is_supir: boolean
   uang_makan: number | null
+  upah_supir: number | null
   nik: string | null
   no_rekening: string | null
   nama_bank: string | null
