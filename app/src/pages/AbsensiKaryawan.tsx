@@ -290,7 +290,6 @@ export default function AbsensiKaryawan() {
   const [pesan, setPesan] = useState<string | null>(null)
   const [formTerbuka, setFormTerbuka] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
-  const [expandedAbsensiId, setExpandedAbsensiId] = useState<string | null>(null)
   const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('data-karyawan')
   const [hargaBorongan, setHargaBorongan] = useState<HargaBoronganKaryawan[]>([])
   const [semuaHarga, setSemuaHarga] = useState<HargaBoronganKaryawan[]>([])
@@ -2847,12 +2846,6 @@ export default function AbsensiKaryawan() {
                   <div
                     key={item.karyawanId}
                     className="absensi-baris"
-                    style={{
-                      gridTemplateColumns:
-                        expandedAbsensiId === item.karyawanId
-                          ? undefined
-                          : 'minmax(9rem, 1.3fr) 4rem auto',
-                    }}
                   >
                     <div className="min-w-0">
                       <p className="absensi-nama">{item.nama}</p>
@@ -2873,20 +2866,6 @@ export default function AbsensiKaryawan() {
                       />
                       <span className="absensi-label bantuan">Masuk</span>
                     </label>
-
-                    {expandedAbsensiId !== item.karyawanId && (
-                      <button
-                        type="button"
-                        className="tombol min-h-9 self-start"
-                        onClick={() => setExpandedAbsensiId(item.karyawanId)}
-                        aria-label={`Detail ${item.nama}`}
-                      >
-                        Detail
-                      </button>
-                    )}
-
-                    {expandedAbsensiId === item.karyawanId && (
-                      <>
 
                     <label className="ruas">
                       <span className="absensi-label bantuan">Shift</span>
@@ -3137,15 +3116,6 @@ export default function AbsensiKaryawan() {
                         </>
                       )}
                     </div>
-                      <button
-                        type="button"
-                        className="tombol min-h-9 self-start"
-                        onClick={() => setExpandedAbsensiId(null)}
-                      >
-                        Tutup detail
-                      </button>
-                      </>
-                    )}
                   </div>
                 )
                     })}
