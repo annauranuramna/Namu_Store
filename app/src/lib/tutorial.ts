@@ -352,4 +352,17 @@ export const PANDUAN: readonly PoinTutorial[] = [
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
+  {
+    nomor: 27,
+    judul: 'Melihat rekap gaji bulanan',
+    status: 'Tersedia',
+    langkah: [
+      'Buka menu Rekap Gaji dan pilih bulan pada kolom Bulan.',
+      'Periksa tabel per karyawan: gaji pokok, hari kerja, tanpa upah, setengah hari, hadir, izin dibayar, lembur, gaji dibayar, dan nominal yang tercatat di biaya operasional.',
+      'Gaji bulanan hanya tampil bila absensi pada bulan itu lengkap. Borongan, harian, dan campuran diambil dari catatan biaya operasional pada bulan yang sama.',
+      'Tekan Unduh CSV untuk menyimpan rekap bulan itu ke berkas.',
+    ],
+    catatan: 'Rekap ini merangkum data yang sudah dicatat; tidak membuat catatan baru.',
+    tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },
+  },
 ]

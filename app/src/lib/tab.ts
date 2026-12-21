@@ -7,6 +7,7 @@ export const TAB_IDS = [
   'rejeck',
   'absensi',
   'biaya-operasional',
+  'rekap-gaji',
   'laporan-beli',
   'keluar',
   'laporan',

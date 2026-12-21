@@ -55,6 +55,7 @@ import DataRejeck from './pages/DataRejeck'
 import DataReturn from './pages/DataReturn'
 import LaporanOmset from './pages/LaporanOmset'
 import BiayaOperasional from './pages/BiayaOperasional'
+import RekapGaji from './pages/RekapGaji'
 import AbsensiKaryawan from './pages/AbsensiKaryawan'
 import LaporanPembelian from './pages/LaporanPembelian'
 import LaporanKeluar from './pages/LaporanKeluar'
@@ -84,6 +85,7 @@ const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'rejeck', label: 'Data Rejeck Bahan', sub: 'Cacat, rusak, rugi', ikon: PackageX },
   { id: 'absensi', label: 'Absensi Karyawan', sub: 'Pegawai, kehadiran & gaji', ikon: CalendarDays },
   { id: 'biaya-operasional', label: 'Biaya Operasional', sub: 'Gaji & pengeluaran usaha', ikon: Receipt },
+  { id: 'rekap-gaji', label: 'Rekap Gaji', sub: 'Rekap gaji bulanan karyawan', ikon: Receipt },
   { id: 'laporan-beli', label: 'Laporan Pembelian', sub: 'Barang masuk & nominal', ikon: PackagePlus },
   { id: 'keluar', label: 'Laporan Gabungan', sub: 'Pemakaian, kiriman, SO & rugi', ikon: PackageMinus },
   { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, biaya usaha', ikon: Calculator },
@@ -136,6 +138,11 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
     eyebrow: 'Uang keluar',
     judul: 'Biaya Operasional',
     teks: 'Catat gaji dan biaya usaha. Gaji Bulanan dihitung dari absensi. Gaji Borongan, Harian, dan Campuran diisi nama dan nominalnya di sini.'
+  },
+  'rekap-gaji': {
+    eyebrow: 'Gaji karyawan',
+    judul: 'Rekap Gaji',
+    teks: 'Rekap gaji bulanan per karyawan dari absensi dan catatan biaya operasional. Pilih bulan untuk melihat rinciannya.'
   },
   'laporan-beli': {
     eyebrow: 'Uang keluar',
@@ -963,6 +970,7 @@ export default function App() {
           {tab === 'laporan' && <LaporanOmset />}
           {tab === 'absensi' && <AbsensiKaryawan peran={peranAktif} />}
           {tab === 'biaya-operasional' && <BiayaOperasional />}
+          {tab === 'rekap-gaji' && <RekapGaji />}
           {tab === 'laporan-beli' && <LaporanPembelian />}
           {tab === 'keluar' && <LaporanKeluar />}
           {tab === 'packing-keluar' && <PengeluaranPacking />}

@@ -61,10 +61,7 @@ export default function KotakIzin({ peran, onSelesai }: { peran: Peran; onSelesa
     for (const q of baru) peta[q.id] = q.status
     statusSebelumRef.current = peta
     if (adaDisetujui) {
-      // Beri tahu seluruh halaman bahwa data baru saja disetujui.
-      try {
-        window.dispatchEvent(new Event('namu-izin-selesai'))
-      } catch {}
+      // Muat ulang halaman yang terbuka supaya data tidak basi.
       onSelesaiRef.current?.()
     }
   }, [])
