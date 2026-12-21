@@ -1775,7 +1775,7 @@ export function buatKlienDemo() {
     }
     if (keterangan.length > 200) throw buatGalat('Keterangan biaya maksimal 200 karakter.')
     if (jenis === 'lainnya' && !keterangan) throw buatGalat('Isi keterangan untuk jenis biaya Lainnya.')
-    if (['gaji_karyawan', 'alat_produksi'].includes(jenis) && !keterangan) {
+    if (['gaji_karyawan', 'bonus_karyawan', 'thr_karyawan', 'reward_masa_kerja', 'tunjangan_divisi', 'reward_kinerja', 'potongan_karyawan', 'alat_produksi'].includes(jenis) && !keterangan) {
       throw buatGalat('Nama atau keterangan wajib diisi untuk jenis biaya ini.')
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || new Date(`${tanggal}T00:00:00Z`).toISOString().slice(0, 10) !== tanggal) {

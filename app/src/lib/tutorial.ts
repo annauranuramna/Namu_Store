@@ -358,7 +358,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
     status: 'Tersedia',
     langkah: [
       'Buka menu Rekap Gaji dan pilih bulan pada kolom Bulan.',
-      'Periksa tabel per karyawan: gaji pokok, hari kerja, tanpa upah, setengah hari, hadir, izin dibayar, lembur, gaji dibayar, dan nominal yang tercatat di biaya operasional.',
+      'Periksa tabel per karyawan: gaji pokok, hari kerja, tanpa upah, setengah hari, hadir, izin dibayar, lembur, gaji dibayar, reward masa kerja, tunjangan divisi, reward kinerja, potongan, dan nominal yang tercatat di biaya operasional.',
       'Gaji bulanan hanya tampil bila absensi pada bulan itu lengkap. Borongan, harian, dan campuran diambil dari catatan biaya operasional pada bulan yang sama.',
       'Tekan Unduh CSV untuk menyimpan rekap bulan itu ke berkas.',
     ],

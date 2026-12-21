@@ -25,6 +25,10 @@ type BarisGaji = {
   lemburNominal: number
   gajiDibayar: number | null
   tercatat: number
+  rewardMasaKerja: number
+  tunjanganDivisi: number
+  rewardKinerja: number
+  potongan: number
 }
 
 function awalBulan(isoBulan: string) {
@@ -180,11 +184,19 @@ export default function RekapGaji() {
       const jenisGaji =
         p.jenis === 'borongan' ? 'gaji_borongan' : p.jenis === 'harian' ? 'gaji_harian' : p.jenis === 'campuran' ? null : null
       let tercatat = 0
+      let rewardMasaKerja = 0
+      let tunjanganDivisi = 0
+      let rewardKinerja = 0
+      let potongan = 0
       for (const b of biaya) {
         if (kunciNama(b.keterangan) !== namaK) continue
-        if (b.jenis === 'gaji_karyawan' || (jenisGaji !== null && b.jenis === jenisGaji) || b.jenis === 'bonus_karyawan' || b.jenis === 'thr_karyawan') {
+        if (b.jenis === 'gaji_karyawan' || (jenisGaji !== null && b.jenis === jenisGaji) || b.jenis === 'bonus_karyawan' || b.jenis === 'thr_karyawan' || b.jenis === 'reward_masa_kerja' || b.jenis === 'tunjangan_divisi' || b.jenis === 'reward_kinerja') {
           tercatat = bulatUang(tercatat + b.nilai)
         }
+        if (b.jenis === 'reward_masa_kerja') rewardMasaKerja = bulatUang(rewardMasaKerja + b.nilai)
+        if (b.jenis === 'tunjangan_divisi') tunjanganDivisi = bulatUang(tunjanganDivisi + b.nilai)
+        if (b.jenis === 'reward_kinerja') rewardKinerja = bulatUang(rewardKinerja + b.nilai)
+        if (b.jenis === 'potongan_karyawan') potongan = bulatUang(potongan + b.nilai)
       }
       // gaji karyawan recorded by name match for bulanan too (biaya_operasional gaji_karyawan)
       if (p.jenis === 'bulanan') {
@@ -208,6 +220,10 @@ export default function RekapGaji() {
         lemburNominal: lembur?.nominal ?? 0,
         gajiDibayar,
         tercatat,
+        rewardMasaKerja,
+        tunjanganDivisi,
+        rewardKinerja,
+        potongan,
       }
     })
   }, [karyawan, absensi, biaya, bulan])
@@ -216,7 +232,7 @@ export default function RekapGaji() {
   const totalGajiDibayar = bulatUang(baris.reduce((a, r) => a + (r.gajiDibayar ?? 0), 0))
 
   function eksporCsv() {
-    const kepala = ['Nama', 'Jenis', 'Divisi', 'Gaji pokok', 'Hari kerja terjadwal', 'Hari kerja', 'Tanpa upah', 'Setengah hari', 'Hadir', 'Izin dibayar', 'Lembur (Rp)', 'Gaji dibayar (Rp)', 'Tercatat (Rp)']
+    const kepala = ['Nama', 'Jenis', 'Divisi', 'Gaji pokok', 'Hari kerja terjadwal', 'Hari kerja', 'Tanpa upah', 'Setengah hari', 'Hadir', 'Izin dibayar', 'Lembur (Rp)', 'Gaji dibayar (Rp)', 'Reward masa kerja (Rp)', 'Tunjangan divisi (Rp)', 'Reward kinerja (Rp)', 'Potongan (Rp)', 'Tercatat (Rp)']
     const barisCsv = baris.map((r) =>
       [
         `"${r.nama.replace(/"/g, '""')}"`,
@@ -231,6 +247,10 @@ export default function RekapGaji() {
         r.izinDibayar,
         r.lemburNominal,
         r.gajiDibayar ?? '',
+        r.rewardMasaKerja,
+        r.tunjanganDivisi,
+        r.rewardKinerja,
+        r.potongan,
         r.tercatat,
       ].join(';'),
     )
@@ -316,6 +336,10 @@ export default function RekapGaji() {
                     <th className="text-right">Izin dibayar</th>
                     <th className="text-right">Lembur</th>
                     <th className="text-right">Gaji dibayar</th>
+                    <th className="text-right">Reward MK</th>
+                    <th className="text-right">Tunj. divisi</th>
+                    <th className="text-right">Reward kinerja</th>
+                    <th className="text-right">Potongan</th>
                     <th className="text-right">Tercatat</th>
                   </tr>
                 </thead>
@@ -341,6 +365,10 @@ export default function RekapGaji() {
                       <td className="angka text-right">
                         {r.jenis === 'bulanan' && r.gajiDibayar !== null ? `Rp.${angka(r.gajiDibayar)}` : '—'}
                       </td>
+                      <td className="angka text-right">Rp.{angka(r.rewardMasaKerja)}</td>
+                      <td className="angka text-right">Rp.{angka(r.tunjanganDivisi)}</td>
+                      <td className="angka text-right">Rp.{angka(r.rewardKinerja)}</td>
+                      <td className="angka text-right">Rp.{angka(r.potongan)}</td>
                       <td className="angka text-right">Rp.{angka(r.tercatat)}</td>
                     </tr>
                   ))}
@@ -356,6 +384,10 @@ export default function RekapGaji() {
                     <td></td>
                     <td></td>
                     <td className="angka text-right font-semibold">Rp.{angka(totalGajiDibayar)}</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
                     <td className="angka text-right font-semibold">Rp.{angka(totalTercatat)}</td>
                   </tr>
                 </tbody>

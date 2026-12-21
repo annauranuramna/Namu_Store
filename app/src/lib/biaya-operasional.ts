@@ -11,6 +11,10 @@ export const JENIS_BIAYA_OPERASIONAL = [
   { id: 'gaji_harian', label: 'Gaji harian', kelompok: 'Gaji & perjalanan' },
   { id: 'bonus_karyawan', label: 'Bonus karyawan', kelompok: 'Gaji & perjalanan' },
   { id: 'thr_karyawan', label: 'THR karyawan', kelompok: 'Gaji & perjalanan' },
+  { id: 'reward_masa_kerja', label: 'Reward masa kerja', kelompok: 'Gaji & perjalanan' },
+  { id: 'tunjangan_divisi', label: 'Tunjangan divisi', kelompok: 'Gaji & perjalanan' },
+  { id: 'reward_kinerja', label: 'Reward kinerja / kehadiran', kelompok: 'Gaji & perjalanan' },
+  { id: 'potongan_karyawan', label: 'Potongan karyawan', kelompok: 'Gaji & perjalanan' },
   { id: 'uang_jalan_luar_kota', label: 'Uang jalan luar kota', kelompok: 'Gaji & perjalanan' },
   { id: 'bangunan', label: 'Bangunan', kelompok: 'Perawatan' },
   { id: 'admin_bank', label: 'Admin bank', kelompok: 'Operasional harian' },
@@ -138,6 +142,10 @@ export function keteranganBiayaWajib(jenis: JenisBiayaOperasional) {
     jenis === 'gaji_karyawan' ||
     jenis === 'bonus_karyawan' ||
     jenis === 'thr_karyawan' ||
+    jenis === 'reward_masa_kerja' ||
+    jenis === 'tunjangan_divisi' ||
+    jenis === 'reward_kinerja' ||
+    jenis === 'potongan_karyawan' ||
     jenis === 'alat_produksi' ||
     jenis === 'lainnya' ||
     jenis === 'listrik' ||
