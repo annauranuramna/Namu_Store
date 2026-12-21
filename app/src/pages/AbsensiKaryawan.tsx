@@ -2962,7 +2962,7 @@ export default function AbsensiKaryawan() {
                       />
                     </label>
 
-                    <div className="flex min-w-0 flex-col gap-2">
+                    <div className="flex min-w-0 flex-col gap-1.5 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-2 lg:gap-y-1">
                       <span className="absensi-label bantuan">Keterangan</span>
                       {item.status === 'hadir' ? (
                         <>
@@ -2973,7 +2973,7 @@ export default function AbsensiKaryawan() {
                             {setengahHari(item) && <span className="chip">Setengah hari</span>}
                           </span>
                           {item.isSupir && item.uangMakan !== null && (
-                            <label className="flex min-h-9 items-center gap-2 text-sm">
+                            <label className="flex min-h-9 items-center gap-1.5 text-sm">
                               <input
                                 type="checkbox"
                                 className="cek-bahan"
