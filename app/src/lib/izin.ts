@@ -1,8 +1,7 @@
-// Data induk (bahan, bahan packing, template, dan template paket) hanya boleh diubah atau dihapus
-// akun master (admin). Untuk koreksi, staff mengirim permintaan izin: master menyetujui atau
-// menolak, dan persetujuan menjalankan perubahan yang sama seperti tombol master (migrasi 0046).
-// Catatan harian (kirim, return, rejeck) tidak lewat jalur ini: pemilik catatannya mengoreksi
-// sendiri, dan master bisa mengoreksi semua (migrasi 0049).
+// Semua tombol ubah dan hapus data yang sudah ada hanya boleh dijalankan akun master (admin).
+// Staff mengirim permintaan izin lewat PanelIzin: master menyetujui atau menolak, dan persetujuan
+// menjalankan perubahan yang sama seperti tombol master. Menambah catatan baru tetap boleh bagi
+// staff. Aturan ini mencakup data induk, catatan harian, template paket, dan data karyawan.
 import { supabase } from './supabase'
 
 export type Peran = 'admin' | 'staff'
@@ -15,7 +14,24 @@ export function izinMaster(peran: Peran | undefined | null) {
 }
 
 /** Tabel yang perubahannya bisa diminta lewat izin master. */
-export type TabelIzin = 'bahan' | 'packing' | 'template' | 'kategori_bahan' | 'kategori_packing'
+export type TabelIzin =
+  | 'bahan'
+  | 'packing'
+  | 'template'
+  | 'kategori_bahan'
+  | 'kategori_packing'
+  | 'lapisan_bahan'
+  | 'lapisan_packing'
+  | 'template_packing'
+  | 'pengiriman'
+  | 'return_barang'
+  | 'return_packing'
+  | 'rejeck_bahan'
+  | 'rejeck_stok'
+  | 'karyawan'
+  | 'karyawan_borongan_harga'
+  | 'borongan_kelompok'
+  | 'borongan_kelompok_mingguan'
 
 export type AksiIzin = 'ubah' | 'hapus'
 
@@ -26,6 +42,18 @@ export const LABEL_TABEL: Record<TabelIzin, string> = {
   template: 'template',
   kategori_bahan: 'kategori bahan',
   kategori_packing: 'kategori packing',
+  lapisan_bahan: 'harga lapisan bahan',
+  lapisan_packing: 'harga lapisan bahan packing',
+  template_packing: 'template paket',
+  pengiriman: 'catatan kirim',
+  return_barang: 'catatan return',
+  return_packing: 'return kemasan',
+  rejeck_bahan: 'catatan rejeck bahan',
+  rejeck_stok: 'catatan rejeck barang',
+  karyawan: 'data karyawan',
+  karyawan_borongan_harga: 'harga borongan',
+  borongan_kelompok: 'kelompok borongan',
+  borongan_kelompok_mingguan: 'borongan mingguan',
 }
 
 /** Satu permintaan yang sedang diajukan staff dan menunggu keputusan master. */

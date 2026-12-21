@@ -22,7 +22,8 @@ import RupiahInput from '../components/RupiahInput'
 import { bulatUang } from '../lib/hpp'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
-import type { Peran } from '../lib/izin'
+import { izinMaster, type MintaIzin, type Peran } from '../lib/izin'
+import PanelIzin from '../components/PanelIzin'
 import FormatPaket from './FormatPaket'
 
 type Produk = { id: string; nama: string; jual: number; stok: number }
@@ -285,6 +286,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
+  const [minta, setMinta] = useState<MintaIzin | null>(null)
   // Menghapus satu hari berarti membuang seluruh daftar barang hari itu sekaligus, jadi tombolnya
   // harus ditekan dua kali. Angka ini menyimpan catatan mana yang sudah siap dihapus.
   const [hapusSiap, setHapusSiap] = useState<string | null>(null)
@@ -939,6 +941,18 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
       : []
     const muatan = tambah ? [...lama, ...hasil.muatan] : hasil.muatan
 
+    if (hariId && !izinMaster(peran)) {
+      setMinta({
+        tabel: 'pengiriman',
+        barisId: hariId,
+        aksi: 'ubah',
+        usulan: { p_tanggal: pilihTanggal, p_barang: muatan },
+        ringkas: `kirim ${tanggalPendek(pilihTanggal)}`,
+        judul: 'Minta izin mengubah catatan kirim',
+      })
+      setPesan(null)
+      return
+    }
     setSibuk(true)
     setPesan(null)
     const { error } = hariId
@@ -982,6 +996,16 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
 
   async function hapusHari() {
     if (sibuk || !hariId) return
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'pengiriman',
+        barisId: hariId,
+        aksi: 'hapus',
+        ringkas: `kirim ${tanggalPendek(pilihTanggal)}`,
+        judul: 'Minta izin menghapus catatan kirim',
+      })
+      return
+    }
     if (hapusSiap !== hariId) {
       setHapusSiap(hariId)
       return setPesan({
@@ -1037,6 +1061,17 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
       {beralih}
+      {minta && (
+        <PanelIzin
+          minta={minta}
+          onTutup={() => setMinta(null)}
+          onTerkirim={(teks) => {
+            setMinta(null)
+            setHapusSiap(null)
+            setPesan({ nada: 'ok', teks })
+          }}
+        />
+      )}
       <section className="kaca flex flex-col gap-3.5 p-4 sm:p-5">
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">

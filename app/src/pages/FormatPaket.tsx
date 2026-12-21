@@ -5,7 +5,8 @@ import { angka, galatHapus, numerik, pesanGalat } from '../lib/format'
 import { DEMO } from '../lib/mode'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
-import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
+import { izinMaster, type MintaIzin, type Peran } from '../lib/izin'
+import PanelIzin from '../components/PanelIzin'
 
 type Packing = {
   id: string
@@ -94,6 +95,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
+  const [minta, setMinta] = useState<MintaIzin | null>(null)
 
   const muat = useCallback(async () => {
     const kueriBahan = supabase
@@ -463,7 +465,6 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
   }
 
   function mulaiUbah(p: Paket) {
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setUbahId(p.id)
     setPesan(null)
     setKategori('')
@@ -514,9 +515,32 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
       })
     }
 
+    const nilai = { nama, muat: dayaMuat }
+    if (ubahId && !izinMaster(peran)) {
+      setMinta({
+        tabel: 'template_packing',
+        barisId: ubahId,
+        aksi: 'ubah',
+        usulan: {
+          nama,
+          muat: dayaMuat,
+          bagian: susun.map((s, i) => ({
+            ...(DEMO
+              ? { bahan_id: s.bahan_id || null, packing_id: s.packing_id || null }
+              : { packing_id: s.packing_id }),
+            jumlah: s.jumlah,
+            per_kemasan: s.per > 0 ? s.per : null,
+            urutan: i + 1,
+          })),
+        },
+        ringkas: `template paket “${nama}”`,
+        judul: 'Minta izin mengubah template paket',
+      })
+      setPesan(null)
+      return
+    }
     setSibuk(true)
     setPesan(null)
-    const nilai = { nama, muat: dayaMuat }
     let id = ubahId ?? ''
     let galat: string | null = null
     let ganda = false
@@ -602,7 +626,16 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
 
   async function hapus(p: Paket) {
     if (sibuk) return
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'template_packing',
+        barisId: p.id,
+        aksi: 'hapus',
+        ringkas: `template paket “${p.nama}”`,
+        judul: 'Minta izin menghapus template paket',
+      })
+      return
+    }
     const dipakai = terpakai[p.id] ?? 0
     if (dipakai) {
       return setPesan({
@@ -634,6 +667,18 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
+      {minta && (
+        <PanelIzin
+          minta={minta}
+          onTutup={() => setMinta(null)}
+          onTerkirim={(teks) => {
+            setMinta(null)
+            resetForm()
+            setPesan({ nada: 'ok', teks })
+            setelahUbah?.()
+          }}
+        />
+      )}
       <section
         className={`kaca flex flex-col gap-4 p-4 sm:p-5 ${bagianTerbuka === 'buat-paket' ? '' : 'section-tertutup'}`}
       >

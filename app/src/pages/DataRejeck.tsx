@@ -18,7 +18,8 @@ import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import { filterRejeckHistory } from '../lib/rejeck'
 import UrutJudul from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
-import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
+import { izinMaster, type MintaIzin, type Peran } from '../lib/izin'
+import PanelIzin from '../components/PanelIzin'
 
 type Bahan = {
   id: string
@@ -121,6 +122,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
   const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('catat-rejeck')
+  const [minta, setMinta] = useState<MintaIzin | null>(null)
 
   const batas: [string, string] =
     rentang === '7hari'
@@ -466,6 +468,30 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
       })
     }
 
+    if (ubahId && !izinMaster(peran)) {
+      const bersama = {
+        p_tanggal: form.tanggal || hariIni(),
+        p_alasan: form.alasan.trim(),
+      }
+      setMinta({
+        tabel: form.jenis === 'bahan' ? 'rejeck_bahan' : 'rejeck_stok',
+        barisId: ubahId,
+        aksi: 'ubah',
+        usulan:
+          form.jenis === 'bahan'
+            ? {
+                ...bersama,
+                p_jumlah: form.cara === 'satuan' ? potong : null,
+                p_biji: form.cara === 'biji' ? biji : null,
+                p_isi: form.cara === 'biji' ? sekali : null,
+              }
+            : { ...bersama, p_jumlah: potong },
+        ringkas: `rejeck “${namaBahan}”`,
+        judul: 'Minta izin mengubah catatan rejeck',
+      })
+      setPesan(null)
+      return
+    }
     setSibuk(true)
     setPesan(null)
     const { error } = form.jenis === 'bahan'
@@ -518,10 +544,21 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
   async function simpanTakaran() {
     const id = pilih?.id ?? lama?.bahan_id
     if (!id || sibuk) return
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     const n = numerik(takaranBaru)
     if (!Number.isFinite(n) || n <= 0) {
       return setPesan({ nada: 'salah', teks: `Tulis dulu angkanya, mis. 1 ${satuan} isi 100 biji.` })
+    }
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'bahan',
+        barisId: id,
+        aksi: 'ubah',
+        usulan: { isi_per_kemasan: bulat(n) },
+        ringkas: `takaran bahan “${namaBahan}”`,
+        judul: 'Minta izin mengubah takaran bahan',
+      })
+      setPesan(null)
+      return
     }
     setSibuk(true)
     setPesan(null)
@@ -551,6 +588,16 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
 
   async function hapus(r: Catatan) {
     if (sibuk) return
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: r.asal === 'bahan' ? 'rejeck_bahan' : 'rejeck_stok',
+        barisId: r.id,
+        aksi: 'hapus',
+        ringkas: `rejeck “${r.bahan_nama}”`,
+        judul: 'Minta izin menghapus catatan rejeck',
+      })
+      return
+    }
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.rpc(r.asal === 'bahan' ? 'hapus_rejeck' : 'hapus_rejeck_stok', { p_id: r.id })
@@ -567,6 +614,23 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
+      {minta && (
+        <PanelIzin
+          minta={minta}
+          onTutup={() => setMinta(null)}
+          onTerkirim={(teks) => {
+            const takaran = minta.tabel === 'bahan'
+            setMinta(null)
+            if (takaran) {
+              setSekali(null)
+              setPesan({ nada: 'ok', teks })
+            } else {
+              batal()
+              setPesan({ nada: 'ok', teks })
+            }
+          }}
+        />
+      )}
       <section
         className={`kaca flex flex-col gap-4 p-4 sm:p-5 ${bagianTerbuka === 'catat-rejeck' ? '' : 'section-tertutup'}`}
       >

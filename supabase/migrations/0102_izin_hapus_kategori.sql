@@ -1,15 +1,24 @@
 -- 0102_izin_hapus_kategori.sql
--- Staff tidak bisa menghapus kategori bahan atau kategori packing sendiri. Seperti hapus bahan,
--- permintaan dikirim lewat PanelIzin dan master yang memutuskan:
---   * kategori_bahan dan kategori_packing masuk daftar tabel yang boleh diminta izin;
---   * kategori hanya boleh diminta untuk dihapus, bukan diubah;
---   * persetujuan menolak kategori yang masih dipakai, lalu menghapusnya kalau sudah kosong.
+-- Semua tombol ubah dan hapus data yang sudah ada hanya boleh dijalankan akun master.
+-- Staff mengirim permintaan lewat PanelIzin dan master yang memutuskan. Cakupannya:
+--   * data induk: bahan, bahan packing, template/bundling, template paket, kategori;
+--   * harga lapisan bahan dan bahan packing;
+--   * catatan harian: kirim, return, return kemasan, rejeck bahan, rejeck barang;
+--   * data karyawan: karyawan, harga borongan, kelompok borongan, borongan mingguan.
+-- Menambah data baru tetap boleh dilakukan staff.
 
 alter table public.permintaan_izin_tabel
   drop constraint if exists permintaan_izin_tabel_tabel_check;
 alter table public.permintaan_izin_tabel
   add constraint permintaan_izin_tabel_tabel_check
-  check (tabel in ('bahan', 'packing', 'template', 'kategori_bahan', 'kategori_packing')) not valid;
+  check (tabel in (
+    'bahan', 'packing', 'template', 'kategori_bahan', 'kategori_packing',
+    'lapisan_bahan', 'lapisan_packing', 'template_packing',
+    'pengiriman', 'return_barang', 'return_packing',
+    'rejeck_bahan', 'rejeck_stok',
+    'karyawan', 'karyawan_borongan_harga',
+    'borongan_kelompok', 'borongan_kelompok_mingguan'
+  )) not valid;
 
 create or replace function public.minta_izin_tabel(
   p_tabel text,
@@ -42,12 +51,14 @@ begin
       using hint = 'Pakai tombol Ubah atau Hapus di baris datanya.';
   end if;
 
-  if p_tabel in ('pengiriman', 'return_barang', 'rejeck_bahan') then
-    raise exception 'Catatan kirim, return, dan rejeck dikoreksi pemiliknya sendiri, tanpa permintaan izin.'
-      using hint = 'Tekan Ubah atau Hapus di catatannya; master tetap bisa mengoreksi semua catatan.';
-  end if;
-
-  if p_tabel is null or p_tabel not in ('bahan', 'packing', 'template', 'kategori_bahan', 'kategori_packing') then
+  if p_tabel is null or p_tabel not in (
+    'bahan', 'packing', 'template', 'kategori_bahan', 'kategori_packing',
+    'lapisan_bahan', 'lapisan_packing', 'template_packing',
+    'pengiriman', 'return_barang', 'return_packing',
+    'rejeck_bahan', 'rejeck_stok',
+    'karyawan', 'karyawan_borongan_harga',
+    'borongan_kelompok', 'borongan_kelompok_mingguan'
+  ) then
     raise exception 'Jenis data permintaan izin tidak dikenal.';
   end if;
 
@@ -55,8 +66,13 @@ begin
     raise exception 'Jenis permintaan izin tidak dikenal.';
   end if;
 
-  if p_tabel in ('kategori_bahan', 'kategori_packing') and p_aksi <> 'hapus' then
-    raise exception 'Kategori hanya bisa diminta izin untuk dihapus.';
+  if p_tabel in ('kategori_bahan', 'kategori_packing', 'return_barang', 'return_packing',
+                 'karyawan_borongan_harga', 'borongan_kelompok_mingguan') and p_aksi <> 'hapus' then
+    raise exception 'Jenis data ini hanya bisa diminta izin untuk dihapus.';
+  end if;
+
+  if p_tabel in ('lapisan_bahan', 'lapisan_packing') and p_aksi <> 'ubah' then
+    raise exception 'Harga lapisan hanya bisa diminta izin untuk diubah.';
   end if;
 
   if v_alasan = '' then
@@ -85,8 +101,20 @@ begin
     when 'template' then array[
       'nama', 'catatan', 'jenis', 'komposisi', 'stok_minimum',
       'satuan', 'cara_hitung', 'produk_per_kemasan', 'potongan',
-      'bundling', 'harga_jual'
+      'bundling', 'harga_jual', 'nama_barang', 'varian', 'stok_masuk'
     ]
+    when 'lapisan_bahan' then array['harga']
+    when 'lapisan_packing' then array['harga']
+    when 'template_packing' then array['nama', 'muat', 'bagian']
+    when 'pengiriman' then array['p_tanggal', 'p_barang']
+    when 'rejeck_bahan' then array['p_jumlah', 'p_biji', 'p_isi', 'p_tanggal', 'p_alasan']
+    when 'rejeck_stok' then array['p_jumlah', 'p_tanggal', 'p_alasan']
+    when 'karyawan' then array[
+      'nama', 'jenis', 'gaji_bulanan', 'hari_kerja_terjadwal', 'tarif_lembur_per_jam',
+      'nik', 'no_rekening', 'nama_bank', 'atas_nama_rekening', 'foto_ktp', 'npwp', 'bpjs',
+      'divisi', 'gaji_harian', 'is_supir', 'uang_makan', 'jam_masuk', 'upah_supir'
+    ]
+    when 'borongan_kelompok' then array['nama', 'anggota']
     else '{}'::text[]
   end;
 
@@ -150,6 +178,9 @@ declare
   v_kunci text;
   v_lapis uuid;
   v_harga numeric;
+  v_induk uuid;
+  v_tertua uuid;
+  v_pemilik uuid;
   v_keputusan text := trim(coalesce(p_catatan, ''));
 begin
   if v_uid is null then
@@ -195,7 +226,7 @@ begin
 
   if v_q.aksi = 'ubah' then
     for v_kunci in select jsonb_object_keys(v_q.usulan) loop
-      if v_kunci not in ('potongan', 'komposisi', 'p_barang')
+      if v_kunci not in ('potongan', 'komposisi', 'p_barang', 'bagian', 'stok_masuk', 'anggota')
          and (v_q.lama->>v_kunci) is distinct from (v_kini->>v_kunci) then
         update public.permintaan_izin_tabel
            set status = 'ditolak',
@@ -283,11 +314,11 @@ begin
     end if;
 
   elsif v_q.aksi = 'ubah' and v_q.tabel = 'template' then
-    -- bundling dan harga_jual ikut ditulis kalau diusulkan. Kalau tidak ada di usulan (aplikasi
-    -- lama atau permintaan dari form template biasa), nilai yang sudah tersimpan dipertahankan.
     update public.template t
        set nama = coalesce(v_u->>'nama', t.nama),
-           catatan = coalesce(v_u->>'catatan', ''),
+           nama_barang = coalesce(v_u->>'nama_barang', t.nama_barang),
+           varian = coalesce(v_u->>'varian', t.varian),
+           catatan = coalesce(v_u->>'catatan', t.catatan),
            jenis = coalesce(v_u->>'jenis', t.jenis),
            stok_minimum = coalesce((v_u->>'stok_minimum')::numeric, t.stok_minimum),
            satuan = coalesce(v_u->>'satuan', t.satuan),
@@ -315,6 +346,164 @@ begin
         );
     end if;
 
+    if v_u ? 'stok_masuk' and jsonb_typeof(v_u->'stok_masuk') = 'object'
+       and coalesce((v_kini->>'dibeli')::boolean, false) then
+      insert into public.produksi
+        (tanggal, template_id, template_nama, jumlah, harga_jual, hpp_buah, hpp_total,
+         catatan, pembuat_id, sumber, pemilik)
+      values (
+        coalesce(nullif(v_u->'stok_masuk'->>'tanggal', '')::date, current_date),
+        v_q.baris_id,
+        coalesce(v_u->>'nama', v_kini->>'nama'),
+        (v_u->'stok_masuk'->>'jumlah')::int,
+        null,
+        round((v_u->'stok_masuk'->>'harga')::numeric, 2),
+        round((v_u->'stok_masuk'->>'harga')::numeric * (v_u->'stok_masuk'->>'jumlah')::int, 2),
+        '',
+        v_uid,
+        'beli',
+        (v_kini->>'pemilik')::uuid
+      );
+    end if;
+
+  elsif v_q.aksi = 'ubah' and v_q.tabel = 'lapisan_bahan' then
+    v_harga := (v_u->>'harga')::numeric;
+    if v_harga is null or v_harga < 0 then
+      raise exception 'Harga lapisan harus angka dan tidak minus.';
+    end if;
+    update public.lapisan_bahan l set harga = v_harga where l.id = v_q.baris_id
+      returning l.bahan_id into v_induk;
+    select l.id into v_tertua from public.lapisan_bahan l
+     where l.bahan_id = v_induk
+     order by l.tanggal, l.dibuat_pada, l.id limit 1;
+    if v_tertua = v_q.baris_id then
+      update public.bahan b set harga = v_harga where b.id = v_induk;
+    end if;
+
+  elsif v_q.aksi = 'ubah' and v_q.tabel = 'lapisan_packing' then
+    v_harga := (v_u->>'harga')::numeric;
+    if v_harga is null or v_harga < 0 then
+      raise exception 'Harga lapisan harus angka dan tidak minus.';
+    end if;
+    update public.lapisan_packing l set harga = v_harga where l.id = v_q.baris_id
+      returning l.packing_id into v_induk;
+    select l.id into v_tertua from public.lapisan_packing l
+     where l.packing_id = v_induk
+     order by l.tanggal, l.dibuat_pada, l.id limit 1;
+    if v_tertua = v_q.baris_id then
+      update public.packing p set harga = v_harga where p.id = v_induk;
+    end if;
+
+  elsif v_q.aksi = 'ubah' and v_q.tabel = 'template_packing' then
+    update public.template_packing p
+       set nama = coalesce(nullif(btrim(v_u->>'nama'), ''), p.nama),
+           muat = coalesce((v_u->>'muat')::int, p.muat)
+     where p.id = v_q.baris_id;
+
+    if v_u ? 'bagian' then
+      delete from public.template_packing_bagian where paket_id = v_q.baris_id;
+      insert into public.template_packing_bagian
+        (paket_id, packing_id, jumlah, per_kemasan, urutan, pemilik)
+      select v_q.baris_id,
+             (b->>'packing_id')::uuid,
+             (b->>'jumlah')::numeric,
+             nullif(b->>'per_kemasan', '')::numeric,
+             coalesce((b->>'urutan')::int, ord::int),
+             (v_kini->>'pemilik')::uuid
+        from jsonb_array_elements(v_u->'bagian') with ordinality as t(b, ord)
+       where coalesce(b->>'packing_id', '') <> '';
+    end if;
+
+  elsif v_q.aksi = 'ubah' and v_q.tabel = 'pengiriman' then
+    perform public.ubah_pengiriman(
+      v_q.baris_id,
+      (v_u->>'p_tanggal')::date,
+      v_u->'p_barang'
+    );
+
+  elsif v_q.aksi = 'ubah' and v_q.tabel = 'rejeck_bahan' then
+    perform public.ubah_rejeck(
+      v_q.baris_id,
+      nullif(v_u->>'p_jumlah', '')::numeric,
+      nullif(v_u->>'p_biji', '')::int,
+      nullif(v_u->>'p_tanggal', '')::date,
+      coalesce(v_u->>'p_alasan', ''),
+      nullif(v_u->>'p_isi', '')::numeric
+    );
+
+  elsif v_q.aksi = 'ubah' and v_q.tabel = 'rejeck_stok' then
+    perform public.ubah_rejeck_stok(
+      v_q.baris_id,
+      nullif(v_u->>'p_jumlah', '')::numeric,
+      nullif(v_u->>'p_tanggal', '')::date,
+      coalesce(v_u->>'p_alasan', '')
+    );
+
+  elsif v_q.aksi = 'ubah' and v_q.tabel = 'karyawan' then
+    update public.karyawan k
+       set nama = coalesce(nullif(btrim(v_u->>'nama'), ''), k.nama),
+           jenis = coalesce(v_u->>'jenis', k.jenis),
+           gaji_bulanan = case
+             when coalesce(v_u->>'jenis', k.jenis) = 'bulanan'
+               then coalesce(nullif(v_u->>'gaji_bulanan', '')::numeric, k.gaji_bulanan)
+             else null
+           end,
+           hari_kerja_terjadwal = case
+             when coalesce(v_u->>'jenis', k.jenis) = 'bulanan'
+               then coalesce(nullif(v_u->>'hari_kerja_terjadwal', '')::int, k.hari_kerja_terjadwal)
+             else null
+           end,
+           tarif_lembur_per_jam = case
+             when v_u ? 'tarif_lembur_per_jam' then nullif(v_u->>'tarif_lembur_per_jam', '')::numeric
+             else k.tarif_lembur_per_jam
+           end,
+           nik = case when v_u ? 'nik' then nullif(btrim(coalesce(v_u->>'nik', '')), '') else k.nik end,
+           no_rekening = case when v_u ? 'no_rekening' then nullif(btrim(coalesce(v_u->>'no_rekening', '')), '') else k.no_rekening end,
+           nama_bank = case when v_u ? 'nama_bank' then nullif(btrim(coalesce(v_u->>'nama_bank', '')), '') else k.nama_bank end,
+           atas_nama_rekening = case when v_u ? 'atas_nama_rekening' then nullif(btrim(coalesce(v_u->>'atas_nama_rekening', '')), '') else k.atas_nama_rekening end,
+           foto_ktp = case when v_u ? 'foto_ktp' then nullif(v_u->>'foto_ktp', '') else k.foto_ktp end,
+           npwp = case when v_u ? 'npwp' then nullif(btrim(coalesce(v_u->>'npwp', '')), '') else k.npwp end,
+           bpjs = case when v_u ? 'bpjs' then nullif(btrim(coalesce(v_u->>'bpjs', '')), '') else k.bpjs end,
+           divisi = case when v_u ? 'divisi' then nullif(btrim(coalesce(v_u->>'divisi', '')), '') else k.divisi end,
+           gaji_harian = case when v_u ? 'gaji_harian' then nullif(v_u->>'gaji_harian', '')::numeric else k.gaji_harian end,
+           is_supir = coalesce((v_u->>'is_supir')::boolean, k.is_supir),
+           uang_makan = case when v_u ? 'uang_makan' then nullif(v_u->>'uang_makan', '')::numeric else k.uang_makan end,
+           upah_supir = case when v_u ? 'upah_supir' then nullif(v_u->>'upah_supir', '')::numeric else k.upah_supir end,
+           jam_masuk = case when v_u ? 'jam_masuk' then nullif(v_u->>'jam_masuk', '') else k.jam_masuk end
+     where k.id = v_q.baris_id;
+
+    if lower(btrim(coalesce(v_u->>'nama', v_kini->>'nama'))) <> lower(btrim(v_kini->>'nama')) then
+      update public.absensi_karyawan a
+         set nama = btrim(v_u->>'nama')
+       where a.pemilik = (v_kini->>'pemilik')::uuid
+         and lower(btrim(a.nama)) = lower(btrim(v_kini->>'nama'));
+      update public.biaya_operasional b
+         set keterangan = btrim(v_u->>'nama')
+       where b.pemilik = (v_kini->>'pemilik')::uuid
+         and b.jenis = 'gaji_karyawan'
+         and lower(btrim(b.keterangan)) = lower(btrim(v_kini->>'nama'));
+    end if;
+
+  elsif v_q.aksi = 'ubah' and v_q.tabel = 'borongan_kelompok' then
+    if jsonb_typeof(v_u->'anggota') is distinct from 'array'
+       or jsonb_array_length(v_u->'anggota') = 0 then
+      raise exception 'Daftar anggota kelompok tidak valid.';
+    end if;
+    if (select count(*) from jsonb_array_elements(v_u->'anggota') a
+         where coalesce((a->>'pemimpin')::boolean, false)) <> 1 then
+      raise exception 'Pilih satu anggota sebagai leader kelompok.';
+    end if;
+    v_pemilik := (v_kini->>'pemilik')::uuid;
+    update public.borongan_kelompok k
+       set nama = coalesce(nullif(btrim(v_u->>'nama'), ''), k.nama)
+     where k.id = v_q.baris_id;
+    delete from public.borongan_kelompok_anggota where kelompok_id = v_q.baris_id;
+    insert into public.borongan_kelompok_anggota (pemilik, kelompok_id, nama, pemimpin, urutan)
+    select v_pemilik, v_q.baris_id, btrim(a->>'nama'),
+           coalesce((a->>'pemimpin')::boolean, false),
+           coalesce((a->>'urutan')::int, ord::int)
+      from jsonb_array_elements(v_u->'anggota') with ordinality as t(a, ord);
+
   elsif v_q.aksi = 'hapus' and v_q.tabel = 'bahan' then
     delete from public.bahan where id = v_q.baris_id;
 
@@ -341,6 +530,39 @@ begin
       raise exception 'Kategori masih dipakai bahan packing, jadi tidak bisa dihapus.';
     end if;
     delete from public.kategori_packing where id = v_q.baris_id;
+
+  elsif v_q.aksi = 'hapus' and v_q.tabel = 'template_packing' then
+    delete from public.template_packing where id = v_q.baris_id;
+
+  elsif v_q.aksi = 'hapus' and v_q.tabel = 'pengiriman' then
+    perform public.hapus_pengiriman(v_q.baris_id);
+
+  elsif v_q.aksi = 'hapus' and v_q.tabel = 'return_barang' then
+    perform public.hapus_return(v_q.baris_id);
+
+  elsif v_q.aksi = 'hapus' and v_q.tabel = 'return_packing' then
+    perform public.hapus_return_packing(v_q.baris_id);
+
+  elsif v_q.aksi = 'hapus' and v_q.tabel = 'rejeck_bahan' then
+    perform public.hapus_rejeck(v_q.baris_id);
+
+  elsif v_q.aksi = 'hapus' and v_q.tabel = 'rejeck_stok' then
+    perform public.hapus_rejeck_stok(v_q.baris_id);
+
+  elsif v_q.aksi = 'hapus' and v_q.tabel = 'karyawan_borongan_harga' then
+    delete from public.karyawan_borongan_harga where id = v_q.baris_id;
+
+  elsif v_q.aksi = 'hapus' and v_q.tabel = 'borongan_kelompok' then
+    if exists (
+      select 1 from public.borongan_kelompok_mingguan m
+       where m.kelompok_id = v_q.baris_id
+    ) then
+      raise exception 'Kelompok masih punya catatan borongan mingguan. Hapus catatan mingguannya dulu.';
+    end if;
+    delete from public.borongan_kelompok where id = v_q.baris_id;
+
+  elsif v_q.aksi = 'hapus' and v_q.tabel = 'borongan_kelompok_mingguan' then
+    delete from public.borongan_kelompok_mingguan where id = v_q.baris_id;
 
   else
     raise exception 'Permintaan izin ini tidak bisa dijalankan.';

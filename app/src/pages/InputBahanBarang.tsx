@@ -9,7 +9,7 @@ import SaranSatuan from '../components/SaranSatuan'
 import { samakanSatuan } from '../lib/satuan'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
-import { izinMaster, PESAN_IZIN_MASTER, type MintaIzin, type Peran } from '../lib/izin'
+import { izinMaster, type MintaIzin, type Peran } from '../lib/izin'
 import PanelIzin from '../components/PanelIzin'
 
 type Bahan = {
@@ -402,7 +402,6 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
   }
 
   function mulaiHargaLapisan(l: Lapisan) {
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setEditLapis({ id: l.id, harga: angka(l.harga) })
     setPesan(null)
   }
@@ -412,6 +411,18 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
     const harga = editLapis.harga.trim() ? numerik(editLapis.harga) : Number.NaN
     if (Number.isNaN(harga) || harga < 0) {
       return setPesan({ nada: 'salah', teks: 'Harga lapisan harus angka dan tidak minus.' })
+    }
+    if (!izinMaster(peran)) {
+      const induk = daftar.find((x) => x.id === l.bahan_id)
+      setMinta({
+        tabel: 'lapisan_bahan',
+        barisId: l.id,
+        aksi: 'ubah',
+        usulan: { harga },
+        ringkas: `lapisan ${tanggalTampil(l.tanggal)} bahan “${induk?.nama ?? 'bahan'}”`,
+        judul: 'Minta izin mengubah harga lapisan bahan',
+      })
+      return
     }
     setSibuk(true)
     setPesan(null)
@@ -948,9 +959,15 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
           onTutup={() => setMinta(null)}
           onTerkirim={(teks) => {
             const kategori = minta.tabel === 'kategori_bahan' || minta.tabel === 'kategori_packing'
+            const lapisan = minta.tabel === 'lapisan_bahan' || minta.tabel === 'lapisan_packing'
             setMinta(null)
             if (kategori) {
               setPesanKategori({ nada: 'ok', teks })
+              return
+            }
+            if (lapisan) {
+              setEditLapis(null)
+              setPesan({ nada: 'ok', teks })
               return
             }
             batal()

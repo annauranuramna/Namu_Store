@@ -38,6 +38,8 @@ import {
 } from '../lib/return-setengah-cascade'
 import UrutJudul from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
+import { izinMaster, type MintaIzin, type Peran } from '../lib/izin'
+import PanelIzin from '../components/PanelIzin'
 
 
 // Satu baris kiriman = satu produk untuk satu pembeli pada satu hari. Return menempel di
@@ -257,13 +259,13 @@ function kemasanBisaKembali(nama: string) {
 }
 
 export default function DataReturn({
-
-
   kirimanAwal,
   kirimanSudahDipakai,
+  peran,
 }: {
   kirimanAwal: string | null
   kirimanSudahDipakai: () => void
+  peran: Peran
 }) {
   const [kiriman, setKiriman] = useState<Kiriman[]>([])
   const [isi, setIsi] = useState<Isi[]>([])
@@ -281,6 +283,7 @@ export default function DataReturn({
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
+  const [minta, setMinta] = useState<MintaIzin | null>(null)
   const [rentang, setRentang] = useState<Rentang>('7hari')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
@@ -1345,6 +1348,16 @@ export default function DataReturn({
 
   async function hapus(r: Catatan) {
     if (sibuk) return
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'return_barang',
+        barisId: r.id,
+        aksi: 'hapus',
+        ringkas: `return “${r.template_nama}”`,
+        judul: 'Minta izin menghapus catatan return',
+      })
+      return
+    }
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.rpc('hapus_return', { p_id: r.id })
@@ -1412,6 +1425,16 @@ export default function DataReturn({
 
   async function hapusReturnPacking(r: { id: string; packing_nama: string }) {
     if (sibuk) return
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'return_packing',
+        barisId: r.id,
+        aksi: 'hapus',
+        ringkas: `return kemasan “${r.packing_nama}”`,
+        judul: 'Minta izin menghapus return kemasan',
+      })
+      return
+    }
     setSibuk(true)
     setPesan(null)
     const { error } = await supabase.rpc('hapus_return_packing', { p_id: r.id })
@@ -1468,6 +1491,16 @@ export default function DataReturn({
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
+      {minta && (
+        <PanelIzin
+          minta={minta}
+          onTutup={() => setMinta(null)}
+          onTerkirim={(teks) => {
+            setMinta(null)
+            setPesan({ nada: 'ok', teks })
+          }}
+        />
+      )}
       <section
         className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'barang-return' ? '' : 'section-tertutup'}`}
       >

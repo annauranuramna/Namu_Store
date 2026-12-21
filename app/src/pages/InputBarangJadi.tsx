@@ -4,7 +4,8 @@ import { supabase } from '../lib/supabase'
 import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import { urutkan, useUrut, type KolomUrut } from '../lib/urut'
-import { izinMaster, PESAN_IZIN_MASTER, type Peran } from '../lib/izin'
+import { izinMaster, type MintaIzin, type Peran } from '../lib/izin'
+import PanelIzin from '../components/PanelIzin'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import TambahStok from '../components/TambahStok'
 
@@ -119,6 +120,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
+  const [minta, setMinta] = useState<MintaIzin | null>(null)
   const [lihatRiwayat, setLihatRiwayat] = useState(false)
   const [bukaStok, setBukaStok] = useState(false)
   const [cariBarang, setCariBarang] = useState('')
@@ -310,7 +312,6 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
   }
 
   function mulaiUbah(b: Baris) {
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
     setUbahId(b.id)
     setTanggal(hariIni())
     setBarisForm([{
@@ -407,7 +408,6 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
     e.preventDefault()
     if (sibuk) return
     const salah = (teks: string) => setPesan({ nada: 'salah', teks })
-    if (!izinMaster(peran)) return salah(PESAN_IZIN_MASTER)
     const nama = form.nama.trim()
     const varian = form.varian.trim()
     const satuan = form.satuan.trim().toLowerCase()
@@ -432,6 +432,28 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
     if (Number.isNaN(jual) || jual < 0) return salah('Harga jual harus diisi angka dan tidak minus.')
     if (stokMinimum !== null && (!Number.isFinite(stokMinimum) || stokMinimum < 0)) {
       return salah('Stok minimum harus angka dan tidak minus.')
+    }
+
+    if (ubahId && !izinMaster(peran)) {
+      setMinta({
+        tabel: 'template',
+        barisId: ubahId,
+        aksi: 'ubah',
+        usulan: {
+          nama: label,
+          nama_barang: nama,
+          varian,
+          satuan,
+          harga_jual: jual,
+          stok_minimum: stokMinimum,
+          ...(adaJumlah
+            ? { stok_masuk: { jumlah, harga, tanggal: form.tanggal } }
+            : {}),
+        },
+        ringkas: `barang jadi “${label}”`,
+        judul: 'Minta izin mengubah barang jadi',
+      })
+      return
     }
 
     setSibuk(true)
@@ -470,7 +492,18 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
 
   return (
     <div className="input-barang-jadi flex flex-col gap-4 sm:gap-5">
-      <section className="kaca flex flex-col gap-4 p-4 sm:p-5">
+      {minta && (
+        <PanelIzin
+          minta={minta}
+          onTutup={() => setMinta(null)}
+          onTerkirim={(teks) => {
+            setMinta(null)
+            batalUbah()
+            setPesan({ nada: 'ok', teks })
+          }}
+        />
+      )}
+      <section className="kaca flex flex-col gap-4 sm:p-5">
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">
             <span className="ikon-petak" aria-hidden>

@@ -26,6 +26,8 @@ import {
   type StatusAbsensiKaryawan,
   type HargaBoronganKaryawan,
 } from '../lib/biaya-operasional'
+import { izinMaster, type MintaIzin, type Peran } from '../lib/izin'
+import PanelIzin from '../components/PanelIzin'
 
 type BarisAbsensi = {
   karyawanId: string
@@ -123,6 +125,30 @@ function formKaryawanKosong(): FormKaryawan {
     fotoKtp: '',
     npwp: '',
     bpjs: '',
+  }
+}
+
+function usulanKaryawan(item: Karyawan, ubah: Record<string, unknown> = {}) {
+  return {
+    nama: item.nama,
+    jenis: item.jenis,
+    gaji_bulanan: item.gaji_bulanan,
+    hari_kerja_terjadwal: item.hari_kerja_terjadwal,
+    tarif_lembur_per_jam: item.tarif_lembur_per_jam,
+    nik: item.nik,
+    no_rekening: item.no_rekening,
+    nama_bank: item.nama_bank,
+    atas_nama_rekening: item.atas_nama_rekening,
+    foto_ktp: item.foto_ktp,
+    npwp: item.npwp,
+    bpjs: item.bpjs,
+    divisi: item.divisi,
+    gaji_harian: item.gaji_harian,
+    is_supir: item.is_supir,
+    uang_makan: item.uang_makan,
+    upah_supir: item.upah_supir,
+    jam_masuk: item.jam_masuk,
+    ...ubah,
   }
 }
 
@@ -265,7 +291,7 @@ function cocokSaringan(
   return cocokJenis && cocokCari
 }
 
-export default function AbsensiKaryawan() {
+export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
   const [tanggal, setTanggal] = useState(hariIni)
   const [rekapMulai, setRekapMulai] = useState(awalBulanIni)
   const [rekapSelesai, setRekapSelesai] = useState(akhirBulanIni)
@@ -287,6 +313,7 @@ export default function AbsensiKaryawan() {
   const [memuatTanggal, setMemuatTanggal] = useState(true)
   const [menyimpan, setMenyimpan] = useState(false)
   const [menyimpanSupir, setMenyimpanSupir] = useState(false)
+  const [minta, setMinta] = useState<MintaIzin | null>(null)
   const [pesanBacaDaftar, setPesanBacaDaftar] = useState<string | null>(null)
   const [pesanBacaTanggal, setPesanBacaTanggal] = useState<string | null>(null)
   const [pesan, setPesan] = useState<string | null>(null)
@@ -786,6 +813,17 @@ export default function AbsensiKaryawan() {
     if (anggota.filter((a) => a.pemimpin).length !== 1) {
       return setPesanKelompok('Pilih satu anggota sebagai leader kelompok.')
     }
+    if (formKelompokId && !izinMaster(peran)) {
+      setMinta({
+        tabel: 'borongan_kelompok',
+        barisId: formKelompokId,
+        aksi: 'ubah',
+        usulan: { nama, anggota },
+        ringkas: `kelompok “${nama}”`,
+        judul: 'Minta izin mengubah kelompok borongan',
+      })
+      return
+    }
     setMenyimpanKelompok(true)
     const hasil = await supabase.rpc('simpan_borongan_kelompok', {
       p_id: formKelompokId,
@@ -807,6 +845,16 @@ export default function AbsensiKaryawan() {
 
   async function hapusKelompok(g: KelompokBorongan) {
     if (menyimpanKelompok) return
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'borongan_kelompok',
+        barisId: g.id,
+        aksi: 'hapus',
+        ringkas: `kelompok “${g.nama}”`,
+        judul: 'Minta izin menghapus kelompok borongan',
+      })
+      return
+    }
     if (!window.confirm(`Hapus kelompok ${g.nama}?`)) return
     setPesanKelompok(null)
     setMenyimpanKelompok(true)
@@ -867,6 +915,16 @@ export default function AbsensiKaryawan() {
 
   async function hapusMingguan(m: MingguanBorongan) {
     if (menyimpanMingguan) return
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'borongan_kelompok_mingguan',
+        barisId: m.id,
+        aksi: 'hapus',
+        ringkas: `borongan ${labelBulan(m.mulai)}`,
+        judul: 'Minta izin menghapus borongan mingguan',
+      })
+      return
+    }
     if (!window.confirm(`Hapus catatan borongan ${labelBulan(m.mulai)}?`)) return
     setPesanMingguan(null)
     setMenyimpanMingguan(true)
@@ -1222,6 +1280,36 @@ export default function AbsensiKaryawan() {
     const karyawanLama = formKaryawan.id
       ? karyawan.find((item) => item.id === formKaryawan.id)
       : undefined
+    if (formKaryawan.id && !izinMaster(peran)) {
+      setMinta({
+        tabel: 'karyawan',
+        barisId: formKaryawan.id,
+        aksi: 'ubah',
+        usulan: {
+          nama,
+          jenis: formKaryawan.jenis,
+          gaji_bulanan: gajiBulanan,
+          hari_kerja_terjadwal: hariKerja,
+          tarif_lembur_per_jam: tarifLembur,
+          nik: formKaryawan.nik.trim() || null,
+          no_rekening: formKaryawan.noRekening.trim() || null,
+          nama_bank: formKaryawan.namaBank.trim() || null,
+          atas_nama_rekening: formKaryawan.atasNamaRekening.trim() || null,
+          foto_ktp: formKaryawan.fotoKtp || null,
+          npwp: formKaryawan.npwp.trim() || null,
+          bpjs: formKaryawan.bpjs.trim() || null,
+          divisi: formKaryawan.divisi.trim() || null,
+          gaji_harian: gajiHarian,
+          is_supir: formKaryawan.isSupir,
+          uang_makan: uangMakan,
+          upah_supir: upahSupir,
+          jam_masuk: formKaryawan.jamMasuk.trim() || null,
+        },
+        ringkas: `karyawan “${nama}”`,
+        judul: 'Minta izin mengubah data karyawan',
+      })
+      return
+    }
     setMenyimpan(true)
     const tersimpan: string[] = []
     const idTersimpan: string[] = []
@@ -1324,6 +1412,17 @@ export default function AbsensiKaryawan() {
     if (aktif && !(item.uang_makan !== null && item.uang_makan > 0)) {
       ubahKaryawan(item)
       setPesan('Isi Uang makan, lalu simpan untuk mengaktifkan Supir/kernet.')
+      return
+    }
+    if (!izinMaster(peran)) {
+      setMinta({
+        tabel: 'karyawan',
+        barisId: item.id,
+        aksi: 'ubah',
+        usulan: usulanKaryawan(item, { is_supir: aktif }),
+        ringkas: `status supir/kernet “${item.nama}”`,
+        judul: 'Minta izin mengubah status supir/kernet',
+      })
       return
     }
     setMenyimpanSupir(true)
@@ -1895,6 +1994,17 @@ export default function AbsensiKaryawan() {
   }
 
   async function hapusHargaBorongan(id: string) {
+    if (!izinMaster(peran)) {
+      const item = hargaBorongan.find((h) => h.id === id)
+      setMinta({
+        tabel: 'karyawan_borongan_harga',
+        barisId: id,
+        aksi: 'hapus',
+        ringkas: `harga borongan “${item?.nama_barang ?? 'barang'}”`,
+        judul: 'Minta izin menghapus harga borongan',
+      })
+      return
+    }
     setMenyimpan(true)
     setPesanHarga(null)
     const hasil = await supabase.rpc('hapus_karyawan_borongan_harga', { p_id: id })
@@ -1962,6 +2072,29 @@ export default function AbsensiKaryawan() {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
+      {minta && (
+        <PanelIzin
+          minta={minta}
+          onTutup={() => setMinta(null)}
+          onTerkirim={(teks) => {
+            const tabel = minta.tabel
+            setMinta(null)
+            if (tabel === 'karyawan') {
+              setFormTerbuka(false)
+              setFormKaryawan(formKaryawanKosong())
+              setPesan(teks)
+            } else if (tabel === 'karyawan_borongan_harga') {
+              setPesanHarga(teks)
+            } else if (tabel === 'borongan_kelompok') {
+              setFormKelompokTerbuka(false)
+              setFormKelompokId(null)
+              setPesanKelompok(teks)
+            } else if (tabel === 'borongan_kelompok_mingguan') {
+              setPesanMingguan(teks)
+            }
+          }}
+        />
+      )}
       <section
         className={`kaca flex flex-col gap-4 p-4 sm:p-5 ${bagianTerbuka === 'data-karyawan' ? '' : 'section-tertutup'}`}
       >

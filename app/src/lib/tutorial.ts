@@ -348,6 +348,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Tekan ikon tempat sampah pada kategori yang belum dipakai, lalu pilih Hapus untuk menghapusnya. Periksa pesan di panel Kelola kategori setelah menghapus.',
       'Kategori yang masih dipakai bahan tidak meminta konfirmasi. Alasannya langsung tampil di panel Kelola kategori. Pindahkan atau hapus bahannya dulu, baru kategorinya bisa dihapus.',
       'Akun staff yang menekan hapus kategori membuka PanelIzin untuk mengirim permintaan ke master, sama seperti menghapus bahan. Perubahan baru berlaku setelah master menyetujui.',
+      'Semua tombol Ubah dan Hapus pada data yang sudah ada hanya bisa dijalankan akun master. Staff menekan tombolnya untuk minta izin lewat PanelIzin; menambah data baru tetap boleh bagi staff.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },

@@ -5090,52 +5090,66 @@ exception when others then
   values ('93. catatan harian dikoreksi pemiliknya, data induk tetap milik master', false, 'galat: ' || sqlerrm);
 end $$;
 
--- === 94. permintaan izin catatan harian ditolak dengan pesan jelas ===
--- Ketiga tabel harian bukan lagi urusan izin: yang harus muncul kalimat yang menjelaskan jalur
--- barunya, bukan galat constraint atau "tidak bisa dijalankan".
+-- === 94. catatan harian sekarang lewat PanelIzin, master yang memutuskan ===
+-- Tombol ubah dan hapus catatan kirim/rejeck staff tidak lagi ditolak: staff mengirim
+-- permintaan izin, dan persetujuan master menjalankan perubahan yang sama.
 
 do $$
 declare
+  v_staff uuid := '00000000-0000-4000-8000-000000000032';
+  v_admin uuid := '00000000-0000-4000-8000-000000000031';
+  v_kop uuid := '00000000-0000-4000-8000-0000000002f1';
+  v_bahan uuid := '00000000-0000-4000-8000-0000000002f2';
+  v_rej uuid;
+  v_q_kop uuid;
+  v_q_rej uuid;
   v_ok boolean := true;
-  v_tabel text;
-  v_pesan text := '';
-  v_baris int := -1;
+  msg text := '';
 begin
-  set local role authenticated;
-  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  reset role;
+  set local request.jwt.claims = '{"role":"authenticated"}';
+  insert into public.pengiriman (id, tanggal, pemilik) values (v_kop, date '2027-03-10', v_staff);
+  insert into public.bahan
+    (id, kategori, nama, kode, satuan, harga, kuantitas, cara_hitung,
+     produk_per_kemasan, isi_per_kemasan, pakai_p1, pakai_p2, pakai_p3, pemilik)
+  values
+    (v_bahan, 'Uji Izin Harian', 'Bahan Izin Harian', 'BHN-UJI-IZIN-HARIAN', 'pcs', 1000, 5, 'piece',
+     0, 0, true, true, true, v_staff);
 
-  foreach v_tabel in array array['pengiriman', 'return_barang', 'rejeck_bahan'] loop
-    begin
-      perform public.minta_izin_tabel(
-        v_tabel, '00000000-0000-4000-8000-0000000002ff', 'hapus', '{}'::jsonb,
-        'uji pesan', 'alasan uji'
-      );
-      v_ok := false; v_pesan := v_pesan || v_tabel || ' lolos; ';
-    exception when raise_exception then
-      if sqlerrm not like '%dikoreksi pemiliknya sendiri%' then
-        v_ok := false; v_pesan := v_pesan || v_tabel || ': ' || sqlerrm || '; ';
-      end if;
-    end;
-  end loop;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  set local role authenticated;
+  v_rej := (public.catat_rejeck(v_bahan, p_jumlah => 1, p_alasan => 'awal')).id;
+
+  v_q_kop := (public.minta_izin_tabel(
+    'pengiriman', v_kop, 'hapus', '{}'::jsonb, 'uji pesan', 'alasan uji'
+  )).id;
+  v_q_rej := (public.minta_izin_tabel(
+    'rejeck_bahan', v_rej, 'hapus', '{}'::jsonb, 'uji pesan', 'alasan uji'
+  )).id;
 
   reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  set local role authenticated;
+  perform public.putuskan_izin_tabel(v_q_kop, true);
+  perform public.putuskan_izin_tabel(v_q_rej, true);
+  reset role;
 
-  select count(*) into v_baris from public.permintaan_izin_tabel
-   where tabel in ('pengiriman', 'return_barang', 'rejeck_bahan');
-  if v_baris <> 0 then
-    v_ok := false; v_pesan := v_pesan || 'baris=' || v_baris || '; ';
+  if exists (select 1 from public.pengiriman where id = v_kop) then
+    v_ok := false; msg := msg || 'kop masih ada; ';
+  end if;
+  if exists (select 1 from public.rejeck_bahan where id = v_rej) then
+    v_ok := false; msg := msg || 'rejeck masih ada; ';
   end if;
 
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
-
   insert into uji (nama, lulus, catatan)
-  values ('94. permintaan izin catatan harian ditolak dengan pesan jelas',
-          coalesce(v_ok, false), 'baris=' || v_baris || ' ' || v_pesan);
+  values ('94. catatan harian sekarang lewat PanelIzin, master yang memutuskan',
+          coalesce(v_ok, false), msg);
 exception when others then
   reset role;
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
-  values ('94. permintaan izin catatan harian ditolak dengan pesan jelas', false, 'galat: ' || sqlerrm);
+  values ('94. catatan harian sekarang lewat PanelIzin, master yang memutuskan', false, 'galat: ' || sqlerrm);
 end $$;
 
 -- === 95. v_stok_harian memuat penyesuaian SO dan hari yang hanya punya SO ===
