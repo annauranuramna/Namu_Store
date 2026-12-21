@@ -158,6 +158,10 @@ const KARYAWAN_DEMO: Array<{
   jenis: 'bulanan' | 'borongan' | 'harian'
   gaji: number | null
   hariKerja: number | null
+  gajiHarian?: number
+  isSupir?: boolean
+  uangMakan?: number | null
+  upahSupir?: number | null
 }> = [
   { nama: 'Sari Wulandari', jenis: 'bulanan', gaji: 3_300_000, hariKerja: 22 },
   { nama: 'Bima Pratama', jenis: 'bulanan', gaji: 4_500_000, hariKerja: 22 },
@@ -179,6 +183,36 @@ const KARYAWAN_DEMO: Array<{
   { nama: 'Joko Santoso', jenis: 'borongan', gaji: null, hariKerja: null },
   { nama: 'Wulan Sari', jenis: 'borongan', gaji: null, hariKerja: null },
   { nama: 'Eko Susanto', jenis: 'borongan', gaji: null, hariKerja: null },
+  {
+    nama: 'Agus Setiawan',
+    jenis: 'harian',
+    gaji: null,
+    hariKerja: null,
+    gajiHarian: 10_000,
+    isSupir: true,
+    uangMakan: 15_000,
+    upahSupir: 20_000,
+  },
+  {
+    nama: 'Dedi Kurniawan',
+    jenis: 'harian',
+    gaji: null,
+    hariKerja: null,
+    gajiHarian: 10_000,
+    isSupir: true,
+    uangMakan: 15_000,
+    upahSupir: null,
+  },
+  {
+    nama: 'Slamet Riyadi',
+    jenis: 'harian',
+    gaji: null,
+    hariKerja: null,
+    gajiHarian: 15_000,
+    isSupir: true,
+    uangMakan: 20_000,
+    upahSupir: 25_000,
+  },
 ]
 
 function bacaSimpananDemo(): SimpananDemo | null {
@@ -1134,7 +1168,7 @@ export function buatKlienDemo() {
     simpanDemo()
   }
 
-  if (demoAwalDenganData && contohKaryawanVersi < 2) {
+  if (demoAwalDenganData && contohKaryawanVersi < 3) {
     for (const contoh of KARYAWAN_DEMO) {
       const kunciContoh = contoh.nama.toLocaleLowerCase('id-ID')
       if (
@@ -1153,11 +1187,15 @@ export function buatKlienDemo() {
         jenis: contoh.jenis,
         gaji_bulanan: contoh.gaji,
         hari_kerja_terjadwal: contoh.hariKerja,
+        gaji_harian: contoh.gajiHarian ?? null,
+        is_supir: contoh.isSupir ?? false,
+        uang_makan: contoh.uangMakan ?? null,
+        upah_supir: contoh.upahSupir ?? null,
         tarif_lembur_per_jam: null,
         dibuat_pada: new Date().toISOString(),
       })
     }
-    contohKaryawanVersi = 2
+    contohKaryawanVersi = 3
     simpanDemo()
   }
 

@@ -464,9 +464,11 @@ cek('gaji bulanan: satu absen tanpa upah dipotong, izin dibayar tidak dipotong',
   && absensiBima.some((b) => b.status === 'izin_dibayar'),
   `gaji ${gajiSari?.nilai}/${gajiBima?.nilai}; absensi ${absensiKaryawan.length} baris`)
 cek('daftar karyawan: pegawai contoh siap untuk absensi dan gaji',
-  karyawan.length === 20
+  karyawan.length === 23
   && karyawan.filter((b) => b.jenis === 'bulanan').length === 15
   && karyawan.filter((b) => b.jenis === 'borongan').length === 5
+  && karyawan.filter((b) => b.jenis === 'harian' && b.is_supir === true).length === 3
+  && karyawan.filter((b) => b.jenis === 'harian').every((b) => Number(b.gaji_harian) > 0 && Number(b.uang_makan) > 0)
   && karyawan.filter((b) => b.jenis === 'bulanan').every((b) => Number(b.gaji_bulanan) > 0 && b.hari_kerja_terjadwal > 0)
   && karyawan.filter((b) => b.jenis === 'borongan').every((b) => b.gaji_bulanan === null && b.hari_kerja_terjadwal === null)
   && karyawan.some((b) => b.nama === 'Sari Wulandari')
@@ -686,7 +688,8 @@ cek('Coba demo di build terpasang memuat seluruh data latihan',
   && contohTerpasang.return.data.some((r) => r.hasil_tipe === 'urai')
   && contohTerpasang.biaya.data.length === 15
   && contohTerpasang.absensi.data.length > 40
-  && contohTerpasang.karyawan.data.length === 20)
+  && contohTerpasang.karyawan.data.length === 23
+  && contohTerpasang.karyawan.data.filter((k) => k.is_supir).length === 3)
 
 const windowSebelumnya = globalThis.window
 const penyimpananSebelumnya = globalThis.localStorage
@@ -704,7 +707,7 @@ cek('build Demo membuka contoh lengkap tanpa flag uji',
   dataDemoStandalone.template.data.length === 21
   && dataDemoStandalone.biaya.data.length === 15
   && dataDemoStandalone.absensi.data.length > 40
-  && dataDemoStandalone.karyawan.data.length === 20)
+  && dataDemoStandalone.karyawan.data.length === 23)
 globalThis.window = windowSebelumnya
 globalThis.localStorage = penyimpananSebelumnya
 
@@ -748,7 +751,7 @@ cek('simpanan demo lama yang kosong dimigrasikan ke data latihan',
   (await demoLamaKosong.from('template')).data.length === 21
   && (await demoLamaKosong.from('biaya_operasional')).data.length === 15
   && (await demoLamaKosong.from('absensi_karyawan')).data.length > 40
-  && (await demoLamaKosong.from('karyawan')).data.length === 20)
+  && (await demoLamaKosong.from('karyawan')).data.length === 23)
 
 const dataDemoPengguna = {
   ...dataDemoKosongLama,
@@ -813,7 +816,7 @@ const absensiDemoPengguna = (await demoDenganIsian.from('absensi_karyawan')).dat
 const biayaDemoPengguna = (await demoDenganIsian.from('biaya_operasional')).data
 cek('data demo pengguna yang sudah terisi tidak diganti saat pembaruan',
   (await demoDenganIsian.from('bahan')).data.some((b) => b.id === 'bhn-pengguna')
-  && karyawanDemoPengguna.length === 21
+  && karyawanDemoPengguna.length === 24
   && karyawanDemoPengguna.some((b) =>
     b.id === 'karyawan-pengguna'
     && b.nama === 'Karyawan Pengguna'
@@ -863,7 +866,7 @@ const absensiVersiSatu = (await demoVersiSatu.from('absensi_karyawan')).data
 const simpananVersiDua = JSON.parse(simpananTerpasang.get('namu-demo-v2'))
 const sariSuntingan = karyawanVersiSatu.find((b) => b.id === 'karyawan-sari-suntingan')
 cek('simpanan versi 1 menambah contoh yang hilang tanpa menimpa data karyawan',
-  karyawanVersiSatu.length === 21
+  karyawanVersiSatu.length === 24
   && sariSuntingan?.nama === 'Sari Wulandari'
   && sariSuntingan.gaji_bulanan === 2900000
   && sariSuntingan.hari_kerja_terjadwal === 20
@@ -871,7 +874,7 @@ cek('simpanan versi 1 menambah contoh yang hilang tanpa menimpa data karyawan',
   && absensiVersiSatu.length === 1
   && absensiVersiSatu[0].id === 'absensi-sari-suntingan'
   && absensiVersiSatu[0].status === 'izin_dibayar'
-  && simpananVersiDua.contoh_karyawan_versi === 2,
+  && simpananVersiDua.contoh_karyawan_versi === 3,
   `${karyawanVersiSatu.length} pegawai`)
 globalThis.window = windowDemo
 globalThis.localStorage = localStorageDemo
