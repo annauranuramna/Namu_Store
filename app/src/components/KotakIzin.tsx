@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Loader2, ShieldCheck, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { pesanGalat } from '../lib/format'
@@ -17,6 +17,16 @@ export default function KotakIzin({ peran, onSelesai }: { peran: Peran; onSelesa
   const [sibukId, setSibukId] = useState<string | null>(null)
   const [galat, setGalat] = useState('')
 
+  // Simpan callback terbaru supaya polling tidak perlu mendaftar ulang listener tiap render.
+  const onSelesaiRef = useRef(onSelesai)
+  useEffect(() => {
+    onSelesaiRef.current = onSelesai
+  }, [onSelesai])
+
+  // Status terakhir tiap permintaan, dipakai untuk mendeteksi perubahan (disetujui/ditolak)
+  // yang terjadi di sesi lain, misalnya master menyetujui di perangkat lain.
+  const statusSebelumRef = useRef<Record<string, string>>({})
+
   const muat = useCallback(async () => {
     const { data, error } = await supabase
       .from('permintaan_izin_tabel')
@@ -27,20 +37,36 @@ export default function KotakIzin({ peran, onSelesai }: { peran: Peran; onSelesa
       setDaftar([])
       return
     }
-    setDaftar(
-      (data ?? []).map((q: BarisIzin) => ({
-        id: String(q.id),
-        tabel: String(q.tabel ?? 'bahan') as TabelIzin,
-        baris_id: String(q.baris_id ?? ''),
-        aksi: q.aksi === 'hapus' ? 'hapus' : 'ubah',
-        ringkas: String(q.ringkas ?? ''),
-        alasan: String(q.alasan ?? ''),
-        status:
-          q.status === 'disetujui' ? 'disetujui' : q.status === 'ditolak' ? 'ditolak' : 'menunggu',
-        catatan_keputusan: String(q.catatan_keputusan ?? ''),
-        dibuat_pada: String(q.dibuat_pada ?? ''),
-      })),
+    const baru = (data ?? []).map((q: BarisIzin) => ({
+      id: String(q.id),
+      tabel: String(q.tabel ?? 'bahan') as TabelIzin,
+      baris_id: String(q.baris_id ?? ''),
+      aksi: q.aksi === 'hapus' ? 'hapus' : 'ubah',
+      ringkas: String(q.ringkas ?? ''),
+      alasan: String(q.alasan ?? ''),
+      status:
+        q.status === 'disetujui' ? 'disetujui' : q.status === 'ditolak' ? 'ditolak' : 'menunggu',
+      catatan_keputusan: String(q.catatan_keputusan ?? ''),
+      dibuat_pada: String(q.dibuat_pada ?? ''),
+    })) as PermintaanIzin[]
+
+    // Deteksi permintaan yang baru disetujui supaya halaman yang terbuka memuat ulang datanya.
+    // Hanya picu bila sebelumnya ada status yang tercatat (bukan muatan pertama).
+    const lama = statusSebelumRef.current
+    const adaDisetujui = Object.keys(lama).length > 0 && baru.some(
+      (q) => lama[q.id] === 'menunggu' && q.status === 'disetujui',
     )
+    setDaftar(baru)
+    const peta: Record<string, string> = {}
+    for (const q of baru) peta[q.id] = q.status
+    statusSebelumRef.current = peta
+    if (adaDisetujui) {
+      // Beri tahu seluruh halaman bahwa data baru saja disetujui.
+      try {
+        window.dispatchEvent(new Event('namu-izin-selesai'))
+      } catch {}
+      onSelesaiRef.current?.()
+    }
   }, [])
 
   useEffect(() => {
@@ -48,6 +74,15 @@ export default function KotakIzin({ peran, onSelesai }: { peran: Peran; onSelesa
     // Permintaan baru dari form mana pun langsung muncul tanpa muat ulang halaman.
     window.addEventListener('namu-izin', muat)
     return () => window.removeEventListener('namu-izin', muat)
+  }, [muat])
+
+  // Polling berkala supaya persetujuan yang terjadi di sesi lain (master menyetujui di perangkat
+  // lain) tetap terdeteksi dan halaman yang terbuka tidak menyimpan data basi.
+  useEffect(() => {
+    const jeda = window.setInterval(() => {
+      void muat()
+    }, 20000)
+    return () => window.clearInterval(jeda)
   }, [muat])
 
   async function putuskan(q: PermintaanIzin, setuju: boolean) {
@@ -65,7 +100,6 @@ export default function KotakIzin({ peran, onSelesai }: { peran: Peran; onSelesa
       return
     }
     await muat()
-    onSelesai()
   }
 
   const tampil = daftar
