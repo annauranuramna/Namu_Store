@@ -76,14 +76,20 @@ export default function KotakIzin({ peran, onSelesai }: { peran: Peran; onSelesa
     return () => window.removeEventListener('namu-izin', muat)
   }, [muat])
 
+  // Ada permintaan yang masih menunggu keputusan? Polling hanya berjalan selama ada yang menunggu,
+  // supaya tidak ada query berulang saat tidak ada permintaan izin.
+  const adaMenunggu = daftar.some((q) => q.status === 'menunggu')
+
   // Polling berkala supaya persetujuan yang terjadi di sesi lain (master menyetujui di perangkat
-  // lain) tetap terdeteksi dan halaman yang terbuka tidak menyimpan data basi.
+  // lain) tetap terdeteksi dan halaman yang terbuka tidak menyimpan data basi. Hanya aktif
+  // selama ada permintaan menunggu; berhenti otomatis saat tidak ada.
   useEffect(() => {
+    if (!adaMenunggu) return
     const jeda = window.setInterval(() => {
       void muat()
     }, 20000)
     return () => window.clearInterval(jeda)
-  }, [muat])
+  }, [muat, adaMenunggu])
 
   async function putuskan(q: PermintaanIzin, setuju: boolean) {
     if (sibukId) return
