@@ -107,6 +107,8 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
   const [kategoriBaru, setKategoriBaru] = useState('')
   const [bukaKelola, setBukaKelola] = useState(false)
   const [konfirmHapus, setKonfirmHapus] = useState<string | null>(null)
+  // Pesan alur hapus kategori tampil di dalam panel Kelola kategori, bukan di bawah form.
+  const [pesanKategori, setPesanKategori] = useState<Pesan | null>(null)
   // Kotak barang datang disembunyikan selama input biasa dipakai; membukanya mengunci form di atas.
   const [bukaStok, setBukaStok] = useState(false)
   // Harga satu lapisan disunting langsung di barisnya: hanya harga lapisan itu yang berubah.
@@ -841,39 +843,70 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
 
   // Kategori yang sudah dipakai barang tidak boleh hilang: nama kategori disalin ke tiap
   // barang, jadi menghapusnya akan membuat barang itu kehilangan pilihannya di dropdown.
+  const teksTerpakai = (k: Kategori, dipakai: number) =>
+    `Kategori “${k.nama}” masih dipakai ${dipakai} bahan. Pindahkan atau hapus bahannya dulu, baru kategorinya bisa dihapus.`
+
+  function mintaIzinHapusKategori(k: Kategori) {
+    setKonfirmHapus(null)
+    setPesanKategori(null)
+    setMinta({
+      tabel: 'kategori_bahan',
+      barisId: k.id,
+      aksi: 'hapus',
+      ringkas: `kategori “${k.nama}”`,
+      judul: 'Minta izin menghapus kategori bahan',
+    })
+  }
+
+  function mintaHapusKategori(k: Kategori, dipakai: number) {
+    if (!izinMaster(peran)) {
+      mintaIzinHapusKategori(k)
+      return
+    }
+    if (dipakai > 0) {
+      setKonfirmHapus(null)
+      setPesanKategori({ nada: 'salah', teks: teksTerpakai(k, dipakai) })
+      return
+    }
+    setPesanKategori(null)
+    setKonfirmHapus(k.id)
+  }
+
   async function hapusKategori(k: Kategori) {
     if (sibuk) return
-    if (!izinMaster(peran)) return setPesan({ nada: 'salah', teks: PESAN_IZIN_MASTER })
+    if (!izinMaster(peran)) {
+      mintaIzinHapusKategori(k)
+      return
+    }
     const dipakai = jumlahPakai.get(k.nama.trim().toLowerCase()) ?? 0
     if (dipakai > 0) {
       setKonfirmHapus(null)
-      return setPesan({
-        nada: 'salah',
-        teks: `Kategori “${k.nama}” masih dipakai ${dipakai} bahan. Pindahkan atau hapus bahannya dulu, baru kategorinya bisa dihapus.`,
-      })
+      return setPesanKategori({ nada: 'salah', teks: teksTerpakai(k, dipakai) })
     }
     setSibuk(true)
-    setPesan(null)
+    setPesanKategori(null)
     // Daftar di layar bisa basi; periksa lagi ke database tepat sebelum menghapus.
     const { data: dipakaiDb, error: gagalCek } = await supabase.from('bahan').select('id').eq('kategori', k.nama)
     if (gagalCek) {
       setSibuk(false)
-      return setPesan({ nada: 'salah', teks: `Kategori gagal diperiksa: ${pesanGalat(gagalCek)}` })
+      return setPesanKategori({ nada: 'salah', teks: `Kategori gagal diperiksa: ${pesanGalat(gagalCek)}` })
     }
     if ((dipakaiDb ?? []).length) {
       setSibuk(false)
       setKonfirmHapus(null)
-      return setPesan({ nada: 'salah', teks: `Kategori “${k.nama}” baru saja dipakai bahan, jadi tidak bisa dihapus.` })
+      return setPesanKategori({ nada: 'salah', teks: `Kategori “${k.nama}” baru saja dipakai bahan, jadi tidak bisa dihapus.` })
     }
     const { error } = await supabase.from('kategori_bahan').delete().eq('id', k.id)
     setSibuk(false)
     setKonfirmHapus(null)
-    if (error) return setPesan({ nada: 'salah', teks: `Kategori gagal dihapus: ${pesanGalat(error)}` })
+    if (error) return setPesanKategori({ nada: 'salah', teks: `Kategori gagal dihapus: ${pesanGalat(error)}` })
     const sisa = kategori.filter((x) => x.id !== k.id)
     setKategori(sisa)
     if (!sisa.length) setBukaKelola(false)
     if (form.kategori.trim().toLowerCase() === k.nama.trim().toLowerCase()) ganti('kategori', '')
-    setPesan({ nada: 'ok', teks: `Kategori “${k.nama}” dihapus. Nama itu sekarang bisa dibuat lagi.` })
+    const teks = `Kategori “${k.nama}” dihapus. Nama itu sekarang bisa dibuat lagi.`
+    if (!sisa.length) setPesan({ nada: 'ok', teks })
+    else setPesanKategori({ nada: 'ok', teks })
   }
 
   const belumKategori = kategori.length === 0
@@ -914,7 +947,12 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
           minta={minta}
           onTutup={() => setMinta(null)}
           onTerkirim={(teks) => {
+            const kategori = minta.tabel === 'kategori_bahan' || minta.tabel === 'kategori_packing'
             setMinta(null)
+            if (kategori) {
+              setPesanKategori({ nada: 'ok', teks })
+              return
+            }
             batal()
             setPesan({ nada: 'ok', teks })
           }}
@@ -954,7 +992,11 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
           </div>
           <button
             type="button"
-            onClick={() => (bukaStok ? tutupStok() : bukaTambahStok())}
+            onClick={(e) => {
+              e.stopPropagation()
+              if (bukaStok) tutupStok()
+              else bukaTambahStok()
+            }}
             aria-expanded={bukaStok}
             aria-controls={bukaStok ? 'kotak-tambah-stok' : undefined}
             className="tombol tombol-halus"
@@ -989,13 +1031,14 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                   const buka = !bukaKelola
                   setBukaKelola(buka)
                   setKonfirmHapus(null)
+                  setPesanKategori(null)
                   if (buka) {
                     setBukaTambah(false)
                     setKategoriBaru('')
                   }
                 }}
                 aria-expanded={bukaKelola}
-                className="tautan tautan-netral self-start"
+                className="tombol tombol-batal tombol-kecil self-start"
               >
                 {bukaKelola ? 'Tutup daftar kategori' : 'Kelola kategori'}
               </button>
@@ -1097,6 +1140,16 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                 <span className="label">Kategori tersimpan</span>
                 <span className="bantuan">Kategori yang sudah dipakai bahan tidak bisa dihapus.</span>
               </div>
+              {pesanKategori && (
+                <p role="alert" className={`pesan ${pesanKategori.nada === 'ok' ? 'pesan-ok' : 'pesan-salah'}`}>
+                  {pesanKategori.nada === 'ok' ? (
+                    <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
+                  ) : (
+                    <CircleAlert size={15} className="mt-0.5 shrink-0" />
+                  )}
+                  {pesanKategori.teks}
+                </p>
+              )}
               <div className="flex flex-col">
                 {kategori.map((k) => {
                   const dipakai = jumlahPakai.get(k.nama.trim().toLowerCase()) ?? 0
@@ -1134,7 +1187,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setKonfirmHapus(k.id)}
+                          onClick={() => mintaHapusKategori(k, dipakai)}
                           disabled={sibuk}
                           title={dipakai > 0 ? `Masih dipakai ${dipakai} bahan` : `Hapus kategori ${k.nama}`}
                           aria-label={`Hapus kategori ${k.nama}`}

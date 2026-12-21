@@ -8474,6 +8474,118 @@ exception when others then
   values ('127. gaji supir/kernet per hari bisa diisi, dikosongkan, dan nol ditolak', false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 128. staff menghapus kategori lewat izin master ===
+
+do $$
+declare
+  v_staff uuid := '00000000-0000-4000-8000-000000000032';
+  v_kb uuid := gen_random_uuid();
+  v_kp uuid := gen_random_uuid();
+  v_kp_pakai uuid := gen_random_uuid();
+  v_q public.permintaan_izin_tabel;
+  v_q_kp public.permintaan_izin_tabel;
+  v_q_pakai public.permintaan_izin_tabel;
+  v_ubah_ditolak boolean := false;
+  v_minta_ok boolean := false;
+  v_hapus_bahan boolean := false;
+  v_hapus_packing boolean := false;
+  v_pakai_ditolak boolean := false;
+  v_pakai_tetap boolean := false;
+  v_msg text := '';
+begin
+  insert into public.kategori_bahan (id, nama, pemilik)
+  values (v_kb, 'Kategori Uji Izin Bahan', v_staff);
+  insert into public.kategori_packing (id, nama, pemilik) values
+    (v_kp, 'Kategori Uji Izin Packing', v_staff),
+    (v_kp_pakai, 'Kategori Uji Izin Terpakai', v_staff);
+  insert into public.packing (pemilik, kategori, nama, kode, satuan, harga, kuantitas)
+  values (v_staff, 'Kategori Uji Izin Terpakai', 'Packing Uji Izin Kategori',
+          'PKG-UJI-IZIN-KAT', 'buah', 1000, 3);
+
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  begin
+    perform public.minta_izin_tabel(
+      'kategori_bahan', v_kb, 'ubah', jsonb_build_object('nama', 'Ganti'),
+      'kategori uji', 'ganti nama'
+    );
+  exception when raise_exception then
+    v_ubah_ditolak := sqlerrm like '%hanya bisa diminta izin untuk dihapus%';
+    if not v_ubah_ditolak then v_msg := v_msg || 'ubah: ' || sqlerrm || '; '; end if;
+  end;
+  begin
+    v_q := public.minta_izin_tabel(
+      'kategori_bahan', v_kb, 'hapus', '{}'::jsonb,
+      'kategori “Kategori Uji Izin Bahan”', 'salah buat'
+    );
+    v_minta_ok := v_q.status = 'menunggu';
+  exception when others then
+    v_msg := v_msg || 'minta kategori bahan: ' || sqlerrm || '; ';
+  end;
+  begin
+    v_q_kp := public.minta_izin_tabel(
+      'kategori_packing', v_kp, 'hapus', '{}'::jsonb,
+      'kategori “Kategori Uji Izin Packing”', 'salah buat'
+    );
+  exception when others then
+    v_msg := v_msg || 'minta kategori packing: ' || sqlerrm || '; ';
+  end;
+  begin
+    v_q_pakai := public.minta_izin_tabel(
+      'kategori_packing', v_kp_pakai, 'hapus', '{}'::jsonb,
+      'kategori “Kategori Uji Izin Terpakai”', 'tidak dipakai'
+    );
+  exception when others then
+    v_msg := v_msg || 'minta kategori terpakai: ' || sqlerrm || '; ';
+  end;
+  reset role;
+
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  set local role authenticated;
+  if v_q.id is not null then
+    perform public.putuskan_izin_tabel(v_q.id, true, 'Hapus.');
+  end if;
+  if v_q_kp.id is not null then
+    perform public.putuskan_izin_tabel(v_q_kp.id, true, 'Hapus.');
+  end if;
+  if v_q_pakai.id is not null then
+    begin
+      perform public.putuskan_izin_tabel(v_q_pakai.id, true, 'Hapus.');
+      v_msg := v_msg || 'kategori terpakai lolos dihapus; ';
+    exception when raise_exception then
+      v_pakai_ditolak := sqlerrm like '%masih dipakai%';
+      if not v_pakai_ditolak then v_msg := v_msg || 'terpakai: ' || sqlerrm || '; '; end if;
+    end;
+  end if;
+  reset role;
+
+  select not exists (select 1 from public.kategori_bahan where id = v_kb) into v_hapus_bahan;
+  select not exists (select 1 from public.kategori_packing where id = v_kp) into v_hapus_packing;
+  select exists (select 1 from public.kategori_packing where id = v_kp_pakai) into v_pakai_tetap;
+
+  delete from public.permintaan_izin_tabel
+   where id in (v_q.id, v_q_kp.id, v_q_pakai.id);
+  delete from public.packing where kode = 'PKG-UJI-IZIN-KAT';
+  delete from public.kategori_packing where id in (v_kp, v_kp_pakai);
+  delete from public.kategori_bahan where id = v_kb;
+
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  insert into uji (nama, lulus, catatan)
+  values ('128. staff menghapus kategori lewat izin master, kategori terpakai ditolak',
+          v_ubah_ditolak and v_minta_ok and v_hapus_bahan and v_hapus_packing
+            and v_pakai_ditolak and v_pakai_tetap and trim(v_msg) = '',
+          'ubah ditolak=' || v_ubah_ditolak || ', minta=' || v_minta_ok
+            || ', hapus bahan=' || v_hapus_bahan || ', hapus packing=' || v_hapus_packing
+            || ', terpakai ditolak=' || v_pakai_ditolak || ', terpakai tetap=' || v_pakai_tetap
+            || ', ' || coalesce(nullif(v_msg, ''), 'sesuai'));
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('128. staff menghapus kategori lewat izin master, kategori terpakai ditolak', false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;

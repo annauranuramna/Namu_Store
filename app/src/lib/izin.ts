@@ -15,7 +15,7 @@ export function izinMaster(peran: Peran | undefined | null) {
 }
 
 /** Tabel yang perubahannya bisa diminta lewat izin master. */
-export type TabelIzin = 'bahan' | 'packing' | 'template'
+export type TabelIzin = 'bahan' | 'packing' | 'template' | 'kategori_bahan' | 'kategori_packing'
 
 export type AksiIzin = 'ubah' | 'hapus'
 
@@ -24,6 +24,8 @@ export const LABEL_TABEL: Record<TabelIzin, string> = {
   bahan: 'bahan',
   packing: 'bahan packing',
   template: 'template',
+  kategori_bahan: 'kategori bahan',
+  kategori_packing: 'kategori packing',
 }
 
 /** Satu permintaan yang sedang diajukan staff dan menunggu keputusan master. */

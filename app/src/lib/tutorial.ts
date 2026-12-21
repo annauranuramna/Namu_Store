@@ -339,4 +339,16 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Upah borongan kelompok dicatat sekali per periode sebagai Gaji borongan, jadi jangan catat upah yang sama lagi secara manual.',
     tujuan: { tab: 'absensi', label: 'Absensi Karyawan' },
   },
+  {
+    nomor: 26,
+    judul: 'Mengelola kategori bahan dan packing',
+    status: 'Tersedia',
+    langkah: [
+      'Buka Daftar Bahan, pilih Input Bahan Barang atau Input Bahan Packing, lalu tekan Kelola kategori.',
+      'Tekan ikon tempat sampah pada kategori yang belum dipakai, lalu pilih Hapus untuk menghapusnya. Periksa pesan di panel Kelola kategori setelah menghapus.',
+      'Kategori yang masih dipakai bahan tidak meminta konfirmasi. Alasannya langsung tampil di panel Kelola kategori. Pindahkan atau hapus bahannya dulu, baru kategorinya bisa dihapus.',
+      'Akun staff yang menekan hapus kategori membuka PanelIzin untuk mengirim permintaan ke master, sama seperti menghapus bahan. Perubahan baru berlaku setelah master menyetujui.',
+    ],
+    tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
+  },
 ]

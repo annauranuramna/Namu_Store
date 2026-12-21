@@ -5793,9 +5793,12 @@ export function buatKlienDemo() {
     if (['pengiriman', 'return_barang', 'rejeck_bahan'].includes(tabel)) {
       throw buatGalat('Catatan kirim, return, dan rejeck dikoreksi pemiliknya sendiri, tanpa permintaan izin.')
     }
-    const tabelIzin = ['bahan', 'packing', 'template']
+    const tabelIzin = ['bahan', 'packing', 'template', 'kategori_bahan', 'kategori_packing']
     if (!tabelIzin.includes(tabel)) throw buatGalat('Jenis data permintaan izin tidak dikenal.')
     if (aksi !== 'ubah' && aksi !== 'hapus') throw buatGalat('Jenis permintaan izin tidak dikenal.')
+    if ((tabel === 'kategori_bahan' || tabel === 'kategori_packing') && aksi !== 'hapus') {
+      throw buatGalat('Kategori hanya bisa diminta izin untuk dihapus.')
+    }
     if (!alasan) throw buatGalat('Tulis dulu alasan permintaan izinnya.')
     const daftar = tabelData(tabel)
     if (!daftar) throw buatGalat(`Tabel ${tabel} tidak tersedia di mode demo.`)
@@ -5939,6 +5942,18 @@ export function buatKlienDemo() {
       }
       const sisa = templateBahan.filter((m) => String(m.template_id) !== String(row.id))
       templateBahan.splice(0, templateBahan.length, ...sisa)
+      daftar.splice(daftar.indexOf(row), 1)
+    } else if (q.aksi === 'hapus' && tabel === 'kategori_bahan') {
+      const nama = String(row.nama ?? '').trim().toLowerCase()
+      if (bahan.some((b) => String(b.kategori ?? '').trim().toLowerCase() === nama)) {
+        throw buatGalat(`Kategori "${String(row.nama)}" masih dipakai bahan, jadi tidak bisa dihapus.`, '23503')
+      }
+      daftar.splice(daftar.indexOf(row), 1)
+    } else if (q.aksi === 'hapus' && tabel === 'kategori_packing') {
+      const nama = String(row.nama ?? '').trim().toLowerCase()
+      if (packing.some((p) => String(p.kategori ?? '').trim().toLowerCase() === nama)) {
+        throw buatGalat(`Kategori "${String(row.nama)}" masih dipakai bahan packing, jadi tidak bisa dihapus.`, '23503')
+      }
       daftar.splice(daftar.indexOf(row), 1)
     } else {
       throw buatGalat('Permintaan izin ini tidak bisa dijalankan.')

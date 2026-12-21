@@ -8283,33 +8283,55 @@ async function ujiCobaDemo(jendela, keluar) {
       const hapusUji = document.querySelector('button[aria-label="Hapus kategori Bahan Uji Demo"]');
       const hapusSisa = document.querySelector('button[aria-label="Hapus kategori Kategori Sisa"]');
       if (!hapusUji || !hapusSisa) return { ok: false, pesan: 'tombol hapus kategori tidak lengkap' };
-      const terkunci = hapusUji.disabled === true;
+      const bisaKlik = hapusUji.disabled !== true;
+      hapusUji.click();
+      await tunggu(300);
+      const alertPakai = [...document.querySelectorAll('[role="alert"]')]
+        .find((el) => el.innerText.includes('masih dipakai') && el.closest('.kaca-dalam'));
+      const alasan = alertPakai ? alertPakai.innerText : '';
+      const adaKonfirmPakai = !!tombol('Hapus');
 
-      hapusSisa.click();
+      document.querySelector('button[aria-label="Hapus kategori Kategori Sisa"]').click();
       await tunggu(200);
       const konfirm = tombol('Hapus');
-      if (!konfirm) return { ok: false, pesan: 'konfirmasi hapus tidak muncul', terkunci };
+      if (!konfirm) return { ok: false, pesan: 'konfirmasi hapus tidak muncul', bisaKlik, alasan };
       konfirm.click();
       while (Date.now() < batas && opsi().includes('Kategori Sisa')) await tunggu(100);
       const hilang = !opsi().includes('Kategori Sisa');
+      const alertHapus = [...document.querySelectorAll('[role="alert"]')]
+        .find((el) => el.innerText.includes('Kategori Sisa') && el.innerText.includes('dihapus') && el.closest('.kaca-dalam'));
 
       tombol('Tutup daftar kategori').click();
       await tunggu(200);
       pilih().click();
       while (Date.now() < batas && !document.querySelector('input[aria-label="Nama kategori baru"]')) await tunggu(100);
       const isian2 = document.querySelector('input[aria-label="Nama kategori baru"]');
-      if (!isian2) return { ok: false, pesan: 'kotak kategori baru tidak terbuka saat buat ulang', terkunci, hilang };
+      if (!isian2) return { ok: false, pesan: 'kotak kategori baru tidak terbuka saat buat ulang', bisaKlik, alasan, hilang };
       setNilai(isian2, 'Kategori Sisa');
       await tunggu(100);
       tombol('Simpan kategori').click();
       while (Date.now() < batas && !opsi().includes('Kategori Sisa')) await tunggu(100);
-      return { ok: true, terkunci, hilang, dibuatUlang: opsi().includes('Kategori Sisa'), opsi: opsi() };
+      return {
+        ok: true,
+        bisaKlik,
+        alasan,
+        adaKonfirmPakai,
+        hapusDiPanel: !!alertHapus,
+        hilang,
+        dibuatUlang: opsi().includes('Kategori Sisa'),
+        opsi: opsi(),
+      };
     })()`)
     console.log('SMOKE_COBA_DEMO_KELOLA_BAHAN ' + JSON.stringify(kelolaBahan))
     if (!kelolaBahan || kelolaBahan.ok === false) {
       throw new Error('kelola kategori bahan gagal: ' + (kelolaBahan && kelolaBahan.pesan))
     }
-    if (!kelolaBahan.terkunci) throw new Error('kategori yang masih dipakai barang masih bisa dihapus')
+    if (!kelolaBahan.bisaKlik) throw new Error('tombol hapus kategori yang masih dipakai barang tidak bisa diklik')
+    if (!kelolaBahan.alasan.includes('masih dipakai')) {
+      throw new Error('alasan kategori terpakai tidak tampil di panel Kelola kategori bahan: ' + kelolaBahan.alasan)
+    }
+    if (kelolaBahan.adaKonfirmPakai) throw new Error('kategori terpakai bahan masih meminta konfirmasi hapus')
+    if (!kelolaBahan.hapusDiPanel) throw new Error('pesan hapus kategori bahan tidak tampil di panel')
     if (!kelolaBahan.hilang) throw new Error('kategori kosong tidak hilang dari dropdown bahan')
     if (!kelolaBahan.dibuatUlang) throw new Error('kategori yang sudah dihapus tidak bisa dibuat lagi')
 
@@ -8360,16 +8382,28 @@ async function ujiCobaDemo(jendela, keluar) {
 
       tombol('Kelola kategori').click();
       await tunggu(300);
+      const hapusDus = document.querySelector('button[aria-label="Hapus kategori Dus"]');
+      if (!hapusDus) return { ok: false, pesan: 'kategori Dus tidak ada di panel packing' };
+      const dusBisaKlik = hapusDus.disabled !== true;
+      hapusDus.click();
+      await tunggu(300);
+      const alertDus = [...document.querySelectorAll('[role="alert"]')]
+        .find((el) => el.innerText.includes('Kategori “Dus” masih dipakai') && el.closest('.kaca-dalam'));
+      const alasanDus = alertDus ? alertDus.innerText : '';
+      const konfirmDus = !!tombol('Hapus');
+
       const hapus = document.querySelector('button[aria-label="Hapus kategori Packing Uji"]');
       if (!hapus) return { ok: false, pesan: 'tombol hapus kategori packing tidak ada' };
       const bisaHapus = hapus.disabled !== true;
       hapus.click();
       await tunggu(200);
       const konfirm = tombol('Hapus');
-      if (!konfirm) return { ok: false, pesan: 'konfirmasi hapus packing tidak muncul', bisaHapus };
+      if (!konfirm) return { ok: false, pesan: 'konfirmasi hapus packing tidak muncul', bisaHapus, alasanDus };
       konfirm.click();
       while (Date.now() < batas && opsi().includes('Packing Uji')) await tunggu(100);
       const hilang = !opsi().includes('Packing Uji');
+      const alertHapus = [...document.querySelectorAll('[role="alert"]')]
+        .find((el) => el.innerText.includes('Packing Uji') && el.innerText.includes('dihapus') && el.closest('.kaca-dalam'));
 
       const tutup = tombol('Tutup daftar kategori');
       if (tutup) {
@@ -8384,12 +8418,28 @@ async function ujiCobaDemo(jendela, keluar) {
       await tunggu(100);
       tombol('Simpan kategori').click();
       while (Date.now() < batas && !opsi().includes('Packing Uji')) await tunggu(100);
-      return { ok: true, bisaHapus, hilang, dibuatUlang: opsi().includes('Packing Uji'), opsi: opsi() };
+      return {
+        ok: true,
+        bisaHapus,
+        dusBisaKlik,
+        alasanDus,
+        konfirmDus,
+        hapusDiPanel: !!alertHapus,
+        hilang,
+        dibuatUlang: opsi().includes('Packing Uji'),
+        opsi: opsi(),
+      };
     })()`)
     console.log('SMOKE_COBA_DEMO_KELOLA_PACKING ' + JSON.stringify(kelolaPacking))
     if (!kelolaPacking || kelolaPacking.ok === false) {
       throw new Error('kelola kategori packing gagal: ' + (kelolaPacking && kelolaPacking.pesan))
     }
+    if (!kelolaPacking.dusBisaKlik) throw new Error('tombol hapus kategori packing yang masih dipakai tidak bisa diklik')
+    if (!kelolaPacking.alasanDus.includes('masih dipakai')) {
+      throw new Error('alasan kategori packing terpakai tidak tampil di panel Kelola kategori: ' + kelolaPacking.alasanDus)
+    }
+    if (kelolaPacking.konfirmDus) throw new Error('kategori packing terpakai masih meminta konfirmasi hapus')
+    if (!kelolaPacking.hapusDiPanel) throw new Error('pesan hapus kategori packing tidak tampil di panel')
     if (!kelolaPacking.bisaHapus) throw new Error('kategori packing kosong tidak bisa dihapus')
     if (!kelolaPacking.hilang) throw new Error('kategori packing kosong tidak hilang dari dropdown')
     if (!kelolaPacking.dibuatUlang) throw new Error('kategori packing yang dihapus tidak bisa dibuat lagi')
