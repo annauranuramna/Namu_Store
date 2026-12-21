@@ -2854,7 +2854,7 @@ export default function AbsensiKaryawan() {
                 <span>Jam masuk</span>
                 <span>Jam keluar</span>
                 <span>Jam kerja</span>
-                <span>Lembur</span>
+                <span>Jam lembur</span>
                 <span>Keterangan</span>
               </div>
               {URUTAN_KELOMPOK.map((kelompok) => {
@@ -2947,7 +2947,7 @@ export default function AbsensiKaryawan() {
                     </div>
 
                     <label className="ruas">
-                      <span className="absensi-label bantuan">Lembur (jam)</span>
+                      <span className="absensi-label bantuan">Jam lembur</span>
                       <input
                         type="number"
                         min="0"
