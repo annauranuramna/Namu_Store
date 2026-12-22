@@ -2510,7 +2510,7 @@ select.isian {
 
 /* Tabel yang bisa digeser tetap memakai batas tinggi sendiri, supaya scrollbar
    samping tidak ikut turun ke bawah saat halaman digulir. */
-.kaca:has(.bagian-kepala):not(.section-tertutup) > :not(.bagian-kepala):not(.tabel-gulir) {
+.kaca:has(.bagian-kepala):not(.section-tertutup) > :not(.bagian-kepala):not(.tabel-gulir):not(.faktur-tabel-gulir) {
   max-height: 5000px;
 }
 
