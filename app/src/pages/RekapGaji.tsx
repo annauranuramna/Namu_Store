@@ -693,13 +693,13 @@ export default function RekapGaji({
             className="tombol tombol-halus min-h-11"
             onClick={() => onBukaMenu?.('absensi')}
           >
-            Atur persentase reward
+            Atur persentase reward (buka Absensi Karyawan)
           </button>
         </div>
         <p className="bantuan">
-          Persentase reward diatur per karyawan di Absensi Karyawan, bagian Pengaturan reward. Pool bulanan dibagi ke
-          karyawan sesuai persentase masing-masing: Reward MK, tunjangan divisi, atau Gaji TK. Isi hanya yang berlaku,
-          kosongkan yang tidak.
+          Cara atur persentase: buka menu Absensi Karyawan, klik ikon pensil pada karyawan, gulir ke bagian Pengaturan
+          reward, isi Tanggal masuk dan persentase Reward MK / tunjangan divisi / Gaji TK, lalu Simpan. Isi hanya yang
+          berlaku, kosongkan yang tidak. Pool bulanan dibagi ke karyawan sesuai persentase masing-masing.
         </p>
         {!izinMaster(peran) && pool > 0 && (
           <p className="bantuan">Pool bulan {labelBulanPool} sudah diisi. Perubahan pool hanya bisa dilakukan master.</p>
