@@ -115,6 +115,29 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
       return null
     }
   })
+  const [cadanganImpor, setCadanganImpor] = useState<{
+    mulai: string
+    selesai: string
+    nama: string[]
+    absensi: Record<string, unknown>[]
+    biaya: Record<string, unknown>[]
+    tanggal: string
+  } | null>(() => {
+    try {
+      const mentah = localStorage.getItem('namu-payroll-cadangan-impor-terakhir')
+      return mentah ? (JSON.parse(mentah) as {
+        mulai: string
+        selesai: string
+        nama: string[]
+        absensi: Record<string, unknown>[]
+        biaya: Record<string, unknown>[]
+        tanggal: string
+      }) : null
+    } catch {
+      return null
+    }
+  })
+  const [memulihkan, setMemulihkan] = useState(false)
 
   const rentang = useMemo<{
     valid: boolean
@@ -380,6 +403,98 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
     )
   }
 
+  async function pulihkanImpor() {
+    if (!cadanganImpor || memulihkan || memuat || !izinMaster(peran)) return
+    if (
+      !window.confirm(
+        'Pulihkan data payroll impor terakhir? Data impor periode ini akan diganti dengan data lama.',
+      )
+    )
+      return
+    setMemulihkan(true)
+    setPesan(null)
+    try {
+      const akun = await supabase.auth.getUser()
+      if (akun.error || !akun.data.user?.id) throw new Error('Akun aktif tidak ditemukan.')
+      const uid = akun.data.user.id
+      const mulai = cadanganImpor.mulai
+      const selesai = cadanganImpor.selesai
+      const namaSet = new Set((cadanganImpor.nama ?? []).map((n) => String(n).trim().toLowerCase()))
+
+      const curAbs = await supabase
+        .from('absensi_karyawan')
+        .select('id,nama')
+        .eq('pemilik', uid)
+        .gte('tanggal', mulai)
+        .lte('tanggal', selesai)
+      if (curAbs.error) throw curAbs.error
+      const idAbs = (curAbs.data ?? [])
+        .filter((r) => namaSet.has(String((r as Record<string, unknown>).nama ?? '').trim().toLowerCase()))
+        .map((r) => String((r as Record<string, unknown>).id))
+      if (idAbs.length > 0) {
+        const delAbs = await supabase.from('absensi_karyawan').delete().in('id', idAbs)
+        if (delAbs.error) throw delAbs.error
+      }
+
+      const curBiaya = await supabase
+        .from('biaya_operasional')
+        .select('id,jenis,keterangan')
+        .eq('pemilik', uid)
+        .gte('tanggal', mulai)
+        .lte('tanggal', selesai)
+      if (curBiaya.error) throw curBiaya.error
+      const idBiaya = (curBiaya.data ?? [])
+        .filter((r) => {
+          const rec = r as Record<string, unknown>
+          const jenis = String(rec.jenis ?? '')
+          if (jenis !== 'potongan_karyawan' && jenis !== 'reward_kinerja') return false
+          return namaSet.has(String(rec.keterangan ?? '').trim().toLowerCase())
+        })
+        .map((r) => String((r as Record<string, unknown>).id))
+      if (idBiaya.length > 0) {
+        const delBiaya = await supabase.from('biaya_operasional').delete().in('id', idBiaya)
+        if (delBiaya.error) throw delBiaya.error
+      }
+
+      const absInsert = (cadanganImpor.absensi ?? []).map((row) => {
+        const r = { ...(row as Record<string, unknown>) }
+        delete r.id
+        delete r.pemilik
+        return r
+      })
+      if (absInsert.length > 0) {
+        const insAbs = await supabase.from('absensi_karyawan').insert(absInsert)
+        if (insAbs.error) throw insAbs.error
+      }
+      const biayaInsert = (cadanganImpor.biaya ?? []).map((row) => {
+        const r = { ...(row as Record<string, unknown>) }
+        delete r.id
+        delete r.pemilik
+        return r
+      })
+      if (biayaInsert.length > 0) {
+        const insBiaya = await supabase.from('biaya_operasional').insert(biayaInsert)
+        if (insBiaya.error) throw insBiaya.error
+      }
+
+      localStorage.removeItem('namu-payroll-cadangan-impor-terakhir')
+      setCadanganImpor(null)
+      const bulanPool = `${selesai.slice(0, 7)}-01`
+      if (rentang.mulai === mulai && rentang.selesai === selesai) {
+        void muat(mulai, selesai, bulanPool)
+      } else {
+        setRentangMulai(mulai)
+        setRentangSelesai(selesai)
+        setModePeriode('rentang')
+      }
+      setPesan('Data payroll impor terakhir berhasil dipulihkan.')
+    } catch (error) {
+      setPesan(`Pemulihan gagal: ${error instanceof Error ? error.message : 'kesalahan tidak diketahui.'}`)
+    } finally {
+      setMemulihkan(false)
+    }
+  }
+
   function eksporCsv() {
     const kepala = [
       'Nama',
@@ -527,6 +642,21 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
           >
             <FileSpreadsheet size={15} /> Impor Excel
           </button>
+          {cadanganImpor &&
+            rentang.valid &&
+            rentang.mulai === cadanganImpor.mulai &&
+            rentang.selesai === cadanganImpor.selesai &&
+            izinMaster(peran) && (
+              <button
+                type="button"
+                className="tombol min-h-11"
+                onClick={() => void pulihkanImpor()}
+                disabled={memulihkan || memuat}
+              >
+                {memulihkan ? <Loader2 size={15} className="animate-spin" /> : null}
+                Pulihkan impor terakhir
+              </button>
+            )}
         </div>
         {!izinMaster(peran) && (
           <p className="bantuan">Impor Excel hanya bisa dilakukan akun master.</p>
@@ -539,6 +669,11 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
         {riwayatImpor && (
           <p className="bantuan">
             Impor terakhir: {new Date(riwayatImpor.tanggal).toLocaleString('id-ID')} - {riwayatImpor.ringkasan}
+          </p>
+        )}
+        {cadanganImpor && (
+          <p className="bantuan">
+            Cadangan impor terakhir tersedia untuk periode {cadanganImpor.mulai} s/d {cadanganImpor.selesai}.
           </p>
         )}
         {modePeriode === 'rentang' && (
@@ -742,6 +877,10 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
             setRiwayatImpor(riwayat)
             try {
               localStorage.setItem('namu-payroll-impor-terakhir', JSON.stringify(riwayat))
+            } catch {}
+            try {
+              const mentahCadangan = localStorage.getItem('namu-payroll-cadangan-impor-terakhir')
+              if (mentahCadangan) setCadanganImpor(JSON.parse(mentahCadangan))
             } catch {}
             const bulanPool = `${hasil.selesai.slice(0, 7)}-01`
             if (

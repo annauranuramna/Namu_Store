@@ -231,6 +231,51 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
         poolDisimpan = true
       }
 
+      setProgres('Menyimpan cadangan data lama...')
+      const akunCadangan = await supabase.auth.getUser()
+      const uidCadangan = akunCadangan.data.user?.id
+      let cadangan: { mulai: string; selesai: string; nama: string[]; absensi: unknown[]; biaya: unknown[] } | null =
+        null
+      if (uidCadangan) {
+        const namaCadangan = [
+          ...new Set(
+            (gantiSemua
+              ? [...rencana.karyawan.map((k) => k.nama), ...karyawanLama.map((k) => k.nama)]
+              : rencana.karyawan.map((k) => k.nama)
+            ).map((n) => n.trim()),
+          ),
+        ]
+        const namaSetCadangan = new Set(namaCadangan.map((n) => n.trim().toLowerCase()))
+        const absCad = await supabase
+          .from('absensi_karyawan')
+          .select('*')
+          .eq('pemilik', uidCadangan)
+          .gte('tanggal', rencana.periodeMulai)
+          .lte('tanggal', rencana.periodeSelesai)
+        const biayaCad = await supabase
+          .from('biaya_operasional')
+          .select('*')
+          .eq('pemilik', uidCadangan)
+          .gte('tanggal', rencana.periodeMulai)
+          .lte('tanggal', rencana.periodeSelesai)
+        const absRows = (absCad.data ?? []).filter((r) =>
+          namaSetCadangan.has(String((r as Record<string, unknown>).nama ?? '').trim().toLowerCase()),
+        )
+        const biayaRows = (biayaCad.data ?? []).filter((r) => {
+          const rec = r as Record<string, unknown>
+          const jenis = String(rec.jenis ?? '')
+          if (jenis !== 'potongan_karyawan' && jenis !== 'reward_kinerja') return false
+          return namaSetCadangan.has(String(rec.keterangan ?? '').trim().toLowerCase())
+        })
+        cadangan = {
+          mulai: rencana.periodeMulai,
+          selesai: rencana.periodeSelesai,
+          nama: namaCadangan,
+          absensi: absRows,
+          biaya: biayaRows,
+        }
+      }
+
       setProgres('Mengganti absensi, potongan, dan reward kinerja periode ini...')
       const hari = rencana.absensi.map((a) => ({
         nama: a.nama,
@@ -273,6 +318,14 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
       const hasilGanti = (hGanti.data ?? {}) as Record<string, unknown>
       const nAbsensiDihapus = Number(hasilGanti.absensi_dihapus ?? 0)
       const nBiayaDihapus = Number(hasilGanti.biaya_dihapus ?? 0)
+      if (cadangan) {
+        try {
+          localStorage.setItem(
+            'namu-payroll-cadangan-impor-terakhir',
+            JSON.stringify({ ...cadangan, tanggal: new Date().toISOString() }),
+          )
+        } catch {}
+      }
 
       const bagian = [
         `${baru} karyawan baru`,
