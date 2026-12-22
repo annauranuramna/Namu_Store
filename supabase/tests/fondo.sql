@@ -8600,6 +8600,155 @@ exception when others then
   values ('128. staff menghapus kategori lewat izin master, kategori terpakai ditolak', false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 129. pool gaji bulanan dan pengaturan reward karyawan ===
+
+do $$
+declare
+  v_admin uuid := '00000000-0000-4000-8000-000000000031';
+  v_staf uuid := '00000000-0000-4000-8000-000000000032';
+  v_pool public.pool_gaji_bulanan;
+  v_pool_staf public.pool_gaji_bulanan;
+  v_pool_admin public.pool_gaji_bulanan;
+  v_karyawan public.karyawan;
+  v_ubah public.karyawan;
+  v_kosong public.karyawan;
+  v_bulan_salah boolean := false;
+  v_nilai_salah boolean := false;
+  v_staf_ubah_ditolak boolean := false;
+  v_staf_hapus_ditolak boolean := false;
+  v_staf_tulis_langsung boolean := false;
+  v_tanggal_salah boolean := false;
+  v_persen_salah boolean := false;
+  v_terlihat_staf int := -1;
+  v_terlihat_admin int := -1;
+  v_ok boolean := false;
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+
+  v_pool_staf := public.simpan_pool_gaji(date '2099-11-01', 35046800);
+  select count(*) into v_terlihat_staf from public.pool_gaji_bulanan;
+
+  begin
+    perform public.simpan_pool_gaji(date '2099-11-02', 1000);
+  exception when raise_exception then
+    v_bulan_salah := sqlerrm like '%tanggal 1%';
+  end;
+  begin
+    perform public.simpan_pool_gaji(date '2099-10-01', -5);
+  exception when raise_exception then
+    v_nilai_salah := sqlerrm like '%lebih dari nol%';
+  end;
+  begin
+    perform public.simpan_pool_gaji(date '2099-11-01', 40000000);
+  exception when raise_exception then
+    v_staf_ubah_ditolak := sqlerrm like '%hanya bisa dilakukan akun master%';
+  end;
+  begin
+    perform public.simpan_pool_gaji(date '2099-11-01', null);
+  exception when raise_exception then
+    v_staf_hapus_ditolak := sqlerrm like '%hanya bisa dilakukan akun master%';
+  end;
+  begin
+    insert into public.pool_gaji_bulanan (pemilik, bulan, nilai) values (v_staf, date '2099-09-01', 1000);
+  exception when insufficient_privilege then
+    v_staf_tulis_langsung := true;
+  end;
+
+  v_karyawan := public.simpan_karyawan(
+    p_id => null,
+    p_nama => 'Uji Reward Bulanan',
+    p_jenis => 'bulanan',
+    p_gaji_bulanan => 120000,
+    p_hari_kerja_terjadwal => 3,
+    p_tanggal_masuk => '2099-05-01',
+    p_persen_reward_mk => 0.2,
+    p_persen_tunjangan_divisi => 0.15,
+    p_persen_gaji_tk => 0.1
+  );
+  v_ubah := public.simpan_karyawan_dengan_tarif_lembur(
+    p_id => v_karyawan.id,
+    p_nama => 'Uji Reward Bulanan',
+    p_jenis => 'bulanan',
+    p_gaji_bulanan => 120000,
+    p_hari_kerja_terjadwal => 3,
+    p_tarif_lembur_per_jam => 20000
+  );
+  begin
+    perform public.simpan_karyawan(
+      p_id => v_karyawan.id, p_nama => 'Uji Reward Bulanan', p_jenis => 'bulanan',
+      p_gaji_bulanan => 120000, p_hari_kerja_terjadwal => 3,
+      p_persen_reward_mk => 101
+    );
+  exception when raise_exception then
+    v_persen_salah := sqlerrm like '%Persentase Reward MK%';
+  end;
+  begin
+    perform public.simpan_karyawan(
+      p_id => null, p_nama => 'Uji Reward Tanggal Salah', p_jenis => 'borongan',
+      p_tanggal_masuk => '2099-13-40'
+    );
+  exception when raise_exception then
+    v_tanggal_salah := sqlerrm like '%Tanggal masuk%';
+  end;
+  v_kosong := public.simpan_karyawan(
+    p_id => v_karyawan.id, p_nama => 'Uji Reward Bulanan', p_jenis => 'bulanan',
+    p_gaji_bulanan => 120000, p_hari_kerja_terjadwal => 3,
+    p_tanggal_masuk => '',
+    p_persen_reward_mk => 0, p_persen_tunjangan_divisi => 0, p_persen_gaji_tk => 0
+  );
+
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  select count(*) into v_terlihat_admin from public.pool_gaji_bulanan;
+  v_pool_admin := public.simpan_pool_gaji(date '2099-11-01', 35046800);
+  v_pool := public.simpan_pool_gaji(date '2099-11-01', 40000000);
+  v_pool := public.simpan_pool_gaji(date '2099-11-01', null);
+  reset role;
+
+  v_ok := v_pool_staf.pemilik = v_staf and v_pool_staf.nilai = 35046800
+          and v_terlihat_staf = 1 and v_terlihat_admin = 0
+          and v_bulan_salah and v_nilai_salah
+          and v_staf_ubah_ditolak and v_staf_hapus_ditolak and v_staf_tulis_langsung
+          and v_karyawan.tanggal_masuk = date '2099-05-01'
+          and v_karyawan.persen_reward_mk = 0.2
+          and v_karyawan.persen_tunjangan_divisi = 0.15
+          and v_karyawan.persen_gaji_tk = 0.1
+          and v_ubah.tanggal_masuk = date '2099-05-01'
+          and v_ubah.persen_reward_mk = 0.2
+          and v_ubah.tarif_lembur_per_jam = 20000
+          and v_persen_salah and v_tanggal_salah
+          and v_kosong.tanggal_masuk is null
+          and v_kosong.persen_reward_mk = 0
+          and v_kosong.persen_tunjangan_divisi = 0
+          and v_kosong.persen_gaji_tk = 0
+          and v_pool_admin.pemilik = v_admin and v_pool_admin.nilai = 35046800
+          and v_pool is null;
+
+  insert into uji (nama, lulus, catatan)
+  values ('129. pool gaji bulanan dan pengaturan reward karyawan',
+          v_ok,
+          'pool staf=' || v_pool_staf.nilai || ', terlihat staf/admin=' || v_terlihat_staf
+            || '/' || v_terlihat_admin
+            || ', validasi=' || v_bulan_salah || '/' || v_nilai_salah
+            || '/' || v_staf_ubah_ditolak || '/' || v_staf_hapus_ditolak
+            || '/' || v_staf_tulis_langsung
+            || ', reward karyawan=' || v_karyawan.persen_reward_mk
+            || '/' || v_karyawan.persen_tunjangan_divisi || '/' || v_karyawan.persen_gaji_tk
+            || ', tgl=' || coalesce(v_karyawan.tanggal_masuk::text, 'null')
+            || ', ubah=' || v_ubah.persen_reward_mk || '/' || v_ubah.tarif_lembur_per_jam
+            || ', persen salah=' || v_persen_salah || ', tanggal salah=' || v_tanggal_salah
+            || ', kosong=' || coalesce(v_kosong.tanggal_masuk::text, 'null')
+            || '/' || v_kosong.persen_reward_mk
+            || ', pool admin=' || coalesce(v_pool_admin.nilai::text, 'null')
+            || ', hapus=' || coalesce(v_pool::text, 'null'));
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('129. pool gaji bulanan dan pengaturan reward karyawan', false, 'galat: ' || sqlerrm);
+end $$;
+
+delete from public.pool_gaji_bulanan;
 delete from public.return_bagian;
 delete from public.return_barang;
 delete from public.rejeck_stok;

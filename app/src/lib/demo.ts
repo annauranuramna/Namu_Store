@@ -151,6 +151,8 @@ type SimpananDemo = {
   permintaan_ubah_so?: Baris[]
   // Permintaan izin ubah/hapus tabel lain (migrasi 0046). Simpanan lama belum punya kuncinya.
   permintaan_izin_tabel?: Baris[]
+  // Pool gaji bulanan (migrasi 0104). Simpanan lama belum punya kuncinya.
+  pool_gaji_bulanan?: Baris[]
 }
 
 const KARYAWAN_DEMO: Array<{
@@ -740,6 +742,7 @@ export function buatKlienDemo() {
   const absensiKaryawan: Baris[] = []
   const daftarKaryawan: Baris[] = []
   const daftarBoronganHarga: Baris[] = []
+  const poolGajiBulanan: Baris[] = []
   const boronganKelompok: Baris[] = []
   const boronganKelompokAnggota: Baris[] = []
   const boronganKelompokMingguan: Baris[] = []
@@ -877,6 +880,7 @@ export function buatKlienDemo() {
         simpanan.penyesuaian_stok_barang,
         simpanan.permintaan_ubah_so,
         simpanan.permintaan_izin_tabel,
+        simpanan.pool_gaji_bulanan,
       ].some((baris) => Array.isArray(baris) && baris.length > 0),
   )
   let contohSekolah = !simpananKosongUntukLatihan && simpanan?.contoh_sekolah === true
@@ -955,6 +959,9 @@ export function buatKlienDemo() {
     }
     if (Array.isArray(simpanan.permintaan_izin_tabel)) {
       permintaanIzinTabel.splice(0, permintaanIzinTabel.length, ...simpanan.permintaan_izin_tabel)
+    }
+    if (Array.isArray(simpanan.pool_gaji_bulanan)) {
+      poolGajiBulanan.splice(0, poolGajiBulanan.length, ...simpanan.pool_gaji_bulanan)
     }
     }
   }
@@ -1114,6 +1121,7 @@ export function buatKlienDemo() {
         penyesuaian_stok_barang: penyesuaianStok,
         permintaan_ubah_so: permintaanUbahSo,
         permintaan_izin_tabel: permintaanIzinTabel,
+        pool_gaji_bulanan: poolGajiBulanan,
       }
       localStorage.setItem(KUNCI_DEMO, JSON.stringify(data))
       // Backup otomatis ke D: drive setiap data disimpan, agar tidak hilang saat uninstall.
@@ -1238,6 +1246,7 @@ export function buatKlienDemo() {
     if (nama === 'penyesuaian_stok_barang') return penyesuaianStok
     if (nama === 'permintaan_ubah_so') return permintaanUbahSo
     if (nama === 'permintaan_izin_tabel') return permintaanIzinTabel
+    if (nama === 'pool_gaji_bulanan') return poolGajiBulanan
     if (nama === 'profil') return profil
     return null
   }
@@ -1384,6 +1393,23 @@ export function buatKlienDemo() {
     const uangMakan = args.p_uang_makan === undefined ? null : (args.p_uang_makan === null ? null : Number(args.p_uang_makan))
     const upahSupir = args.p_upah_supir === undefined ? null : (args.p_upah_supir === null ? null : Number(args.p_upah_supir))
     const jamMasuk = args.p_jam_masuk === undefined ? null : (args.p_jam_masuk === null ? null : String(args.p_jam_masuk).trim() || null)
+    const punyaTanggal = Object.prototype.hasOwnProperty.call(args, 'p_tanggal_masuk')
+    const tanggalMentah =
+      args.p_tanggal_masuk === undefined || args.p_tanggal_masuk === null
+        ? null
+        : String(args.p_tanggal_masuk).trim() || null
+    if (tanggalMentah !== null && (!tanggalValid(tanggalMentah) || tanggalMentah < '2000-01-01' || tanggalMentah > '2100-12-31')) {
+      throw buatGalat('Tanggal masuk tidak valid.')
+    }
+    const bacaPersen = (kunci: string) => {
+      if (!Object.prototype.hasOwnProperty.call(args, kunci) || args[kunci] === undefined || args[kunci] === null) return undefined
+      const n = Number(args[kunci])
+      if (!Number.isFinite(n) || n < 0 || n > 100) throw buatGalat('Persentase reward harus antara 0 dan 100.')
+      return Math.round(n * 1000) / 1000
+    }
+    const persenMk = bacaPersen('p_persen_reward_mk')
+    const persenDivisi = bacaPersen('p_persen_tunjangan_divisi')
+    const persenTk = bacaPersen('p_persen_gaji_tk')
     if (!nama || nama.length > 200) throw buatGalat('Nama karyawan harus diisi dan maksimal 200 karakter.')
     if (!['bulanan', 'borongan', 'harian', 'campuran'].includes(jenis)) throw buatGalat('Jenis pembayaran karyawan tidak dikenal.')
     if (
@@ -1477,10 +1503,55 @@ export function buatKlienDemo() {
       uang_makan: uangMakan === null ? (lama?.uang_makan ?? null) : uang(uangMakan),
       upah_supir: Object.prototype.hasOwnProperty.call(args, 'p_upah_supir') ? (upahSupir === null ? null : uang(upahSupir)) : (lama?.upah_supir ?? null),
       jam_masuk: Object.prototype.hasOwnProperty.call(args, 'p_jam_masuk') ? jamMasuk : (lama?.jam_masuk ?? null),
+      tanggal_masuk: punyaTanggal
+        ? (args.p_tanggal_masuk === null || args.p_tanggal_masuk === undefined ? (lama?.tanggal_masuk ?? null) : tanggalMentah)
+        : (lama?.tanggal_masuk ?? null),
+      persen_reward_mk: persenMk ?? lama?.persen_reward_mk ?? 0,
+      persen_tunjangan_divisi: persenDivisi ?? lama?.persen_tunjangan_divisi ?? 0,
+      persen_gaji_tk: persenTk ?? lama?.persen_gaji_tk ?? 0,
       dibuat_pada: lama?.dibuat_pada ?? new Date().toISOString(),
     }
     if (lama) Object.assign(lama, row)
     else daftarKaryawan.push(row)
+    return salin(row)
+  }
+
+  function simpanPoolGaji(args: Record<string, any>) {
+    const bulan = String(args.p_bulan ?? '')
+    if (!tanggalValid(bulan) || !bulan.endsWith('-01')) {
+      throw buatGalat('Bulan pool harus tanggal 1 awal bulan.')
+    }
+    const mentah = args.p_nilai
+    const adaNilai = mentah !== null && mentah !== undefined && String(mentah).trim() !== ''
+    const nilai = adaNilai ? Number(mentah) : 0
+    if (adaNilai && (!Number.isFinite(nilai) || nilai < 0 || nilai > 999999999999.99)) {
+      throw buatGalat('Pool gaji harus angka lebih dari nol.')
+    }
+    const posisi = poolGajiBulanan.findIndex(
+      (p) => String(p.pemilik) === uidSekarang && String(p.bulan) === bulan,
+    )
+    if (posisi >= 0 && !adminSekarang) {
+      throw buatGalat('Mengubah pool gaji hanya bisa dilakukan akun master.')
+    }
+    if (!adaNilai || nilai === 0) {
+      if (posisi >= 0) poolGajiBulanan.splice(posisi, 1)
+      return null
+    }
+    if (posisi >= 0) {
+      const row = poolGajiBulanan[posisi]
+      row.nilai = uang(nilai)
+      row.diperbarui_pada = new Date().toISOString()
+      return salin(row)
+    }
+    const row: Baris = {
+      id: idBaru('pgl'),
+      pemilik: uidSekarang,
+      bulan,
+      nilai: uang(nilai),
+      dibuat_pada: new Date().toISOString(),
+      diperbarui_pada: new Date().toISOString(),
+    }
+    poolGajiBulanan.push(row)
     return salin(row)
   }
 
@@ -6194,6 +6265,11 @@ export function buatKlienDemo() {
       }
       if (nama === 'simpan_karyawan_dengan_tarif_lembur') {
         const hasil = simpanKaryawan(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'simpan_pool_gaji') {
+        const hasil = simpanPoolGaji(args)
         simpanDemo()
         return { data: hasil, error: null }
       }

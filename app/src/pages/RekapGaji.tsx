@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CircleAlert, Download, Loader2, Printer, Receipt } from 'lucide-react'
+import { CircleAlert, Download, Loader2, Printer, Receipt, Save } from 'lucide-react'
+import RupiahInput from '../components/RupiahInput'
+import { izinMaster, type Peran } from '../lib/izin'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
@@ -47,7 +49,7 @@ function labelJenis(j: Karyawan['jenis']) {
   return j === 'bulanan' ? 'Bulanan' : j === 'borongan' ? 'Borongan' : j === 'harian' ? 'Harian' : 'Campuran'
 }
 
-export default function RekapGaji() {
+export default function RekapGaji({ peran }: { peran: Peran }) {
   const [bulan, setBulan] = useState(bulanIni)
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
   const [absensi, setAbsensi] = useState<{ nama: string; tanggal: string; status: string; jam_lembur: number; nominal_lembur: number; setengah_hari: boolean | null }[]>([])
@@ -55,6 +57,10 @@ export default function RekapGaji() {
   const [memuat, setMemuat] = useState(true)
   const [pesan, setPesan] = useState<string | null>(null)
   const [slip, setSlip] = useState<BarisGaji | null>(null)
+  const [pool, setPool] = useState(0)
+  const [poolInput, setPoolInput] = useState('')
+  const [menyimpanPool, setMenyimpanPool] = useState(false)
+  const [pesanPool, setPesanPool] = useState<string | null>(null)
 
   useEffect(() => {
     const shell = document.querySelector('.app-shell')
@@ -93,7 +99,7 @@ export default function RekapGaji() {
     const [hKaryawan, hAbsensi, hBiaya] = await Promise.all([
       supabase
         .from('karyawan')
-        .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk')
+        .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk,tanggal_masuk,persen_reward_mk,persen_tunjangan_divisi,persen_gaji_tk')
         .eq('pemilik', pemilik)
         .order('nama', { ascending: true }),
       supabase
@@ -134,6 +140,11 @@ export default function RekapGaji() {
         uang_makan: r.uang_makan === null || r.uang_makan === undefined ? null : Number(r.uang_makan),
         upah_supir: r.upah_supir === null || r.upah_supir === undefined ? null : Number(r.upah_supir),
         jam_masuk: r.jam_masuk === null || r.jam_masuk === undefined ? null : String(r.jam_masuk),
+        tanggal_masuk:
+          r.tanggal_masuk === null || r.tanggal_masuk === undefined ? null : String(r.tanggal_masuk).slice(0, 10),
+        persen_reward_mk: Number(r.persen_reward_mk ?? 0),
+        persen_tunjangan_divisi: Number(r.persen_tunjangan_divisi ?? 0),
+        persen_gaji_tk: Number(r.persen_gaji_tk ?? 0),
         nik: null,
         no_rekening: null,
         nama_bank: null,
@@ -165,6 +176,22 @@ export default function RekapGaji() {
         dibuat_pada: String(r.dibuat_pada ?? ''),
       })),
     )
+    const hPool = await supabase
+      .from('pool_gaji_bulanan')
+      .select('id,pemilik,bulan,nilai')
+      .eq('pemilik', pemilik)
+      .eq('bulan', mulai)
+      .maybeSingle()
+    if (hPool.error) {
+      setPesanPool(`Pool bulan ini gagal dimuat: ${pesanGalat(hPool.error, 'baca')}`)
+      setPool(0)
+      setPoolInput('')
+    } else {
+      const nilaiPool = Number((hPool.data as { nilai?: unknown } | null)?.nilai ?? 0)
+      setPool(Number.isFinite(nilaiPool) && nilaiPool > 0 ? nilaiPool : 0)
+      setPoolInput(nilaiPool > 0 ? String(nilaiPool) : '')
+      setPesanPool(null)
+    }
   }, [])
 
   useEffect(() => {
@@ -183,14 +210,14 @@ export default function RekapGaji() {
       setengah_hari: a.setengah_hari,
     }))
     return karyawan.map((p) => ({
-      ...ringkasanGajiKaryawan(p, barisAbsensi, biaya, mulai, selesai),
+      ...ringkasanGajiKaryawan(p, barisAbsensi, biaya, mulai, selesai, pool),
       nama: p.nama,
       jenis: p.jenis,
       divisi: p.divisi,
       gajiPokok: p.jenis === 'bulanan' ? p.gaji_bulanan : p.gaji_harian,
       hariKerjaTerjadwal: p.hari_kerja_terjadwal,
     }))
-  }, [karyawan, absensi, biaya, bulan])
+  }, [karyawan, absensi, biaya, bulan, pool])
 
   const totalTercatat = bulatUang(baris.reduce((a, r) => a + r.tercatat, 0))
   const totalGajiDibayar = bulatUang(baris.reduce((a, r) => a + (r.gajiDibayar ?? 0), 0))
@@ -204,7 +231,39 @@ export default function RekapGaji() {
       slip.thr > 0 ||
       slip.rewardMasaKerja > 0 ||
       slip.tunjanganDivisi > 0 ||
+      slip.gajiTk > 0 ||
       slip.rewardKinerja > 0)
+  const totalRewardOtomatis = bulatUang(
+    baris.reduce((a, r) => a + r.rewardMkOtomatis + r.tunjanganDivisiOtomatis + r.gajiTkOtomatis, 0),
+  )
+  const sisaPool = bulatUang(pool - totalRewardOtomatis)
+  const bolehUbahPool = izinMaster(peran) || pool === 0
+
+  async function simpanPool(hapus = false) {
+    if (menyimpanPool || memuat) return
+    setPesanPool(null)
+    let nilai: number | null = null
+    if (!hapus) {
+      const teks = poolInput.trim().replace(',', '.')
+      const angkaPool = Number(teks)
+      if (!teks || !Number.isFinite(angkaPool) || angkaPool <= 0 || angkaPool > 999999999999.99) {
+        setPesanPool('Pool bulanan harus angka lebih dari nol.')
+        return
+      }
+      nilai = angkaPool
+    }
+    setMenyimpanPool(true)
+    const hasil = await supabase.rpc('simpan_pool_gaji', { p_bulan: awalBulan(bulan), p_nilai: nilai })
+    setMenyimpanPool(false)
+    if (hasil.error) {
+      setPesanPool(`Pool gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
+      return
+    }
+    const baru = hapus ? 0 : Number((hasil.data as { nilai?: unknown } | null)?.nilai ?? nilai ?? 0)
+    setPool(baru > 0 ? baru : 0)
+    setPoolInput(baru > 0 ? String(baru) : '')
+    setPesanPool(hapus ? 'Pool bulan ini dihapus.' : `Pool bulan ini tersimpan Rp.${angka(baru)}.`)
+  }
 
   function eksporCsv() {
     const kepala = [
@@ -222,6 +281,7 @@ export default function RekapGaji() {
       'Gaji dibayar (Rp)',
       'Reward masa kerja (Rp)',
       'Tunjangan divisi (Rp)',
+      'Gaji TK (Rp)',
       'Reward kinerja (Rp)',
       'Bonus (Rp)',
       'THR (Rp)',
@@ -245,6 +305,7 @@ export default function RekapGaji() {
         r.gajiDibayar ?? '',
         r.rewardMasaKerja,
         r.tunjanganDivisi,
+        r.gajiTk,
         r.rewardKinerja,
         r.bonus,
         r.thr,
@@ -295,6 +356,49 @@ export default function RekapGaji() {
           </button>
         </div>
 
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,18rem)_auto_auto] sm:items-end">
+          <label className="ruas min-w-0">
+            <span className="label">Pool reward bulanan (Rp)</span>
+            <RupiahInput
+              nilai={poolInput}
+              onNilai={setPoolInput}
+              disabled={memuat || menyimpanPool || !bolehUbahPool}
+            />
+            <span className="bantuan">Dasar hitung reward otomatis bulan ini.</span>
+          </label>
+          <button
+            type="button"
+            className="tombol tombol-utama min-h-11"
+            onClick={() => void simpanPool()}
+            disabled={memuat || menyimpanPool || !bolehUbahPool}
+          >
+            {menyimpanPool ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan pool
+          </button>
+          {pool > 0 && izinMaster(peran) && (
+            <button
+              type="button"
+              className="tombol min-h-11"
+              onClick={() => void simpanPool(true)}
+              disabled={memuat || menyimpanPool}
+            >
+              Hapus pool
+            </button>
+          )}
+        </div>
+        {!izinMaster(peran) && pool > 0 && (
+          <p className="bantuan">Pool bulan ini sudah diisi. Perubahan pool hanya bisa dilakukan master.</p>
+        )}
+        {pesanPool && (
+          <p role="status" className="bantuan">
+            {pesanPool}
+          </p>
+        )}
+        {pool > 0 && (
+          <p className="bantuan">
+            Pool bulan ini Rp.{angka(pool)}. Total reward otomatis Rp.{angka(totalRewardOtomatis)}. Sisa pool Rp.{angka(sisaPool)}.
+          </p>
+        )}
+
         {pesan && (
           <p role="alert" className="pesan pesan-salah">
             <CircleAlert size={15} className="mt-0.5 shrink-0" />
@@ -334,6 +438,7 @@ export default function RekapGaji() {
                     <th className="text-right">Gaji dibayar</th>
                     <th className="text-right">Reward MK</th>
                     <th className="text-right">Tunj. divisi</th>
+                    <th className="text-right">Gaji TK</th>
                     <th className="text-right">Reward kinerja</th>
                     <th className="text-right">Potongan</th>
                     <th className="text-right">Total diterima</th>
@@ -365,6 +470,7 @@ export default function RekapGaji() {
                       </td>
                       <td className="angka text-right">Rp.{angka(r.rewardMasaKerja)}</td>
                       <td className="angka text-right">Rp.{angka(r.tunjanganDivisi)}</td>
+                      <td className="angka text-right">Rp.{angka(r.gajiTk)}</td>
                       <td className="angka text-right">Rp.{angka(r.rewardKinerja)}</td>
                       <td className="angka text-right">Rp.{angka(r.potongan)}</td>
                       <td className="angka text-right font-semibold">
@@ -399,6 +505,7 @@ export default function RekapGaji() {
                     <td />
                     <td />
                     <td />
+                    <td />
                     <td className="angka text-right font-semibold">Rp.{angka(totalDiterima)}</td>
                     <td className="angka text-right font-semibold">Rp.{angka(totalTercatat)}</td>
                     <td />
@@ -408,8 +515,11 @@ export default function RekapGaji() {
             </div>
             <p className="bantuan">
               Periode {tanggalTampil(awalBulan(bulan))} s/d {tanggalTampil(akhirBulan(bulan))}. Gaji bulanan tampil
-              bila absensi bulanan lengkap (jumlah hari kerja cocok). Total diterima = gaji dibayar atau gaji tercatat
-              + reward + bonus + THR − potongan. Tekan Slip untuk melihat dan mencetak rincian karyawan.
+              bila absensi bulanan lengkap (jumlah hari kerja cocok). Reward MK, tunjangan divisi, dan Gaji TK dihitung
+              otomatis dari pool bulanan dikali persentase karyawan. Gaji TK hanya berlaku bila masa kerja lebih dari 6
+              bulan. Bila pool bulan ini belum diisi, reward memakai catatan biaya operasional. Total diterima = gaji
+              dibayar atau gaji tercatat + reward + bonus + THR − potongan. Tekan Slip untuk melihat dan mencetak rincian
+              karyawan.
             </p>
           </>
         )}
@@ -465,6 +575,9 @@ export default function RekapGaji() {
                   sama dengan hari kerja terjadwal.
                 </p>
               )}
+              {(slip.rewardMkOtomatis > 0 || slip.tunjanganDivisiOtomatis > 0 || slip.gajiTkOtomatis > 0) && (
+                <p className="bantuan">Reward otomatis dihitung dari pool bulanan Rp.{angka(pool)}.</p>
+              )}
               <div>
                 <p className="font-semibold">Penghasilan</p>
                 <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
@@ -478,10 +591,19 @@ export default function RekapGaji() {
                   {slip.bonus > 0 && <BarisSlip label="Bonus" nilai={slip.bonus} />}
                   {slip.thr > 0 && <BarisSlip label="THR" nilai={slip.thr} />}
                   {slip.rewardMasaKerja > 0 && (
-                    <BarisSlip label="Reward masa kerja" nilai={slip.rewardMasaKerja} />
+                    <BarisSlip
+                      label={slip.rewardMkOtomatis > 0 ? 'Reward masa kerja (otomatis)' : 'Reward masa kerja'}
+                      nilai={slip.rewardMasaKerja}
+                    />
                   )}
                   {slip.tunjanganDivisi > 0 && (
-                    <BarisSlip label="Tunjangan divisi" nilai={slip.tunjanganDivisi} />
+                    <BarisSlip
+                      label={slip.tunjanganDivisiOtomatis > 0 ? 'Tunjangan divisi (otomatis)' : 'Tunjangan divisi'}
+                      nilai={slip.tunjanganDivisi}
+                    />
+                  )}
+                  {slip.gajiTk > 0 && (
+                    <BarisSlip label="Gaji TK (masa kerja > 6 bulan)" nilai={slip.gajiTk} />
                   )}
                   {slip.rewardKinerja > 0 && <BarisSlip label="Reward kinerja" nilai={slip.rewardKinerja} />}
                   {!slipAdaPenghasilan && (

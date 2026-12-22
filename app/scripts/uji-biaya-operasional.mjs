@@ -5,6 +5,8 @@ import {
   JENIS_BIAYA_OPERASIONAL,
   hitungGajiDibayar,
   hitungNominalLembur,
+  hitungRewardPool,
+  lebihDariEnamBulan,
   keteranganBiayaWajib,
   pecahNamaKaryawan,
   rincianBiayaOperasional,
@@ -256,6 +258,91 @@ assert.equal(
   null,
   'tanpa catatan gaji, total diterima belum bisa dihitung',
 )
+assert.equal(hitungRewardPool(35046800, 0.2), 70093.6, 'reward 0,2% dari pool')
+assert.equal(hitungRewardPool(35046800, 0.1), 35046.8)
+assert.equal(hitungRewardPool(35046800, 0.05), 17523.4)
+assert.equal(hitungRewardPool(35046800, 0.15), 52570.2)
+assert.equal(hitungRewardPool(0, 0.2), 0)
+assert.equal(hitungRewardPool(35046800, 0), 0)
+assert.equal(hitungRewardPool(35046800, 150), 0, 'persentase di atas 100 ditolak')
+assert.equal(hitungRewardPool(-5, 0.2), 0)
+assert.equal(lebihDariEnamBulan('2026-05-01', '2026-11-30'), true)
+assert.equal(lebihDariEnamBulan('2026-05-31', '2026-11-30'), false, 'kurang satu hari dari 6 bulan')
+assert.equal(lebihDariEnamBulan('2026-05-01', '2026-11-01'), false, 'tepat 6 bulan belum lebih')
+assert.equal(lebihDariEnamBulan('2026-06-01', '2026-11-30'), false)
+assert.equal(lebihDariEnamBulan(null, '2026-11-30'), false)
+assert.equal(lebihDariEnamBulan('2026-02-30', '2026-11-30'), false)
+
+const poolUji = 35046800
+const ringkasOtomatis = ringkasanGajiKaryawan(
+  {
+    nama: 'Sari',
+    jenis: 'bulanan',
+    gaji_bulanan: 120000,
+    hari_kerja_terjadwal: 3,
+    tanggal_masuk: '2026-05-01',
+    persen_reward_mk: 0.2,
+    persen_tunjangan_divisi: 0.15,
+    persen_gaji_tk: 0.1,
+  },
+  absensiGajiUji,
+  biayaGajiUji,
+  '2027-04-01',
+  '2027-04-30',
+  poolUji,
+)
+assert.equal(ringkasOtomatis.rewardMkOtomatis, 70093.6)
+assert.equal(ringkasOtomatis.tunjanganDivisiOtomatis, 52570.2)
+assert.equal(ringkasOtomatis.gajiTkOtomatis, 35046.8, 'masa kerja lebih dari 6 bulan dapat Gaji TK')
+assert.equal(ringkasOtomatis.masaKerjaLebihEnamBulan, true)
+assert.equal(ringkasOtomatis.rewardMasaKerja, 70093.6, 'reward otomatis menggantikan reward tercatat')
+assert.equal(ringkasOtomatis.tunjanganDivisi, 52570.2)
+assert.equal(ringkasOtomatis.gajiTk, 35046.8)
+assert.equal(
+  ringkasOtomatis.totalDiterima,
+  110000 + 50000 + 25000 + 70093.6 + 52570.2 + 35046.8 + 180000 - 115000,
+  'total diterima memakai reward otomatis dan tidak menjumlah reward tercatat dua kali',
+)
+const ringkasMasaKerjaKurang = ringkasanGajiKaryawan(
+  {
+    nama: 'Sari',
+    jenis: 'bulanan',
+    gaji_bulanan: 120000,
+    hari_kerja_terjadwal: 3,
+    tanggal_masuk: '2026-11-01',
+    persen_reward_mk: 0.2,
+    persen_tunjangan_divisi: 0.15,
+    persen_gaji_tk: 0.1,
+  },
+  absensiGajiUji,
+  [],
+  '2027-04-01',
+  '2027-04-30',
+  poolUji,
+)
+assert.equal(ringkasMasaKerjaKurang.masaKerjaLebihEnamBulan, false)
+assert.equal(ringkasMasaKerjaKurang.gajiTkOtomatis, 0, 'masa kerja kurang dari 6 bulan tidak dapat Gaji TK')
+assert.equal(ringkasMasaKerjaKurang.rewardMkOtomatis, 70093.6)
+assert.equal(ringkasMasaKerjaKurang.tunjanganDivisiOtomatis, 52570.2)
+assert.equal(ringkasMasaKerjaKurang.totalDiterima, 110000 + 70093.6 + 52570.2)
+const ringkasOtomatisHarian = ringkasanGajiKaryawan(
+  {
+    nama: 'Budi',
+    jenis: 'harian',
+    gaji_bulanan: null,
+    hari_kerja_terjadwal: null,
+    tanggal_masuk: '2026-05-01',
+    persen_tunjangan_divisi: 0.2,
+  },
+  [],
+  [{ jenis: 'gaji_harian', keterangan: 'Budi', tanggal: '2027-04-10', nilai: 100000 }],
+  '2027-04-01',
+  '2027-04-30',
+  poolUji,
+)
+assert.equal(ringkasOtomatisHarian.tunjanganDivisi, 70093.6, 'reward otomatis juga berlaku untuk karyawan harian')
+assert.equal(ringkasOtomatisHarian.gajiTk, 0)
+assert.equal(ringkasOtomatisHarian.totalDiterima, 100000 + 70093.6)
 assert.deepEqual(
   STATUS_ABSENSI_KARYAWAN.map(({ id }) => id),
   ['hadir', 'tanpa_upah', 'izin_dibayar', 'tidak_dijadwalkan'],
@@ -314,6 +401,14 @@ assert.match(halamanAbsensi, /Belum ada karyawan/)
 assert.match(halamanAbsensi, /STATUS_ABSENSI_KARYAWAN/)
 assert.match(halamanAbsensi, /min-h-11/)
 assert.match(halamanAbsensi, /grid gap-3 sm:grid-cols-2/)
+assert.match(halamanAbsensi, /Pengaturan reward/)
+assert.match(halamanAbsensi, /Tanggal masuk/)
+assert.match(halamanAbsensi, /Reward MK \(%\)/)
+assert.match(halamanAbsensi, /Tunjangan divisi \(%\)/)
+assert.match(halamanAbsensi, /Gaji TK \(%\)/)
+assert.match(halamanAbsensi, /p_tanggal_masuk/)
+assert.match(halamanAbsensi, /p_persen_reward_mk/)
+assert.match(halamanAbsensi, /Hanya master yang bisa mengubah pengaturan reward/)
 const halamanRekapGaji = fs.readFileSync(new URL('../src/pages/RekapGaji.tsx', import.meta.url), 'utf8')
 assert.match(halamanRekapGaji, /ringkasanGajiKaryawan/)
 assert.match(halamanRekapGaji, /Total diterima/)
@@ -324,12 +419,22 @@ assert.match(halamanRekapGaji, /window\.print\(\)/)
 assert.match(halamanRekapGaji, /rincianPotongan\.map/)
 assert.match(halamanRekapGaji, /Potongan absensi/)
 assert.match(halamanRekapGaji, /'Total diterima \(Rp\)'/)
+assert.match(halamanRekapGaji, /Pool reward bulanan \(Rp\)/)
+assert.match(halamanRekapGaji, /Simpan pool/)
+assert.match(halamanRekapGaji, /Hapus pool/)
+assert.match(halamanRekapGaji, /Sisa pool/)
+assert.match(halamanRekapGaji, /simpan_pool_gaji/)
+assert.match(halamanRekapGaji, /Gaji TK/)
+assert.match(halamanRekapGaji, /'Gaji TK \(Rp\)'/)
+assert.match(halamanRekapGaji, /ringkasanGajiKaryawan\(p, barisAbsensi, biaya, mulai, selesai, pool\)/)
 const tutorial = fs.readFileSync(new URL('../src/lib/tutorial.ts', import.meta.url), 'utf8')
 assert.match(tutorial, /tekan Tambah Baris/)
 assert.match(tutorial, /minimal dua huruf/)
 assert.match(tutorial, /Enter atau Space/)
 assert.match(tutorial, /tarif lembur per jam/)
 assert.match(tutorial, /rincian lembur per tanggal/)
+assert.match(tutorial, /Pool reward bulanan/)
+assert.match(tutorial, /lebih dari 6 bulan/)
 
 const simpanan = new Map()
 globalThis.localStorage = {
@@ -476,6 +581,93 @@ try {
     1,
     'ubah nama mempertahankan transaksi gaji yang tersimpan',
   )
+
+  const pegawaiReward = await db.rpc('simpan_karyawan_dengan_tarif_lembur', {
+    p_id: null,
+    p_nama: 'Roster Uji Reward',
+    p_jenis: 'bulanan',
+    p_gaji_bulanan: 3000000,
+    p_hari_kerja_terjadwal: 22,
+    p_tarif_lembur_per_jam: 10000,
+    p_tanggal_masuk: '2099-04-01',
+    p_persen_reward_mk: 0.2,
+    p_persen_tunjangan_divisi: 0.15,
+    p_persen_gaji_tk: 0.1,
+  })
+  assert.equal(pegawaiReward.error, null, pegawaiReward.error?.message)
+  assert.equal(pegawaiReward.data.tanggal_masuk, '2099-04-01')
+  assert.equal(pegawaiReward.data.persen_reward_mk, 0.2)
+  assert.equal(pegawaiReward.data.persen_tunjangan_divisi, 0.15)
+  assert.equal(pegawaiReward.data.persen_gaji_tk, 0.1)
+
+  const poolSimpan = await db.rpc('simpan_pool_gaji', { p_bulan: '2099-12-01', p_nilai: 35046800 })
+  assert.equal(poolSimpan.error, null, poolSimpan.error?.message)
+  assert.equal(poolSimpan.data.nilai, 35046800)
+  const poolUbah = await db.rpc('simpan_pool_gaji', { p_bulan: '2099-12-01', p_nilai: 40000000 })
+  assert.equal(poolUbah.error, null, poolUbah.error?.message)
+  assert.equal(poolUbah.data.nilai, 40000000)
+  const poolBulanSalah = await db.rpc('simpan_pool_gaji', { p_bulan: '2099-12-02', p_nilai: 1000 })
+  assert.match(poolBulanSalah.error?.message ?? '', /tanggal 1/)
+  const poolTersimpan = await db
+    .from('pool_gaji_bulanan')
+    .select('*')
+    .eq('bulan', '2099-12-01')
+    .maybeSingle()
+  assert.equal(poolTersimpan.error, null, poolTersimpan.error?.message)
+  assert.equal(poolTersimpan.data.nilai, 40000000)
+
+  const pegawaiRewardUbah = await db.rpc('simpan_karyawan', {
+    p_id: pegawaiReward.data.id,
+    p_nama: 'Roster Uji Reward',
+    p_jenis: 'bulanan',
+    p_gaji_bulanan: 3000000,
+    p_hari_kerja_terjadwal: 22,
+  })
+  assert.equal(pegawaiRewardUbah.error, null, pegawaiRewardUbah.error?.message)
+  assert.equal(pegawaiRewardUbah.data.persen_reward_mk, 0.2, 'simpan tanpa argumen reward mempertahankan persentase')
+  assert.equal(pegawaiRewardUbah.data.tanggal_masuk, '2099-04-01')
+
+  const dataAbsensiReward = await db
+    .from('absensi_karyawan')
+    .select('nama,tanggal,status,jam_lembur,nominal_lembur,setengah_hari')
+    .eq('nama', 'Roster Uji Reward')
+  assert.equal(dataAbsensiReward.error, null, dataAbsensiReward.error?.message)
+  const biayaReward = await db
+    .from('biaya_operasional')
+    .select('jenis,keterangan,tanggal,nilai')
+    .eq('keterangan', 'Roster Uji Reward')
+  assert.equal(biayaReward.error, null, biayaReward.error?.message)
+  const ringkasReward = ringkasanGajiKaryawan(
+    {
+      nama: pegawaiRewardUbah.data.nama,
+      jenis: 'bulanan',
+      gaji_bulanan: pegawaiRewardUbah.data.gaji_bulanan,
+      hari_kerja_terjadwal: pegawaiRewardUbah.data.hari_kerja_terjadwal,
+      tanggal_masuk: pegawaiRewardUbah.data.tanggal_masuk,
+      persen_reward_mk: pegawaiRewardUbah.data.persen_reward_mk,
+      persen_tunjangan_divisi: pegawaiRewardUbah.data.persen_tunjangan_divisi,
+      persen_gaji_tk: pegawaiRewardUbah.data.persen_gaji_tk,
+    },
+    dataAbsensiReward.data,
+    biayaReward.data,
+    '2099-12-01',
+    '2099-12-31',
+    35046800,
+  )
+  assert.equal(ringkasReward.masaKerjaLebihEnamBulan, true)
+  assert.equal(ringkasReward.rewardMkOtomatis, 70093.6)
+  assert.equal(ringkasReward.tunjanganDivisiOtomatis, 52570.2)
+  assert.equal(ringkasReward.gajiTkOtomatis, 35046.8)
+  assert.equal(
+    ringkasReward.totalDiterima,
+    70093.6 + 52570.2 + 35046.8,
+    'reward otomatis dihitung walau absensi belum lengkap',
+  )
+  const poolHapus = await db.rpc('simpan_pool_gaji', { p_bulan: '2099-12-01', p_nilai: null })
+  assert.equal(poolHapus.error, null, poolHapus.error?.message)
+  assert.equal(poolHapus.data, null)
+  const poolKosong = await db.from('pool_gaji_bulanan').select('*').eq('bulan', '2099-12-01')
+  assert.equal(poolKosong.data.length, 0, 'pool terhapus saat nilai dikosongkan')
 
   const sebelumGagal = tercatat.length
   const gajiTidakValid = await db.rpc('catat_gaji_operasional_banyak', {
@@ -755,4 +947,4 @@ try {
   await server.close()
 }
 
-console.log('LULUS: kategori, validasi, total, proration, periode penggunaan, rincian dan slip gaji, demo atomik, persistensi, dan layout responsif.')
+console.log('LULUS: kategori, validasi, total, proration, periode penggunaan, rincian dan slip gaji, reward otomatis dari pool bulanan, demo atomik, persistensi, dan layout responsif.')

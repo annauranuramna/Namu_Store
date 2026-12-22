@@ -102,6 +102,10 @@ type FormKaryawan = {
   fotoKtp: string
   npwp: string
   bpjs: string
+  tanggalMasuk: string
+  persenRewardMk: string
+  persenTunjanganDivisi: string
+  persenGajiTk: string
 }
 
 function formKaryawanKosong(): FormKaryawan {
@@ -125,6 +129,10 @@ function formKaryawanKosong(): FormKaryawan {
     fotoKtp: '',
     npwp: '',
     bpjs: '',
+    tanggalMasuk: '',
+    persenRewardMk: '',
+    persenTunjanganDivisi: '',
+    persenGajiTk: '',
   }
 }
 
@@ -393,7 +401,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
 
     const hasil = await supabase
       .from('karyawan')
-      .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk')
+      .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk,tanggal_masuk,persen_reward_mk,persen_tunjangan_divisi,persen_gaji_tk')
       .eq('pemilik', pemilik)
       .order('nama', { ascending: true })
     if (hasil.error) {
@@ -428,6 +436,11 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
         foto_ktp: r.foto_ktp === null || r.foto_ktp === undefined ? null : String(r.foto_ktp),
         npwp: r.npwp === null || r.npwp === undefined ? null : String(r.npwp),
         bpjs: r.bpjs === null || r.bpjs === undefined ? null : String(r.bpjs),
+        tanggal_masuk:
+          r.tanggal_masuk === null || r.tanggal_masuk === undefined ? null : String(r.tanggal_masuk).slice(0, 10),
+        persen_reward_mk: Number(r.persen_reward_mk ?? 0),
+        persen_tunjangan_divisi: Number(r.persen_tunjangan_divisi ?? 0),
+        persen_gaji_tk: Number(r.persen_gaji_tk ?? 0),
       })),
     )
     setMemuatDaftar(false)
@@ -1277,6 +1290,25 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
       }
     }
 
+    function bacaPersen(teks: string) {
+      const isi = teks.trim().replace(',', '.')
+      if (isi === '') return 0
+      if (!/^\d+(?:\.\d{1,3})?$/.test(isi)) return null
+      const nilai = Number(isi)
+      return Number.isFinite(nilai) && nilai >= 0 && nilai <= 100 ? nilai : null
+    }
+    const satuOrang = Boolean(formKaryawan.id) || hasilNama.nama.length === 1
+    const persenRewardMk = satuOrang ? bacaPersen(formKaryawan.persenRewardMk) : 0
+    const persenTunjanganDivisi = satuOrang ? bacaPersen(formKaryawan.persenTunjanganDivisi) : 0
+    const persenGajiTk = satuOrang ? bacaPersen(formKaryawan.persenGajiTk) : 0
+    if (persenRewardMk === null || persenTunjanganDivisi === null || persenGajiTk === null) {
+      return setPesan('Persentase reward harus angka 0 sampai 100, maksimal tiga angka desimal.')
+    }
+    const tanggalMasuk = satuOrang ? formKaryawan.tanggalMasuk.trim() : ''
+    if (tanggalMasuk && !/^\d{4}-\d{2}-\d{2}$/.test(tanggalMasuk)) {
+      return setPesan('Tanggal masuk tidak valid.')
+    }
+
     const karyawanLama = formKaryawan.id
       ? karyawan.find((item) => item.id === formKaryawan.id)
       : undefined
@@ -1339,6 +1371,10 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
           p_foto_ktp: (formKaryawan.id || hasilNama.nama.length === 1) ? (formKaryawan.fotoKtp || null) : null,
           p_npwp: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.npwp : null,
           p_bpjs: (formKaryawan.id || hasilNama.nama.length === 1) ? formKaryawan.bpjs : null,
+          p_tanggal_masuk: satuOrang ? tanggalMasuk : null,
+          p_persen_reward_mk: satuOrang ? persenRewardMk : 0,
+          p_persen_tunjangan_divisi: satuOrang ? persenTunjanganDivisi : 0,
+          p_persen_gaji_tk: satuOrang ? persenGajiTk : 0,
         })
         if (hasil.error) {
           gagal = { nama, error: hasil.error }
@@ -1646,6 +1682,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
     [baris, kunciCariAbsensi],
   )
   const karyawanDetail = detailId ? karyawan.find((item) => item.id === detailId) ?? null : null
+  const rewardTerkunci = Boolean(formKaryawan.id) && !izinMaster(peran)
 
   const rekapPerKaryawan = useMemo(
     () =>
@@ -1946,6 +1983,10 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
       fotoKtp: item.foto_ktp ?? '',
       npwp: item.npwp ?? '',
       bpjs: item.bpjs ?? '',
+      tanggalMasuk: item.tanggal_masuk ?? '',
+      persenRewardMk: (item.persen_reward_mk ?? 0) > 0 ? String(item.persen_reward_mk) : '',
+      persenTunjanganDivisi: (item.persen_tunjangan_divisi ?? 0) > 0 ? String(item.persen_tunjangan_divisi) : '',
+      persenGajiTk: (item.persen_gaji_tk ?? 0) > 0 ? String(item.persen_gaji_tk) : '',
     })
     setDetailId(null)
     setFormTerbuka(true)
@@ -2443,6 +2484,75 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
               Gaji, hari kerja, dan tarif lembur berlaku untuk semua nama. Ubah rincian per orang dari daftar jika berbeda.
             </p>
           )}
+          {(formKaryawan.id || pecahNamaKaryawan(formKaryawan.nama).nama.length <= 1) ? (
+            <div className="kaca-dalam flex flex-col gap-3 p-3 sm:p-4">
+              <div>
+                <h4 className="text-sm font-semibold">Pengaturan reward</h4>
+                <p className="bantuan">
+                  Persentase dihitung dari pool bulanan di menu Rekap Gaji. Gaji TK hanya berlaku bila masa kerja lebih dari 6 bulan sejak tanggal masuk. Kosongkan bila tidak ada.
+                </p>
+              </div>
+              {rewardTerkunci && (
+                <p className="bantuan">Hanya master yang bisa mengubah pengaturan reward karyawan yang sudah ada.</p>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="ruas min-w-0">
+                  <span className="label">Tanggal masuk</span>
+                  <input
+                    type="date"
+                    value={formKaryawan.tanggalMasuk}
+                    onChange={(e) => setFormKaryawan((form) => ({ ...form, tanggalMasuk: e.target.value }))}
+                    disabled={menyimpan || memuatDaftar || rewardTerkunci}
+                    className="isian"
+                  />
+                  <span className="bantuan">Dipakai menghitung masa kerja lebih dari 6 bulan.</span>
+                </label>
+                <label className="ruas min-w-0">
+                  <span className="label">Reward MK (%)</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={formKaryawan.persenRewardMk}
+                    onChange={(e) => setFormKaryawan((form) => ({ ...form, persenRewardMk: e.target.value }))}
+                    disabled={menyimpan || memuatDaftar || rewardTerkunci}
+                    className="isian angka"
+                    placeholder="Mis. 0,2"
+                  />
+                  <span className="bantuan">Persentase dari pool untuk reward masa kerja.</span>
+                </label>
+                <label className="ruas min-w-0">
+                  <span className="label">Tunjangan divisi (%)</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={formKaryawan.persenTunjanganDivisi}
+                    onChange={(e) => setFormKaryawan((form) => ({ ...form, persenTunjanganDivisi: e.target.value }))}
+                    disabled={menyimpan || memuatDaftar || rewardTerkunci}
+                    className="isian angka"
+                    placeholder="Mis. 0,15"
+                  />
+                  <span className="bantuan">Persentase dari pool untuk tunjangan divisi.</span>
+                </label>
+                <label className="ruas min-w-0">
+                  <span className="label">Gaji TK (%)</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={formKaryawan.persenGajiTk}
+                    onChange={(e) => setFormKaryawan((form) => ({ ...form, persenGajiTk: e.target.value }))}
+                    disabled={menyimpan || memuatDaftar || rewardTerkunci}
+                    className="isian angka"
+                    placeholder="Mis. 0,1"
+                  />
+                  <span className="bantuan">Hanya dihitung bila masa kerja lebih dari 6 bulan.</span>
+                </label>
+              </div>
+            </div>
+          ) : (
+            <p className="bantuan">
+              Tanggal masuk dan persentase reward diisi per orang lewat tombol Ubah pada daftar.
+            </p>
+          )}
           {(formKaryawan.id || pecahNamaKaryawan(formKaryawan.nama).nama.length <= 1) && (
             <details className="kaca-dalam p-3 sm:p-4">
               <summary className="ringkas-toggle">
@@ -2687,6 +2797,10 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                 </>
               )}
               {karyawanDetail.divisi && barisDetail('Divisi', karyawanDetail.divisi)}
+              {karyawanDetail.tanggal_masuk && barisDetail('Tanggal masuk', tanggalTampil(karyawanDetail.tanggal_masuk))}
+              {(karyawanDetail.persen_reward_mk ?? 0) > 0 && barisDetail('Reward MK', `${angka(karyawanDetail.persen_reward_mk ?? 0)}%`)}
+              {(karyawanDetail.persen_tunjangan_divisi ?? 0) > 0 && barisDetail('Tunjangan divisi', `${angka(karyawanDetail.persen_tunjangan_divisi ?? 0)}%`)}
+              {(karyawanDetail.persen_gaji_tk ?? 0) > 0 && barisDetail('Gaji TK', `${angka(karyawanDetail.persen_gaji_tk ?? 0)}%`)}
               {karyawanDetail.gaji_harian !== null && barisDetail('Gaji harian', `Rp.${angka(karyawanDetail.gaji_harian)}`)}
               {karyawanDetail.is_supir && barisDetail('Supir/kernet', 'Ya')}
               {karyawanDetail.is_supir && karyawanDetail.upah_supir !== null && barisDetail('Gaji supir/kernet per hari', `Rp.${angka(karyawanDetail.upah_supir)}`)}

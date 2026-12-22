@@ -74,6 +74,10 @@ export type Karyawan = {
   foto_ktp: string | null
   npwp: string | null
   bpjs: string | null
+  tanggal_masuk?: string | null
+  persen_reward_mk?: number
+  persen_tunjangan_divisi?: number
+  persen_gaji_tk?: number
 }
 
 export function pecahNamaKaryawan(teks: string) {
@@ -308,6 +312,11 @@ export type RingkasanGajiKaryawan = {
   thr: number
   rewardMasaKerja: number
   tunjanganDivisi: number
+  gajiTk: number
+  rewardMkOtomatis: number
+  tunjanganDivisiOtomatis: number
+  gajiTkOtomatis: number
+  masaKerjaLebihEnamBulan: boolean
   rewardKinerja: number
   potongan: number
   rincianPotongan: RincianPotonganKaryawan[]
@@ -319,15 +328,52 @@ function kunciNamaGaji(nama: string) {
   return nama.trim().toLocaleLowerCase('id-ID')
 }
 
+// Reward otomatis = pool bulanan x persen / 100, dibulatkan ke sen.
+export function hitungRewardPool(poolBulanan: number, persen: number) {
+  if (!Number.isFinite(poolBulanan) || poolBulanan <= 0 || poolBulanan > 999999999999.99) return 0
+  if (!Number.isFinite(persen) || persen <= 0 || persen > 100) return 0
+  const hasil = Math.round(poolBulanan * persen) / 100
+  return Number.isFinite(hasil) ? hasil : 0
+}
+
+function angkaPersenKaryawan(nilai: unknown) {
+  if (nilai === null || nilai === undefined) return 0
+  const n = Number(nilai)
+  return Number.isFinite(n) && n > 0 && n <= 100 ? n : 0
+}
+
+// Masa kerja lebih dari 6 bulan dihitung sampai tanggal akhir periode gaji.
+export function lebihDariEnamBulan(tanggalMasuk: string | null | undefined, tanggalAcuan: string) {
+  if (!tanggalMasuk || waktuTanggal(tanggalMasuk) === null || waktuTanggal(tanggalAcuan) === null) return false
+  const [tahunMasuk, bulanMasuk, hariMasuk] = tanggalMasuk.split('-').map(Number)
+  const indeks = tahunMasuk * 12 + (bulanMasuk - 1) + 6
+  const tahun = Math.floor(indeks / 12)
+  const bulan = (indeks % 12) + 1
+  const hariTerakhir = new Date(Date.UTC(tahun, bulan, 0)).getUTCDate()
+  const hari = Math.min(hariMasuk, hariTerakhir)
+  const batas = `${tahun}-${String(bulan).padStart(2, '0')}-${String(hari).padStart(2, '0')}`
+  return batas < tanggalAcuan
+}
+
 /** Rincian gaji satu karyawan pada satu periode untuk tabel dan slip gaji. */
 export function ringkasanGajiKaryawan(
-  pegawai: Pick<Karyawan, 'nama' | 'jenis' | 'gaji_bulanan' | 'hari_kerja_terjadwal'>,
+  pegawai: Pick<Karyawan, 'nama' | 'jenis' | 'gaji_bulanan' | 'hari_kerja_terjadwal'> &
+    Partial<Pick<Karyawan, 'tanggal_masuk' | 'persen_reward_mk' | 'persen_tunjangan_divisi' | 'persen_gaji_tk'>>,
   absensi: readonly BarisAbsensiKaryawan[],
   biaya: readonly BarisBiayaGajiKaryawan[],
   mulai: string,
   selesai: string,
+  poolBulanan: number = 0,
 ): RingkasanGajiKaryawan {
   const namaK = kunciNamaGaji(pegawai.nama)
+  const poolValid = Number.isFinite(poolBulanan) && poolBulanan > 0 ? poolBulanan : 0
+  const rewardMkOtomatis = hitungRewardPool(poolValid, angkaPersenKaryawan(pegawai.persen_reward_mk))
+  const tunjanganDivisiOtomatis = hitungRewardPool(poolValid, angkaPersenKaryawan(pegawai.persen_tunjangan_divisi))
+  const masaKerjaLebihEnamBulan = lebihDariEnamBulan(pegawai.tanggal_masuk, selesai)
+  const gajiTkOtomatis = masaKerjaLebihEnamBulan
+    ? hitungRewardPool(poolValid, angkaPersenKaryawan(pegawai.persen_gaji_tk))
+    : 0
+  const gajiTk = gajiTkOtomatis
   const abs = ringkasanAbsensiGaji(absensi, pegawai.nama, mulai, selesai)
   const lemburRingkas = ringkasanLemburGaji(absensi, pegawai.nama, mulai, selesai)
   const bulanan = pegawai.jenis === 'bulanan'
@@ -388,18 +434,21 @@ export function ringkasanGajiKaryawan(
       }
     }
   }
+  // Reward otomatis dari pool menggantikan reward tercatat untuk jenis yang sama.
+  if (rewardMkOtomatis > 0) rewardMasaKerja = rewardMkOtomatis
+  if (tunjanganDivisiOtomatis > 0) tunjanganDivisi = tunjanganDivisiOtomatis
   rincianPotongan.sort((a, b) => a.tanggal.localeCompare(b.tanggal))
   const tambahan = bulatUang(
-    bonus + thr + rewardMasaKerja + tunjanganDivisi + rewardKinerja,
+    bonus + thr + rewardMasaKerja + tunjanganDivisi + rewardKinerja + gajiTk,
   )
   const tercatat = bulatUang(gajiTercatat + tambahan)
 
   let totalDiterima: number | null
   if (bulanan) {
     const dasar = gajiDibayar ?? (gajiTercatat > 0 ? gajiTercatat : null)
-    totalDiterima = dasar === null ? null : bulatUang(dasar + tambahan - potongan)
+    totalDiterima = dasar === null && tambahan <= 0 ? null : bulatUang((dasar ?? 0) + tambahan - potongan)
   } else {
-    const adaCatatan = tercatat > 0 || potongan > 0
+    const adaCatatan = tercatat > 0 || potongan > 0 || tambahan > 0
     totalDiterima = adaCatatan ? bulatUang(gajiTercatat + tambahan - potongan) : null
   }
 
@@ -420,6 +469,11 @@ export function ringkasanGajiKaryawan(
     thr,
     rewardMasaKerja,
     tunjanganDivisi,
+    gajiTk,
+    rewardMkOtomatis,
+    tunjanganDivisiOtomatis,
+    gajiTkOtomatis,
+    masaKerjaLebihEnamBulan,
     rewardKinerja,
     potongan,
     rincianPotongan,
