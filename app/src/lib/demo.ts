@@ -2120,6 +2120,111 @@ export function buatKlienDemo() {
     }
   }
 
+  // Sama dengan pulihkan_data_payroll_excel() di migrasi 0107: hapus data payroll periode ini
+  // lalu sisipkan cadangan yang diberikan dalam satu langkah.
+  function pulihkanDataPayrollExcel(args: Record<string, any>) {
+    if (!adminSekarang) {
+      throw buatGalat('Pemulihan data payroll hanya bisa dilakukan akun master.')
+    }
+    const mulai = String(args.p_periode_mulai ?? '')
+    const selesai = String(args.p_periode_selesai ?? '')
+    if (!tanggalValid(mulai) || !tanggalValid(selesai) || selesai < mulai) {
+      throw buatGalat('Periode payroll harus diisi dan tanggal akhir tidak boleh sebelum tanggal awal.')
+    }
+    const nama = new Set<string>()
+    for (const item of Array.isArray(args.p_nama) ? args.p_nama : []) {
+      const kunci = String(item ?? '').trim().toLowerCase()
+      if (kunci) nama.add(kunci)
+    }
+    if (nama.size === 0) throw buatGalat('Daftar nama karyawan payroll belum diisi.')
+    if (!Array.isArray(args.p_absensi) || !Array.isArray(args.p_biaya)) {
+      throw buatGalat('Cadangan absensi atau potongan tidak valid.')
+    }
+
+    let hapusAbsensi = 0
+    for (let i = absensiKaryawan.length - 1; i >= 0; i -= 1) {
+      const baris = absensiKaryawan[i]
+      if (
+        String(baris.pemilik) === uidSekarang &&
+        String(baris.tanggal) >= mulai &&
+        String(baris.tanggal) <= selesai &&
+        nama.has(String(baris.nama).trim().toLowerCase())
+      ) {
+        absensiKaryawan.splice(i, 1)
+        hapusAbsensi += 1
+      }
+    }
+    let hapusBiaya = 0
+    for (let i = biayaOperasional.length - 1; i >= 0; i -= 1) {
+      const baris = biayaOperasional[i]
+      if (
+        String(baris.pemilik) === uidSekarang &&
+        String(baris.tanggal) >= mulai &&
+        String(baris.tanggal) <= selesai &&
+        (baris.jenis === 'potongan_karyawan' || baris.jenis === 'reward_kinerja') &&
+        nama.has(String(baris.keterangan).trim().toLowerCase())
+      ) {
+        biayaOperasional.splice(i, 1)
+        hapusBiaya += 1
+      }
+    }
+
+    const dibuatPada = new Date().toISOString()
+    let simpanAbsensi = 0
+    for (const row of args.p_absensi) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) continue
+      const r = row as Record<string, unknown>
+      const namaBaris = String(r.nama ?? '').trim()
+      if (!namaBaris || !nama.has(namaBaris.toLowerCase())) continue
+      const tanggal = String(r.tanggal ?? '')
+      if (!tanggalValid(tanggal) || tanggal < mulai || tanggal > selesai) continue
+      absensiKaryawan.push({
+        ...r,
+        id: idBaru('abs'),
+        pemilik: uidSekarang,
+        nama: namaBaris,
+        tanggal,
+        status: r.status ?? 'hadir',
+        keterangan: r.keterangan ?? null,
+        jam_lembur: Number(r.jam_lembur ?? 0),
+        nominal_lembur: Number(r.nominal_lembur ?? 0),
+        setengah_hari: r.setengah_hari === true,
+        dibuat_pada: dibuatPada,
+      })
+      simpanAbsensi += 1
+    }
+    let simpanBiaya = 0
+    for (const row of args.p_biaya) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) continue
+      const r = row as Record<string, unknown>
+      const jenis = String(r.jenis ?? '')
+      if (jenis !== 'potongan_karyawan' && jenis !== 'reward_kinerja') continue
+      const keterangan = String(r.keterangan ?? '').trim()
+      if (!keterangan || !nama.has(keterangan.toLowerCase())) continue
+      const tanggal = String(r.tanggal ?? selesai)
+      if (!tanggalValid(tanggal)) continue
+      biayaOperasional.push({
+        ...r,
+        id: idBaru('bop'),
+        pemilik: uidSekarang,
+        jenis,
+        keterangan,
+        tanggal,
+        nilai: uang(Number(r.nilai ?? 0)),
+        jenis_potongan: r.jenis_potongan ?? null,
+        dibuat_pada: dibuatPada,
+      })
+      simpanBiaya += 1
+    }
+
+    return {
+      absensi_dihapus: hapusAbsensi,
+      biaya_dihapus: hapusBiaya,
+      absensi_disimpan: simpanAbsensi,
+      biaya_disimpan: simpanBiaya,
+    }
+  }
+
   function catatAbsensiKaryawanBanyak(args: Record<string, any>) {
     const tanggal = String(args.p_tanggal ?? '')
     const daftar = args.p_baris
@@ -6504,6 +6609,11 @@ export function buatKlienDemo() {
       }
       if (nama === 'ganti_data_payroll_excel') {
         const hasil = gantiDataPayrollExcel(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'pulihkan_data_payroll_excel') {
+        const hasil = pulihkanDataPayrollExcel(args)
         simpanDemo()
         return { data: hasil, error: null }
       }
