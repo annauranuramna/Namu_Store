@@ -371,4 +371,18 @@ export const PANDUAN: readonly PoinTutorial[] = [
     catatan: 'Pool bulanan disimpan per bulan. Rentang tanggal hanya mengubah periode hitung, bukan data absensi atau biaya. Rekap tidak membuat catatan biaya baru.',
     tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },
   },
+  {
+    nomor: 28,
+    judul: 'Mengimpor data payroll dari file Excel klien',
+    status: 'Tersedia di kode/demo',
+    langkah: [
+      'Buka menu Rekap Gaji dengan akun master, lalu tekan Impor Excel.',
+      'Pilih file Excel .xlsx atau .xlsm milik klien. Aplikasi membaca sheet seperti Pembagian Gaji New, Absensi Kehadiran, dan Slip Gaji.',
+      'Periksa Tanggal mulai, Tanggal selesai, dan Pool reward. Hari ke-1 pada sheet absensi memakai Tanggal mulai, dan pool disimpan untuk bulan Tanggal selesai.',
+      'Periksa daftar karyawan, jumlah absensi, potongan, reward kinerja, dan peringatan. Tekan Impor sekarang untuk menyimpan.',
+      'Setelah selesai, aplikasi membuka periode tersebut di Rekap Gaji. Karyawan dengan nama sama diperbarui, absensi pada tanggal sama ditimpa, dan potongan atau reward kinerja yang sudah ada dengan nama, jenis, dan nominal sama dilewati.',
+    ],
+    catatan: 'Impor Excel mengisi karyawan (divisi, tanggal masuk, persentase Reward MK dari Reward MK 1 + Reward MK 2, tunjangan divisi, dan Gaji TK), absensi harian, pool reward bulanan, potongan dari bagian POTONGAN di slip (Kasbon, Rokok, Warung, Terlambat, atau Potongan lain), dan Reward Kinerja dan Kehadiran. File .xls lama harus disimpan ulang sebagai .xlsx. Impor hanya untuk akun master.',
+    tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },
+  },
 ]

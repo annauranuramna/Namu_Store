@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CalendarDays, CircleAlert, Download, Loader2, Printer, Receipt, Save } from 'lucide-react'
+import { CalendarDays, CircleAlert, Download, FileSpreadsheet, Loader2, Printer, Receipt, Save } from 'lucide-react'
 import RupiahInput from '../components/RupiahInput'
+import ImporPayrollExcel from '../components/ImporPayrollExcel'
 import { izinMaster, type Peran } from '../lib/izin'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
@@ -104,6 +105,8 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
   const [modePeriode, setModePeriode] = useState<'bulan' | 'rentang'>('bulan')
   const [rentangMulai, setRentangMulai] = useState(() => rentangPola(bulanIni()).mulai)
   const [rentangSelesai, setRentangSelesai] = useState(() => rentangPola(bulanIni()).selesai)
+  const [imporTerbuka, setImporTerbuka] = useState(false)
+  const [pesanImpor, setPesanImpor] = useState<string | null>(null)
 
   const rentang = useMemo<{
     valid: boolean
@@ -507,7 +510,24 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
           <button type="button" className="tombol min-h-11" onClick={eksporCsv} disabled={memuat || !rentang.valid || baris.length === 0}>
             <Download size={15} /> Unduh CSV
           </button>
+          <button
+            type="button"
+            className="tombol min-h-11"
+            onClick={() => setImporTerbuka(true)}
+            disabled={memuat || !izinMaster(peran)}
+            title={!izinMaster(peran) ? 'Hanya akun master' : undefined}
+          >
+            <FileSpreadsheet size={15} /> Impor Excel
+          </button>
         </div>
+        {!izinMaster(peran) && (
+          <p className="bantuan">Impor Excel hanya bisa dilakukan akun master.</p>
+        )}
+        {pesanImpor && (
+          <p role="status" className="bantuan">
+            {pesanImpor}
+          </p>
+        )}
         {modePeriode === 'rentang' && (
           <p className="bantuan">
             {rentang.valid
@@ -696,6 +716,30 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
           </>
         )}
       </section>
+
+      {imporTerbuka && (
+        <ImporPayrollExcel
+          peran={peran}
+          karyawanLama={karyawan}
+          onTutup={() => setImporTerbuka(false)}
+          onSelesai={(hasil) => {
+            setImporTerbuka(false)
+            setPesanImpor(hasil.ringkasan)
+            const bulanPool = `${hasil.selesai.slice(0, 7)}-01`
+            if (
+              modePeriode === 'rentang' &&
+              rentang.mulai === hasil.mulai &&
+              rentang.selesai === hasil.selesai
+            ) {
+              void muat(hasil.mulai, hasil.selesai, bulanPool)
+            } else {
+              setRentangMulai(hasil.mulai)
+              setRentangSelesai(hasil.selesai)
+              setModePeriode('rentang')
+            }
+          }}
+        />
+      )}
 
       {slip && (() => {
         const modal = (
