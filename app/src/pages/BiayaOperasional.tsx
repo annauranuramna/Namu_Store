@@ -141,7 +141,7 @@ export default function BiayaOperasional() {
     return () => window.removeEventListener('keydown', onKey)
   }, [slipCetak])
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
-  const [jenis, setJenis] = useState<JenisBiayaOperasional>('gaji_karyawan')
+  const [jenis, setJenis] = useState<JenisBiayaOperasional>('listrik')
   const [keterangan, setKeterangan] = useState('')
   const [tanggal, setTanggal] = useState(hariIni())
   const [nilai, setNilai] = useState('')
@@ -746,15 +746,21 @@ export default function BiayaOperasional() {
               disabled={menyimpan || memuat}
               className="isian"
             >
-              {Array.from(new Set(JENIS_BIAYA_OPERASIONAL.map((item) => item.kelompok))).map((kelompok) => (
-                <optgroup key={kelompok} label={kelompok}>
-                  {JENIS_BIAYA_OPERASIONAL.filter((item) => item.kelompok === kelompok).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
+              {Array.from(new Set(JENIS_BIAYA_OPERASIONAL.map((item) => item.kelompok))).map((kelompok) => {
+                const itemKelompok = JENIS_BIAYA_OPERASIONAL.filter(
+                  (item) => item.kelompok === kelompok && item.id !== 'gaji_karyawan' && item.id !== 'potongan_karyawan',
+                )
+                if (itemKelompok.length === 0) return null
+                return (
+                  <optgroup key={kelompok} label={kelompok}>
+                    {itemKelompok.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )
+              })}
             </select>
             {jenis === 'alat_produksi' && (
               <span className="bantuan">Masuk subtotal terpisah, tidak ditambahkan ke biaya rutin.</span>
