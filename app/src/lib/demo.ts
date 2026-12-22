@@ -1526,7 +1526,7 @@ export function buatKlienDemo() {
     const adaNilai = mentah !== null && mentah !== undefined && String(mentah).trim() !== ''
     const nilai = adaNilai ? Number(mentah) : 0
     if (adaNilai && (!Number.isFinite(nilai) || nilai < 0 || nilai > 999999999999.99)) {
-      throw buatGalat('Pool gaji harus angka lebih dari nol.')
+      throw buatGalat('Dana bonus harus angka lebih dari nol.')
     }
     const posisi = poolGajiBulanan.findIndex(
       (p) => String(p.pemilik) === uidSekarang && String(p.bulan) === bulan,
