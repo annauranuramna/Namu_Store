@@ -97,6 +97,12 @@ body {
   -webkit-backdrop-filter: none;
 }
 
+/* Jendela melayang di atas halaman lain harus tertutup total, kalau tembus,
+   teks di belakangnya ikut kebaca seperti tulisan dobel. */
+.kaca:not(.rail):not(.masuk-kartu).kaca-modal {
+  background: #fff;
+}
+
 /* Daftar saran yang melayang di atas halaman lain: harus tertutup total,
    kalau tembus, teks di belakangnya ikut kebaca seperti tulisan dobel. */
 .saran {

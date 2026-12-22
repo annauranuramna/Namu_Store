@@ -21,21 +21,21 @@ function pasangLabel(tabel: HTMLTableElement, kartu: boolean) {
   const label = labelKepala(tabel)
   for (const body of Array.from(tabel.tBodies)) {
     for (const baris of Array.from(body.rows)) {
-      const sel = Array.from(baris.cells)
-      for (let i = 0; i < sel.length; i += 1) {
-        const td = sel[i]
+      let kolom = 0
+      for (const td of Array.from(baris.cells)) {
         if (td.colSpan > 1) td.removeAttribute('data-label')
-        else td.setAttribute('data-label', label[i] ?? '')
+        else td.setAttribute('data-label', label[kolom] ?? '')
+        kolom += Math.max(1, td.colSpan)
       }
     }
   }
   if (tabel.tFoot) {
     for (const baris of Array.from(tabel.tFoot.rows)) {
-      const sel = Array.from(baris.cells)
-      for (let i = 0; i < sel.length; i += 1) {
-        const td = sel[i]
+      let kolom = 0
+      for (const td of Array.from(baris.cells)) {
         if (td.colSpan > 1) td.removeAttribute('data-label')
-        else td.setAttribute('data-label', label[i] ?? '')
+        else td.setAttribute('data-label', label[kolom] ?? '')
+        kolom += Math.max(1, td.colSpan)
       }
     }
   }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CalendarDays, CircleAlert, Download, Loader2, Printer, Receipt, Save } from 'lucide-react'
 import RupiahInput from '../components/RupiahInput'
 import { izinMaster, type Peran } from '../lib/izin'
@@ -696,7 +697,8 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
         )}
       </section>
 
-      {slip && (
+      {slip && (() => {
+        const modal = (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           role="dialog"
@@ -704,7 +706,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
           aria-label={`Slip gaji ${slip.nama}`}
           onClick={() => setSlip(null)}
         >
-          <div className="kaca max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
+          <div className="kaca kaca-modal max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-2">
               <h2 className="judul-halaman text-lg">Slip gaji</h2>
               <button
@@ -825,7 +827,10 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
             </div>
           </div>
         </div>
-      )}
+        )
+        const wadah = document.querySelector('.app-shell')
+        return wadah ? createPortal(modal, wadah) : modal
+      })()}
     </div>
   )
 }
