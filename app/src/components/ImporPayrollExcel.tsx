@@ -59,6 +59,7 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
   const [progres, setProgres] = useState<string | null>(null)
   const [lamaDihapus, setLamaDihapus] = useState<{ absensi: number; potongan: number; reward: number } | null>(null)
   const [memuatLama, setMemuatLama] = useState(false)
+  const [gantiSemua, setGantiSemua] = useState(false)
   const inputBerkas = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -97,7 +98,10 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
         const akun = await supabase.auth.getUser()
         const uid = akun.data.user?.id
         if (!uid || !aktif) return
-        const namaSet = new Set(rencana.karyawan.map((k) => k.nama.trim().toLowerCase()))
+        const namaDasar = gantiSemua
+          ? [...rencana.karyawan.map((k) => k.nama), ...karyawanLama.map((k) => k.nama)]
+          : rencana.karyawan.map((k) => k.nama)
+        const namaSet = new Set(namaDasar.map((n) => n.trim().toLowerCase()))
         const absRes = await supabase
           .from('absensi_karyawan')
           .select('nama')
@@ -135,7 +139,7 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
     return () => {
       aktif = false
     }
-  }, [mulai, selesai, dataExcel, karyawanLama])
+  }, [mulai, selesai, dataExcel, karyawanLama, gantiSemua])
 
   async function pilihBerkas(e: ChangeEvent<HTMLInputElement>) {
     const berkas = e.target.files?.[0]
@@ -252,7 +256,14 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
       const hGanti = await supabase.rpc('ganti_data_payroll_excel', {
         p_periode_mulai: rencana.periodeMulai,
         p_periode_selesai: rencana.periodeSelesai,
-        p_nama: rencana.karyawan.map((k) => k.nama),
+        p_nama: [
+          ...new Set(
+            (gantiSemua
+              ? [...rencana.karyawan.map((k) => k.nama), ...karyawanLama.map((k) => k.nama)]
+              : rencana.karyawan.map((k) => k.nama)
+            ).map((n) => n.trim()),
+          ),
+        ],
         p_hari: hari,
         p_biaya: biaya,
       })
@@ -417,6 +428,24 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
                 Hari ke-1 pada sheet absensi memakai Tanggal mulai. Hari setelah Tanggal selesai diabaikan.
                 Pool disimpan untuk bulan {tanggalIsoValid(selesai) ? namaBulan(selesai.slice(0, 7)) : '-'}.
               </p>
+
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={gantiSemua}
+                  onChange={(e) => setGantiSemua(e.target.checked)}
+                  disabled={menyimpan}
+                  className="mt-1"
+                />
+                <span>
+                  Ganti data payroll untuk semua karyawan yang ada di aplikasi, bukan hanya yang ada di file.
+                  <br />
+                  <span className="bantuan">
+                    Jika dicentang, data absensi, potongan, dan reward kinerja periode ini untuk karyawan yang tidak
+                    ada di file juga dihapus.
+                  </span>
+                </span>
+              </label>
 
               {rencana && !rencana.valid && (
                 <p role="alert" className="pesan pesan-salah">
