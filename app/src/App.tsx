@@ -970,7 +970,7 @@ export default function App() {
           {tab === 'laporan' && <LaporanOmset />}
           {tab === 'absensi' && <AbsensiKaryawan peran={peranAktif} />}
           {tab === 'biaya-operasional' && <BiayaOperasional />}
-          {tab === 'rekap-gaji' && <RekapGaji peran={peranAktif} />}
+          {tab === 'rekap-gaji' && <RekapGaji peran={peranAktif} onBukaMenu={(menu) => setTab(menu)} />}
           {tab === 'laporan-beli' && <LaporanPembelian />}
           {tab === 'keluar' && <LaporanKeluar />}
           {tab === 'packing-keluar' && <PengeluaranPacking />}

@@ -4,6 +4,7 @@ import { CalendarDays, CircleAlert, Download, FileSpreadsheet, Loader2, Printer,
 import RupiahInput from '../components/RupiahInput'
 import ImporPayrollExcel from '../components/ImporPayrollExcel'
 import { izinMaster, type Peran } from '../lib/izin'
+import type { Tab } from '../lib/tab'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
@@ -90,7 +91,13 @@ function labelJenis(j: Karyawan['jenis']) {
   return j === 'bulanan' ? 'Bulanan' : j === 'borongan' ? 'Borongan' : j === 'harian' ? 'Harian' : 'Campuran'
 }
 
-export default function RekapGaji({ peran }: { peran: Peran }) {
+export default function RekapGaji({
+  peran,
+  onBukaMenu,
+}: {
+  peran: Peran
+  onBukaMenu?: (tab: Tab) => void
+}) {
   const [bulan, setBulan] = useState(bulanIni)
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
   const [absensi, setAbsensi] = useState<{ nama: string; tanggal: string; status: string; jam_lembur: number; nominal_lembur: number; setengah_hari: boolean | null }[]>([])
@@ -681,7 +688,17 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
               Hapus pool
             </button>
           )}
+          <button
+            type="button"
+            className="tombol tombol-halus min-h-11"
+            onClick={() => onBukaMenu?.('absensi')}
+          >
+            Atur persentase reward
+          </button>
         </div>
+        <p className="bantuan">
+          Persentase reward diatur di Absensi Karyawan: buka karyawan, lalu bagian Pengaturan reward.
+        </p>
         {!izinMaster(peran) && pool > 0 && (
           <p className="bantuan">Pool bulan {labelBulanPool} sudah diisi. Perubahan pool hanya bisa dilakukan master.</p>
         )}
