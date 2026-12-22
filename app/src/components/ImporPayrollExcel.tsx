@@ -469,7 +469,7 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
                   />
                 </label>
                 <label className="ruas w-full sm:w-64">
-                  <span className="label">Pool reward bulanan (Rp)</span>
+                  <span className="label">Dana bonus bulanan (Rp)</span>
                   <RupiahInput
                     nilai={poolInput}
                     onNilai={setPoolInput}
@@ -479,7 +479,7 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
               </div>
               <p className="bantuan">
                 Hari ke-1 pada sheet absensi memakai Tanggal mulai. Hari setelah Tanggal selesai diabaikan.
-                Pool disimpan untuk bulan {tanggalIsoValid(selesai) ? namaBulan(selesai.slice(0, 7)) : '-'}.
+                Dana bonus disimpan untuk bulan {tanggalIsoValid(selesai) ? namaBulan(selesai.slice(0, 7)) : '-'}.
               </p>
 
               <label className="flex items-start gap-2 text-sm">
@@ -513,7 +513,7 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
                     Karyawan: {rencana.karyawan.length} ({jumlahBaru} baru, {jumlahDiperbarui} diperbarui).
                     Absensi: {rencana.absensi.length} catatan pada {rencana.tanggalAbsensi.length} tanggal.
                     Potongan: {rencana.potongan.length} catatan. Reward kinerja: {rencana.rewardKinerja.length}{' '}
-                    catatan. Pool:{' '}
+                    catatan. Dana bonus:{' '}
                     {rencana.pool !== null
                       ? `Rp.${angka(rencana.pool)} bulan ${namaBulan(rencana.poolBulan.slice(0, 7))}`
                       : 'akan dilewati'}
@@ -610,7 +610,7 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
                   <p className="bantuan">
                     Saat diimpor, data payroll periode ini untuk karyawan yang ada di file diganti: absensi pada
                     periode ini, potongan, dan reward kinerja lama dihapus lalu diisi ulang dari Excel. Karyawan
-                    dengan nama sama diperbarui. Pool bulan tersebut diganti dengan nilai di atas. Data karyawan
+                    dengan nama sama diperbarui. Dana bonus bulan tersebut diganti dengan nilai di atas. Data karyawan
                     lain dan biaya operasional jenis lain tidak diubah.
                   </p>
                 </>
