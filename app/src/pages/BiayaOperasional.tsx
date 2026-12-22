@@ -1,15 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CircleAlert, Loader2, Plus, Printer, Receipt, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { CircleAlert, Loader2, Printer, Receipt } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import { bulatUang } from '../lib/hpp'
 import {
   JENIS_BIAYA_OPERASIONAL,
-  JENIS_POTONGAN_KARYAWAN,
-  hitungGajiDibayar,
-  ringkasanLemburGaji,
-  ringkasanAbsensiGaji,
   keteranganBiayaWajib,
   labelJenisBiayaOperasional,
   labelJenisPotongan,
@@ -18,29 +14,14 @@ import {
   totalBiayaOperasional,
   totalPembelianAlatProduksi,
   bacaItemBorongan,
-  type BarisAbsensiKaryawan,
   type ItemBoronganAbsensi,
   type BiayaOperasional,
-  type Karyawan,
+    type Karyawan,
   type JenisBiayaOperasional,
-  type JenisPotonganKaryawan,
   type RincianLemburKaryawan,
-  type StatusAbsensiKaryawan,
+  type JenisPotonganKaryawan,
 } from '../lib/biaya-operasional'
-
 type Rentang = '7hari' | 'bulan' | 'sendiri'
-type BarisGajiForm = {
-  id: number
-  karyawanId: string
-  pencarian: string
-}
-
-function barisGajiKosong(id: number): BarisGajiForm {
-  return { id, karyawanId: '', pencarian: '' }
-}
-
-type AbsensiKaryawan = BarisAbsensiKaryawan & { id: string; pemilik: string }
-
 type AbsensiBorongan = {
   id: string
   nama: string
@@ -51,7 +32,6 @@ type AbsensiBorongan = {
   borongan_jumlah: number | null
   borongan_item: ItemBoronganAbsensi[]
 }
-
 async function bacaAbsensiBorongan(pemilik: string, mulai: string, selesai: string) {
   const kolomDasar =
     'id,nama,tanggal,borongan_harga_id,borongan_nama_barang,borongan_harga,borongan_jumlah'
@@ -72,29 +52,24 @@ async function bacaAbsensiBorongan(pemilik: string, mulai: string, selesai: stri
   }
   return hasil
 }
-
 type HargaBorongan = {
   id: string
   karyawan_id: string
   nama_barang: string
   harga: number
 }
-
 function kunciNama(nama: string) {
   return nama.trim().toLocaleLowerCase('id-ID')
 }
-
 function hariIni() {
   const d = new Date()
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 }
-
 function tanggalHilang(hari: number) {
   const d = new Date()
   d.setDate(d.getDate() - hari)
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 }
-
 function bacaRincianLembur(nilai: unknown): RincianLemburKaryawan[] | null {
   if (nilai === null || nilai === undefined) return []
   if (!Array.isArray(nilai)) return null
@@ -121,7 +96,6 @@ function bacaRincianLembur(nilai: unknown): RincianLemburKaryawan[] | null {
   }
   return rincian
 }
-
 export default function BiayaOperasional() {
   const [riwayat, setRiwayat] = useState<BiayaOperasional[]>([])
   const [slipCetak, setSlipCetak] = useState<BiayaOperasional | null>(null)
@@ -145,16 +119,8 @@ export default function BiayaOperasional() {
   const [keterangan, setKeterangan] = useState('')
   const [tanggal, setTanggal] = useState(hariIni())
   const [nilai, setNilai] = useState('')
-  const [jenisPotongan, setJenisPotongan] = useState<JenisPotonganKaryawan | ''>('')
   const [periodeMulai, setPeriodeMulai] = useState('')
   const [periodeSelesai, setPeriodeSelesai] = useState('')
-  const [barisGaji, setBarisGaji] = useState<BarisGajiForm[]>(() => [barisGajiKosong(0)])
-  const nomorBarisGaji = useRef(1)
-  const [periodeGajiMulai, setPeriodeGajiMulai] = useState(`${hariIni().slice(0, 8)}01`)
-  const [periodeGajiSelesai, setPeriodeGajiSelesai] = useState(hariIni())
-  const [absensiPeriode, setAbsensiPeriode] = useState<AbsensiKaryawan[]>([])
-  const [memuatAbsensiPeriode, setMemuatAbsensiPeriode] = useState(false)
-  const [pesanBacaAbsensiPeriode, setPesanBacaAbsensiPeriode] = useState<string | null>(null)
   const [boronganKaryawanId, setBoronganKaryawanId] = useState('')
   const [boronganMulai, setBoronganMulai] = useState(`${hariIni().slice(0, 8)}01`)
   const [boronganSelesai, setBoronganSelesai] = useState(hariIni())
@@ -170,8 +136,6 @@ export default function BiayaOperasional() {
   const [menyimpan, setMenyimpan] = useState(false)
   const [pesan, setPesan] = useState<string | null>(null)
   const [pesanBaca, setPesanBaca] = useState<string | null>(null)
-  const [pesanBacaKaryawan, setPesanBacaKaryawan] = useState<string | null>(null)
-
   const muat = useCallback(async () => {
     setMemuat(true)
     setPesanBaca(null)
@@ -224,23 +188,18 @@ export default function BiayaOperasional() {
     )
     return true
   }, [])
-
   const muatKaryawan = useCallback(async () => {
     setMemuatKaryawan(true)
-    setPesanBacaKaryawan(null)
     const akun = await supabase.auth.getUser()
     if (akun.error) {
       setMemuatKaryawan(false)
-      setPesanBacaKaryawan(`Daftar karyawan gagal dimuat: ${pesanGalat(akun.error, 'baca')}`)
       return
     }
     const pemilik = akun.data.user?.id
     if (!pemilik) {
       setMemuatKaryawan(false)
-      setPesanBacaKaryawan('Akun aktif tidak ditemukan untuk membaca daftar karyawan.')
       return
     }
-
     const hasil = await supabase
       .from('karyawan')
       .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk')
@@ -248,7 +207,6 @@ export default function BiayaOperasional() {
       .order('nama', { ascending: true })
     setMemuatKaryawan(false)
     if (hasil.error) {
-      setPesanBacaKaryawan(`Daftar karyawan gagal dimuat: ${pesanGalat(hasil.error, 'baca')}`)
       return
     }
     setKaryawan(
@@ -280,43 +238,12 @@ export default function BiayaOperasional() {
       })),
     )
   }, [])
-
-  const bacaAbsensi = useCallback(async (mulai: string, selesai: string) => {
-    const akun = await supabase.auth.getUser()
-    if (akun.error) return { baris: [], error: `Absensi gagal dimuat: ${pesanGalat(akun.error, 'baca')}` }
-    const pemilik = akun.data.user?.id
-    if (!pemilik) return { baris: [], error: 'Akun aktif tidak ditemukan untuk membaca absensi.' }
-
-    const ukuranHalaman = 500
-    const semua: AbsensiKaryawan[] = []
-    for (let awal = 0; ; awal += ukuranHalaman) {
-      const hasil = await supabase
-        .from('absensi_karyawan')
-        .select('id,pemilik,nama,tanggal,status,jam_lembur,nominal_lembur')
-        .eq('pemilik', pemilik)
-        .gte('tanggal', mulai)
-        .lte('tanggal', selesai)
-        .order('tanggal', { ascending: true })
-        .order('nama', { ascending: true })
-        .range(awal, awal + ukuranHalaman - 1)
-      if (hasil.error) {
-        return { baris: [], error: `Absensi gagal dimuat: ${pesanGalat(hasil.error, 'baca')}` }
-      }
-      const halaman = (hasil.data ?? []).map((r: Record<string, unknown>) => ({
-        id: String(r.id),
-        pemilik: String(r.pemilik),
-        nama: String(r.nama),
-        tanggal: String(r.tanggal),
-        status: String(r.status) as StatusAbsensiKaryawan,
-        jam_lembur: Number(r.jam_lembur ?? 0),
-        nominal_lembur: Number(r.nominal_lembur ?? 0),
-      }))
-      semua.push(...halaman)
-      if (halaman.length < ukuranHalaman) break
-    }
-    return { baris: semua, error: null }
-  }, [])
-
+  useEffect(() => {
+    void muat()
+  }, [muat])
+  useEffect(() => {
+    void muatKaryawan()
+  }, [muatKaryawan])
   useEffect(() => {
     let aktif = true
     const valid = Boolean(boronganKaryawanId && boronganMulai && boronganSelesai && boronganMulai <= boronganSelesai)
@@ -399,44 +326,6 @@ export default function BiayaOperasional() {
       aktif = false
     }
   }, [jenis, boronganKaryawanId, boronganMulai, boronganSelesai])
-
-  useEffect(() => {
-    void muat()
-  }, [muat])
-
-  useEffect(() => {
-    void muatKaryawan()
-  }, [muatKaryawan])
-
-  useEffect(() => {
-    let aktif = true
-    const valid = Boolean(periodeGajiMulai && periodeGajiSelesai && periodeGajiMulai <= periodeGajiSelesai)
-    if (!valid) {
-      setAbsensiPeriode([])
-      setPesanBacaAbsensiPeriode(null)
-      setMemuatAbsensiPeriode(false)
-      return () => {
-        aktif = false
-      }
-    }
-    setMemuatAbsensiPeriode(true)
-    setPesanBacaAbsensiPeriode(null)
-    void (async () => {
-      const hasil = await bacaAbsensi(periodeGajiMulai, periodeGajiSelesai)
-      if (!aktif) return
-      setMemuatAbsensiPeriode(false)
-      if (hasil.error) {
-        setAbsensiPeriode([])
-        setPesanBacaAbsensiPeriode(hasil.error)
-        return
-      }
-      setAbsensiPeriode(hasil.baris)
-    })()
-    return () => {
-      aktif = false
-    }
-  }, [bacaAbsensi, periodeGajiMulai, periodeGajiSelesai])
-
   const batas: [string, string] =
     rentang === '7hari'
       ? [tanggalHilang(6), hariIni()]
@@ -452,13 +341,10 @@ export default function BiayaOperasional() {
   const rincianJenis = useMemo(() => rincianBiayaOperasional(tampil, batas), [tampil, batas[0], batas[1]])
   const perluKeterangan = keteranganBiayaWajib(jenis)
   const labelKeterangan =
-    jenis === 'gaji_karyawan' || jenis === 'potongan_karyawan'
-      ? 'Nama karyawan'
-      : jenis === 'alat_produksi'
-        ? 'Nama alat'
-        : 'Rincian biaya'
+    jenis === 'alat_produksi'
+      ? 'Nama alat'
+      : 'Rincian biaya'
   const placeholderKeterangan: Partial<Record<JenisBiayaOperasional, string>> = {
-    gaji_karyawan: 'Nama karyawan',
     listrik: 'Contoh: token listrik gudang',
     kuota_wifi: 'Contoh: internet gudang',
     marketing_iklan: 'Contoh: iklan marketplace',
@@ -467,7 +353,6 @@ export default function BiayaOperasional() {
     ongkir_bongkar: 'Tujuan atau rincian jasa',
     gaji_borongan: 'Nama penerima atau rincian pekerjaan',
     gaji_harian: 'Nama penerima atau rincian pekerjaan',
-    potongan_karyawan: 'Nama karyawan',
     uang_jalan_luar_kota: 'Tujuan perjalanan',
     bangunan: 'Kontrakan atau perbaikan',
     admin_bank: 'Nama bank atau transaksi',
@@ -479,7 +364,6 @@ export default function BiayaOperasional() {
       : rentang === 'bulan'
         ? `Bulan ini (${tanggalTampil(batas[0])} s/d ${tanggalTampil(batas[1])})`
         : `${tanggalTampil(batas[0])} s/d ${tanggalTampil(batas[1])}`
-
   const totalAlat = bulatUang(totalPembelianAlatProduksi(tampil, batas))
   const totalRutin = bulatUang(total - totalAlat)
   const jumlahPeriode = rincianRataRataBiaya(
@@ -489,32 +373,6 @@ export default function BiayaOperasional() {
   )
   const periodeTerisi = Boolean(periodeMulai || periodeSelesai)
   const periodeTidakValid = periodeTerisi && !rincianRataRataBiaya(1, periodeMulai, periodeSelesai)
-  const periodeGajiTidakValid =
-    !periodeGajiMulai || !periodeGajiSelesai || periodeGajiMulai > periodeGajiSelesai
-  const gajiDibayar = barisGaji.map((baris) => {
-    const pegawai = karyawan.find((item) => item.id === baris.karyawanId)
-    if (
-      !pegawai ||
-      pegawai.jenis !== 'bulanan' ||
-      pegawai.gaji_bulanan === null ||
-      pegawai.hari_kerja_terjadwal === null ||
-      periodeGajiTidakValid ||
-      memuatAbsensiPeriode
-    ) return null
-    const absensi = ringkasanAbsensiGaji(absensiPeriode, pegawai.nama, periodeGajiMulai, periodeGajiSelesai)
-    const lembur = ringkasanLemburGaji(absensiPeriode, pegawai.nama, periodeGajiMulai, periodeGajiSelesai)
-    if (!absensi || absensi.hariKerja !== pegawai.hari_kerja_terjadwal || !lembur) return null
-    const gaji = hitungGajiDibayar(
-      pegawai.gaji_bulanan,
-      pegawai.hari_kerja_terjadwal,
-      absensi.hariTanpaUpah,
-    )
-    return gaji === null ? null : bulatUang(gaji + lembur.nominal)
-  })
-  const totalGaji =
-    gajiDibayar.every((jumlah) => jumlah !== null)
-      ? bulatUang(gajiDibayar.reduce((jumlah, nilaiBaris) => jumlah + (nilaiBaris ?? 0), 0))
-      : null
   const pegawaiBorongan = karyawan.find((item) => item.id === boronganKaryawanId) ?? null
   const rekapBorongan = useMemo(() => {
     if (!pegawaiBorongan) return { rincian: [], total: 0, jumlahHari: 0 }
@@ -549,7 +407,6 @@ export default function BiayaOperasional() {
     }
     return { rincian: [...peta.values()], total, jumlahHari }
   }, [absensiBorongan, boronganKaryawanId, hargaBorongan, karyawan])
-
   useEffect(() => {
     if (jenis !== 'gaji_borongan' || !pegawaiBorongan || memuatBorongan) return
     if (rekapBorongan.total > 0) {
@@ -557,92 +414,11 @@ export default function BiayaOperasional() {
       setNilai(String(rekapBorongan.total))
     }
   }, [jenis, pegawaiBorongan, memuatBorongan, rekapBorongan.total])
-
   async function simpan(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (menyimpan || memuat) return
     setPesan(null)
     if (!tanggal) return setPesan('Tanggal biaya belum diisi.')
-    if (jenis === 'gaji_karyawan') {
-      if (periodeGajiTidakValid) {
-        return setPesan('Isi periode gaji dengan tanggal akhir yang sama atau setelah tanggal awal.')
-      }
-      if (memuatAbsensiPeriode || pesanBacaAbsensiPeriode) {
-        return setPesan('Pastikan data absensi berhasil dimuat sebelum menyimpan gaji.')
-      }
-      if (memuatKaryawan || pesanBacaKaryawan) {
-        return setPesan('Pastikan daftar karyawan berhasil dimuat sebelum menyimpan gaji.')
-      }
-      const karyawanTercatat = new Set<string>()
-      const daftar = barisGaji.map((baris, index) => {
-        const pegawai = karyawan.find((item) => item.id === baris.karyawanId)
-        if (!pegawai || pegawai.jenis !== 'bulanan') {
-          setPesan(`Pilih karyawan bulanan pada baris ${index + 1}.`)
-          return null
-        }
-        if (pegawai.gaji_bulanan === null || pegawai.hari_kerja_terjadwal === null) {
-          setPesan(`Lengkapi gaji dan hari kerja ${pegawai.nama} pada menu Absensi Karyawan.`)
-          return null
-        }
-        if (karyawanTercatat.has(pegawai.id)) {
-          setPesan(`Karyawan ${pegawai.nama} dipilih lebih dari sekali.`)
-          return null
-        }
-        karyawanTercatat.add(pegawai.id)
-        const absensi = ringkasanAbsensiGaji(absensiPeriode, pegawai.nama, periodeGajiMulai, periodeGajiSelesai)
-        if (!absensi || absensi.hariKerja !== pegawai.hari_kerja_terjadwal) {
-          setPesan(
-            `Jumlah absensi ${absensi?.hariKerja ?? 0} hari untuk ${pegawai.nama} harus sama dengan ${pegawai.hari_kerja_terjadwal} hari kerja per bulan.`,
-          )
-          return null
-        }
-        const lembur = ringkasanLemburGaji(absensiPeriode, pegawai.nama, periodeGajiMulai, periodeGajiSelesai)
-        if (!lembur) {
-          setPesan(`Rincian lembur ${pegawai.nama} pada periode ini tidak valid.`)
-          return null
-        }
-        const dibayar = hitungGajiDibayar(
-          pegawai.gaji_bulanan,
-          pegawai.hari_kerja_terjadwal,
-          absensi.hariTanpaUpah,
-        )
-        if (dibayar === null) {
-          setPesan(`Periksa gaji bulanan dan hari kerja per bulan untuk ${pegawai.nama}.`)
-          return null
-        }
-        if (dibayar + lembur.nominal > 999999999999.99) {
-          setPesan(`Total gaji termasuk lembur untuk ${pegawai.nama} melewati batas nominal.`)
-          return null
-        }
-        if (dibayar <= 0) {
-          setPesan(`Gaji ${pegawai.nama} setelah potongan harus lebih dari nol.`)
-          return null
-        }
-        return { karyawan_id: pegawai.id }
-      })
-      if (daftar.some((baris) => baris === null)) return
-
-      setMenyimpan(true)
-      const hasil = await supabase.rpc('catat_gaji_karyawan_dengan_absensi_banyak', {
-        p_tanggal: tanggal,
-        p_periode_mulai: periodeGajiMulai,
-        p_periode_selesai: periodeGajiSelesai,
-        p_baris: daftar,
-      })
-      setMenyimpan(false)
-      if (hasil.error) {
-        setPesan(`Gaji karyawan gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
-        return
-      }
-      const riwayatTermuat = await muat()
-      setBarisGaji([barisGajiKosong(nomorBarisGaji.current++)])
-      setPesan(
-        riwayatTermuat
-          ? `${daftar.length} gaji karyawan tersimpan.`
-          : `${daftar.length} gaji karyawan tersimpan, tetapi riwayat belum bisa dimuat. Jangan simpan ulang.`,
-      )
-      return
-    }
     if (keterangan.trim().length > 200) return setPesan('Keterangan maksimal 200 karakter.')
     if (jenis === 'lainnya' && !keterangan.trim()) {
       return setPesan('Isi keterangan untuk jenis biaya Lainnya.')
@@ -650,30 +426,13 @@ export default function BiayaOperasional() {
     if (perluKeterangan && !keterangan.trim()) {
       return setPesan(`Isi ${labelKeterangan.toLowerCase()} untuk jenis biaya ini.`)
     }
-    if (
-      jenis === 'potongan_karyawan' &&
-      !JENIS_POTONGAN_KARYAWAN.some((item) => item.id === jenisPotongan)
-    ) {
-      return setPesan('Pilih jenis potongan karyawan.')
-    }
     const jumlah = Number(nilai.replace(',', '.'))
     if (!Number.isFinite(jumlah) || jumlah <= 0) return setPesan('Nominal biaya harus lebih dari nol.')
     if (periodeTidakValid) {
       return setPesan('Isi tanggal awal dan akhir periode penggunaan. Tanggal akhir tidak boleh sebelum tanggal awal.')
     }
-
     setMenyimpan(true)
-    const hasil =
-      jenis === 'potongan_karyawan'
-        ? await supabase.rpc('catat_potongan_karyawan', {
-            p_jenis_potongan: jenisPotongan,
-            p_keterangan: keterangan.trim(),
-            p_tanggal: tanggal,
-            p_nilai: jumlah,
-            p_periode_mulai: periodeMulai || null,
-            p_periode_selesai: periodeSelesai || null,
-          })
-        : await supabase.rpc('catat_biaya_operasional_dengan_periode', {
+    const hasil = await supabase.rpc('catat_biaya_operasional_dengan_periode', {
             p_jenis: jenis,
             p_keterangan: keterangan.trim(),
             p_tanggal: tanggal,
@@ -689,13 +448,11 @@ export default function BiayaOperasional() {
     if (await muat()) {
       setKeterangan('')
       setNilai('')
-      setJenisPotongan('')
       setPeriodeMulai('')
       setPeriodeSelesai('')
       setPesan('Biaya operasional tersimpan.')
     }
   }
-
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
       <form className="kaca flex flex-col gap-3 p-4 sm:p-5" onSubmit={(e) => void simpan(e)}>
@@ -713,7 +470,6 @@ export default function BiayaOperasional() {
             </div>
           </div>
         </div>
-
         <div
           className={
             jenis === 'gaji_karyawan'
@@ -724,7 +480,7 @@ export default function BiayaOperasional() {
           }
         >
           <label className="ruas">
-            <span className="label">{jenis === 'gaji_karyawan' ? 'Tanggal penggajian' : 'Tanggal'}</span>
+            <span className="label">Tanggal</span>
             <input
               type="date"
               required
@@ -766,25 +522,6 @@ export default function BiayaOperasional() {
               <span className="bantuan">Masuk subtotal terpisah, tidak ditambahkan ke biaya rutin.</span>
             )}
           </label>
-          {jenis === 'potongan_karyawan' && (
-            <label className="ruas">
-              <span className="label">Jenis potongan</span>
-              <select
-                required
-                value={jenisPotongan}
-                onChange={(e) => setJenisPotongan(e.target.value as JenisPotonganKaryawan | '')}
-                disabled={menyimpan}
-                className="isian"
-              >
-                <option value="">Pilih jenis…</option>
-                {JENIS_POTONGAN_KARYAWAN.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           {jenis !== 'gaji_karyawan' && (
             <>
               <label className="ruas">
@@ -805,9 +542,7 @@ export default function BiayaOperasional() {
                       ? 'daftar-karyawan-borongan'
                       : jenis === 'gaji_harian'
                         ? 'daftar-karyawan-harian'
-                        : jenis === 'potongan_karyawan'
-                          ? 'daftar-karyawan-potongan'
-                          : undefined
+                        : undefined
                   }
                 />
                 {(jenis === 'gaji_borongan' || jenis === 'gaji_harian') && (
@@ -834,18 +569,6 @@ export default function BiayaOperasional() {
                       ))}
                   </datalist>
                 )}
-                {jenis === 'potongan_karyawan' && (
-                  <>
-                    <span className="bantuan">
-                      Samakan nama dengan karyawan di menu Absensi Karyawan agar potongan masuk ke slip.
-                    </span>
-                    <datalist id="daftar-karyawan-potongan">
-                      {karyawan.map((item) => (
-                        <option key={item.id} value={item.nama} />
-                      ))}
-                    </datalist>
-                  </>
-                )}
               </label>
               <label className="ruas">
                 <span className="label">Nominal (Rp)</span>
@@ -859,39 +582,6 @@ export default function BiayaOperasional() {
             </>
           )}
         </div>
-        {jenis === 'gaji_karyawan' && (
-          <div className="flex flex-col gap-2">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="ruas min-w-0">
-                <span className="label">Periode gaji, mulai</span>
-                <input
-                  type="date"
-                  required
-                  value={periodeGajiMulai}
-                  onChange={(e) => setPeriodeGajiMulai(e.target.value)}
-                  disabled={menyimpan}
-                  className="isian"
-                />
-              </label>
-              <label className="ruas min-w-0">
-                <span className="label">Periode gaji, sampai</span>
-                <input
-                  type="date"
-                  required
-                  value={periodeGajiSelesai}
-                  onChange={(e) => setPeriodeGajiSelesai(e.target.value)}
-                  disabled={menyimpan}
-                  className="isian"
-                />
-              </label>
-            </div>
-            {periodeGajiTidakValid && (
-              <p role="alert" className="bantuan text-[var(--color-keluar)]">
-                Isi tanggal awal dan akhir. Tanggal akhir tidak boleh sebelum tanggal awal.
-              </p>
-            )}
-          </div>
-        )}
         {jenis === 'gaji_borongan' && (
           <div className="kaca-dalam flex flex-col gap-3 p-3 sm:p-4">
             <div>
@@ -1033,178 +723,14 @@ export default function BiayaOperasional() {
             )}
           </div>
         )}
-        {jenis === 'gaji_karyawan' && (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <p className="bantuan">
-                Potongan = gaji bulanan ÷ hari kerja per bulan × hari tanpa upah dari absensi. Gaji dibayar =
-                gaji bulanan − potongan + nominal lembur yang dicatat.
-              </p>
-              <p className="bantuan">
-                Cari karyawan Bulanan dengan mengetik dua huruf. Gaji dan jadwal diambil dari data pegawai. Setelah
-                disimpan, biaya gaji tercatat di riwayat operasional.
-              </p>
-            </div>
-            {pesanBacaKaryawan && (
-              <p role="alert" className="pesan pesan-salah">
-                <CircleAlert size={15} className="mt-0.5 shrink-0" />
-                {pesanBacaKaryawan}
-              </p>
-            )}
-            {!memuatKaryawan && !pesanBacaKaryawan && karyawan.every((item) => item.jenis !== 'bulanan') && (
-              <p className="bantuan">
-                Belum ada pegawai bulanan. Tambahkan pegawai dan rincian gajinya di menu Absensi Karyawan.
-              </p>
-            )}
-            <div className="flex flex-col gap-2.5">
-              {barisGaji.map((baris, index) => {
-                const pegawai = karyawan.find((item) => item.id === baris.karyawanId)
-                const pencarian = baris.pencarian.trim().toLocaleLowerCase('id-ID')
-                const hasilCari =
-                  pencarian.length >= 2 && !baris.karyawanId
-                    ? karyawan.filter(
-                        (item) =>
-                          item.jenis === 'bulanan' &&
-                          item.nama.toLocaleLowerCase('id-ID').startsWith(pencarian),
-                      )
-                    : []
-                const absensi = pegawai
-                  ? ringkasanAbsensiGaji(
-                      absensiPeriode,
-                      pegawai.nama,
-                      periodeGajiMulai,
-                      periodeGajiSelesai,
-                    )
-                  : null
-                const lembur = pegawai
-                  ? ringkasanLemburGaji(
-                      absensiPeriode,
-                      pegawai.nama,
-                      periodeGajiMulai,
-                      periodeGajiSelesai,
-                    )
-                  : null
-                return (
-                  <div key={baris.id} className="kaca-dalam flex flex-col gap-3 p-3 sm:p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold">Karyawan {index + 1}</p>
-                      <button
-                        type="button"
-                        className="tombol min-h-11"
-                        aria-label={`Hapus baris karyawan ${index + 1}`}
-                        disabled={barisGaji.length === 1 || menyimpan}
-                        onClick={() => setBarisGaji((semua) => semua.filter((item) => item.id !== baris.id))}
-                      >
-                        <Trash2 size={14} />
-                        Hapus
-                      </button>
-                    </div>
-                    <div className="grid-rincian grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-                      <label className="ruas min-w-0">
-                        <span className="label">Cari karyawan bulanan</span>
-                        <input
-                          type="text"
-                          required
-                          value={pegawai?.nama ?? baris.pencarian}
-                          onChange={(e) => {
-                            const nama = e.target.value
-                            const pilihan = karyawan.find(
-                              (item) =>
-                                item.jenis === 'bulanan' &&
-                                item.nama.toLocaleLowerCase('id-ID') === nama.trim().toLocaleLowerCase('id-ID'),
-                            )
-                            setBarisGaji((semua) =>
-                              semua.map((item) =>
-                                item.id === baris.id
-                                  ? { ...item, karyawanId: pilihan?.id ?? '', pencarian: nama }
-                                  : item,
-                              ),
-                            )
-                          }}
-                          disabled={menyimpan || memuatKaryawan || Boolean(pesanBacaKaryawan)}
-                          className="isian"
-                          list={`daftar-karyawan-gaji-${baris.id}`}
-                          placeholder="Ketik minimal 2 huruf"
-                          autoComplete="off"
-                        />
-                        <datalist id={`daftar-karyawan-gaji-${baris.id}`}>
-                          {hasilCari.map((item) => (
-                            <option key={item.id} value={item.nama} />
-                          ))}
-                        </datalist>
-                        <span className="bantuan">
-                          {pencarian.length >= 2 && hasilCari.length === 0 && !baris.karyawanId
-                            ? 'Tidak ada karyawan Bulanan yang cocok.'
-                            : 'Ketik dua huruf untuk melihat nama yang cocok.'}
-                        </span>
-                      </label>
-                      <div className="ruas min-w-0">
-                        <span className="label">Gaji bulanan</span>
-                        <output className="isian angka flex min-h-11 items-center">
-                          {pegawai?.gaji_bulanan !== null && pegawai ? `Rp.${angka(pegawai.gaji_bulanan)}` : 'Atur data pegawai'}
-                        </output>
-                      </div>
-                      <div className="ruas min-w-0">
-                        <span className="label">Hari kerja per bulan</span>
-                        <output className="isian flex min-h-11 items-center">
-                          {pegawai?.hari_kerja_terjadwal ?? 'Atur data pegawai'}
-                        </output>
-                      </div>
-                      <div className="ruas min-w-0">
-                        <span className="label">Absensi periode</span>
-                        <output className="isian flex min-h-11 items-center text-[0.75rem]">
-                          {!pegawai
-                            ? 'Pilih karyawan'
-                            : `${absensi?.hariKerja ?? 0}/${pegawai.hari_kerja_terjadwal ?? 0} hari kerja, ${absensi?.hariTanpaUpah ?? 0} tanpa upah`}
-                        </output>
-                      </div>
-                      <div className="ruas min-w-0">
-                        <span className="label">Lembur periode</span>
-                        <output className="isian flex min-h-11 items-center text-[0.75rem]">
-                          {!pegawai
-                            ? 'Pilih karyawan'
-                            : lembur
-                              ? `${lembur.jam} jam, Rp.${angka(lembur.nominal)}`
-                              : 'Periksa rincian lembur'}
-                        </output>
-                        <span className="bantuan">Nominalnya masuk ke gaji dibayar.</span>
-                      </div>
-                      <div className="ruas min-w-0">
-                        <span className="label">Gaji dibayar</span>
-                        <output className="isian angka flex min-h-11 items-center font-semibold">
-                          {gajiDibayar[index] === null ? 'Lengkapi data' : `Rp.${angka(gajiDibayar[index] ?? 0)}`}
-                        </output>
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                className="tombol min-h-11"
-                disabled={menyimpan}
-                onClick={() => setBarisGaji((semua) => [...semua, barisGajiKosong(nomorBarisGaji.current++)])}
-              >
-                <Plus size={15} />
-                Tambah karyawan
-              </button>
-              <p className="angka font-semibold" aria-live="polite">
-                Total gaji {barisGaji.length} karyawan:{' '}
-                {totalGaji === null ? 'Lengkapi data' : `Rp.${angka(totalGaji)}`}
-              </p>
-            </div>
-          </div>
-        )}
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="submit"
             className="tombol tombol-utama"
-            disabled={menyimpan || memuat || (jenis === 'gaji_karyawan' && memuatKaryawan)}
+            disabled={menyimpan || memuat}
           >
             {menyimpan ? <Loader2 size={15} className="animate-spin" /> : <Receipt size={15} />}
-            {jenis === 'gaji_karyawan' ? `Simpan gaji (${barisGaji.length})` : 'Simpan biaya'}
+            Simpan biaya
           </button>
           {pesan && (
             <p role="status" className="bantuan">
@@ -1213,7 +739,6 @@ export default function BiayaOperasional() {
           )}
         </div>
       </form>
-
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">
@@ -1230,7 +755,6 @@ export default function BiayaOperasional() {
           </div>
           <span className="chip chip-kaca">{tampil.length} catatan</span>
         </div>
-
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="segmen" role="group" aria-label="Periode biaya operasional">
             <button type="button" onClick={() => setRentang('7hari')} aria-pressed={rentang === '7hari'}>
@@ -1256,14 +780,12 @@ export default function BiayaOperasional() {
             </div>
           )}
         </div>
-
         {tanggalTidakBenar && (
           <p role="alert" className="pesan pesan-salah">
             <CircleAlert size={15} className="mt-0.5 shrink-0" />
             Tanggal mulai tidak boleh setelah tanggal selesai.
           </p>
         )}
-
         <div className="grid gap-2.5 sm:grid-cols-2">
           <div className="kaca-dalam px-3.5 py-3">
             <p className="label">Biaya operasional rutin</p>
@@ -1277,7 +799,6 @@ export default function BiayaOperasional() {
             <p className="bantuan mt-0.5">Periode {labelRentang}</p>
           </div>
         </div>
-
         {rincianJenis.length > 0 && (
           <div className="tabel-gulir">
             <table className="tabel">
@@ -1299,7 +820,6 @@ export default function BiayaOperasional() {
             </table>
           </div>
         )}
-
         {pesanBaca && (
           <p role="alert" className="pesan pesan-salah">
             <CircleAlert size={15} className="mt-0.5 shrink-0" />
@@ -1406,7 +926,6 @@ export default function BiayaOperasional() {
           </div>
         ) : null}
       </section>
-
       {slipCetak && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Slip gaji" onClick={() => setSlipCetak(null)}>
           <div className="kaca max-w-md w-full p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
