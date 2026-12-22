@@ -697,7 +697,9 @@ export default function RekapGaji({
           </button>
         </div>
         <p className="bantuan">
-          Persentase reward diatur di Absensi Karyawan: buka karyawan, lalu bagian Pengaturan reward.
+          Persentase reward diatur per karyawan di Absensi Karyawan, bagian Pengaturan reward. Pool bulanan dibagi ke
+          karyawan sesuai persentase masing-masing: Reward MK, tunjangan divisi, atau Gaji TK. Isi hanya yang berlaku,
+          kosongkan yang tidak.
         </p>
         {!izinMaster(peran) && pool > 0 && (
           <p className="bantuan">Pool bulan {labelBulanPool} sudah diisi. Perubahan pool hanya bisa dilakukan master.</p>
