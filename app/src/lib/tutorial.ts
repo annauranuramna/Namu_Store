@@ -367,8 +367,9 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Catat potongan karyawan di menu Biaya Operasional pada kategori Potongan karyawan. Pilih Jenis potongan: Kasbon, Rokok, Warung, Terlambat, atau Lainnya, lalu isi Nama karyawan dan nominalnya. Nama harus sama dengan nama di menu Absensi Karyawan. Di riwayat, jenis potongan tampil di bawah Potongan karyawan.',
       'Tekan Slip pada baris karyawan untuk melihat rincian penghasilan dan potongan pada periode itu. Potongan tampil per jenis: Kasbon, Rokok, Warung, Terlambat, dan Potongan lain, ditambah potongan absensi bila ada. Di dalam slip, tekan Cetak untuk mencetak slip gaji. Tutup slip dengan tombol Tutup atau tombol Escape.',
       'Tekan Unduh CSV untuk menyimpan rekap bulan itu ke berkas. Berkas memuat kolom bonus, THR, Gaji TK, potongan, dan total diterima.',
+      'Tekan Catat total gaji ke biaya operasional untuk menyimpan total diterima periode itu sebagai satu catatan biaya gaji karyawan di menu Biaya Operasional. Gunakan bila total gaji belum tercatat.',
     ],
-    catatan: 'Pool bulanan disimpan per bulan. Rentang tanggal hanya mengubah periode hitung, bukan data absensi atau biaya. Rekap tidak membuat catatan biaya baru.',
+    catatan: 'Pool bulanan disimpan per bulan. Rentang tanggal hanya mengubah periode hitung, bukan data absensi atau biaya. Tombol Catat total gaji membuat satu catatan biaya gaji karyawan baru; gunakan bila total gaji belum tercatat.',
     tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },
   },
   {

@@ -106,6 +106,8 @@ export default function RekapGaji({
   const [poolInput, setPoolInput] = useState('')
   const [menyimpanPool, setMenyimpanPool] = useState(false)
   const [pesanPool, setPesanPool] = useState<string | null>(null)
+  const [menyimpanCatatGaji, setMenyimpanCatatGaji] = useState(false)
+  const [pesanCatatGaji, setPesanCatatGaji] = useState<string | null>(null)
   const [modePeriode, setModePeriode] = useState<'bulan' | 'rentang'>('bulan')
   const [rentangMulai, setRentangMulai] = useState(() => rentangPola(bulanIni()).mulai)
   const [rentangSelesai, setRentangSelesai] = useState(() => rentangPola(bulanIni()).selesai)
@@ -405,6 +407,37 @@ export default function RekapGaji({
         ? `Pool bulan ${labelBulanPool} dihapus.`
         : `Pool bulan ${labelBulanPool} tersimpan Rp.${angka(baru)}.`,
     )
+  }
+
+  async function catatTotalGajiKeBiayaOperasional() {
+    if (menyimpanCatatGaji || memuat || !rentang.valid || baris.length === 0) return
+    if (totalDiterima <= 0) {
+      setPesanCatatGaji('Total diterima harus lebih dari nol.')
+      return
+    }
+    if (
+      !window.confirm(
+        `Catat total gaji Rp.${angka(totalDiterima)} untuk periode ${tanggalTampil(rentang.mulai)} s/d ${tanggalTampil(rentang.selesai)} ke biaya operasional?`,
+      )
+    )
+      return
+    setMenyimpanCatatGaji(true)
+    setPesanCatatGaji(null)
+    const keterangan = `Total gaji rekap ${tanggalTampil(rentang.mulai)} s/d ${tanggalTampil(rentang.selesai)} (${baris.length} karyawan)`
+    const hasil = await supabase.rpc('catat_biaya_operasional_dengan_periode', {
+      p_jenis: 'gaji_karyawan',
+      p_keterangan: keterangan,
+      p_tanggal: rentang.selesai,
+      p_nilai: totalDiterima,
+      p_periode_mulai: rentang.mulai,
+      p_periode_selesai: rentang.selesai,
+    })
+    setMenyimpanCatatGaji(false)
+    if (hasil.error) {
+      setPesanCatatGaji(`Total gaji gagal dicatat: ${pesanGalat(hasil.error, 'tulis')}`)
+      return
+    }
+    setPesanCatatGaji(`Total gaji Rp.${angka(totalDiterima)} berhasil dicatat ke biaya operasional.`)
   }
 
   async function pulihkanImpor() {
@@ -835,6 +868,22 @@ export default function RekapGaji({
               dibayar atau gaji tercatat + reward + bonus + THR − potongan. Tekan Slip untuk melihat dan mencetak rincian
               karyawan.
             </p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                className="tombol tombol-halus min-h-11"
+                onClick={() => void catatTotalGajiKeBiayaOperasional()}
+                disabled={menyimpanCatatGaji || memuat || baris.length === 0 || totalDiterima <= 0}
+              >
+                {menyimpanCatatGaji ? <Loader2 size={15} className="animate-spin" /> : <Receipt size={15} />}
+                Catat total gaji ke biaya operasional
+              </button>
+              {pesanCatatGaji && (
+                <p role="status" className="bantuan">
+                  {pesanCatatGaji}
+                </p>
+              )}
+            </div>
           </>
         )}
       </section>
