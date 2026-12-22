@@ -1023,6 +1023,11 @@ export function rencanaImporPayroll(data: DataPayrollExcel, opsi: OpsiRencanaImp
       continue
     }
     const hariKerja = hariPeriode.length
+    if (k.jumlahHariExcel !== null && k.jumlahHariExcel !== hariKerja) {
+      peringatan.push(
+        `Jumlah hari ${k.nama} di Excel (${k.jumlahHariExcel}) berbeda dengan absensi yang diimpor (${hariKerja}).`,
+      )
+    }
     const bobotHadir = hariPeriode.reduce((jumlah, item) => jumlah + item.tanda, 0)
     let dailyRate: number | null = null
     if (k.rataHarian !== null && k.rataHarian > 0) dailyRate = k.rataHarian
