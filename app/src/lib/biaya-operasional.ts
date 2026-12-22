@@ -1,3 +1,5 @@
+const bulatUang = (n: number) => Math.round(n * 100) / 100
+
 export const JENIS_BIAYA_OPERASIONAL = [
   { id: 'gaji_karyawan', label: 'Gaji karyawan', kelompok: 'Gaji & perjalanan' },
   { id: 'listrik', label: 'Listrik', kelompok: 'Operasional harian' },
@@ -275,6 +277,155 @@ export function ringkasanLemburGaji(
     })
   }
   return { jam: jamPerseratus / 100, nominal: nominalSen / 100, rincian }
+}
+
+export type BarisBiayaGajiKaryawan = {
+  jenis: JenisBiayaOperasional
+  keterangan: string
+  tanggal: string
+  nilai: number
+}
+
+export type RincianPotonganKaryawan = {
+  tanggal: string
+  nilai: number
+}
+
+export type RingkasanGajiKaryawan = {
+  absensiLengkap: boolean
+  hariKerja: number
+  hariTanpaUpah: number
+  hariSetengah: number
+  hadir: number
+  izinDibayar: number
+  gajiKotor: number | null
+  potonganAbsensi: number
+  jamLembur: number
+  lembur: number
+  gajiDibayar: number | null
+  gajiTercatat: number
+  bonus: number
+  thr: number
+  rewardMasaKerja: number
+  tunjanganDivisi: number
+  rewardKinerja: number
+  potongan: number
+  rincianPotongan: RincianPotonganKaryawan[]
+  tercatat: number
+  totalDiterima: number | null
+}
+
+function kunciNamaGaji(nama: string) {
+  return nama.trim().toLocaleLowerCase('id-ID')
+}
+
+/** Rincian gaji satu karyawan pada satu periode untuk tabel dan slip gaji. */
+export function ringkasanGajiKaryawan(
+  pegawai: Pick<Karyawan, 'nama' | 'jenis' | 'gaji_bulanan' | 'hari_kerja_terjadwal'>,
+  absensi: readonly BarisAbsensiKaryawan[],
+  biaya: readonly BarisBiayaGajiKaryawan[],
+  mulai: string,
+  selesai: string,
+): RingkasanGajiKaryawan {
+  const namaK = kunciNamaGaji(pegawai.nama)
+  const abs = ringkasanAbsensiGaji(absensi, pegawai.nama, mulai, selesai)
+  const lemburRingkas = ringkasanLemburGaji(absensi, pegawai.nama, mulai, selesai)
+  const bulanan = pegawai.jenis === 'bulanan'
+  const absensiLengkap =
+    bulanan &&
+    pegawai.gaji_bulanan !== null &&
+    pegawai.hari_kerja_terjadwal !== null &&
+    abs !== null &&
+    abs.hariKerja === pegawai.hari_kerja_terjadwal
+  const gajiKotor =
+    absensiLengkap && abs !== null && pegawai.gaji_bulanan !== null && pegawai.hari_kerja_terjadwal !== null
+      ? hitungGajiDibayar(
+          pegawai.gaji_bulanan,
+          pegawai.hari_kerja_terjadwal,
+          abs.hariTanpaUpah,
+          abs.hariSetengah,
+        )
+      : null
+  const jamLembur = bulanan ? (lemburRingkas?.jam ?? 0) : 0
+  const lembur = bulanan ? (lemburRingkas?.nominal ?? 0) : 0
+  const gajiDibayar = gajiKotor === null ? null : bulatUang(gajiKotor + lembur)
+  const potonganAbsensi =
+    gajiKotor !== null && pegawai.gaji_bulanan !== null ? bulatUang(pegawai.gaji_bulanan - gajiKotor) : 0
+
+  let gajiTercatat = 0
+  let bonus = 0
+  let thr = 0
+  let rewardMasaKerja = 0
+  let tunjanganDivisi = 0
+  let rewardKinerja = 0
+  let potongan = 0
+  const rincianPotongan: RincianPotonganKaryawan[] = []
+  const jenisGaji =
+    pegawai.jenis === 'borongan'
+      ? 'gaji_borongan'
+      : pegawai.jenis === 'harian'
+        ? 'gaji_harian'
+        : null
+  if (namaK) {
+    for (const b of biaya) {
+      if (b.tanggal < mulai || b.tanggal > selesai) continue
+      if (kunciNamaGaji(b.keterangan) !== namaK) continue
+      if (b.jenis === 'gaji_karyawan' || (jenisGaji !== null && b.jenis === jenisGaji)) {
+        gajiTercatat = bulatUang(gajiTercatat + b.nilai)
+      } else if (b.jenis === 'bonus_karyawan') {
+        bonus = bulatUang(bonus + b.nilai)
+      } else if (b.jenis === 'thr_karyawan') {
+        thr = bulatUang(thr + b.nilai)
+      } else if (b.jenis === 'reward_masa_kerja') {
+        rewardMasaKerja = bulatUang(rewardMasaKerja + b.nilai)
+      } else if (b.jenis === 'tunjangan_divisi') {
+        tunjanganDivisi = bulatUang(tunjanganDivisi + b.nilai)
+      } else if (b.jenis === 'reward_kinerja') {
+        rewardKinerja = bulatUang(rewardKinerja + b.nilai)
+      } else if (b.jenis === 'potongan_karyawan') {
+        potongan = bulatUang(potongan + b.nilai)
+        rincianPotongan.push({ tanggal: b.tanggal, nilai: bulatUang(b.nilai) })
+      }
+    }
+  }
+  rincianPotongan.sort((a, b) => a.tanggal.localeCompare(b.tanggal))
+  const tambahan = bulatUang(
+    bonus + thr + rewardMasaKerja + tunjanganDivisi + rewardKinerja,
+  )
+  const tercatat = bulatUang(gajiTercatat + tambahan)
+
+  let totalDiterima: number | null
+  if (bulanan) {
+    const dasar = gajiDibayar ?? (gajiTercatat > 0 ? gajiTercatat : null)
+    totalDiterima = dasar === null ? null : bulatUang(dasar + tambahan - potongan)
+  } else {
+    const adaCatatan = tercatat > 0 || potongan > 0
+    totalDiterima = adaCatatan ? bulatUang(gajiTercatat + tambahan - potongan) : null
+  }
+
+  return {
+    absensiLengkap,
+    hariKerja: abs?.hariKerja ?? 0,
+    hariTanpaUpah: abs?.hariTanpaUpah ?? 0,
+    hariSetengah: abs?.hariSetengah ?? 0,
+    hadir: abs?.hadir ?? 0,
+    izinDibayar: abs?.izinDibayar ?? 0,
+    gajiKotor,
+    potonganAbsensi,
+    jamLembur,
+    lembur,
+    gajiDibayar,
+    gajiTercatat,
+    bonus,
+    thr,
+    rewardMasaKerja,
+    tunjanganDivisi,
+    rewardKinerja,
+    potongan,
+    rincianPotongan,
+    tercatat,
+    totalDiterima,
+  }
 }
 
 function waktuTanggal(nilai: string) {

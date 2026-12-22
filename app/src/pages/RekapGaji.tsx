@@ -1,34 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CircleAlert, Download, Loader2, Receipt } from 'lucide-react'
+import { CircleAlert, Download, Loader2, Printer, Receipt } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
 import {
-  hitungGajiDibayar,
-  ringkasanAbsensiGaji,
-  ringkasanLemburGaji,
+  ringkasanGajiKaryawan,
   type Karyawan,
   type BiayaOperasional,
+  type RingkasanGajiKaryawan,
 } from '../lib/biaya-operasional'
 
-type BarisGaji = {
+type BarisGaji = RingkasanGajiKaryawan & {
   nama: string
   jenis: Karyawan['jenis']
   divisi: string | null
   gajiPokok: number | null
   hariKerjaTerjadwal: number | null
-  hariKerja: number
-  hariTanpaUpah: number
-  hariSetengah: number
-  hadir: number
-  izinDibayar: number
-  lemburNominal: number
-  gajiDibayar: number | null
-  tercatat: number
-  rewardMasaKerja: number
-  tunjanganDivisi: number
-  rewardKinerja: number
-  potongan: number
 }
 
 function awalBulan(isoBulan: string) {
@@ -42,13 +29,22 @@ function akhirBulan(isoBulan: string) {
   return `${akhir.getFullYear()}-${String(akhir.getMonth() + 1).padStart(2, '0')}-${String(akhir.getDate()).padStart(2, '0')}`
 }
 
-function kunciNama(nama: string) {
-  return nama.trim().toLocaleLowerCase('id-ID')
-}
-
 function bulanIni() {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+function BarisSlip({ label, nilai }: { label: string; nilai: number }) {
+  return (
+    <>
+      <dt className="bantuan">{label}</dt>
+      <dd className="angka text-right">Rp.{angka(nilai)}</dd>
+    </>
+  )
+}
+
+function labelJenis(j: Karyawan['jenis']) {
+  return j === 'bulanan' ? 'Bulanan' : j === 'borongan' ? 'Borongan' : j === 'harian' ? 'Harian' : 'Campuran'
 }
 
 export default function RekapGaji() {
@@ -58,10 +54,29 @@ export default function RekapGaji() {
   const [biaya, setBiaya] = useState<BiayaOperasional[]>([])
   const [memuat, setMemuat] = useState(true)
   const [pesan, setPesan] = useState<string | null>(null)
+  const [slip, setSlip] = useState<BarisGaji | null>(null)
+
+  useEffect(() => {
+    const shell = document.querySelector('.app-shell')
+    if (!shell) return
+    if (slip) shell.classList.add('cetak-slip-gaji')
+    else shell.classList.remove('cetak-slip-gaji')
+    return () => shell.classList.remove('cetak-slip-gaji')
+  }, [slip])
+
+  useEffect(() => {
+    if (!slip) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setSlip(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [slip])
 
   const muat = useCallback(async (b: string) => {
     setMemuat(true)
     setPesan(null)
+    setSlip(null)
     const mulai = awalBulan(b)
     const selesai = akhirBulan(b)
     if (!mulai || !selesai) {
@@ -167,72 +182,53 @@ export default function RekapGaji() {
       nominal_lembur: a.nominal_lembur,
       setengah_hari: a.setengah_hari,
     }))
-    return karyawan.map((p) => {
-      const abs = ringkasanAbsensiGaji(barisAbsensi, p.nama, mulai, selesai)
-      const lembur = ringkasanLemburGaji(barisAbsensi, p.nama, mulai, selesai)
-      let gajiDibayar: number | null = null
-      if (p.jenis === 'bulanan' && p.gaji_bulanan !== null && p.hari_kerja_terjadwal !== null && abs) {
-        if (abs.hariKerja === p.hari_kerja_terjadwal) {
-          const g = hitungGajiDibayar(p.gaji_bulanan, p.hari_kerja_terjadwal, abs.hariTanpaUpah, abs.hariSetengah)
-          if (g !== null) {
-            gajiDibayar = bulatUang(g + (lembur?.nominal ?? 0))
-          }
-        }
-      }
-      // recorded biaya operasional for this employee in month
-      const namaK = kunciNama(p.nama)
-      const jenisGaji =
-        p.jenis === 'borongan' ? 'gaji_borongan' : p.jenis === 'harian' ? 'gaji_harian' : p.jenis === 'campuran' ? null : null
-      let tercatat = 0
-      let rewardMasaKerja = 0
-      let tunjanganDivisi = 0
-      let rewardKinerja = 0
-      let potongan = 0
-      for (const b of biaya) {
-        if (kunciNama(b.keterangan) !== namaK) continue
-        if (b.jenis === 'gaji_karyawan' || (jenisGaji !== null && b.jenis === jenisGaji) || b.jenis === 'bonus_karyawan' || b.jenis === 'thr_karyawan' || b.jenis === 'reward_masa_kerja' || b.jenis === 'tunjangan_divisi' || b.jenis === 'reward_kinerja') {
-          tercatat = bulatUang(tercatat + b.nilai)
-        }
-        if (b.jenis === 'reward_masa_kerja') rewardMasaKerja = bulatUang(rewardMasaKerja + b.nilai)
-        if (b.jenis === 'tunjangan_divisi') tunjanganDivisi = bulatUang(tunjanganDivisi + b.nilai)
-        if (b.jenis === 'reward_kinerja') rewardKinerja = bulatUang(rewardKinerja + b.nilai)
-        if (b.jenis === 'potongan_karyawan') potongan = bulatUang(potongan + b.nilai)
-      }
-      // gaji karyawan recorded by name match for bulanan too (biaya_operasional gaji_karyawan)
-      if (p.jenis === 'bulanan') {
-        for (const b of biaya) {
-          if (b.jenis !== 'gaji_karyawan') continue
-          if (kunciNama(b.keterangan) !== namaK) continue
-          // count once (already included above via same condition? gaji_karyawan included) ok
-        }
-      }
-      return {
-        nama: p.nama,
-        jenis: p.jenis,
-        divisi: p.divisi,
-        gajiPokok: p.jenis === 'bulanan' ? p.gaji_bulanan : p.gaji_harian,
-        hariKerjaTerjadwal: p.hari_kerja_terjadwal,
-        hariKerja: abs?.hariKerja ?? 0,
-        hariTanpaUpah: abs?.hariTanpaUpah ?? 0,
-        hariSetengah: abs?.hariSetengah ?? 0,
-        hadir: abs?.hadir ?? 0,
-        izinDibayar: abs?.izinDibayar ?? 0,
-        lemburNominal: lembur?.nominal ?? 0,
-        gajiDibayar,
-        tercatat,
-        rewardMasaKerja,
-        tunjanganDivisi,
-        rewardKinerja,
-        potongan,
-      }
-    })
+    return karyawan.map((p) => ({
+      ...ringkasanGajiKaryawan(p, barisAbsensi, biaya, mulai, selesai),
+      nama: p.nama,
+      jenis: p.jenis,
+      divisi: p.divisi,
+      gajiPokok: p.jenis === 'bulanan' ? p.gaji_bulanan : p.gaji_harian,
+      hariKerjaTerjadwal: p.hari_kerja_terjadwal,
+    }))
   }, [karyawan, absensi, biaya, bulan])
 
   const totalTercatat = bulatUang(baris.reduce((a, r) => a + r.tercatat, 0))
   const totalGajiDibayar = bulatUang(baris.reduce((a, r) => a + (r.gajiDibayar ?? 0), 0))
+  const totalDiterima = bulatUang(baris.reduce((a, r) => a + (r.totalDiterima ?? 0), 0))
+  const slipGajiDihitung = slip !== null && slip.jenis === 'bulanan' && slip.gajiDibayar !== null
+  const slipAdaPenghasilan =
+    slip !== null &&
+    ((slipGajiDihitung ? slip.gajiPokok !== null : slip.gajiTercatat > 0) ||
+      slip.lembur > 0 ||
+      slip.bonus > 0 ||
+      slip.thr > 0 ||
+      slip.rewardMasaKerja > 0 ||
+      slip.tunjanganDivisi > 0 ||
+      slip.rewardKinerja > 0)
 
   function eksporCsv() {
-    const kepala = ['Nama', 'Jenis', 'Divisi', 'Gaji pokok', 'Hari kerja terjadwal', 'Hari kerja', 'Tanpa upah', 'Setengah hari', 'Hadir', 'Izin dibayar', 'Lembur (Rp)', 'Gaji dibayar (Rp)', 'Reward masa kerja (Rp)', 'Tunjangan divisi (Rp)', 'Reward kinerja (Rp)', 'Potongan (Rp)', 'Tercatat (Rp)']
+    const kepala = [
+      'Nama',
+      'Jenis',
+      'Divisi',
+      'Gaji pokok',
+      'Hari kerja terjadwal',
+      'Hari kerja',
+      'Tanpa upah',
+      'Setengah hari',
+      'Hadir',
+      'Izin dibayar',
+      'Lembur (Rp)',
+      'Gaji dibayar (Rp)',
+      'Reward masa kerja (Rp)',
+      'Tunjangan divisi (Rp)',
+      'Reward kinerja (Rp)',
+      'Bonus (Rp)',
+      'THR (Rp)',
+      'Potongan (Rp)',
+      'Total diterima (Rp)',
+      'Tercatat (Rp)',
+    ]
     const barisCsv = baris.map((r) =>
       [
         `"${r.nama.replace(/"/g, '""')}"`,
@@ -245,12 +241,15 @@ export default function RekapGaji() {
         r.hariSetengah,
         r.hadir,
         r.izinDibayar,
-        r.lemburNominal,
+        r.lembur,
         r.gajiDibayar ?? '',
         r.rewardMasaKerja,
         r.tunjanganDivisi,
         r.rewardKinerja,
+        r.bonus,
+        r.thr,
         r.potongan,
+        r.totalDiterima ?? '',
         r.tercatat,
       ].join(';'),
     )
@@ -262,9 +261,6 @@ export default function RekapGaji() {
     tautan.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 0)
   }
-
-  const labelJenis = (j: Karyawan['jenis']) =>
-    j === 'bulanan' ? 'Bulanan' : j === 'borongan' ? 'Borongan' : j === 'harian' ? 'Harian' : 'Campuran'
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -340,7 +336,9 @@ export default function RekapGaji() {
                     <th className="text-right">Tunj. divisi</th>
                     <th className="text-right">Reward kinerja</th>
                     <th className="text-right">Potongan</th>
+                    <th className="text-right">Total diterima</th>
                     <th className="text-right">Tercatat</th>
+                    <th className="text-right">Slip</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -360,7 +358,7 @@ export default function RekapGaji() {
                       <td className="angka text-right">{r.jenis === 'bulanan' ? r.hadir : '—'}</td>
                       <td className="angka text-right">{r.jenis === 'bulanan' ? r.izinDibayar : '—'}</td>
                       <td className="angka text-right">
-                        {r.jenis === 'bulanan' ? `Rp.${angka(r.lemburNominal)}` : '—'}
+                        {r.jenis === 'bulanan' ? `Rp.${angka(r.lembur)}` : '—'}
                       </td>
                       <td className="angka text-right">
                         {r.jenis === 'bulanan' && r.gajiDibayar !== null ? `Rp.${angka(r.gajiDibayar)}` : '—'}
@@ -369,38 +367,176 @@ export default function RekapGaji() {
                       <td className="angka text-right">Rp.{angka(r.tunjanganDivisi)}</td>
                       <td className="angka text-right">Rp.{angka(r.rewardKinerja)}</td>
                       <td className="angka text-right">Rp.{angka(r.potongan)}</td>
+                      <td className="angka text-right font-semibold">
+                        {r.totalDiterima === null ? '—' : `Rp.${angka(r.totalDiterima)}`}
+                      </td>
                       <td className="angka text-right">Rp.{angka(r.tercatat)}</td>
+                      <td className="text-right">
+                        <button
+                          type="button"
+                          className="tombol tombol-halus min-h-11"
+                          onClick={() => setSlip(r)}
+                          aria-label={`Lihat slip ${r.nama}`}
+                        >
+                          <Printer size={14} /> Slip
+                        </button>
+                      </td>
                     </tr>
                   ))}
                   <tr>
                     <td className="font-semibold" colSpan={3}>
                       Total {baris.length} karyawan
                     </td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
+                    <td />
+                    <td />
+                    <td />
+                    <td />
+                    <td />
+                    <td />
+                    <td />
                     <td className="angka text-right font-semibold">Rp.{angka(totalGajiDibayar)}</td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
+                    <td />
+                    <td />
+                    <td />
+                    <td />
+                    <td className="angka text-right font-semibold">Rp.{angka(totalDiterima)}</td>
                     <td className="angka text-right font-semibold">Rp.{angka(totalTercatat)}</td>
+                    <td />
                   </tr>
                 </tbody>
               </table>
             </div>
             <p className="bantuan">
-              Periode {tanggalTampil(awalBulan(bulan))} s/d {tanggalTampil(akhirBulan(bulan))}. Gaji dibayar hanya
-              tampil bila absensi bulanan lengkap (jumlah hari kerja cocok). Kolom Tercatat menjumlahkan catatan
-              biaya operasional pada bulan ini.
+              Periode {tanggalTampil(awalBulan(bulan))} s/d {tanggalTampil(akhirBulan(bulan))}. Gaji bulanan tampil
+              bila absensi bulanan lengkap (jumlah hari kerja cocok). Total diterima = gaji dibayar atau gaji tercatat
+              + reward + bonus + THR − potongan. Tekan Slip untuk melihat dan mencetak rincian karyawan.
             </p>
           </>
         )}
       </section>
+
+      {slip && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Slip gaji ${slip.nama}`}
+          onClick={() => setSlip(null)}
+        >
+          <div className="kaca max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="judul-halaman text-lg">Slip gaji</h2>
+              <button
+                type="button"
+                onClick={() => setSlip(null)}
+                className="tombol tombol-halus tombol-kecil min-h-11"
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="slip-gaji-cetak mt-3 space-y-3 text-sm">
+              <div className="text-center">
+                <p className="font-semibold">Slip gaji karyawan</p>
+                <p className="bantuan">
+                  Periode {tanggalTampil(awalBulan(bulan))} s/d {tanggalTampil(akhirBulan(bulan))}
+                </p>
+              </div>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+                <dt className="bantuan">Nama</dt>
+                <dd>{slip.nama}</dd>
+                <dt className="bantuan">Jenis</dt>
+                <dd>{labelJenis(slip.jenis)}</dd>
+                <dt className="bantuan">Divisi</dt>
+                <dd>{slip.divisi || '-'}</dd>
+                {slip.jenis === 'bulanan' && (
+                  <>
+                    <dt className="bantuan">Hari kerja</dt>
+                    <dd>
+                      {slip.hariKerja} dari {slip.hariKerjaTerjadwal ?? 0} hari
+                    </dd>
+                    <dt className="bantuan">Hadir</dt>
+                    <dd>{slip.hadir} hari</dd>
+                  </>
+                )}
+              </dl>
+              {slip.jenis === 'bulanan' && !slip.absensiLengkap && (
+                <p className="bantuan">
+                  Absensi bulan ini belum lengkap. Gaji bulanan baru bisa dihitung setelah jumlah hari kerja absensi
+                  sama dengan hari kerja terjadwal.
+                </p>
+              )}
+              <div>
+                <p className="font-semibold">Penghasilan</p>
+                <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+                  {slipGajiDihitung && slip.gajiPokok !== null && (
+                    <BarisSlip label="Gaji pokok" nilai={slip.gajiPokok} />
+                  )}
+                  {!slipGajiDihitung && slip.gajiTercatat > 0 && (
+                    <BarisSlip label="Gaji tercatat" nilai={slip.gajiTercatat} />
+                  )}
+                  {slip.lembur > 0 && <BarisSlip label={`Lembur (${slip.jamLembur} jam)`} nilai={slip.lembur} />}
+                  {slip.bonus > 0 && <BarisSlip label="Bonus" nilai={slip.bonus} />}
+                  {slip.thr > 0 && <BarisSlip label="THR" nilai={slip.thr} />}
+                  {slip.rewardMasaKerja > 0 && (
+                    <BarisSlip label="Reward masa kerja" nilai={slip.rewardMasaKerja} />
+                  )}
+                  {slip.tunjanganDivisi > 0 && (
+                    <BarisSlip label="Tunjangan divisi" nilai={slip.tunjanganDivisi} />
+                  )}
+                  {slip.rewardKinerja > 0 && <BarisSlip label="Reward kinerja" nilai={slip.rewardKinerja} />}
+                  {!slipAdaPenghasilan && (
+                    <p className="bantuan col-span-2">Belum ada penghasilan tercatat pada bulan ini.</p>
+                  )}
+                </dl>
+              </div>
+              <div>
+                <p className="font-semibold">Potongan</p>
+                <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+                  {slip.potonganAbsensi > 0 && (
+                    <BarisSlip label="Potongan absensi" nilai={slip.potonganAbsensi} />
+                  )}
+                  {slip.rincianPotongan.map((item, index) => (
+                    <BarisSlip
+                      key={`${item.tanggal}-${index}`}
+                      label={`Potongan ${tanggalTampil(item.tanggal)}`}
+                      nilai={item.nilai}
+                    />
+                  ))}
+                  {slip.potonganAbsensi === 0 && slip.rincianPotongan.length === 0 && (
+                    <p className="bantuan col-span-2">Tidak ada potongan.</p>
+                  )}
+                </dl>
+                {(slip.potonganAbsensi > 0 || slip.potongan > 0) && (
+                  <p className="mt-1 flex justify-between gap-3 border-t border-[var(--garis)] pt-1">
+                    <span>Total potongan</span>
+                    <span className="angka">Rp.{angka(bulatUang(slip.potonganAbsensi + slip.potongan))}</span>
+                  </p>
+                )}
+              </div>
+              <p className="flex justify-between gap-3 border-t border-[var(--garis)] pt-2 text-base font-semibold">
+                <span>Gaji diterima</span>
+                <span className="angka">
+                  {slip.totalDiterima === null
+                    ? slip.jenis === 'bulanan'
+                      ? 'Belum bisa dihitung'
+                      : 'Belum ada catatan'
+                    : `Rp.${angka(slip.totalDiterima)}`}
+                </span>
+              </p>
+            </div>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="tombol tombol-utama min-h-11"
+                disabled={slip.totalDiterima === null}
+              >
+                <Printer size={14} /> Cetak
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

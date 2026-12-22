@@ -358,9 +358,11 @@ export const PANDUAN: readonly PoinTutorial[] = [
     status: 'Tersedia',
     langkah: [
       'Buka menu Rekap Gaji dan pilih bulan pada kolom Bulan.',
-      'Periksa tabel per karyawan: gaji pokok, hari kerja, tanpa upah, setengah hari, hadir, izin dibayar, lembur, gaji dibayar, reward masa kerja, tunjangan divisi, reward kinerja, potongan, dan nominal yang tercatat di biaya operasional.',
+      'Periksa tabel per karyawan: gaji pokok, hari kerja, tanpa upah, setengah hari, hadir, izin dibayar, lembur, gaji dibayar, reward masa kerja, tunjangan divisi, reward kinerja, potongan, total diterima, dan nominal yang tercatat di biaya operasional.',
       'Gaji bulanan hanya tampil bila absensi pada bulan itu lengkap. Borongan, harian, dan campuran diambil dari catatan biaya operasional pada bulan yang sama.',
-      'Tekan Unduh CSV untuk menyimpan rekap bulan itu ke berkas.',
+      'Kolom Total diterima menjumlahkan gaji dibayar (atau gaji tercatat untuk borongan, harian, dan campuran) ditambah reward masa kerja, tunjangan divisi, reward kinerja, bonus, dan THR, lalu dikurangi potongan.',
+      'Tekan Slip pada baris karyawan untuk melihat rincian penghasilan dan potongan bulan itu. Di dalam slip, tekan Cetak untuk mencetak slip gaji. Tutup slip dengan tombol Tutup atau tombol Escape.',
+      'Tekan Unduh CSV untuk menyimpan rekap bulan itu ke berkas. Berkas memuat kolom bonus, THR, potongan, dan total diterima.',
     ],
     catatan: 'Rekap ini merangkum data yang sudah dicatat; tidak membuat catatan baru.',
     tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },
