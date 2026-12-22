@@ -531,6 +531,18 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
                     </div>
                   )}
 
+                  {rencana.karyawan.some((k) => !k.adaDiAplikasi) && (
+                    <div className="rounded-xl border border-[var(--garis)] p-3">
+                      <p className="label">Karyawan baru dari Excel</p>
+                      <p className="bantuan">
+                        {rencana.karyawan
+                          .filter((k) => !k.adaDiAplikasi)
+                          .map((k) => k.nama)
+                          .join(', ')}
+                      </p>
+                    </div>
+                  )}
+
                   {rencana.peringatan.length > 0 && (
                     <div className="rounded-xl border border-[var(--garis)] p-3">
                       <p className="label">Perlu diperiksa</p>
