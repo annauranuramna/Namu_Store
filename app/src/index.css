@@ -1137,6 +1137,25 @@ select.isian {
 
 /* ---------- Tabel ---------- */
 
+/* Kolom Nama pada Rekap Gaji tetap terlihat saat tabel digeser ke samping. */
+.tabel-rekap-gaji th:first-child,
+.tabel-rekap-gaji td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #fff;
+}
+
+.tabel-rekap-gaji thead th:first-child {
+  z-index: 4;
+  background: rgb(247, 250, 248);
+}
+
+.tabel-rekap-gaji .baris-total-rekap td:first-child {
+  z-index: 3;
+  background: rgb(247, 250, 248);
+}
+
 .tabel-gulir {
   overflow: auto;
   max-height: min(62vh, 42rem);

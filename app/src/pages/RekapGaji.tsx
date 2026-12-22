@@ -744,7 +744,7 @@ export default function RekapGaji({
         ) : (
           <>
             <div className="tabel-gulir">
-              <table className="tabel">
+              <table className="tabel tabel-rekap-gaji">
                 <thead>
                   <tr>
                     <th>Nama</th>
