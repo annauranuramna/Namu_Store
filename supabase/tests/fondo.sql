@@ -8748,6 +8748,89 @@ exception when others then
   values ('129. pool gaji bulanan dan pengaturan reward karyawan', false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 130. jenis potongan karyawan (kasbon, rokok, warung, terlambat) ===
+
+do $$
+declare
+  v_admin uuid := '00000000-0000-4000-8000-000000000031';
+  v_kasbon public.biaya_operasional;
+  v_rokok public.biaya_operasional;
+  v_warung public.biaya_operasional;
+  v_terlambat public.biaya_operasional;
+  v_lama public.biaya_operasional;
+  v_jenis_salah boolean := false;
+  v_nama_kosong boolean := false;
+  v_periode_salah boolean := false;
+  v_konsisten boolean := false;
+  v_ok boolean := false;
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  v_kasbon := public.catat_potongan_karyawan('Uji Potongan', date '2099-12-05', 100000, 'kasbon');
+  v_rokok := public.catat_potongan_karyawan('Uji Potongan', date '2099-12-06', 25000, 'rokok');
+  v_warung := public.catat_potongan_karyawan('Uji Potongan', date '2099-12-07', 15000, 'warung');
+  v_terlambat := public.catat_potongan_karyawan(
+    'Uji Potongan', date '2099-12-08', 10000, 'terlambat', date '2099-12-01', date '2099-12-08'
+  );
+  v_lama := public.catat_biaya_operasional_dengan_periode(
+    'potongan_karyawan', 'Uji Potongan', date '2099-12-09', 5000, null, null
+  );
+  begin
+    perform public.catat_potongan_karyawan('Uji Potongan', date '2099-12-05', 1000, 'denda');
+  exception when raise_exception then
+    v_jenis_salah := sqlerrm like '%Jenis potongan karyawan tidak dikenal%';
+  end;
+  begin
+    perform public.catat_potongan_karyawan('  ', date '2099-12-05', 1000, 'kasbon');
+  exception when raise_exception then
+    v_nama_kosong := sqlerrm like '%Nama atau keterangan wajib diisi%';
+  end;
+  begin
+    perform public.catat_potongan_karyawan(
+      'Uji Potongan', date '2099-12-05', 1000, 'kasbon', date '2099-12-05', date '2099-12-01'
+    );
+  exception when raise_exception then
+    v_periode_salah := sqlerrm like '%Periode penggunaan tidak valid%';
+  end;
+  reset role;
+
+  begin
+    insert into public.biaya_operasional (pemilik, jenis, keterangan, tanggal, nilai, jenis_potongan)
+    values (v_admin, 'listrik', 'Uji konsistensi', date '2099-12-05', 1000, 'kasbon');
+  exception when check_violation then
+    v_konsisten := true;
+  end;
+
+  v_ok := v_kasbon.jenis = 'potongan_karyawan' and v_kasbon.jenis_potongan = 'kasbon'
+          and v_kasbon.keterangan = 'Uji Potongan' and v_kasbon.nilai = 100000
+          and v_rokok.jenis_potongan = 'rokok' and v_warung.jenis_potongan = 'warung'
+          and v_terlambat.jenis_potongan = 'terlambat'
+          and v_terlambat.periode_mulai = date '2099-12-01'
+          and v_terlambat.periode_selesai = date '2099-12-08'
+          and v_lama.jenis = 'potongan_karyawan' and v_lama.jenis_potongan is null
+          and v_jenis_salah and v_nama_kosong and v_periode_salah and v_konsisten;
+
+  insert into uji (nama, lulus, catatan)
+  values ('130. jenis potongan karyawan (kasbon, rokok, warung, terlambat) tersimpan dan tervalidasi',
+          v_ok,
+          'kasbon=' || coalesce(v_kasbon.jenis_potongan, 'null')
+            || ', rokok=' || coalesce(v_rokok.jenis_potongan, 'null')
+            || ', warung=' || coalesce(v_warung.jenis_potongan, 'null')
+            || ', terlambat=' || coalesce(v_terlambat.jenis_potongan, 'null')
+            || ', periode=' || coalesce(v_terlambat.periode_mulai::text, 'null')
+            || ' s/d ' || coalesce(v_terlambat.periode_selesai::text, 'null')
+            || ', lama=' || coalesce(v_lama.jenis_potongan, 'null')
+            || ', validasi=' || v_jenis_salah || '/' || v_nama_kosong
+            || '/' || v_periode_salah || '/' || v_konsisten);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('130. jenis potongan karyawan (kasbon, rokok, warung, terlambat) tersimpan dan tervalidasi',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.pool_gaji_bulanan;
 delete from public.return_bagian;
 delete from public.return_barang;

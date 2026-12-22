@@ -30,6 +30,26 @@ export const JENIS_BIAYA_OPERASIONAL_LAMA = [
   { id: 'transportasi', label: 'Transportasi (catatan lama)' },
 ] as const
 
+export const JENIS_POTONGAN_KARYAWAN = [
+  { id: 'kasbon', label: 'Kasbon' },
+  { id: 'rokok', label: 'Rokok' },
+  { id: 'warung', label: 'Warung' },
+  { id: 'terlambat', label: 'Terlambat' },
+  { id: 'lainnya', label: 'Potongan lain' },
+] as const
+
+export type JenisPotonganKaryawan = (typeof JENIS_POTONGAN_KARYAWAN)[number]['id']
+
+export function labelJenisPotongan(jenis?: string | null) {
+  return JENIS_POTONGAN_KARYAWAN.find((item) => item.id === jenis)?.label ?? 'Potongan lain'
+}
+
+function normalisasiJenisPotongan(jenis: unknown): JenisPotonganKaryawan {
+  return JENIS_POTONGAN_KARYAWAN.some((item) => item.id === jenis)
+    ? (jenis as JenisPotonganKaryawan)
+    : 'lainnya'
+}
+
 const SEMUA_JENIS_BIAYA = [...JENIS_BIAYA_OPERASIONAL, ...JENIS_BIAYA_OPERASIONAL_LAMA]
 
 export type JenisBiayaOperasional = (typeof SEMUA_JENIS_BIAYA)[number]['id']
@@ -44,6 +64,7 @@ export type BiayaOperasional = {
   periode_selesai?: string | null
   periode_gaji_mulai?: string | null
   periode_gaji_selesai?: string | null
+  jenis_potongan?: JenisPotonganKaryawan | null
   hari_kerja_terjadwal?: number | null
     hari_tanpa_upah?: number | null
   hari_setengah?: number | null
@@ -288,10 +309,18 @@ export type BarisBiayaGajiKaryawan = {
   keterangan: string
   tanggal: string
   nilai: number
+  jenis_potongan?: string | null
 }
 
 export type RincianPotonganKaryawan = {
   tanggal: string
+  nilai: number
+  jenis: JenisPotonganKaryawan
+}
+
+export type TotalPotonganKaryawan = {
+  jenis: JenisPotonganKaryawan
+  label: string
   nilai: number
 }
 
@@ -320,6 +349,7 @@ export type RingkasanGajiKaryawan = {
   rewardKinerja: number
   potongan: number
   rincianPotongan: RincianPotonganKaryawan[]
+  potonganPerJenis: TotalPotonganKaryawan[]
   tercatat: number
   totalDiterima: number | null
 }
@@ -429,8 +459,13 @@ export function ringkasanGajiKaryawan(
       } else if (b.jenis === 'reward_kinerja') {
         rewardKinerja = bulatUang(rewardKinerja + b.nilai)
       } else if (b.jenis === 'potongan_karyawan') {
-        potongan = bulatUang(potongan + b.nilai)
-        rincianPotongan.push({ tanggal: b.tanggal, nilai: bulatUang(b.nilai) })
+        const nilaiPotongan = bulatUang(b.nilai)
+        potongan = bulatUang(potongan + nilaiPotongan)
+        rincianPotongan.push({
+          tanggal: b.tanggal,
+          nilai: nilaiPotongan,
+          jenis: normalisasiJenisPotongan(b.jenis_potongan),
+        })
       }
     }
   }
@@ -438,6 +473,14 @@ export function ringkasanGajiKaryawan(
   if (rewardMkOtomatis > 0) rewardMasaKerja = rewardMkOtomatis
   if (tunjanganDivisiOtomatis > 0) tunjanganDivisi = tunjanganDivisiOtomatis
   rincianPotongan.sort((a, b) => a.tanggal.localeCompare(b.tanggal))
+  const totalPerJenisSen = new Map<JenisPotonganKaryawan, number>()
+  for (const item of rincianPotongan) {
+    totalPerJenisSen.set(item.jenis, (totalPerJenisSen.get(item.jenis) ?? 0) + Math.round(item.nilai * 100))
+  }
+  const potonganPerJenis: TotalPotonganKaryawan[] = JENIS_POTONGAN_KARYAWAN.flatMap((item) => {
+    const sen = totalPerJenisSen.get(item.id)
+    return sen ? [{ jenis: item.id, label: item.label, nilai: sen / 100 }] : []
+  })
   const tambahan = bulatUang(
     bonus + thr + rewardMasaKerja + tunjanganDivisi + rewardKinerja + gajiTk,
   )
@@ -477,6 +520,7 @@ export function ringkasanGajiKaryawan(
     rewardKinerja,
     potongan,
     rincianPotongan,
+    potonganPerJenis,
     tercatat,
     totalDiterima,
   }

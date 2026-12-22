@@ -6,11 +6,13 @@ import RupiahInput from '../components/RupiahInput'
 import { bulatUang } from '../lib/hpp'
 import {
   JENIS_BIAYA_OPERASIONAL,
+  JENIS_POTONGAN_KARYAWAN,
   hitungGajiDibayar,
   ringkasanLemburGaji,
   ringkasanAbsensiGaji,
   keteranganBiayaWajib,
   labelJenisBiayaOperasional,
+  labelJenisPotongan,
   rincianBiayaOperasional,
   rincianRataRataBiaya,
   totalBiayaOperasional,
@@ -21,6 +23,7 @@ import {
   type BiayaOperasional,
   type Karyawan,
   type JenisBiayaOperasional,
+  type JenisPotonganKaryawan,
   type RincianLemburKaryawan,
   type StatusAbsensiKaryawan,
 } from '../lib/biaya-operasional'
@@ -142,6 +145,7 @@ export default function BiayaOperasional() {
   const [keterangan, setKeterangan] = useState('')
   const [tanggal, setTanggal] = useState(hariIni())
   const [nilai, setNilai] = useState('')
+  const [jenisPotongan, setJenisPotongan] = useState<JenisPotonganKaryawan | ''>('')
   const [periodeMulai, setPeriodeMulai] = useState('')
   const [periodeSelesai, setPeriodeSelesai] = useState('')
   const [barisGaji, setBarisGaji] = useState<BarisGajiForm[]>(() => [barisGajiKosong(0)])
@@ -174,7 +178,7 @@ export default function BiayaOperasional() {
     const hasil = await supabase
       .from('biaya_operasional')
       .select(
-        'id,jenis,keterangan,tanggal,nilai,periode_mulai,periode_selesai,periode_gaji_mulai,periode_gaji_selesai,hari_kerja_terjadwal,hari_tanpa_upah,hari_setengah,jam_lembur,nominal_lembur,rincian_lembur,dibuat_pada',
+        'id,jenis,keterangan,tanggal,nilai,jenis_potongan,periode_mulai,periode_selesai,periode_gaji_mulai,periode_gaji_selesai,hari_kerja_terjadwal,hari_tanpa_upah,hari_setengah,jam_lembur,nominal_lembur,rincian_lembur,dibuat_pada',
       )
       .order('tanggal', { ascending: false })
       .order('dibuat_pada', { ascending: false })
@@ -193,6 +197,7 @@ export default function BiayaOperasional() {
       periode_selesai: r.periode_selesai ? String(r.periode_selesai) : null,
       periode_gaji_mulai: r.periode_gaji_mulai ? String(r.periode_gaji_mulai) : null,
       periode_gaji_selesai: r.periode_gaji_selesai ? String(r.periode_gaji_selesai) : null,
+      jenis_potongan: r.jenis_potongan ? (String(r.jenis_potongan) as JenisPotonganKaryawan) : null,
       hari_kerja_terjadwal:
         r.hari_kerja_terjadwal === null || r.hari_kerja_terjadwal === undefined
           ? null
@@ -447,7 +452,11 @@ export default function BiayaOperasional() {
   const rincianJenis = useMemo(() => rincianBiayaOperasional(tampil, batas), [tampil, batas[0], batas[1]])
   const perluKeterangan = keteranganBiayaWajib(jenis)
   const labelKeterangan =
-    jenis === 'gaji_karyawan' ? 'Nama karyawan' : jenis === 'alat_produksi' ? 'Nama alat' : 'Rincian biaya'
+    jenis === 'gaji_karyawan' || jenis === 'potongan_karyawan'
+      ? 'Nama karyawan'
+      : jenis === 'alat_produksi'
+        ? 'Nama alat'
+        : 'Rincian biaya'
   const placeholderKeterangan: Partial<Record<JenisBiayaOperasional, string>> = {
     gaji_karyawan: 'Nama karyawan',
     listrik: 'Contoh: token listrik gudang',
@@ -458,6 +467,7 @@ export default function BiayaOperasional() {
     ongkir_bongkar: 'Tujuan atau rincian jasa',
     gaji_borongan: 'Nama penerima atau rincian pekerjaan',
     gaji_harian: 'Nama penerima atau rincian pekerjaan',
+    potongan_karyawan: 'Nama karyawan',
     uang_jalan_luar_kota: 'Tujuan perjalanan',
     bangunan: 'Kontrakan atau perbaikan',
     admin_bank: 'Nama bank atau transaksi',
@@ -640,6 +650,12 @@ export default function BiayaOperasional() {
     if (perluKeterangan && !keterangan.trim()) {
       return setPesan(`Isi ${labelKeterangan.toLowerCase()} untuk jenis biaya ini.`)
     }
+    if (
+      jenis === 'potongan_karyawan' &&
+      !JENIS_POTONGAN_KARYAWAN.some((item) => item.id === jenisPotongan)
+    ) {
+      return setPesan('Pilih jenis potongan karyawan.')
+    }
     const jumlah = Number(nilai.replace(',', '.'))
     if (!Number.isFinite(jumlah) || jumlah <= 0) return setPesan('Nominal biaya harus lebih dari nol.')
     if (periodeTidakValid) {
@@ -647,14 +663,24 @@ export default function BiayaOperasional() {
     }
 
     setMenyimpan(true)
-    const hasil = await supabase.rpc('catat_biaya_operasional_dengan_periode', {
-      p_jenis: jenis,
-      p_keterangan: keterangan.trim(),
-      p_tanggal: tanggal,
-      p_nilai: jumlah,
-      p_periode_mulai: periodeMulai || null,
-      p_periode_selesai: periodeSelesai || null,
-    })
+    const hasil =
+      jenis === 'potongan_karyawan'
+        ? await supabase.rpc('catat_potongan_karyawan', {
+            p_jenis_potongan: jenisPotongan,
+            p_keterangan: keterangan.trim(),
+            p_tanggal: tanggal,
+            p_nilai: jumlah,
+            p_periode_mulai: periodeMulai || null,
+            p_periode_selesai: periodeSelesai || null,
+          })
+        : await supabase.rpc('catat_biaya_operasional_dengan_periode', {
+            p_jenis: jenis,
+            p_keterangan: keterangan.trim(),
+            p_tanggal: tanggal,
+            p_nilai: jumlah,
+            p_periode_mulai: periodeMulai || null,
+            p_periode_selesai: periodeSelesai || null,
+          })
     setMenyimpan(false)
     if (hasil.error) {
       setPesan(`Biaya operasional gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
@@ -663,6 +689,7 @@ export default function BiayaOperasional() {
     if (await muat()) {
       setKeterangan('')
       setNilai('')
+      setJenisPotongan('')
       setPeriodeMulai('')
       setPeriodeSelesai('')
       setPesan('Biaya operasional tersimpan.')
@@ -691,7 +718,9 @@ export default function BiayaOperasional() {
           className={
             jenis === 'gaji_karyawan'
               ? 'grid gap-3 sm:grid-cols-2'
-              : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4'
+              : jenis === 'potongan_karyawan'
+                ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3'
+                : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4'
           }
         >
           <label className="ruas">
@@ -731,6 +760,25 @@ export default function BiayaOperasional() {
               <span className="bantuan">Masuk subtotal terpisah, tidak ditambahkan ke biaya rutin.</span>
             )}
           </label>
+          {jenis === 'potongan_karyawan' && (
+            <label className="ruas">
+              <span className="label">Jenis potongan</span>
+              <select
+                required
+                value={jenisPotongan}
+                onChange={(e) => setJenisPotongan(e.target.value as JenisPotonganKaryawan | '')}
+                disabled={menyimpan}
+                className="isian"
+              >
+                <option value="">Pilih jenis…</option>
+                {JENIS_POTONGAN_KARYAWAN.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {jenis !== 'gaji_karyawan' && (
             <>
               <label className="ruas">
@@ -751,7 +799,9 @@ export default function BiayaOperasional() {
                       ? 'daftar-karyawan-borongan'
                       : jenis === 'gaji_harian'
                         ? 'daftar-karyawan-harian'
-                        : undefined
+                        : jenis === 'potongan_karyawan'
+                          ? 'daftar-karyawan-potongan'
+                          : undefined
                   }
                 />
                 {(jenis === 'gaji_borongan' || jenis === 'gaji_harian') && (
@@ -777,6 +827,18 @@ export default function BiayaOperasional() {
                         <option key={item.id} value={item.nama} />
                       ))}
                   </datalist>
+                )}
+                {jenis === 'potongan_karyawan' && (
+                  <>
+                    <span className="bantuan">
+                      Samakan nama dengan karyawan di menu Absensi Karyawan agar potongan masuk ke slip.
+                    </span>
+                    <datalist id="daftar-karyawan-potongan">
+                      {karyawan.map((item) => (
+                        <option key={item.id} value={item.nama} />
+                      ))}
+                    </datalist>
+                  </>
                 )}
               </label>
               <label className="ruas">
@@ -1267,7 +1329,12 @@ export default function BiayaOperasional() {
                 {tampil.map((r) => (
                   <tr key={r.id}>
                     <td className="mono text-[0.75rem]">{tanggalTampil(r.tanggal)}</td>
-                    <td>{labelJenisBiayaOperasional(r.jenis)}</td>
+                    <td>
+                      {labelJenisBiayaOperasional(r.jenis)}
+                      {r.jenis === 'potongan_karyawan' && (
+                        <p className="bantuan">{labelJenisPotongan(r.jenis_potongan)}</p>
+                      )}
+                    </td>
                     <td className="text-[var(--tinta-lembut)]">{r.keterangan || 'Tanpa keterangan'}</td>
                     <td>
                       {r.jenis === 'gaji_karyawan' && r.periode_gaji_mulai && r.periode_gaji_selesai ? (

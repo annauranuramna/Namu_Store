@@ -12,6 +12,7 @@ import {
   hitungNominalLembur,
   JENIS_BIAYA_OPERASIONAL,
   JENIS_BIAYA_OPERASIONAL_LAMA,
+  JENIS_POTONGAN_KARYAWAN,
   rincianRataRataBiaya,
   ringkasanAbsensiGaji,
   ringkasanLemburGaji,
@@ -1870,10 +1871,29 @@ export function buatKlienDemo() {
       nilai: uang(nominal),
       periode_mulai: periodeMulai || null,
       periode_selesai: periodeSelesai || null,
+      jenis_potongan: null,
       dibuat_pada: new Date().toISOString(),
     }
     biayaOperasional.push(row)
     return salin(row)
+  }
+
+  function catatPotonganKaryawan(args: Record<string, any>) {
+    const jenisPotongan = String(args.p_jenis_potongan ?? '').trim().toLowerCase()
+    if (!JENIS_POTONGAN_KARYAWAN.some((item) => item.id === jenisPotongan)) {
+      throw buatGalat('Jenis potongan karyawan tidak dikenal.')
+    }
+    const hasil = catatBiayaOperasional({
+      p_jenis: 'potongan_karyawan',
+      p_keterangan: args.p_keterangan,
+      p_tanggal: args.p_tanggal,
+      p_nilai: args.p_nilai,
+      p_periode_mulai: args.p_periode_mulai,
+      p_periode_selesai: args.p_periode_selesai,
+    })
+    const baris = biayaOperasional.find((item) => item.id === hasil.id)
+    if (baris) baris.jenis_potongan = jenisPotongan
+    return salin(baris ?? hasil)
   }
 
   function catatBiayaOperasionalDenganPeriode(args: Record<string, any>) {
@@ -6305,6 +6325,11 @@ export function buatKlienDemo() {
       }
       if (nama === 'catat_biaya_operasional_dengan_periode') {
         const hasil = catatBiayaOperasionalDenganPeriode(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'catat_potongan_karyawan') {
+        const hasil = catatPotonganKaryawan(args)
         simpanDemo()
         return { data: hasil, error: null }
       }

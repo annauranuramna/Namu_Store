@@ -3,9 +3,11 @@ import fs from 'node:fs'
 import { createServer } from 'vite'
 import {
   JENIS_BIAYA_OPERASIONAL,
+  JENIS_POTONGAN_KARYAWAN,
   hitungGajiDibayar,
   hitungNominalLembur,
   hitungRewardPool,
+  labelJenisPotongan,
   lebihDariEnamBulan,
   keteranganBiayaWajib,
   pecahNamaKaryawan,
@@ -56,6 +58,21 @@ assert.deepEqual(
     'alat_produksi',
   ],
 )
+assert.deepEqual(
+  JENIS_POTONGAN_KARYAWAN.map(({ id, label }) => [id, label]),
+  [
+    ['kasbon', 'Kasbon'],
+    ['rokok', 'Rokok'],
+    ['warung', 'Warung'],
+    ['terlambat', 'Terlambat'],
+    ['lainnya', 'Potongan lain'],
+  ],
+  'jenis potongan karyawan mengikuti slip Excel klien',
+)
+assert.equal(labelJenisPotongan('kasbon'), 'Kasbon')
+assert.equal(labelJenisPotongan('terlambat'), 'Terlambat')
+assert.equal(labelJenisPotongan(null), 'Potongan lain', 'potongan lama tanpa jenis dibaca Potongan lain')
+assert.equal(labelJenisPotongan('aneh'), 'Potongan lain')
 
 const transaksi = [
   { tanggal: '2026-12-01', jenis: 'gaji_karyawan', nilai: 250000 },
@@ -192,9 +209,9 @@ const biayaGajiUji = [
   { jenis: 'reward_kinerja', keterangan: 'Sari', tanggal: '2027-04-05', nilai: 180000 },
   { jenis: 'bonus_karyawan', keterangan: 'Sari', tanggal: '2027-04-05', nilai: 50000 },
   { jenis: 'thr_karyawan', keterangan: 'Sari', tanggal: '2027-04-05', nilai: 25000 },
-  { jenis: 'potongan_karyawan', keterangan: 'Sari', tanggal: '2027-04-06', nilai: 100000 },
-  { jenis: 'potongan_karyawan', keterangan: 'Sari', tanggal: '2027-04-02', nilai: 15000 },
-  { jenis: 'potongan_karyawan', keterangan: 'Bima', tanggal: '2027-04-03', nilai: 5000 },
+  { jenis: 'potongan_karyawan', keterangan: 'Sari', tanggal: '2027-04-06', nilai: 100000, jenis_potongan: 'kasbon' },
+  { jenis: 'potongan_karyawan', keterangan: 'Sari', tanggal: '2027-04-02', nilai: 15000, jenis_potongan: 'terlambat' },
+  { jenis: 'potongan_karyawan', keterangan: 'Bima', tanggal: '2027-04-03', nilai: 5000, jenis_potongan: 'rokok' },
   { jenis: 'reward_kinerja', keterangan: 'Sari', tanggal: '2027-05-01', nilai: 999 },
 ]
 const ringkasGajiUji = ringkasanGajiKaryawan(gajiBulananUji, absensiGajiUji, biayaGajiUji, '2027-04-01', '2027-04-30')
@@ -212,15 +229,43 @@ assert.equal(ringkasGajiUji.bonus, 50000)
 assert.equal(ringkasGajiUji.thr, 25000)
 assert.equal(ringkasGajiUji.potongan, 115000, 'potongan dijumlahkan per nama di dalam periode')
 assert.deepEqual(ringkasGajiUji.rincianPotongan, [
-  { tanggal: '2027-04-02', nilai: 15000 },
-  { tanggal: '2027-04-06', nilai: 100000 },
+  { tanggal: '2027-04-02', nilai: 15000, jenis: 'terlambat' },
+  { tanggal: '2027-04-06', nilai: 100000, jenis: 'kasbon' },
 ])
+assert.deepEqual(ringkasGajiUji.potonganPerJenis, [
+  { jenis: 'kasbon', label: 'Kasbon', nilai: 100000 },
+  { jenis: 'terlambat', label: 'Terlambat', nilai: 15000 },
+], 'slip mengelompokkan potongan per jenis dengan urutan tetap')
 assert.equal(ringkasGajiUji.tercatat, 150000 + 50000 + 25000 + 70093.6 + 52570.2 + 180000)
 assert.equal(
   ringkasGajiUji.totalDiterima,
   110000 + 50000 + 25000 + 70093.6 + 52570.2 + 180000 - 115000,
   'gaji diterima memakai gaji dibayar dan tidak menjumlah gaji tercatat dua kali',
 )
+const ringkasJenisPotongan = ringkasanGajiKaryawan(
+  gajiBulananUji,
+  [],
+  [
+    { jenis: 'gaji_karyawan', keterangan: 'Sari', tanggal: '2027-04-01', nilai: 300000 },
+    { jenis: 'potongan_karyawan', keterangan: 'Sari', tanggal: '2027-04-01', nilai: 100000, jenis_potongan: 'kasbon' },
+    { jenis: 'potongan_karyawan', keterangan: 'Sari', tanggal: '2027-04-02', nilai: 25000, jenis_potongan: 'rokok' },
+    { jenis: 'potongan_karyawan', keterangan: 'Sari', tanggal: '2027-04-03', nilai: 40000, jenis_potongan: 'warung' },
+    { jenis: 'potongan_karyawan', keterangan: 'Sari', tanggal: '2027-04-04', nilai: 10000, jenis_potongan: 'terlambat' },
+    { jenis: 'potongan_karyawan', keterangan: 'Sari', tanggal: '2027-04-05', nilai: 50000, jenis_potongan: 'kasbon' },
+    { jenis: 'potongan_karyawan', keterangan: 'Sari', tanggal: '2027-04-06', nilai: 7500 },
+  ],
+  '2027-04-01',
+  '2027-04-30',
+)
+assert.deepEqual(ringkasJenisPotongan.potonganPerJenis, [
+  { jenis: 'kasbon', label: 'Kasbon', nilai: 150000 },
+  { jenis: 'rokok', label: 'Rokok', nilai: 25000 },
+  { jenis: 'warung', label: 'Warung', nilai: 40000 },
+  { jenis: 'terlambat', label: 'Terlambat', nilai: 10000 },
+  { jenis: 'lainnya', label: 'Potongan lain', nilai: 7500 },
+])
+assert.equal(ringkasJenisPotongan.potongan, 232500)
+assert.equal(ringkasJenisPotongan.totalDiterima, 300000 - 232500)
 const ringkasBelumLengkap = ringkasanGajiKaryawan(
   gajiBulananUji,
   absensiGajiUji.slice(0, 2),
@@ -403,6 +448,12 @@ assert.match(halaman, /ringkasanLemburGaji/)
 assert.match(halaman, /r\.rincian_lembur\.map/)
 assert.match(halaman, /nominal lembur yang dicatat/)
 assert.match(halaman, /Daftar karyawan/)
+assert.match(halaman, /Jenis potongan/)
+assert.match(halaman, /JENIS_POTONGAN_KARYAWAN/)
+assert.match(halaman, /catat_potongan_karyawan/)
+assert.match(halaman, /daftar-karyawan-potongan/)
+assert.match(halaman, /Samakan nama dengan karyawan di menu Absensi Karyawan agar potongan masuk ke slip/)
+assert.match(halaman, /labelJenisPotongan\(r\.jenis_potongan\)/)
 assert.match(halaman, /min-h-11/)
 assert.match(halaman, /className="tabel-gulir"/)
 assert.match(halamanAbsensi, /simpan_karyawan_dengan_tarif_lembur/)
@@ -440,7 +491,8 @@ assert.match(halamanRekapGaji, /Lihat slip /)
 assert.match(halamanRekapGaji, /slip-gaji-cetak/)
 assert.match(halamanRekapGaji, /cetak-slip-gaji/)
 assert.match(halamanRekapGaji, /window\.print\(\)/)
-assert.match(halamanRekapGaji, /rincianPotongan\.map/)
+assert.match(halamanRekapGaji, /potonganPerJenis\.map/)
+assert.match(halamanRekapGaji, /jenis_potongan/)
 assert.match(halamanRekapGaji, /Potongan absensi/)
 assert.match(halamanRekapGaji, /'Total diterima \(Rp\)'/)
 assert.match(halamanRekapGaji, /Pool reward bulanan \(Rp\)/)
@@ -471,6 +523,8 @@ assert.match(tutorial, /lebih dari 6 bulan/)
 assert.match(tutorial, /Rentang tanggal/)
 assert.match(tutorial, /24 Oktober sampai 23 November/)
 assert.match(tutorial, /Tanggal mulai dan Tanggal selesai/)
+assert.match(tutorial, /Jenis potongan: Kasbon, Rokok, Warung, Terlambat, atau Lainnya/)
+assert.match(tutorial, /Potongan tampil per jenis: Kasbon, Rokok, Warung, Terlambat, dan Potongan lain/)
 
 const simpanan = new Map()
 globalThis.localStorage = {
@@ -903,7 +957,7 @@ try {
   assert.equal(absensiUjiGaji.error, null, absensiUjiGaji.error?.message)
   const biayaUjiGaji = await db
     .from('biaya_operasional')
-    .select('jenis,keterangan,tanggal,nilai')
+    .select('jenis,keterangan,tanggal,nilai,jenis_potongan')
     .eq('pemilik', 'demo-admin')
   assert.equal(biayaUjiGaji.error, null, biayaUjiGaji.error?.message)
   const ringkasUji = ringkasanGajiKaryawan(
@@ -923,12 +977,64 @@ try {
   assert.equal(ringkasUji.rewardKinerja, 180000)
   assert.equal(ringkasUji.bonus, 50000)
   assert.equal(ringkasUji.potongan, 100000)
-  assert.deepEqual(ringkasUji.rincianPotongan, [{ tanggal: '2099-12-01', nilai: 100000 }])
+  assert.deepEqual(ringkasUji.rincianPotongan, [
+    { tanggal: '2099-12-01', nilai: 100000, jenis: 'lainnya' },
+  ])
+  assert.deepEqual(ringkasUji.potonganPerJenis, [
+    { jenis: 'lainnya', label: 'Potongan lain', nilai: 100000 },
+  ])
   assert.equal(
     ringkasUji.totalDiterima,
     420187.2,
     'slip memakai gaji dibayar dari absensi dan tidak menjumlah gaji tercatat dua kali',
   )
+  const potonganKasbon = await db.rpc('catat_potongan_karyawan', {
+    p_jenis_potongan: 'kasbon',
+    p_keterangan: 'Absensi Uji Bulanan',
+    p_tanggal: '2099-12-02',
+    p_nilai: 25000,
+  })
+  assert.equal(potonganKasbon.error, null, potonganKasbon.error?.message)
+  assert.equal(potonganKasbon.data.jenis, 'potongan_karyawan')
+  assert.equal(potonganKasbon.data.jenis_potongan, 'kasbon')
+  assert.equal(potonganKasbon.data.nilai, 25000)
+  const potonganRokok = await db.rpc('catat_potongan_karyawan', {
+    p_jenis_potongan: 'rokok',
+    p_keterangan: 'Absensi Uji Bulanan',
+    p_tanggal: '2099-12-03',
+    p_nilai: 30000,
+    p_periode_mulai: '2099-12-01',
+    p_periode_selesai: '2099-12-03',
+  })
+  assert.equal(potonganRokok.error, null, potonganRokok.error?.message)
+  assert.equal(potonganRokok.data.jenis_potongan, 'rokok')
+  assert.equal(potonganRokok.data.periode_mulai, '2099-12-01')
+  const potonganJenisSalah = await db.rpc('catat_potongan_karyawan', {
+    p_jenis_potongan: 'denda',
+    p_keterangan: 'Absensi Uji Bulanan',
+    p_tanggal: '2099-12-03',
+    p_nilai: 1000,
+  })
+  assert.match(potonganJenisSalah.error?.message ?? '', /Jenis potongan karyawan tidak dikenal/)
+  const biayaUjiPotongan = await db
+    .from('biaya_operasional')
+    .select('jenis,keterangan,tanggal,nilai,jenis_potongan')
+    .eq('pemilik', 'demo-admin')
+  assert.equal(biayaUjiPotongan.error, null, biayaUjiPotongan.error?.message)
+  const ringkasUjiPotongan = ringkasanGajiKaryawan(
+    { nama: 'Absensi Uji Bulanan', jenis: 'bulanan', gaji_bulanan: 120000, hari_kerja_terjadwal: 3 },
+    absensiUjiGaji.data,
+    biayaUjiPotongan.data,
+    '2099-12-01',
+    '2099-12-03',
+  )
+  assert.deepEqual(ringkasUjiPotongan.potonganPerJenis, [
+    { jenis: 'kasbon', label: 'Kasbon', nilai: 25000 },
+    { jenis: 'rokok', label: 'Rokok', nilai: 30000 },
+    { jenis: 'lainnya', label: 'Potongan lain', nilai: 100000 },
+  ])
+  assert.equal(ringkasUjiPotongan.potongan, 155000)
+  assert.equal(ringkasUjiPotongan.totalDiterima?.toFixed(2), '365187.20')
   const gajiAbsensiTidakCocok = await db.rpc('catat_gaji_operasional_dengan_absensi_banyak', {
     p_tanggal: tanggal,
     p_periode_mulai: '2099-12-01',

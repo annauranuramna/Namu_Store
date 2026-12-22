@@ -195,7 +195,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
         .lte('tanggal', selesai),
       supabase
         .from('biaya_operasional')
-        .select('id,jenis,keterangan,tanggal,nilai,periode_gaji_mulai,periode_gaji_selesai,dibuat_pada')
+        .select('id,jenis,keterangan,tanggal,nilai,jenis_potongan,periode_gaji_mulai,periode_gaji_selesai,dibuat_pada')
         .eq('pemilik', pemilik)
         .gte('tanggal', mulai)
         .lte('tanggal', selesai),
@@ -256,6 +256,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
         keterangan: String(r.keterangan ?? ''),
         tanggal: String(r.tanggal ?? ''),
         nilai: Number(r.nilai ?? 0),
+        jenis_potongan: r.jenis_potongan ? (String(r.jenis_potongan) as BiayaOperasional['jenis_potongan']) : null,
         periode_gaji_mulai: r.periode_gaji_mulai ? String(r.periode_gaji_mulai) : null,
         periode_gaji_selesai: r.periode_gaji_selesai ? String(r.periode_gaji_selesai) : null,
         dibuat_pada: String(r.dibuat_pada ?? ''),
@@ -787,14 +788,10 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
                   {slip.potonganAbsensi > 0 && (
                     <BarisSlip label="Potongan absensi" nilai={slip.potonganAbsensi} />
                   )}
-                  {slip.rincianPotongan.map((item, index) => (
-                    <BarisSlip
-                      key={`${item.tanggal}-${index}`}
-                      label={`Potongan ${tanggalTampil(item.tanggal)}`}
-                      nilai={item.nilai}
-                    />
+                  {slip.potonganPerJenis.map((item) => (
+                    <BarisSlip key={item.jenis} label={item.label} nilai={item.nilai} />
                   ))}
-                  {slip.potonganAbsensi === 0 && slip.rincianPotongan.length === 0 && (
+                  {slip.potonganAbsensi === 0 && slip.potonganPerJenis.length === 0 && (
                     <p className="bantuan col-span-2">Tidak ada potongan.</p>
                   )}
                 </dl>
