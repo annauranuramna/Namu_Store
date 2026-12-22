@@ -794,7 +794,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
                       </td>
                     </tr>
                   ))}
-                  <tr>
+                  <tr className="baris-total-rekap">
                     <td className="font-semibold" colSpan={3}>
                       Total {baris.length} karyawan
                     </td>

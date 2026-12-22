@@ -1328,6 +1328,20 @@ select.isian {
   border-bottom: 0;
 }
 
+/* Baris total pada Rekap Gaji tetap terlihat saat tabel digeser vertikal. */
+.tabel .baris-total-rekap td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: rgb(247, 250, 248);
+  border-top: 1px solid var(--garis);
+  font-weight: 600;
+}
+
+.tabel .baris-total-rekap:hover td {
+  background: rgb(247, 250, 248);
+}
+
 .tabel tbody tr:hover td {
   background: rgba(255, 255, 255, 0.55);
 }
