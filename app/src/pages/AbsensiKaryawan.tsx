@@ -2489,7 +2489,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
               <div>
                 <h4 className="text-sm font-semibold">Pengaturan reward</h4>
                 <p className="bantuan">
-                  Persentase dihitung dari pool bulanan di menu Rekap Gaji. Isi persentase yang berlaku untuk karyawan ini; kosongkan yang tidak berlaku. Reward MK untuk masa kerja, tunjangan divisi untuk divisi, Gaji TK hanya bila masa kerja lebih dari 6 bulan sejak tanggal masuk.
+                  Persentase dihitung dari dana bonus bulanan di menu Rekap Gaji. Isi persentase yang berlaku untuk karyawan ini; kosongkan yang tidak berlaku. Reward MK untuk masa kerja, tunjangan divisi untuk divisi, Gaji TK hanya bila masa kerja lebih dari 6 bulan sejak tanggal masuk.
                 </p>
               </div>
               {rewardTerkunci && (
@@ -2518,7 +2518,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                     className="isian angka"
                     placeholder="Mis. 0,2"
                   />
-                  <span className="bantuan">Bagian dari pool untuk reward masa kerja karyawan ini.</span>
+                  <span className="bantuan">Bagian dari dana bonus untuk reward masa kerja karyawan ini.</span>
                 </label>
                 <label className="ruas min-w-0">
                   <span className="label">Tunjangan divisi (%)</span>
@@ -2531,7 +2531,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                     className="isian angka"
                     placeholder="Mis. 0,15"
                   />
-                  <span className="bantuan">Bagian dari pool untuk tunjangan divisi karyawan ini.</span>
+                  <span className="bantuan">Bagian dari dana bonus untuk tunjangan divisi karyawan ini.</span>
                 </label>
                 <label className="ruas min-w-0">
                   <span className="label">Gaji TK (%)</span>
@@ -3967,7 +3967,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
             <p className="bantuan">Belum ada catatan absensi pada rentang tanggal ini.</p>
           ) : (
             <div className="tabel-gulir">
-              <table className="tabel">
+              <table className="tabel tabel-nama-lengket">
                 <thead>
                   <tr>
                     <th>Nama</th>
@@ -4069,7 +4069,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
           )
         ) : (
           <div className="tabel-gulir">
-            <table className="tabel tabel-rekap-karyawan">
+            <table className="tabel tabel-rekap-karyawan tabel-nama-lengket">
               <thead>
                 <tr>
                   <th>Nama</th>

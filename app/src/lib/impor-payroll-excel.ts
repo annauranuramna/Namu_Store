@@ -859,7 +859,7 @@ export function bacaDataPayrollExcel(buku: BukuKerjaExcel): DataPayrollExcel {
     peringatan.push('Kolom persentase Reward MK dan tunjangan divisi tidak ditemukan; persentase diisi 0.')
   }
   if (pool === null) {
-    peringatan.push('Nilai pool reward tidak ditemukan di kolom Sub Total. Isi kolom pool secara manual.')
+    peringatan.push('Nilai dana bonus tidak ditemukan di kolom Sub Total. Isi kolom dana bonus secara manual.')
   }
 
   const absensi = buku.lembar
@@ -991,7 +991,7 @@ export function rencanaImporPayroll(data: DataPayrollExcel, opsi: OpsiRencanaImp
       ? Math.round(opsi.pool * 100) / 100
       : null
   if (pool === null) {
-    peringatan.push('Pool reward belum diisi. Isi kolom pool bila ingin reward otomatis dihitung.')
+    peringatan.push('Dana bonus belum diisi. Isi kolom dana bonus bila ingin reward otomatis dihitung.')
   }
 
   const karyawanLama = opsi.karyawanLama ?? []

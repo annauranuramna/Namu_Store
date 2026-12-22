@@ -1378,7 +1378,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
               <span className="chip chip-kaca">{draft.length} barang</span>
             </div>
             <div className="tabel-gulir">
-              <table className="tabel">
+              <table className="tabel tabel-nama-kedua">
                 <thead>
                   <tr>
                     <th className="w-10">No</th>

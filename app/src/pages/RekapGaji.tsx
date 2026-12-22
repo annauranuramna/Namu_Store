@@ -310,7 +310,7 @@ export default function RekapGaji({
       .eq('bulan', bulanPool)
       .maybeSingle()
     if (hPool.error) {
-      setPesanPool(`Pool bulan ${namaBulan(bulanPool.slice(0, 7))} gagal dimuat: ${pesanGalat(hPool.error, 'baca')}`)
+      setPesanPool(`Dana bonus bulan ${namaBulan(bulanPool.slice(0, 7))} gagal dimuat: ${pesanGalat(hPool.error, 'baca')}`)
       setPool(0)
       setPoolInput('')
     } else {
@@ -387,7 +387,7 @@ export default function RekapGaji({
       const teks = poolInput.trim().replace(',', '.')
       const angkaPool = Number(teks)
       if (!teks || !Number.isFinite(angkaPool) || angkaPool <= 0 || angkaPool > 999999999999.99) {
-        setPesanPool('Pool bulanan harus angka lebih dari nol.')
+        setPesanPool('Dana bonus bulanan harus angka lebih dari nol.')
         return
       }
       nilai = angkaPool
@@ -404,8 +404,8 @@ export default function RekapGaji({
     setPoolInput(baru > 0 ? String(baru) : '')
     setPesanPool(
       hapus
-        ? `Pool bulan ${labelBulanPool} dihapus.`
-        : `Pool bulan ${labelBulanPool} tersimpan Rp.${angka(baru)}.`,
+        ? `Dana bonus bulan ${labelBulanPool} dihapus.`
+        : `Dana bonus bulan ${labelBulanPool} tersimpan Rp.${angka(baru)}.`,
     )
   }
 
@@ -682,13 +682,13 @@ export default function RekapGaji({
           <p className="bantuan">
             {rentang.valid
               ? `Contoh periode slip: 24 Oktober sampai 23 November. Pool reward memakai bulan tanggal selesai (${labelBulanPool}).`
-              : 'Contoh periode slip: 24 Oktober sampai 23 November. Perbaiki rentang tanggal untuk menghitung rekap dan pool reward.'}
+              : 'Contoh periode slip: 24 Oktober sampai 23 November. Perbaiki rentang tanggal untuk menghitung rekap dan dana bonus.'}
           </p>
         )}
 
         <div className="flex flex-wrap items-end gap-2.5">
           <label className="ruas w-full sm:w-72">
-            <span className="label">Pool reward bulanan (Rp)</span>
+            <span className="label">Dana bonus bulanan (Rp)</span>
             <RupiahInput
               nilai={poolInput}
               onNilai={setPoolInput}
@@ -697,7 +697,7 @@ export default function RekapGaji({
             <span className="bantuan">
               {rentang.valid
                 ? `Dasar hitung reward otomatis bulan ${labelBulanPool}.`
-                : 'Isi rentang tanggal yang valid untuk memuat pool reward.'}
+                : 'Isi rentang tanggal yang valid untuk memuat dana bonus.'}
             </span>
           </label>
           <button
@@ -706,7 +706,7 @@ export default function RekapGaji({
             onClick={() => void simpanPool()}
             disabled={memuat || menyimpanPool || !bolehUbahPool || !rentang.valid}
           >
-            {menyimpanPool ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan pool
+            {menyimpanPool ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan dana bonus
           </button>
           {pool > 0 && izinMaster(peran) && (
             <button
@@ -715,17 +715,17 @@ export default function RekapGaji({
               onClick={() => void simpanPool(true)}
               disabled={memuat || menyimpanPool}
             >
-              Hapus pool
+              Hapus dana bonus
             </button>
           )}
         </div>
         <p className="bantuan">
           Cara atur persentase: buka menu Absensi Karyawan, klik ikon pensil pada karyawan, gulir ke bagian Pengaturan
           reward, isi Tanggal masuk dan persentase Reward MK / tunjangan divisi / Gaji TK, lalu Simpan. Isi hanya yang
-          berlaku, kosongkan yang tidak. Pool bulanan dibagi ke karyawan sesuai persentase masing-masing.
+          berlaku, kosongkan yang tidak. Dana bonus bulanan dibagi ke karyawan sesuai persentase masing-masing.
         </p>
         {!izinMaster(peran) && pool > 0 && (
-          <p className="bantuan">Pool bulan {labelBulanPool} sudah diisi. Perubahan pool hanya bisa dilakukan master.</p>
+          <p className="bantuan">Dana bonus bulan {labelBulanPool} sudah diisi. Perubahan dana bonus hanya bisa dilakukan master.</p>
         )}
         {pesanPool && (
           <p role="status" className="bantuan">
@@ -734,7 +734,7 @@ export default function RekapGaji({
         )}
         {pool > 0 && (
           <p className="bantuan">
-            Pool bulan {labelBulanPool} Rp.{angka(pool)}. Total reward otomatis Rp.{angka(totalRewardOtomatis)}. Sisa pool Rp.{angka(sisaPool)}.
+            Dana bonus bulan {labelBulanPool} Rp.{angka(pool)}. Total reward otomatis Rp.{angka(totalRewardOtomatis)}. Sisa dana bonus Rp.{angka(sisaPool)}.
           </p>
         )}
 

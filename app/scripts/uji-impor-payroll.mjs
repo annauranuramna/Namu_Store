@@ -570,7 +570,8 @@ const tanpaPool = rencanaImporPayroll(data, {
 })
 assert.equal(tanpaPool.valid, true)
 assert.equal(tanpaPool.pool, null)
-assert.ok(tanpaPool.peringatan.some((p) => p.includes('Pool reward belum diisi')))
+assert.ok(tanpaPool.peringatan.some((p) => p.includes('Dana bonus belum diisi')))
+
 
 // Pemeriksaan sambungan layar dan tutorial.
 const halamanRekapGaji = fs.readFileSync(new URL('../src/pages/RekapGaji.tsx', import.meta.url), 'utf8')

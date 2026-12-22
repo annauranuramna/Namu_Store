@@ -222,12 +222,12 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
 
       let poolDisimpan = false
       if (rencana.pool !== null) {
-        setProgres('Menyimpan pool reward bulanan...')
+        setProgres('Menyimpan dana bonus bulanan...')
         const h = await supabase.rpc('simpan_pool_gaji', {
           p_bulan: rencana.poolBulan,
           p_nilai: rencana.pool,
         })
-        if (h.error) throw new Error(`Pool reward gagal disimpan: ${pesanGalat(h.error, 'tulis')}`)
+        if (h.error) throw new Error(`Dana bonus gagal disimpan: ${pesanGalat(h.error, 'tulis')}`)
         poolDisimpan = true
       }
 
@@ -530,7 +530,7 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
 
                   {rencana.karyawan.length > 0 && (
                     <div className="tabel-gulir">
-                      <table className="tabel">
+                      <table className="tabel tabel-nama-lengket">
                         <thead>
                           <tr>
                             <th>Nama</th>

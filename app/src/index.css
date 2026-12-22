@@ -1137,23 +1137,62 @@ select.isian {
 
 /* ---------- Tabel ---------- */
 
-/* Kolom Nama pada Rekap Gaji tetap terlihat saat tabel digeser ke samping. */
+/* Kolom Nama pada tabel dengan gulir samping tetap terlihat saat tabel digeser. */
 .tabel-rekap-gaji th:first-child,
-.tabel-rekap-gaji td:first-child {
+.tabel-rekap-gaji td:first-child,
+.tabel-nama-lengket th:first-child,
+.tabel-nama-lengket td:first-child,
+.tabel-rekap-karyawan th:first-child,
+.tabel-rekap-karyawan td:first-child {
   position: sticky;
   left: 0;
   z-index: 2;
   background: #fff;
 }
 
-.tabel-rekap-gaji thead th:first-child {
+.tabel-rekap-gaji thead th:first-child,
+.tabel-nama-lengket thead th:first-child,
+.tabel-rekap-karyawan thead th:first-child {
   z-index: 4;
   background: rgb(247, 250, 248);
 }
 
-.tabel-rekap-gaji .baris-total-rekap td:first-child {
+.tabel-rekap-gaji .baris-total-rekap td:first-child,
+.tabel-nama-lengket .baris-total-rekap td:first-child,
+.tabel-rekap-karyawan .baris-total-rekap td:first-child {
   z-index: 3;
   background: rgb(247, 250, 248);
+}
+
+.tabel-rekap-gaji tbody tr:hover td:first-child,
+.tabel-nama-lengket tbody tr:hover td:first-child,
+.tabel-rekap-karyawan tbody tr:hover td:first-child {
+  background: #fff;
+}
+
+/* Tabel dengan kolom No lalu Nama: kedua kolom tetap terlihat saat digeser. */
+.tabel-nama-kedua th:first-child,
+.tabel-nama-kedua td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #fff;
+}
+.tabel-nama-kedua th:nth-child(2),
+.tabel-nama-kedua td:nth-child(2) {
+  position: sticky;
+  left: 2.5rem;
+  z-index: 2;
+  background: #fff;
+}
+.tabel-nama-kedua thead th:first-child,
+.tabel-nama-kedua thead th:nth-child(2) {
+  z-index: 4;
+  background: rgb(247, 250, 248);
+}
+.tabel-nama-kedua tbody tr:hover td:first-child,
+.tabel-nama-kedua tbody tr:hover td:nth-child(2) {
+  background: #fff;
 }
 
 .tabel-gulir {
