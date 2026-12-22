@@ -107,6 +107,14 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
   const [rentangSelesai, setRentangSelesai] = useState(() => rentangPola(bulanIni()).selesai)
   const [imporTerbuka, setImporTerbuka] = useState(false)
   const [pesanImpor, setPesanImpor] = useState<string | null>(null)
+  const [riwayatImpor, setRiwayatImpor] = useState<{ tanggal: string; ringkasan: string } | null>(() => {
+    try {
+      const mentah = localStorage.getItem('namu-payroll-impor-terakhir')
+      return mentah ? (JSON.parse(mentah) as { tanggal: string; ringkasan: string }) : null
+    } catch {
+      return null
+    }
+  })
 
   const rentang = useMemo<{
     valid: boolean
@@ -528,6 +536,11 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
             {pesanImpor}
           </p>
         )}
+        {riwayatImpor && (
+          <p className="bantuan">
+            Impor terakhir: {new Date(riwayatImpor.tanggal).toLocaleString('id-ID')} - {riwayatImpor.ringkasan}
+          </p>
+        )}
         {modePeriode === 'rentang' && (
           <p className="bantuan">
             {rentang.valid
@@ -725,6 +738,11 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
           onSelesai={(hasil) => {
             setImporTerbuka(false)
             setPesanImpor(hasil.ringkasan)
+            const riwayat = { tanggal: new Date().toISOString(), ringkasan: hasil.ringkasan }
+            setRiwayatImpor(riwayat)
+            try {
+              localStorage.setItem('namu-payroll-impor-terakhir', JSON.stringify(riwayat))
+            } catch {}
             const bulanPool = `${hasil.selesai.slice(0, 7)}-01`
             if (
               modePeriode === 'rentang' &&
