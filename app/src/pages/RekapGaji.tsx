@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CircleAlert, Download, Loader2, Printer, Receipt, Save } from 'lucide-react'
+import { CalendarDays, CircleAlert, Download, Loader2, Printer, Receipt, Save } from 'lucide-react'
 import RupiahInput from '../components/RupiahInput'
 import { izinMaster, type Peran } from '../lib/izin'
 import { supabase } from '../lib/supabase'
@@ -36,6 +36,45 @@ function bulanIni() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
+function tanggalValid(teks: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(teks)) return false
+  const waktu = new Date(`${teks}T00:00:00.000Z`).getTime()
+  return Number.isFinite(waktu) && new Date(waktu).toISOString().slice(0, 10) === teks
+}
+
+function geserBulan(isoBulan: string, selisih: number) {
+  if (!/^\d{4}-\d{2}$/.test(isoBulan)) return ''
+  const [y, m] = isoBulan.split('-').map(Number)
+  const d = new Date(Date.UTC(y, m - 1 + selisih, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+// Pola default rentang gaji seperti file Excel klien: 24 bulan sebelumnya s/d 23 bulan terpilih.
+function rentangPola(isoBulan: string) {
+  const sebelum = geserBulan(isoBulan, -1)
+  return {
+    mulai: sebelum ? `${sebelum}-24` : '',
+    selesai: /^\d{4}-\d{2}$/.test(isoBulan) ? `${isoBulan}-23` : '',
+  }
+}
+
+function namaBulan(isoBulan: string) {
+  if (!/^\d{4}-\d{2}$/.test(isoBulan)) return '-'
+  const [y, m] = isoBulan.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('id-ID', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
+function selisihHari(mulai: string, selesai: string) {
+  const a = Date.parse(`${mulai}T00:00:00.000Z`)
+  const b = Date.parse(`${selesai}T00:00:00.000Z`)
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return -1
+  return Math.round((b - a) / 86_400_000)
+}
+
 function BarisSlip({ label, nilai }: { label: string; nilai: number }) {
   return (
     <>
@@ -61,6 +100,54 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
   const [poolInput, setPoolInput] = useState('')
   const [menyimpanPool, setMenyimpanPool] = useState(false)
   const [pesanPool, setPesanPool] = useState<string | null>(null)
+  const [modePeriode, setModePeriode] = useState<'bulan' | 'rentang'>('bulan')
+  const [rentangMulai, setRentangMulai] = useState(() => rentangPola(bulanIni()).mulai)
+  const [rentangSelesai, setRentangSelesai] = useState(() => rentangPola(bulanIni()).selesai)
+
+  const rentang = useMemo<{
+    valid: boolean
+    mulai: string
+    selesai: string
+    bulanPool: string
+    pesan: string | null
+  }>(() => {
+    if (modePeriode === 'bulan') {
+      const mulai = awalBulan(bulan)
+      const selesai = akhirBulan(bulan)
+      const valid = Boolean(mulai && selesai)
+      return { valid, mulai, selesai, bulanPool: mulai, pesan: valid ? null : 'Pilih bulan periode gaji.' }
+    }
+    const mulai = rentangMulai
+    const selesai = rentangSelesai
+    if (!tanggalValid(mulai) || !tanggalValid(selesai)) {
+      return {
+        valid: false,
+        mulai,
+        selesai,
+        bulanPool: '',
+        pesan: 'Isi tanggal mulai dan tanggal selesai periode gaji.',
+      }
+    }
+    if (selesai < mulai) {
+      return {
+        valid: false,
+        mulai,
+        selesai,
+        bulanPool: '',
+        pesan: 'Tanggal selesai harus sama atau setelah tanggal mulai.',
+      }
+    }
+    if (selisihHari(mulai, selesai) + 1 > 366) {
+      return {
+        valid: false,
+        mulai,
+        selesai,
+        bulanPool: '',
+        pesan: 'Rentang periode gaji maksimal 366 hari.',
+      }
+    }
+    return { valid: true, mulai, selesai, bulanPool: `${selesai.slice(0, 7)}-01`, pesan: null }
+  }, [modePeriode, bulan, rentangMulai, rentangSelesai])
 
   useEffect(() => {
     const shell = document.querySelector('.app-shell')
@@ -79,13 +166,11 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [slip])
 
-  const muat = useCallback(async (b: string) => {
+  const muat = useCallback(async (mulai: string, selesai: string, bulanPool: string) => {
     setMemuat(true)
     setPesan(null)
     setSlip(null)
-    const mulai = awalBulan(b)
-    const selesai = akhirBulan(b)
-    if (!mulai || !selesai) {
+    if (!mulai || !selesai || !bulanPool) {
       setMemuat(false)
       return
     }
@@ -180,10 +265,10 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
       .from('pool_gaji_bulanan')
       .select('id,pemilik,bulan,nilai')
       .eq('pemilik', pemilik)
-      .eq('bulan', mulai)
+      .eq('bulan', bulanPool)
       .maybeSingle()
     if (hPool.error) {
-      setPesanPool(`Pool bulan ini gagal dimuat: ${pesanGalat(hPool.error, 'baca')}`)
+      setPesanPool(`Pool bulan ${namaBulan(bulanPool.slice(0, 7))} gagal dimuat: ${pesanGalat(hPool.error, 'baca')}`)
       setPool(0)
       setPoolInput('')
     } else {
@@ -195,12 +280,24 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
   }, [])
 
   useEffect(() => {
-    void muat(bulan)
-  }, [bulan, muat])
+    if (!rentang.valid) {
+      setMemuat(false)
+      setKaryawan([])
+      setAbsensi([])
+      setBiaya([])
+      setPool(0)
+      setPoolInput('')
+      setPesanPool(null)
+      setSlip(null)
+      return
+    }
+    void muat(rentang.mulai, rentang.selesai, rentang.bulanPool)
+  }, [rentang.valid, rentang.mulai, rentang.selesai, rentang.bulanPool, muat])
 
   const baris = useMemo<BarisGaji[]>(() => {
-    const mulai = awalBulan(bulan)
-    const selesai = akhirBulan(bulan)
+    if (!rentang.valid) return []
+    const mulai = rentang.mulai
+    const selesai = rentang.selesai
     const barisAbsensi = absensi.map((a) => ({
       nama: a.nama,
       tanggal: a.tanggal,
@@ -217,7 +314,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
       gajiPokok: p.jenis === 'bulanan' ? p.gaji_bulanan : p.gaji_harian,
       hariKerjaTerjadwal: p.hari_kerja_terjadwal,
     }))
-  }, [karyawan, absensi, biaya, bulan, pool])
+  }, [karyawan, absensi, biaya, rentang.valid, rentang.mulai, rentang.selesai, pool])
 
   const totalTercatat = bulatUang(baris.reduce((a, r) => a + r.tercatat, 0))
   const totalGajiDibayar = bulatUang(baris.reduce((a, r) => a + (r.gajiDibayar ?? 0), 0))
@@ -238,9 +335,10 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
   )
   const sisaPool = bulatUang(pool - totalRewardOtomatis)
   const bolehUbahPool = izinMaster(peran) || pool === 0
+  const labelBulanPool = rentang.bulanPool ? namaBulan(rentang.bulanPool.slice(0, 7)) : '-'
 
   async function simpanPool(hapus = false) {
-    if (menyimpanPool || memuat) return
+    if (menyimpanPool || memuat || !rentang.valid || !rentang.bulanPool) return
     setPesanPool(null)
     let nilai: number | null = null
     if (!hapus) {
@@ -253,7 +351,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
       nilai = angkaPool
     }
     setMenyimpanPool(true)
-    const hasil = await supabase.rpc('simpan_pool_gaji', { p_bulan: awalBulan(bulan), p_nilai: nilai })
+    const hasil = await supabase.rpc('simpan_pool_gaji', { p_bulan: rentang.bulanPool, p_nilai: nilai })
     setMenyimpanPool(false)
     if (hasil.error) {
       setPesanPool(`Pool gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
@@ -262,7 +360,11 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
     const baru = hapus ? 0 : Number((hasil.data as { nilai?: unknown } | null)?.nilai ?? nilai ?? 0)
     setPool(baru > 0 ? baru : 0)
     setPoolInput(baru > 0 ? String(baru) : '')
-    setPesanPool(hapus ? 'Pool bulan ini dihapus.' : `Pool bulan ini tersimpan Rp.${angka(baru)}.`)
+    setPesanPool(
+      hapus
+        ? `Pool bulan ${labelBulanPool} dihapus.`
+        : `Pool bulan ${labelBulanPool} tersimpan Rp.${angka(baru)}.`,
+    )
   }
 
   function eksporCsv() {
@@ -318,7 +420,8 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const tautan = document.createElement('a')
     tautan.href = url
-    tautan.download = `rekap-gaji-${bulan}.csv`
+    const namaBerkas = modePeriode === 'bulan' ? bulan : `${rentang.mulai}_${rentang.selesai}`
+    tautan.download = `rekap-gaji-${namaBerkas}.csv`
     tautan.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 0)
   }
@@ -334,43 +437,102 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
             <div>
               <h2 className="bagian-judul">Rekap gaji bulanan</h2>
               <p className="bagian-sub">
-                Pilih bulan. Gaji bulanan dihitung dari absensi; borongan, harian, dan campuran diambil dari
-                catatan biaya operasional pada bulan yang sama.
+                Pilih periode bulanan atau rentang tanggal gaji. Gaji bulanan dihitung dari absensi; borongan, harian,
+                dan campuran diambil dari catatan biaya operasional pada periode yang sama.
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-end gap-2.5">
-          <label className="ruas w-44">
-            <span className="label">Bulan</span>
-            <input
-              type="month"
-              value={bulan}
-              onChange={(e) => setBulan(e.target.value)}
-              className="isian"
-            />
-          </label>
-          <button type="button" className="tombol min-h-11" onClick={eksporCsv} disabled={memuat || baris.length === 0}>
+          <div className="segmen shrink-0 flex-wrap self-end" role="group" aria-label="Pilihan periode gaji">
+            <button
+              type="button"
+              className="whitespace-nowrap"
+              aria-pressed={modePeriode === 'bulan'}
+              onClick={() => setModePeriode('bulan')}
+            >
+              Bulanan
+            </button>
+            <button
+              type="button"
+              className="whitespace-nowrap"
+              aria-pressed={modePeriode === 'rentang'}
+              onClick={() => {
+                if (modePeriode !== 'rentang') {
+                  const pola = rentangPola(bulan)
+                  setRentangMulai(pola.mulai)
+                  setRentangSelesai(pola.selesai)
+                }
+                setModePeriode('rentang')
+              }}
+            >
+              Rentang tanggal
+            </button>
+          </div>
+          {modePeriode === 'bulan' ? (
+            <label className="ruas w-44">
+              <span className="label">Bulan</span>
+              <input
+                type="month"
+                value={bulan}
+                onChange={(e) => setBulan(e.target.value)}
+                className="isian"
+              />
+            </label>
+          ) : (
+            <>
+              <label className="ruas w-44">
+                <span className="label">Tanggal mulai</span>
+                <input
+                  type="date"
+                  value={rentangMulai}
+                  onChange={(e) => setRentangMulai(e.target.value)}
+                  className="isian"
+                />
+              </label>
+              <label className="ruas w-44">
+                <span className="label">Tanggal selesai</span>
+                <input
+                  type="date"
+                  value={rentangSelesai}
+                  onChange={(e) => setRentangSelesai(e.target.value)}
+                  className="isian"
+                />
+              </label>
+            </>
+          )}
+          <button type="button" className="tombol min-h-11" onClick={eksporCsv} disabled={memuat || !rentang.valid || baris.length === 0}>
             <Download size={15} /> Unduh CSV
           </button>
         </div>
+        {modePeriode === 'rentang' && (
+          <p className="bantuan">
+            {rentang.valid
+              ? `Contoh periode slip: 24 Oktober sampai 23 November. Pool reward memakai bulan tanggal selesai (${labelBulanPool}).`
+              : 'Contoh periode slip: 24 Oktober sampai 23 November. Perbaiki rentang tanggal untuk menghitung rekap dan pool reward.'}
+          </p>
+        )}
 
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,18rem)_auto_auto] sm:items-end">
-          <label className="ruas min-w-0">
+        <div className="flex flex-wrap items-end gap-2.5">
+          <label className="ruas w-full sm:w-72">
             <span className="label">Pool reward bulanan (Rp)</span>
             <RupiahInput
               nilai={poolInput}
               onNilai={setPoolInput}
-              disabled={memuat || menyimpanPool || !bolehUbahPool}
+              disabled={memuat || menyimpanPool || !bolehUbahPool || !rentang.valid}
             />
-            <span className="bantuan">Dasar hitung reward otomatis bulan ini.</span>
+            <span className="bantuan">
+              {rentang.valid
+                ? `Dasar hitung reward otomatis bulan ${labelBulanPool}.`
+                : 'Isi rentang tanggal yang valid untuk memuat pool reward.'}
+            </span>
           </label>
           <button
             type="button"
             className="tombol tombol-utama min-h-11"
             onClick={() => void simpanPool()}
-            disabled={memuat || menyimpanPool || !bolehUbahPool}
+            disabled={memuat || menyimpanPool || !bolehUbahPool || !rentang.valid}
           >
             {menyimpanPool ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan pool
           </button>
@@ -386,7 +548,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
           )}
         </div>
         {!izinMaster(peran) && pool > 0 && (
-          <p className="bantuan">Pool bulan ini sudah diisi. Perubahan pool hanya bisa dilakukan master.</p>
+          <p className="bantuan">Pool bulan {labelBulanPool} sudah diisi. Perubahan pool hanya bisa dilakukan master.</p>
         )}
         {pesanPool && (
           <p role="status" className="bantuan">
@@ -395,7 +557,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
         )}
         {pool > 0 && (
           <p className="bantuan">
-            Pool bulan ini Rp.{angka(pool)}. Total reward otomatis Rp.{angka(totalRewardOtomatis)}. Sisa pool Rp.{angka(sisaPool)}.
+            Pool bulan {labelBulanPool} Rp.{angka(pool)}. Total reward otomatis Rp.{angka(totalRewardOtomatis)}. Sisa pool Rp.{angka(sisaPool)}.
           </p>
         )}
 
@@ -410,6 +572,14 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
           <div className="kosong flex-1 justify-center">
             <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
             <p className="kosong-judul">Memuat rekap gaji…</p>
+          </div>
+        ) : !rentang.valid ? (
+          <div className="kosong flex-1 justify-center">
+            <span className="kosong-ikon">
+              <CalendarDays size={20} />
+            </span>
+            <p className="kosong-judul">Periode gaji belum valid</p>
+            <p className="kosong-teks">{rentang.pesan}</p>
           </div>
         ) : baris.length === 0 ? (
           <div className="kosong flex-1 justify-center">
@@ -514,7 +684,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
               </table>
             </div>
             <p className="bantuan">
-              Periode {tanggalTampil(awalBulan(bulan))} s/d {tanggalTampil(akhirBulan(bulan))}. Gaji bulanan tampil
+              Periode {tanggalTampil(rentang.mulai)} s/d {tanggalTampil(rentang.selesai)}. Gaji bulanan tampil
               bila absensi bulanan lengkap (jumlah hari kerja cocok). Reward MK, tunjangan divisi, dan Gaji TK dihitung
               otomatis dari pool bulanan dikali persentase karyawan. Gaji TK hanya berlaku bila masa kerja lebih dari 6
               bulan. Bila pool bulan ini belum diisi, reward memakai catatan biaya operasional. Total diterima = gaji
@@ -548,7 +718,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
               <div className="text-center">
                 <p className="font-semibold">Slip gaji karyawan</p>
                 <p className="bantuan">
-                  Periode {tanggalTampil(awalBulan(bulan))} s/d {tanggalTampil(akhirBulan(bulan))}
+                  Periode {tanggalTampil(rentang.mulai)} s/d {tanggalTampil(rentang.selesai)}
                 </p>
               </div>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
@@ -571,12 +741,12 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
               </dl>
               {slip.jenis === 'bulanan' && !slip.absensiLengkap && (
                 <p className="bantuan">
-                  Absensi bulan ini belum lengkap. Gaji bulanan baru bisa dihitung setelah jumlah hari kerja absensi
-                  sama dengan hari kerja terjadwal.
+                  Absensi pada periode ini belum lengkap. Gaji bulanan baru bisa dihitung setelah jumlah hari kerja
+                  absensi sama dengan hari kerja terjadwal.
                 </p>
               )}
               {(slip.rewardMkOtomatis > 0 || slip.tunjanganDivisiOtomatis > 0 || slip.gajiTkOtomatis > 0) && (
-                <p className="bantuan">Reward otomatis dihitung dari pool bulanan Rp.{angka(pool)}.</p>
+                <p className="bantuan">Reward otomatis dihitung dari pool bulan {labelBulanPool} Rp.{angka(pool)}.</p>
               )}
               <div>
                 <p className="font-semibold">Penghasilan</p>
@@ -607,7 +777,7 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
                   )}
                   {slip.rewardKinerja > 0 && <BarisSlip label="Reward kinerja" nilai={slip.rewardKinerja} />}
                   {!slipAdaPenghasilan && (
-                    <p className="bantuan col-span-2">Belum ada penghasilan tercatat pada bulan ini.</p>
+                    <p className="bantuan col-span-2">Belum ada penghasilan tercatat pada periode ini.</p>
                   )}
                 </dl>
               </div>

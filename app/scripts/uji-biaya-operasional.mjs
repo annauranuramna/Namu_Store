@@ -343,6 +343,30 @@ const ringkasOtomatisHarian = ringkasanGajiKaryawan(
 assert.equal(ringkasOtomatisHarian.tunjanganDivisi, 70093.6, 'reward otomatis juga berlaku untuk karyawan harian')
 assert.equal(ringkasOtomatisHarian.gajiTk, 0)
 assert.equal(ringkasOtomatisHarian.totalDiterima, 100000 + 70093.6)
+assert.equal(lebihDariEnamBulan('2026-05-24', '2026-11-23'), false, 'kurang satu hari dari 6 bulan')
+const ringkasRentang = ringkasanGajiKaryawan(
+  { nama: 'Sari', jenis: 'bulanan', gaji_bulanan: 120000, hari_kerja_terjadwal: 3 },
+  [
+    { nama: 'Sari', tanggal: '2027-10-23', status: 'tanpa_upah' },
+    { nama: 'Sari', tanggal: '2027-10-24', status: 'hadir' },
+    { nama: 'Sari', tanggal: '2027-11-05', status: 'hadir' },
+    { nama: 'Sari', tanggal: '2027-11-23', status: 'hadir' },
+    { nama: 'Sari', tanggal: '2027-11-24', status: 'tanpa_upah' },
+  ],
+  [
+    { jenis: 'bonus_karyawan', keterangan: 'Sari', tanggal: '2027-10-23', nilai: 88888 },
+    { jenis: 'bonus_karyawan', keterangan: 'Sari', tanggal: '2027-10-24', nilai: 10000 },
+    { jenis: 'bonus_karyawan', keterangan: 'Sari', tanggal: '2027-11-23', nilai: 20000 },
+    { jenis: 'bonus_karyawan', keterangan: 'Sari', tanggal: '2027-11-24', nilai: 99999 },
+  ],
+  '2027-10-24',
+  '2027-11-23',
+)
+assert.equal(ringkasRentang.hariKerja, 3, 'absensi dihitung dalam rentang 24 Oktober sampai 23 November')
+assert.equal(ringkasRentang.absensiLengkap, true)
+assert.equal(ringkasRentang.gajiDibayar, 120000)
+assert.equal(ringkasRentang.bonus, 30000, 'bonus di luar rentang tidak ikut')
+assert.equal(ringkasRentang.totalDiterima, 150000)
 assert.deepEqual(
   STATUS_ABSENSI_KARYAWAN.map(({ id }) => id),
   ['hadir', 'tanpa_upah', 'izin_dibayar', 'tidak_dijadwalkan'],
@@ -427,6 +451,15 @@ assert.match(halamanRekapGaji, /simpan_pool_gaji/)
 assert.match(halamanRekapGaji, /Gaji TK/)
 assert.match(halamanRekapGaji, /'Gaji TK \(Rp\)'/)
 assert.match(halamanRekapGaji, /ringkasanGajiKaryawan\(p, barisAbsensi, biaya, mulai, selesai, pool\)/)
+assert.match(halamanRekapGaji, /Rentang tanggal/)
+assert.match(halamanRekapGaji, /Tanggal mulai/)
+assert.match(halamanRekapGaji, /Tanggal selesai/)
+assert.match(halamanRekapGaji, /rentangPola/)
+assert.match(halamanRekapGaji, /bulan tanggal selesai/)
+assert.match(
+  halamanRekapGaji,
+  /Periode \{tanggalTampil\(rentang\.mulai\)\} s\/d \{tanggalTampil\(rentang\.selesai\)\}/,
+)
 const tutorial = fs.readFileSync(new URL('../src/lib/tutorial.ts', import.meta.url), 'utf8')
 assert.match(tutorial, /tekan Tambah Baris/)
 assert.match(tutorial, /minimal dua huruf/)
@@ -435,6 +468,9 @@ assert.match(tutorial, /tarif lembur per jam/)
 assert.match(tutorial, /rincian lembur per tanggal/)
 assert.match(tutorial, /Pool reward bulanan/)
 assert.match(tutorial, /lebih dari 6 bulan/)
+assert.match(tutorial, /Rentang tanggal/)
+assert.match(tutorial, /24 Oktober sampai 23 November/)
+assert.match(tutorial, /Tanggal mulai dan Tanggal selesai/)
 
 const simpanan = new Map()
 globalThis.localStorage = {

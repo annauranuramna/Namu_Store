@@ -142,7 +142,7 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
   'rekap-gaji': {
     eyebrow: 'Gaji karyawan',
     judul: 'Rekap Gaji',
-    teks: 'Rekap gaji bulanan per karyawan dari absensi dan catatan biaya operasional. Pilih bulan untuk melihat rinciannya.'
+    teks: 'Rekap gaji bulanan per karyawan dari absensi dan catatan biaya operasional. Pilih bulan atau rentang tanggal untuk melihat rinciannya.'
   },
   'laporan-beli': {
     eyebrow: 'Uang keluar',
