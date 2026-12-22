@@ -1159,6 +1159,7 @@ select.isian {
 .tabel-gulir {
   overflow: auto;
   max-height: min(62vh, 42rem);
+  opacity: 1;
   border-radius: var(--radius-component);
   border: 1px solid var(--garis);
   background: rgba(255, 255, 255, 0.86);
@@ -2503,9 +2504,14 @@ select.isian {
 }
 
 .kaca:has(.bagian-kepala):not(.section-tertutup) > :not(.bagian-kepala) {
-  max-height: 5000px;
   opacity: 1;
   transition: max-height 0.35s ease, opacity 0.2s ease;
+}
+
+/* Tabel yang bisa digeser tetap memakai batas tinggi sendiri, supaya scrollbar
+   samping tidak ikut turun ke bawah saat halaman digulir. */
+.kaca:has(.bagian-kepala):not(.section-tertutup) > :not(.bagian-kepala):not(.tabel-gulir) {
+  max-height: 5000px;
 }
 
 .kaca:has(.bagian-kepala).section-tertutup .bagian-kepala {
