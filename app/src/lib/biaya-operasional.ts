@@ -446,7 +446,7 @@ export function ringkasanGajiKaryawan(
     for (const b of biaya) {
       if (b.tanggal < mulai || b.tanggal > selesai) continue
       if (kunciNamaGaji(b.keterangan) !== namaK) continue
-      if (b.jenis === 'gaji_karyawan' || (jenisGaji !== null && b.jenis === jenisGaji)) {
+      if (b.jenis === 'gaji_karyawan' || (jenisGaji !== null && b.jenis === jenisGaji) || b.jenis === 'uang_jalan_luar_kota') {
         gajiTercatat = bulatUang(gajiTercatat + b.nilai)
       } else if (b.jenis === 'bonus_karyawan') {
         bonus = bulatUang(bonus + b.nilai)
