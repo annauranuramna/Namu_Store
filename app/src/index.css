@@ -2168,7 +2168,8 @@ select.isian {
 
 .faktur-tabel-gulir {
   margin-top: 1.25rem;
-  overflow-x: auto;
+  overflow: auto;
+  max-height: min(62vh, 42rem);
 }
 
 .faktur-tabel {
