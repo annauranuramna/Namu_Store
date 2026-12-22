@@ -4,7 +4,6 @@ import { CalendarDays, CircleAlert, Download, FileSpreadsheet, Loader2, Printer,
 import RupiahInput from '../components/RupiahInput'
 import ImporPayrollExcel from '../components/ImporPayrollExcel'
 import { izinMaster, type Peran } from '../lib/izin'
-import type { Tab } from '../lib/tab'
 import { supabase } from '../lib/supabase'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
@@ -93,10 +92,8 @@ function labelJenis(j: Karyawan['jenis']) {
 
 export default function RekapGaji({
   peran,
-  onBukaMenu,
 }: {
   peran: Peran
-  onBukaMenu?: (tab: Tab) => void
 }) {
   const [bulan, setBulan] = useState(bulanIni)
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
@@ -688,13 +685,6 @@ export default function RekapGaji({
               Hapus pool
             </button>
           )}
-          <button
-            type="button"
-            className="tombol tombol-halus min-h-11"
-            onClick={() => onBukaMenu?.('absensi')}
-          >
-            Atur persentase reward (buka Absensi Karyawan)
-          </button>
         </div>
         <p className="bantuan">
           Cara atur persentase: buka menu Absensi Karyawan, klik ikon pensil pada karyawan, gulir ke bagian Pengaturan
