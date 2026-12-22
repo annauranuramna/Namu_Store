@@ -416,66 +416,31 @@ export default function RekapGaji({ peran }: { peran: Peran }) {
     try {
       const akun = await supabase.auth.getUser()
       if (akun.error || !akun.data.user?.id) throw new Error('Akun aktif tidak ditemukan.')
-      const uid = akun.data.user.id
       const mulai = cadanganImpor.mulai
       const selesai = cadanganImpor.selesai
-      const namaSet = new Set((cadanganImpor.nama ?? []).map((n) => String(n).trim().toLowerCase()))
+      const namaCadangan = (cadanganImpor.nama ?? []).map((n) => String(n).trim())
 
-      const curAbs = await supabase
-        .from('absensi_karyawan')
-        .select('id,nama')
-        .eq('pemilik', uid)
-        .gte('tanggal', mulai)
-        .lte('tanggal', selesai)
-      if (curAbs.error) throw curAbs.error
-      const idAbs = (curAbs.data ?? [])
-        .filter((r) => namaSet.has(String((r as Record<string, unknown>).nama ?? '').trim().toLowerCase()))
-        .map((r) => String((r as Record<string, unknown>).id))
-      if (idAbs.length > 0) {
-        const delAbs = await supabase.from('absensi_karyawan').delete().in('id', idAbs)
-        if (delAbs.error) throw delAbs.error
-      }
-
-      const curBiaya = await supabase
-        .from('biaya_operasional')
-        .select('id,jenis,keterangan')
-        .eq('pemilik', uid)
-        .gte('tanggal', mulai)
-        .lte('tanggal', selesai)
-      if (curBiaya.error) throw curBiaya.error
-      const idBiaya = (curBiaya.data ?? [])
-        .filter((r) => {
-          const rec = r as Record<string, unknown>
-          const jenis = String(rec.jenis ?? '')
-          if (jenis !== 'potongan_karyawan' && jenis !== 'reward_kinerja') return false
-          return namaSet.has(String(rec.keterangan ?? '').trim().toLowerCase())
-        })
-        .map((r) => String((r as Record<string, unknown>).id))
-      if (idBiaya.length > 0) {
-        const delBiaya = await supabase.from('biaya_operasional').delete().in('id', idBiaya)
-        if (delBiaya.error) throw delBiaya.error
-      }
-
-      const absInsert = (cadanganImpor.absensi ?? []).map((row) => {
+      const absCadangan = (cadanganImpor.absensi ?? []).map((row) => {
         const r = { ...(row as Record<string, unknown>) }
         delete r.id
         delete r.pemilik
         return r
       })
-      if (absInsert.length > 0) {
-        const insAbs = await supabase.from('absensi_karyawan').insert(absInsert)
-        if (insAbs.error) throw insAbs.error
-      }
-      const biayaInsert = (cadanganImpor.biaya ?? []).map((row) => {
+      const biayaCadangan = (cadanganImpor.biaya ?? []).map((row) => {
         const r = { ...(row as Record<string, unknown>) }
         delete r.id
         delete r.pemilik
         return r
       })
-      if (biayaInsert.length > 0) {
-        const insBiaya = await supabase.from('biaya_operasional').insert(biayaInsert)
-        if (insBiaya.error) throw insBiaya.error
-      }
+
+      const hasil = await supabase.rpc('pulihkan_data_payroll_excel', {
+        p_periode_mulai: mulai,
+        p_periode_selesai: selesai,
+        p_nama: namaCadangan,
+        p_absensi: absCadangan,
+        p_biaya: biayaCadangan,
+      })
+      if (hasil.error) throw hasil.error
 
       localStorage.removeItem('namu-payroll-cadangan-impor-terakhir')
       setCadanganImpor(null)
