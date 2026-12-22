@@ -504,7 +504,7 @@ export default function BiayaOperasional() {
             >
               {Array.from(new Set(JENIS_BIAYA_OPERASIONAL.map((item) => item.kelompok))).map((kelompok) => {
                 const itemKelompok = JENIS_BIAYA_OPERASIONAL.filter(
-                  (item) => item.kelompok === kelompok && item.id !== 'gaji_karyawan' && item.id !== 'potongan_karyawan',
+                  (item) => item.kelompok === kelompok && item.kelompok !== 'Gaji & perjalanan',
                 )
                 if (itemKelompok.length === 0) return null
                 return (
