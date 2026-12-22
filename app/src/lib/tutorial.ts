@@ -380,9 +380,9 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Pilih file Excel .xlsx atau .xlsm milik klien. Aplikasi membaca sheet seperti Pembagian Gaji New, Absensi Kehadiran, dan Slip Gaji.',
       'Periksa Tanggal mulai, Tanggal selesai, dan Pool reward. Hari ke-1 pada sheet absensi memakai Tanggal mulai, dan pool disimpan untuk bulan Tanggal selesai.',
       'Periksa daftar karyawan, jumlah absensi, potongan, reward kinerja, dan peringatan. Tekan Impor sekarang untuk menyimpan.',
-      'Setelah selesai, aplikasi membuka periode tersebut di Rekap Gaji. Karyawan dengan nama sama diperbarui, absensi pada tanggal sama ditimpa, dan potongan atau reward kinerja yang sudah ada dengan nama, jenis, dan nominal sama dilewati.',
+      'Setelah selesai, aplikasi membuka periode tersebut di Rekap Gaji. Karyawan dengan nama sama diperbarui. Absensi, potongan, dan reward kinerja karyawan yang ada di file pada periode itu diganti dengan isi Excel: data lama dihapus lalu diisi ulang, jadi impor ulang tidak menggandakan nominal.',
     ],
-    catatan: 'Impor Excel mengisi karyawan (divisi, tanggal masuk, persentase Reward MK dari Reward MK 1 + Reward MK 2, tunjangan divisi, dan Gaji TK), absensi harian, pool reward bulanan, potongan dari bagian POTONGAN di slip (Kasbon, Rokok, Warung, Terlambat, atau Potongan lain), dan Reward Kinerja dan Kehadiran. File .xls lama harus disimpan ulang sebagai .xlsx. Impor hanya untuk akun master.',
+    catatan: 'Impor Excel mengganti data payroll periode itu untuk karyawan yang ada di file, bukan menambah. Isinya: karyawan (divisi, tanggal masuk, persentase Reward MK dari Reward MK 1 + Reward MK 2, tunjangan divisi, dan Gaji TK), absensi harian, pool reward bulanan, potongan dari bagian POTONGAN di slip (Kasbon, Rokok, Warung, Terlambat, atau Potongan lain), dan Reward Kinerja dan Kehadiran. Data karyawan lain dan biaya operasional jenis lain tidak diubah. File .xls lama harus disimpan ulang sebagai .xlsx. Impor hanya untuk akun master.',
     tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },
   },
 ]

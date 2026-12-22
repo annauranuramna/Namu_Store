@@ -1951,6 +1951,175 @@ export function buatKlienDemo() {
     return hasil.map(salin)
   }
 
+  // Sama dengan ganti_data_payroll_excel() di migrasi 0106: data payroll periode itu untuk
+  // karyawan yang ada di file diganti (dihapus lalu diisi ulang), bukan ditambahkan.
+  function gantiDataPayrollExcel(args: Record<string, any>) {
+    if (!adminSekarang) {
+      throw buatGalat('Mengganti data payroll hanya bisa dilakukan akun master.')
+    }
+    const mulai = String(args.p_periode_mulai ?? '')
+    const selesai = String(args.p_periode_selesai ?? '')
+    if (!tanggalValid(mulai) || !tanggalValid(selesai) || selesai < mulai) {
+      throw buatGalat('Periode payroll harus diisi dan tanggal akhir tidak boleh sebelum tanggal awal.')
+    }
+    if (!Array.isArray(args.p_hari) || !Array.isArray(args.p_biaya)) {
+      throw buatGalat('Daftar absensi atau potongan tidak valid.')
+    }
+    const nama = new Set<string>()
+    for (const item of Array.isArray(args.p_nama) ? args.p_nama : []) {
+      const kunci = String(item ?? '').trim().toLowerCase()
+      if (kunci) nama.add(kunci)
+    }
+    if (nama.size === 0) throw buatGalat('Daftar nama karyawan payroll belum diisi.')
+
+    const hariValid = args.p_hari.map((item: Record<string, any>, index: number) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw buatGalat(`Baris absensi ${index + 1} tidak terbaca.`)
+      }
+      const namaBaris = String(item.nama ?? '').trim()
+      if (!namaBaris || namaBaris.length > 200) {
+        throw buatGalat('Nama karyawan pada absensi harus diisi dan maksimal 200 karakter.')
+      }
+      const kunci = namaBaris.toLowerCase()
+      if (!nama.has(kunci)) {
+        throw buatGalat(`Absensi ${namaBaris} berada di luar daftar karyawan yang diimpor.`)
+      }
+      const tanggal = String(item.tanggal ?? '')
+      if (!tanggalValid(tanggal) || tanggal < mulai || tanggal > selesai) {
+        throw buatGalat(`Tanggal absensi ${namaBaris} berada di luar periode payroll.`)
+      }
+      const status = String(item.status ?? '')
+      if (!STATUS_ABSENSI_KARYAWAN.some((opsi) => opsi.id === status)) {
+        throw buatGalat(`Status absensi untuk ${namaBaris} tidak dikenal.`)
+      }
+      const keterangan = String(item.keterangan ?? '').trim()
+      if (status !== 'hadir' && !keterangan) {
+        throw buatGalat(`Isi keterangan untuk ${namaBaris} yang tidak masuk.`)
+      }
+      if (keterangan.length > 500) throw buatGalat('Keterangan absensi maksimal 500 karakter.')
+      if (
+        !daftarKaryawan.some(
+          (baris) =>
+            String(baris.pemilik) === uidSekarang &&
+            String(baris.nama).trim().toLowerCase() === kunci,
+        )
+      ) {
+        throw buatGalat(`Karyawan ${namaBaris} tidak ditemukan pada daftar.`)
+      }
+      return {
+        nama: namaBaris,
+        tanggal,
+        status,
+        keterangan: status === 'hadir' ? null : keterangan,
+        setengah_hari: item.setengah_hari === true && status === 'hadir',
+      }
+    })
+
+    const biayaValid = args.p_biaya.map((item: Record<string, any>, index: number) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw buatGalat(`Baris potongan ${index + 1} tidak terbaca.`)
+      }
+      const namaBaris = String(item.nama ?? '').trim()
+      if (!namaBaris || namaBaris.length > 200) {
+        throw buatGalat('Nama karyawan pada potongan atau reward harus diisi dan maksimal 200 karakter.')
+      }
+      if (!nama.has(namaBaris.toLowerCase())) {
+        throw buatGalat(`Potongan atau reward ${namaBaris} berada di luar daftar karyawan yang diimpor.`)
+      }
+      const jenis = String(item.jenis ?? '')
+      if (jenis !== 'potongan_karyawan' && jenis !== 'reward_kinerja') {
+        throw buatGalat(`Jenis potongan atau reward untuk ${namaBaris} tidak dikenal.`)
+      }
+      const nilai = Math.round(Number(item.nilai) * 100) / 100
+      if (!Number.isFinite(nilai) || nilai <= 0 || nilai > 999999999999.99) {
+        throw buatGalat(`Nominal potongan atau reward untuk ${namaBaris} harus lebih dari nol.`)
+      }
+      let jenisPotongan: string | null = null
+      if (jenis === 'potongan_karyawan') {
+        jenisPotongan = String(item.jenis_potongan ?? '').trim().toLowerCase()
+        if (!JENIS_POTONGAN_KARYAWAN.some((opsi) => opsi.id === jenisPotongan)) {
+          throw buatGalat(`Jenis potongan karyawan untuk ${namaBaris} tidak dikenal.`)
+        }
+      }
+      return { nama: namaBaris, jenis, nilai, jenis_potongan: jenisPotongan }
+    })
+
+    let hapusAbsensi = 0
+    for (let i = absensiKaryawan.length - 1; i >= 0; i -= 1) {
+      const baris = absensiKaryawan[i]
+      if (
+        String(baris.pemilik) === uidSekarang &&
+        String(baris.tanggal) >= mulai &&
+        String(baris.tanggal) <= selesai &&
+        nama.has(String(baris.nama).trim().toLowerCase())
+      ) {
+        absensiKaryawan.splice(i, 1)
+        hapusAbsensi += 1
+      }
+    }
+    let hapusBiaya = 0
+    for (let i = biayaOperasional.length - 1; i >= 0; i -= 1) {
+      const baris = biayaOperasional[i]
+      if (
+        String(baris.pemilik) === uidSekarang &&
+        String(baris.tanggal) >= mulai &&
+        String(baris.tanggal) <= selesai &&
+        (baris.jenis === 'potongan_karyawan' || baris.jenis === 'reward_kinerja') &&
+        nama.has(String(baris.keterangan).trim().toLowerCase())
+      ) {
+        biayaOperasional.splice(i, 1)
+        hapusBiaya += 1
+      }
+    }
+
+    const dibuatPada = new Date().toISOString()
+    for (const hari of hariValid) {
+      absensiKaryawan.push({
+        id: idBaru('abs'),
+        pemilik: uidSekarang,
+        nama: hari.nama,
+        tanggal: hari.tanggal,
+        status: hari.status,
+        keterangan: hari.keterangan,
+        jam_lembur: 0,
+        nominal_lembur: 0,
+        jenis_hari: null,
+        terlambat: false,
+        setengah_hari: hari.setengah_hari,
+        is_supir: false,
+        jam_masuk: null,
+        jam_keluar: null,
+        borongan_harga_id: null,
+        borongan_nama_barang: null,
+        borongan_harga: null,
+        borongan_jumlah: null,
+        borongan_item: [],
+        dibuat_pada: dibuatPada,
+      })
+    }
+    for (const biaya of biayaValid) {
+      biayaOperasional.push({
+        id: idBaru('bop'),
+        pemilik: uidSekarang,
+        jenis: biaya.jenis,
+        keterangan: biaya.nama,
+        tanggal: selesai,
+        nilai: uang(biaya.nilai),
+        periode_mulai: null,
+        periode_selesai: null,
+        jenis_potongan: biaya.jenis_potongan,
+        dibuat_pada: dibuatPada,
+      })
+    }
+
+    return {
+      absensi_dihapus: hapusAbsensi,
+      biaya_dihapus: hapusBiaya,
+      absensi_disimpan: hariValid.length,
+      biaya_disimpan: biayaValid.length,
+    }
+  }
+
   function catatAbsensiKaryawanBanyak(args: Record<string, any>) {
     const tanggal = String(args.p_tanggal ?? '')
     const daftar = args.p_baris
@@ -6330,6 +6499,11 @@ export function buatKlienDemo() {
       }
       if (nama === 'catat_potongan_karyawan') {
         const hasil = catatPotonganKaryawan(args)
+        simpanDemo()
+        return { data: hasil, error: null }
+      }
+      if (nama === 'ganti_data_payroll_excel') {
+        const hasil = gantiDataPayrollExcel(args)
         simpanDemo()
         return { data: hasil, error: null }
       }

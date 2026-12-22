@@ -123,21 +123,6 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
       setProgres('Memeriksa akun...')
       const akun = await supabase.auth.getUser()
       if (akun.error || !akun.data.user?.id) throw new Error('Akun aktif tidak ditemukan.')
-      const pemilik = akun.data.user.id
-      const hBiaya = await supabase
-        .from('biaya_operasional')
-        .select('id,jenis,keterangan,tanggal,nilai,jenis_potongan')
-        .eq('pemilik', pemilik)
-        .gte('tanggal', rencana.periodeMulai)
-        .lte('tanggal', rencana.periodeSelesai)
-      if (hBiaya.error) throw new Error(`Data biaya lama gagal dimuat: ${pesanGalat(hBiaya.error, 'baca')}`)
-      const biayaLama = ((hBiaya.data ?? []) as Record<string, unknown>[]).map((r) => ({
-        jenis: String(r.jenis),
-        keterangan: String(r.keterangan ?? ''),
-        nilai: Number(r.nilai ?? 0),
-        jenis_potongan: r.jenis_potongan ? String(r.jenis_potongan) : null,
-      }))
-
       const petaLama = new Map(karyawanLama.map((k) => [k.nama.trim().toLowerCase(), k]))
       let baru = 0
       let diperbarui = 0
@@ -186,116 +171,62 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
         poolDisimpan = true
       }
 
-      const perTanggal = new Map<string, typeof rencana.absensi>()
-      for (const a of rencana.absensi) {
-        const daftarTanggal = perTanggal.get(a.tanggal) ?? []
-        daftarTanggal.push(a)
-        perTanggal.set(a.tanggal, daftarTanggal)
-      }
-      let nAbsensi = 0
-      for (let i = 0; i < rencana.tanggalAbsensi.length; i++) {
-        const tanggal = rencana.tanggalAbsensi[i]
-        setProgres(`Menyimpan absensi tanggal ${tanggalTampil(tanggal)} (${i + 1} dari ${rencana.tanggalAbsensi.length})...`)
-        const baris = (perTanggal.get(tanggal) ?? []).map((a) => ({
-          nama: a.nama,
-          status: a.status,
-          keterangan: a.keterangan,
-          jam_lembur: 0,
-          setengah_hari: a.setengahHari,
-        }))
-        const h = await supabase.rpc('catat_absensi_karyawan_banyak', {
-          p_tanggal: tanggal,
-          p_baris: baris,
-        })
-        if (h.error) throw new Error(`Absensi tanggal ${tanggalTampil(tanggal)} gagal disimpan: ${pesanGalat(h.error, 'tulis')}`)
-        nAbsensi += baris.length
-      }
-
-      let nPotonganBaru = 0
-      let nRewardBaru = 0
-      let nDilewati = 0
-      const nominalSama = (a: number, b: number) =>
-        Math.abs(Math.round(a * 100) - Math.round(b * 100)) === 0
-      const sudahAdaBiaya = (jenis: string, nama: string, nilai: number, jenisPotongan: string | null) =>
-        biayaLama.some(
-          (b) =>
-            b.jenis === jenis &&
-            b.keterangan.trim().toLowerCase() === nama.trim().toLowerCase() &&
-            nominalSama(b.nilai, nilai) &&
-            (b.jenis_potongan ?? null) === (jenisPotongan ?? null),
-        )
-      const totalBiaya = rencana.potongan.length + rencana.rewardKinerja.length
-      let urutanBiaya = 0
-      for (const p of rencana.potongan) {
-        urutanBiaya++
-        if (sudahAdaBiaya('potongan_karyawan', p.nama, p.nilai, p.jenis)) {
-          nDilewati++
-          continue
-        }
-        setProgres(`Menyimpan potongan ${urutanBiaya} dari ${totalBiaya}: ${p.nama}...`)
-        const h = await supabase.rpc('catat_potongan_karyawan', {
-          p_jenis_potongan: p.jenis,
-          p_keterangan: p.nama,
-          p_tanggal: rencana.periodeSelesai,
-          p_nilai: p.nilai,
-          p_periode_mulai: null,
-          p_periode_selesai: null,
-        })
-        if (h.error) throw new Error(`Potongan untuk ${p.nama} gagal disimpan: ${pesanGalat(h.error, 'tulis')}`)
-        biayaLama.push({
+      setProgres('Mengganti absensi, potongan, dan reward kinerja periode ini...')
+      const hari = rencana.absensi.map((a) => ({
+        nama: a.nama,
+        tanggal: a.tanggal,
+        status: a.status,
+        keterangan: a.keterangan,
+        setengah_hari: a.setengahHari,
+      }))
+      const biaya = [
+        ...rencana.potongan.map((p) => ({
+          nama: p.nama,
           jenis: 'potongan_karyawan',
-          keterangan: p.nama,
           nilai: p.nilai,
           jenis_potongan: p.jenis,
-        })
-        nPotonganBaru++
-      }
-      for (const r of rencana.rewardKinerja) {
-        urutanBiaya++
-        if (sudahAdaBiaya('reward_kinerja', r.nama, r.nilai, null)) {
-          nDilewati++
-          continue
-        }
-        setProgres(`Menyimpan reward kinerja ${urutanBiaya} dari ${totalBiaya}: ${r.nama}...`)
-        const h = await supabase.rpc('catat_biaya_operasional_dengan_periode', {
-          p_jenis: 'reward_kinerja',
-          p_keterangan: r.nama,
-          p_tanggal: rencana.periodeSelesai,
-          p_nilai: r.nilai,
-          p_periode_mulai: null,
-          p_periode_selesai: null,
-        })
-        if (h.error) throw new Error(`Reward kinerja ${r.nama} gagal disimpan: ${pesanGalat(h.error, 'tulis')}`)
-        biayaLama.push({
+        })),
+        ...rencana.rewardKinerja.map((r) => ({
+          nama: r.nama,
           jenis: 'reward_kinerja',
-          keterangan: r.nama,
           nilai: r.nilai,
           jenis_potongan: null,
-        })
-        nRewardBaru++
+        })),
+      ]
+      const hGanti = await supabase.rpc('ganti_data_payroll_excel', {
+        p_periode_mulai: rencana.periodeMulai,
+        p_periode_selesai: rencana.periodeSelesai,
+        p_nama: rencana.karyawan.map((k) => k.nama),
+        p_hari: hari,
+        p_biaya: biaya,
+      })
+      if (hGanti.error) {
+        throw new Error(`Data payroll gagal diganti: ${pesanGalat(hGanti.error, 'tulis')}`)
       }
+      const hasilGanti = (hGanti.data ?? {}) as Record<string, unknown>
+      const nAbsensiDihapus = Number(hasilGanti.absensi_dihapus ?? 0)
+      const nBiayaDihapus = Number(hasilGanti.biaya_dihapus ?? 0)
 
       const bagian = [
         `${baru} karyawan baru`,
         `${diperbarui} karyawan diperbarui`,
-        `${nAbsensi} catatan absensi`,
-        `${nPotonganBaru} potongan`,
-        `${nRewardBaru} reward kinerja`,
+        `${rencana.absensi.length} catatan absensi`,
+        `${rencana.potongan.length} potongan`,
+        `${rencana.rewardKinerja.length} reward kinerja`,
       ]
       if (poolDisimpan && rencana.pool !== null) bagian.push(`pool Rp.${angka(rencana.pool)}`)
-      if (nDilewati > 0) bagian.push(`${nDilewati} catatan sudah ada dilewati`)
       setMenyimpan(false)
       setProgres(null)
       onSelesai({
         mulai: rencana.periodeMulai,
         selesai: rencana.periodeSelesai,
-        ringkasan: `Impor Excel selesai: ${bagian.join(', ')}.`,
+        ringkasan: `Impor Excel selesai: ${bagian.join(', ')}. Data lama periode ini diganti (${nAbsensiDihapus} absensi dan ${nBiayaDihapus} potongan/reward dihapus).`,
       })
     } catch (error) {
       setMenyimpan(false)
       setProgres(null)
       setGalat(
-        `${error instanceof Error ? error.message : 'Impor payroll gagal.'} Data yang sudah tersimpan tidak hilang; perbaiki lalu impor ulang.`,
+        `${error instanceof Error ? error.message : 'Impor payroll gagal.'} Data payroll lama tidak hilang; perbaiki lalu impor ulang.`,
       )
     }
   }
@@ -519,9 +450,10 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
                   )}
 
                   <p className="bantuan">
-                    Saat diimpor, karyawan dengan nama yang sama diperbarui, absensi pada tanggal yang sama
-                    ditimpa, dan potongan atau reward kinerja yang sudah ada dengan nama, jenis, dan nominal sama
-                    pada periode ini dilewati.
+                    Saat diimpor, data payroll periode ini untuk karyawan yang ada di file diganti: absensi pada
+                    periode ini, potongan, dan reward kinerja lama dihapus lalu diisi ulang dari Excel. Karyawan
+                    dengan nama sama diperbarui. Pool bulan tersebut diganti dengan nilai di atas. Data karyawan
+                    lain dan biaya operasional jenis lain tidak diubah.
                   </p>
                 </>
               )}

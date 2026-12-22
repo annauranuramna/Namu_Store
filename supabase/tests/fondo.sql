@@ -8831,6 +8831,169 @@ exception when others then
           false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 131. ganti data payroll Excel mengganti absensi, potongan, dan reward periode ===
+
+do $$
+declare
+  v_admin uuid := '00000000-0000-4000-8000-000000000031';
+  v_karyawan public.karyawan;
+  v_manual public.biaya_operasional;
+  v_hasil1 jsonb;
+  v_hasil2 jsonb;
+  v_staf_ditolak boolean := false;
+  v_invalid_ditolak boolean := false;
+  v_abs int := -1;
+  v_abs_setengah int := -1;
+  v_pot int := -1;
+  v_rk int := -1;
+  v_nilai_pot numeric := -1;
+  v_nilai_rk numeric := -1;
+  v_manual_utuh boolean := false;
+  v_abs_setelah_gagal int := -1;
+  v_abs_setelah_kosong int := -1;
+  v_pot_setelah_kosong int := -1;
+  v_ok boolean := false;
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+
+  v_karyawan := public.simpan_karyawan(
+    p_id => null,
+    p_nama => 'Uji Ganti Payroll',
+    p_jenis => 'bulanan',
+    p_gaji_bulanan => 1000000,
+    p_hari_kerja_terjadwal => 2
+  );
+  perform public.catat_absensi_karyawan_banyak(
+    date '2099-12-01', '[{"nama":"Uji Ganti Payroll","status":"hadir"}]'::jsonb
+  );
+  perform public.catat_absensi_karyawan_banyak(
+    date '2099-12-02', '[{"nama":"Uji Ganti Payroll","status":"hadir"}]'::jsonb
+  );
+  perform public.catat_potongan_karyawan('Uji Ganti Payroll', date '2099-12-23', 5000, 'kasbon');
+  perform public.catat_biaya_operasional_dengan_periode(
+    'reward_kinerja', 'Uji Ganti Payroll', date '2099-12-23', 10000, null, null
+  );
+  v_manual := public.catat_biaya_operasional('listrik', 'Uji listrik tetap', date '2099-12-10', 50000);
+
+  -- Staff tidak boleh mengganti data payroll.
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
+  begin
+    perform public.ganti_data_payroll_excel(
+      date '2099-12-01', date '2099-12-23', array['Uji Ganti Payroll'],
+      '[{"nama":"Uji Ganti Payroll","tanggal":"2099-12-01","status":"hadir","keterangan":null,"setengah_hari":false}]'::jsonb,
+      '[]'::jsonb
+    );
+  exception when raise_exception then
+    v_staf_ditolak := sqlerrm like '%hanya bisa dilakukan akun master%';
+  end;
+
+  -- Impor ulang: nominal potongan berubah (5000 -> 7000), reward berubah (10000 -> 25000),
+  -- absensi diganti dua hari dengan satu setengah hari.
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  v_hasil1 := public.ganti_data_payroll_excel(
+    date '2099-12-01', date '2099-12-23', array['Uji Ganti Payroll'],
+    '[
+      {"nama":"Uji Ganti Payroll","tanggal":"2099-12-01","status":"hadir","keterangan":null,"setengah_hari":false},
+      {"nama":"Uji Ganti Payroll","tanggal":"2099-12-02","status":"hadir","keterangan":null,"setengah_hari":true}
+    ]'::jsonb,
+    '[
+      {"nama":"Uji Ganti Payroll","jenis":"potongan_karyawan","nilai":7000,"jenis_potongan":"kasbon"},
+      {"nama":"Uji Ganti Payroll","jenis":"reward_kinerja","nilai":25000,"jenis_potongan":null}
+    ]'::jsonb
+  );
+  select count(*),
+         count(*) filter (where setengah_hari)
+    into v_abs, v_abs_setengah
+    from public.absensi_karyawan
+   where pemilik = v_admin
+     and lower(btrim(nama)) = 'uji ganti payroll'
+     and tanggal between date '2099-11-24' and date '2099-12-23';
+  select count(*), coalesce(max(nilai), 0)
+    into v_pot, v_nilai_pot
+    from public.biaya_operasional
+   where pemilik = v_admin
+     and jenis = 'potongan_karyawan'
+     and lower(btrim(keterangan)) = 'uji ganti payroll'
+     and tanggal between date '2099-12-01' and date '2099-12-23';
+  select count(*), coalesce(max(nilai), 0)
+    into v_rk, v_nilai_rk
+    from public.biaya_operasional
+   where pemilik = v_admin
+     and jenis = 'reward_kinerja'
+     and lower(btrim(keterangan)) = 'uji ganti payroll'
+     and tanggal between date '2099-12-01' and date '2099-12-23';
+  select exists (
+    select 1 from public.biaya_operasional where id = v_manual.id and nilai = 50000
+  ) into v_manual_utuh;
+
+  -- Baris tidak valid ditolak dan data lama tetap utuh.
+  begin
+    perform public.ganti_data_payroll_excel(
+      date '2099-12-01', date '2099-12-23', array['Uji Ganti Payroll'],
+      '[]'::jsonb,
+      '[{"nama":"Uji Ganti Payroll","jenis":"lainnya","nilai":1000,"jenis_potongan":null}]'::jsonb
+    );
+  exception when raise_exception then
+    v_invalid_ditolak := sqlerrm like '%tidak dikenal%';
+  end;
+  select count(*) into v_abs_setelah_gagal
+    from public.absensi_karyawan
+   where pemilik = v_admin
+     and lower(btrim(nama)) = 'uji ganti payroll'
+     and tanggal between date '2099-12-01' and date '2099-12-23';
+
+  -- Impor dengan daftar potongan kosong menghapus potongan dan reward lama, bukan menyisakannya.
+  v_hasil2 := public.ganti_data_payroll_excel(
+    date '2099-12-01', date '2099-12-23', array['Uji Ganti Payroll'],
+    '[{"nama":"Uji Ganti Payroll","tanggal":"2099-12-01","status":"hadir","keterangan":null,"setengah_hari":false}]'::jsonb,
+    '[]'::jsonb
+  );
+  select count(*) into v_abs_setelah_kosong
+    from public.absensi_karyawan
+   where pemilik = v_admin
+     and lower(btrim(nama)) = 'uji ganti payroll'
+     and tanggal between date '2099-12-01' and date '2099-12-23';
+  select count(*) into v_pot_setelah_kosong
+    from public.biaya_operasional
+   where pemilik = v_admin
+     and jenis in ('potongan_karyawan', 'reward_kinerja')
+     and lower(btrim(keterangan)) = 'uji ganti payroll'
+     and tanggal between date '2099-12-01' and date '2099-12-23';
+  reset role;
+
+  v_ok := v_staf_ditolak and v_invalid_ditolak
+          and (v_hasil1 ->> 'absensi_dihapus')::int = 2
+          and (v_hasil1 ->> 'biaya_dihapus')::int = 2
+          and (v_hasil1 ->> 'absensi_disimpan')::int = 2
+          and (v_hasil1 ->> 'biaya_disimpan')::int = 2
+          and v_abs = 2 and v_abs_setengah = 1
+          and v_pot = 1 and v_nilai_pot = 7000
+          and v_rk = 1 and v_nilai_rk = 25000
+          and v_manual_utuh and v_abs_setelah_gagal = 2
+          and (v_hasil2 ->> 'absensi_dihapus')::int = 2
+          and (v_hasil2 ->> 'biaya_dihapus')::int = 2
+          and v_abs_setelah_kosong = 1 and v_pot_setelah_kosong = 0;
+
+  insert into uji (nama, lulus, catatan)
+  values ('131. impor payroll Excel mengganti data periode, bukan menambah',
+          v_ok,
+          'hasil1=' || v_hasil1::text || ', staff ditolak=' || v_staf_ditolak
+            || ', invalid ditolak=' || v_invalid_ditolak
+            || ', absensi=' || v_abs || '/' || v_abs_setengah
+            || ', potongan=' || v_pot || '/' || v_nilai_pot
+            || ', reward=' || v_rk || '/' || v_nilai_rk
+            || ', listrik utuh=' || v_manual_utuh
+            || ', setelah gagal=' || v_abs_setelah_gagal
+            || ', hasil2=' || v_hasil2::text
+            || ', setelah kosong=' || v_abs_setelah_kosong || '/' || v_pot_setelah_kosong);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('131. impor payroll Excel mengganti data periode, bukan menambah', false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.pool_gaji_bulanan;
 delete from public.return_bagian;
 delete from public.return_barang;
