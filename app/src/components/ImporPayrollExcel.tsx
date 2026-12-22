@@ -57,6 +57,8 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
   const [galat, setGalat] = useState<string | null>(null)
   const [menyimpan, setMenyimpan] = useState(false)
   const [progres, setProgres] = useState<string | null>(null)
+  const [lamaDihapus, setLamaDihapus] = useState<{ absensi: number; potongan: number; reward: number } | null>(null)
+  const [memuatLama, setMemuatLama] = useState(false)
   const inputBerkas = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -80,6 +82,60 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
       karyawanLama,
     })
   }, [dataExcel, mulai, selesai, poolInput, karyawanLama])
+
+  useEffect(() => {
+    if (!rencana || !rencana.valid || rencana.karyawan.length === 0) {
+      setLamaDihapus(null)
+      setMemuatLama(false)
+      return
+    }
+    let aktif = true
+    setMemuatLama(true)
+    setLamaDihapus(null)
+    void (async () => {
+      try {
+        const akun = await supabase.auth.getUser()
+        const uid = akun.data.user?.id
+        if (!uid || !aktif) return
+        const namaSet = new Set(rencana.karyawan.map((k) => k.nama.trim().toLowerCase()))
+        const absRes = await supabase
+          .from('absensi_karyawan')
+          .select('nama')
+          .eq('pemilik', uid)
+          .gte('tanggal', rencana.periodeMulai)
+          .lte('tanggal', rencana.periodeSelesai)
+        if (!aktif) return
+        if (absRes.error) throw absRes.error
+        const nAbs = (absRes.data ?? []).filter((r) =>
+          namaSet.has(String(r.nama ?? '').trim().toLowerCase()),
+        ).length
+
+        const biayaRes = await supabase
+          .from('biaya_operasional')
+          .select('jenis,keterangan')
+          .eq('pemilik', uid)
+          .gte('tanggal', rencana.periodeMulai)
+          .lte('tanggal', rencana.periodeSelesai)
+        if (!aktif) return
+        if (biayaRes.error) throw biayaRes.error
+        let nPot = 0
+        let nRew = 0
+        for (const r of biayaRes.data ?? []) {
+          if (!namaSet.has(String(r.keterangan ?? '').trim().toLowerCase())) continue
+          if (r.jenis === 'potongan_karyawan') nPot++
+          else if (r.jenis === 'reward_kinerja') nRew++
+        }
+        if (aktif) setLamaDihapus({ absensi: nAbs, potongan: nPot, reward: nRew })
+      } catch {
+        if (aktif) setLamaDihapus(null)
+      } finally {
+        if (aktif) setMemuatLama(false)
+      }
+    })()
+    return () => {
+      aktif = false
+    }
+  }, [mulai, selesai, dataExcel, karyawanLama])
 
   async function pilihBerkas(e: ChangeEvent<HTMLInputElement>) {
     const berkas = e.target.files?.[0]
@@ -380,6 +436,14 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
                       ? `Rp.${angka(rencana.pool)} bulan ${namaBulan(rencana.poolBulan.slice(0, 7))}`
                       : 'akan dilewati'}
                     .
+                  </p>
+
+                  <p className="bantuan">
+                    Data lama yang akan diganti: {memuatLama
+                      ? 'memuat...'
+                      : lamaDihapus
+                        ? `${lamaDihapus.absensi} absensi, ${lamaDihapus.potongan} potongan, ${lamaDihapus.reward} reward kinerja.`
+                        : 'gagal dimuat'}
                   </p>
 
                   {rencana.karyawan.length > 0 && (
