@@ -5,10 +5,10 @@ export default function Tutorial({ onBukaMenu }: { onBukaMenu: (tab: Tab) => voi
   return (
     <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
       <div>
-        <h2 className="bagian-judul">Panduan poin 1–25</h2>
+        <h2 className="bagian-judul">Panduan poin 1–{PANDUAN.length}</h2>
         <p className="bagian-sub">
-          Pilih satu poin untuk melihat langkah dan menu yang bisa dibuka. Statusnya menjelaskan fitur yang tersedia,
-          termasuk batas demo dan hal yang belum dibuat. Poin baru ditandai di menu Tutorial.
+          Pilih satu poin untuk melihat langkah, efek tiap fitur, dan menu yang bisa dibuka. Statusnya menjelaskan fitur
+          yang tersedia, termasuk batas demo dan hal yang belum dibuat. Poin baru ditandai di menu Tutorial.
         </p>
       </div>
       <div className="flex flex-col divide-y divide-[var(--garis)]">
@@ -31,6 +31,16 @@ export default function Tutorial({ onBukaMenu }: { onBukaMenu: (tab: Tab) => voi
                   </ol>
                 ) : (
                   <p className="bantuan">Belum ada langkah yang bisa dicoba untuk poin ini.</p>
+                )}
+                {poin.efek.length > 0 && (
+                  <div className="flex flex-col gap-1">
+                    <p className="text-sm font-semibold">Efek</p>
+                    <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
+                      {poin.efek.map((efek) => (
+                        <li key={efek}>{efek}</li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
                 {poin.catatan && <p className="bantuan">{poin.catatan}</p>}
                 {tujuan && (

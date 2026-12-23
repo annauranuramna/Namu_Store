@@ -12,6 +12,7 @@ export type PoinTutorial = {
     | 'Sebagian tersedia'
     | 'Belum tersedia'
   langkah: string[]
+  efek: string[]
   tujuan?: { tab: Tab; label: string }
   catatan?: string
 }
@@ -28,6 +29,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Kalau satu kemasan juga dipotong jadi ukuran lain, isi Potongan lain (kalau ada) lewat Tambah potongan lain. Contoh: 1 lembar triplek juga bisa dipakai untuk 5 produk. Nanti di Produksi tinggal pilih ukuran yang dipakai.',
       'Saat menyusun komposisi di Produksi, pilih ukuran kebutuhan bahan yang sesuai.',
     ],
+    efek: [
+      'Biaya bahan per produk dibagi sesuai jumlah produk per kemasan. Contoh: 1 kg resin untuk 150 produk, maka HPP tiap produk memakai 1/150 kg.',
+      'Potongan lain menambah pilihan ukuran di Produksi. Harga kemasan tidak berubah.',
+    ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
   {
@@ -38,6 +43,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Buka Daftar Bahan dan pilih Input Bahan Barang.',
       'Ketik sedikitnya dua huruf pada Cari bahan, dan daftar di bawahnya langsung menyaring. Untuk packing, pilih Input Bahan Packing dan gunakan Cari bahan packing, karena stoknya terpisah.',
     ],
+    efek: ['Pencarian hanya menyaring daftar. Stok, harga, dan HPP tidak berubah.'],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
   {
@@ -47,6 +53,9 @@ export const PANDUAN: readonly PoinTutorial[] = [
     langkah: [
       'Pada daftar bahan, buka baris barang yang memiliki lebih dari satu harga.',
       'Periksa tanggal masuk, jumlah awal, harga, dan sisa tiap lapisan.',
+    ],
+    efek: [
+      'Riwayat menunjukkan lapisan harga yang tersisa. Pemakaian mengambil lapisan paling tua lebih dulu, jadi HPP mengikuti harga lapisan itu.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
@@ -59,6 +68,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Klik judul kolom untuk mengubah urutan. Klik No. untuk kembali ke urutan awal.',
       'Ikon pensil di ujung baris membuka isian bahan itu untuk diubah. Ikon tempat sampah menghapusnya. Bahan yang sudah dipakai di komposisi, template packing, produksi, rejeck, atau return tidak bisa dihapus, dan pesannya menyebut alasan itu.',
     ],
+    efek: [
+      'Urutan kolom hanya mengubah tampilan daftar.',
+      'Bahan yang masih dipakai tidak bisa dihapus, jadi komposisi dan HPP lama tetap utuh.',
+    ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
   {
@@ -69,6 +82,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Buka Daftar Bahan → Input Bahan Barang dan pilih lokasi pemakaian di bagian Penggunaan barang. Pilihannya: Proses Barang 1, Proses Barang 2, Proses Barang 3, dan Template Packing.',
       'Bahan baru mulai dengan semua centang kosong, jadi centang dulu lokasi yang memakainya. Tanpa centang, bahan itu tidak muncul saat menyusun komposisi.',
       'Gunakan entri bahan yang sama di komposisi produksi dan template packing jika stoknya harus menyatu.',
+    ],
+    efek: [
+      'Centang Penggunaan barang menentukan bahan muncul saat menyusun komposisi di Proses 1–3 atau Template Packing.',
+      'Bahan dengan entri sama memakai satu saldo stok. Bahan terpisah di Input Bahan Packing punya saldo sendiri.',
     ],
     catatan: 'Bahan yang dimasukkan terpisah di Input Bahan Packing memiliki saldo sendiri.',
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
@@ -81,6 +98,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Lihat Total aset bahan atau Total aset packing pada Daftar Bahan.',
       'Untuk barang jadi dan setengah jadi, buka Produksi → Stok barang. Pilih Nilai modal atau Nilai jual.',
     ],
+    efek: ['Angka ini hanya ringkasan nilai. Tidak ada stok atau harga yang diubah.'],
     tujuan: { tab: 'produksi', label: 'Produksi' },
   },
   {
@@ -91,6 +109,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Buka Laporan Pembelian, lalu pilih 7 hari terakhir, Bulan ini, atau Rentang sendiri.',
       'Pilih Per hari, Per minggu, atau Per bulan, lalu periksa ringkasan dan tabel.',
     ],
+    efek: ['Laporan hanya menampilkan data pembelian yang sudah dicatat. Stok dan biaya tidak berubah.'],
     catatan: 'Laporan ini mencakup pembelian bahan dan packing. Pembelian barang jadi belum tersedia di sini.',
     tujuan: { tab: 'laporan-beli', label: 'Laporan Pembelian' },
   },
@@ -105,6 +124,11 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Untuk merakit hasil Proses 3 menjadi barang siap kirim, buka tab Template Barang.',
       'Untuk menambah stok hasilnya, buka Catat produksi: pilih barang, isi tanggal, jumlah produk, dan harga jual 1 pcs, lalu simpan. HPP dihitung dari komposisi saat itu.',
     ],
+    efek: [
+      'Tiap tahap proses punya stok dan HPP sendiri, jadi HPP barang naik sesuai komposisi tahapnya.',
+      'Catat produksi menambah stok barang jadi atau setengah jadi, dan HPP-nya dihitung dari komposisi saat produksi dicatat.',
+      'Stok hasil Proses 1–3 menjadi pilihan komponen di tahap berikutnya atau Template Barang.',
+    ],
     tujuan: { tab: 'produksi', label: 'Produksi' },
   },
   {
@@ -116,6 +140,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Isi satu barang. Tekan Tambah baris untuk menyiapkan barang berikutnya. Satu tanggal dipakai untuk semua baris, dan tombol simpan menyebut jumlahnya, mis. Simpan 3 barang.',
       'Kalau barangnya sudah terdaftar dan cuma stoknya bertambah, pakai Tambah stok di kepala halaman. Muncul bagian Barang datang: isi tanggal beli, cari barang dengan dua huruf nama atau kode, isi jumlah datang dan harga beli, lalu tekan Tambah stok.',
       'Cara itu membuat lapisan harga baru. Stok lama tetap di harga lamanya, dan pemakaian mengambil lapisan paling tua dulu.',
+    ],
+    efek: [
+      'Simpan beberapa baris menambah stok dan lapisan harga untuk semua barang itu sekaligus.',
+      'Tambah stok membuat lapisan harga baru. Stok lama tetap di harga lamanya dan pemakaian mengambil lapisan tertua dulu.',
     ],
     catatan: 'Impor langsung dari Excel belum tersedia, jadi semua baris diketik manual, satu baris satu barang.',
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
@@ -129,6 +157,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Isi tanggal beli, nama barang, varian (boleh kosong), jumlah, satuan, harga beli/HPP, dan harga jual. Stok minimum boleh dikosongkan. Tekan Simpan.',
       'Satu nota bisa memuat beberapa barang: isi satu barang, tekan Tambah baris, lalu simpan sekaligus. Nama dan varian yang sama menambah stok barang itu.',
     ],
+    efek: [
+      'Barang jadi beli langsung menambah stok barang jadi dengan HPP dan harga jual yang diisi.',
+      'Nama dan varian yang sama menambah stok barang itu, bukan membuat barang baru.',
+    ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
   {
@@ -138,6 +170,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
     langkah: [
       'Buka Produksi dan pilih tingkat proses yang akan dibuat.',
       'Pilih komponen yang tersedia untuk tingkat itu, isi kebutuhannya, lalu periksa Komposisi 1 produk sebelum menyimpan.',
+    ],
+    efek: [
+      'Pilihan komponen mengikuti tingkat proses, jadi komponen dari tingkat lain tidak bisa dipakai.',
+      'HPP produk dihitung dari komponen dan kebutuhan yang tersimpan di komposisi.',
     ],
     catatan:
       'Pilihan komponen mengikuti tab: Proses 1 hanya bahan, Proses 2 memakai hasil Proses 1 atau barang jadi yang dibeli, Proses 3 memakai hasil Proses 2, dan Template Barang memakai hasil Proses 3 atau barang jadi yang dibeli.',
@@ -152,6 +188,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Pilih barang, isi jumlah positif untuk menambah atau negatif untuk mengurangi, tanggal, dan catatan bila perlu. HPP tampil otomatis dari produksi atau return terakhir. SO tidak bisa disimpan jika HPP belum tersedia atau Rp0.',
       'Tekan Tambah baris untuk mencatat barang lain, lalu Catat SO. Periksa riwayat setelah tersimpan.',
     ],
+    efek: [
+      'SO positif menambah stok, SO negatif mengurangi stok barang itu.',
+      'Nilai SO memakai HPP produksi atau return terakhir. Jika HPP belum ada atau Rp0, SO ditolak.',
+    ],
     catatan: 'SO hanya untuk barang jadi dan setengah jadi. Jika belum ada riwayat HPP, SO tidak bisa disimpan; koreksi memakai HPP catatan awal.',
     tujuan: { tab: 'produksi', label: 'Produksi' },
   },
@@ -163,6 +203,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Buka Pengeluaran Packing. Kalau daftarnya masih kosong, tambahkan dulu bahannya di Daftar Bahan → Input Bahan Packing.',
       'Pada Catat packing terpakai, isi tanggal pemakaian dan catatan, lalu pilih bahan serta jumlah yang dipakai pada tiap baris. Tekan Tambah baris untuk bahan lain.',
       'Tekan Simpan pemakaian. Jika ada baris gagal, periksa pesan dan riwayat sebelum mencoba lagi.',
+    ],
+    efek: [
+      'Simpan pemakaian mengurangi stok bahan packing sebesar jumlah terpakai.',
+      'Pemakaian packing tercatat sebagai pengeluaran packing dan memengaruhi biaya di laporan.',
     ],
     catatan: 'Bahan yang sama harus digabung dalam satu baris. Jangan catat ulang packing yang sudah dipotong otomatis.',
     tujuan: { tab: 'packing-keluar', label: 'Pengeluaran Packing' },
@@ -177,6 +221,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Template paket opsional: pilih kalau bahan packingnya perlu ikut terpotong, lalu isi jumlah paket.',
       'Tekan Simpan data kirim. Pada Rekap kirim, tekan Cetak faktur untuk melihat pratinjau dan mencetaknya.',
     ],
+    efek: [
+      'Simpan data kirim mengurangi stok barang yang dikirim. Bila template paket dipilih, stok bahan packing ikut terpotong.',
+      'HPP kiriman dikunci saat kiriman dicatat. Cetak faktur hanya mencetak dan tidak mengubah data.',
+    ],
     catatan: 'Template paket opsional. Tanpa template, stok packing tidak dipotong.',
     tujuan: { tab: 'pengiriman', label: 'Data Pengiriman' },
   },
@@ -188,6 +236,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Buka Data Pengiriman → Daftar Kirim dan ketik sedikitnya dua huruf pada Produk.',
       'Periksa Sisa stok pada saran produk sebelum memilih jumlah kiriman.',
     ],
+    efek: ['Sisa stok hanya informasi untuk membantu mengisi jumlah. Database tetap menolak kiriman yang melebihi stok.'],
     catatan: 'Sisa stok adalah informasi. Database tetap menolak kiriman yang melebihi stok.',
     tujuan: { tab: 'pengiriman', label: 'Data Pengiriman' },
   },
@@ -199,6 +248,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Atur Stok minimum pada Daftar Bahan untuk bahan dan packing, atau pada Produksi/Input Barang Jadi untuk barang.',
       'Buka Produksi → Stok barang dan periksa peringatan saat stok sama dengan atau kurang dari batas minimum.',
     ],
+    efek: ['Peringatan hanya tampil saat stok sama dengan atau kurang dari batas minimum. Transaksi tidak diblokir.'],
     catatan: 'Peringatan tidak memblokir transaksi. Aturan stok yang sudah ada tetap berlaku.',
     tujuan: { tab: 'produksi', label: 'Produksi' },
   },
@@ -210,6 +260,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Untuk mencatat barang kembali, buka Data Return. Dari Data Pengiriman juga bisa: tekan ikon panah balik di baris kiriman yang diretur.',
       'Pilih kiriman, isi tanggal return dan jumlah barang return, lalu lanjutkan di Catat return.',
     ],
+    efek: ['Return mengurangi sisa kiriman yang belum diretur. Kiriman yang sama bisa diretur beberapa kali sampai sisanya habis.'],
     catatan:
       'Return punya menu sendiri karena satu kiriman bisa diretur berkali-kali dan jumlahnya bisa sebagian. Sisa kiriman yang belum diretur terlihat saat memilih kiriman.',
     tujuan: { tab: 'return', label: 'Data Return' },
@@ -222,6 +273,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Buka Data Return, pilih kiriman dan jumlah barang return.',
       'Untuk tiap barang, bagi jumlahnya ke Simpan stok, Perbaiki, atau Buang. Pastikan total pembagian sama dengan jumlah total.',
       'Tekan Simpan return dan periksa rincian tindakannya.',
+    ],
+    efek: [
+      'Simpan stok menambah stok barang, Perbaiki mencatat barang rusak yang menunggu perbaikan, dan Buang tercatat sebagai rejeck.',
+      'Total pembagian harus sama dengan jumlah return, jadi tidak ada barang yang hilang dari catatan.',
     ],
     catatan: 'Alokasi tindakan return tersedia di demo dan aplikasi utama.',
     tujuan: { tab: 'return', label: 'Data Return' },
@@ -239,6 +294,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Bagi Detail Return Kemasan dengan cara yang sama. Jumlah kemasan mengikuti catatan kiriman dan jumlah barang yang diretur.',
       'Tekan Simpan return. Baik masuk stok dengan HPP komponen yang tersimpan, Rusak menunggu perbaikan, dan Buang tercatat sebagai rejeck.',
     ],
+    efek: [
+      'Baik masuk stok dengan HPP komponen yang tersimpan saat kiriman dicatat, Rusak menunggu perbaikan, dan Buang tercatat sebagai rejeck.',
+      'Komponen setengah jadi tidak diurai lagi ke bahan. Jumlah kemasan harus terbagi tepat sampai 0,001.',
+    ],
     catatan:
       'Penguraian hanya tersedia jika komposisi lengkap tersimpan saat kiriman dicatat; tanpa itu pilihan yang tersisa hanya Masuk stok setengah jadi (kiriman lama) atau Barang jadi utuh. HPP komponen memakai catatan produksi terakhir saat kiriman dicatat, dan komponen ½ jadi tidak diurai lagi ke bahannya. Jumlah kemasan harus terbagi tepat sampai 0,001; sistem tidak membulatkan.',
     tujuan: { tab: 'return', label: 'Data Return' },
@@ -252,6 +311,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Pilih barang, isi tanggal, jumlah, alasan, lalu periksa nilai rugi dan sisa stok.',
       'Tekan Simpan catatan. Untuk menyaring riwayat saja, pilih 7 hari terakhir, Bulan ini, atau Rentang sendiri.',
     ],
+    efek: [
+      'Catatan rejeck mengurangi stok barang dan tercatat sebagai nilai rugi.',
+      'Filter 7 hari, Bulan ini, atau Rentang sendiri hanya menyaring riwayat. Ringkasan rugi bulan ini tidak berubah.',
+    ],
     catatan:
       'Filter waktu hanya menyaring riwayat, tidak mengubah transaksi atau ringkasan rugi bulan ini. Rejeck stok barang tersedia di kode/demo; migrasi poin 20 belum diterapkan di Supabase produksi.',
     tujuan: { tab: 'rejeck', label: 'Data Rejeck Bahan' },
@@ -264,6 +327,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Buka Laporan Gabungan, pilih periode, lalu pilih pengelompokan per hari, minggu, atau bulan.',
       'Periksa ringkasan per jenis dan rincian. Tekan Unduh CSV untuk Excel untuk menyimpan berkas.',
     ],
+    efek: ['Laporan dan CSV hanya membaca data yang sudah tercatat. Stok, biaya, dan HPP tidak berubah.'],
     catatan: 'Nilai total pergerakan bukan laba/rugi atau nilai stok akhir. Rugi return menggantikan rejeck terkait.',
     tujuan: { tab: 'keluar', label: 'Laporan Gabungan' },
   },
@@ -276,6 +340,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Baca peringatannya. Simpan atau salin isian yang masih diperlukan sebelum memilih Lanjutkan.',
       'Pilih OK untuk lanjut. Pilih Batal untuk tetap di halaman dan mempertahankan isian.',
     ],
+    efek: ['Muat ulang membuang isian yang belum disimpan. Data yang sudah tersimpan tidak berubah.'],
     catatan: 'Tombol ini selalu meminta konfirmasi karena muat ulang membuang isian yang belum disimpan.',
   },
   {
@@ -287,12 +352,18 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Periksa Omset, HPP barang, dan HPP packing. HPP barang memakai HPP per buah pada kiriman dikali jumlahnya.',
       'Di Absensi Karyawan, tekan Tambah Baris untuk memasukkan beberapa nama. Pilih Bulanan, Borongan, Harian, atau Campuran. Isi Divisi untuk semua jenis. Untuk karyawan Bulanan, isi gaji, hari kerja sesuai jadwal sebulan, dan tarif lembur per jam. Tarif ini berlaku untuk semua nama pada baris; ubah rincian per orang dari daftar jika berbeda. Absensi harian memuat semua karyawan. Untuk karyawan Borongan dan Campuran, harga per barang diisi lewat tombol Lihat pada daftar karyawan, lalu barang yang dikerjakan dipilih saat absensi.',
       'Pada bagian Absensi Harian, pilih tanggal dan Masuk Kerja. Cari nama dengan minimal dua huruf, lalu tekan Enter atau Space untuk menambahkannya. Nama yang sudah dipilih tidak muncul lagi. Buka Tidak Masuk untuk memeriksa sisa karyawan, pilih status dan isi keterangan untuk setiap orang. Jam lembur dihitung memakai tarif tersimpan. Ganti tanggal untuk memuat catatan hari itu; catatan sebelumnya tetap tersimpan.',
-      'Di Biaya Operasional, cari karyawan Bulanan dengan mengetik minimal dua huruf, lalu pilih nama dan periode gaji. Jumlah hari kerja pada periode harus cocok dengan absensi. Potongan = gaji bulanan ÷ hari kerja per bulan × hari tanpa upah. Gaji dibayar = gaji bulanan − potongan + lembur sesuai tarif per jam. Izin/cuti dibayar tidak dipotong.',
-      'Simpan gaji satu kali dari Biaya Operasional. Nilainya langsung tercatat sebagai biaya usaha; rincian lembur per tanggal bisa dibuka dari riwayat. Tidak perlu memasukkan gaji yang sama lagi.',
+      'Di Rekap Gaji, pilih periode gaji. Jumlah hari kerja pada periode harus cocok dengan absensi. Potongan = gaji bulanan ÷ hari kerja per bulan × hari tanpa upah. Gaji dibayar = gaji bulanan − potongan + lembur sesuai tarif per jam. Izin/cuti dibayar tidak dipotong.',
+      'Simpan gaji satu kali lewat tombol Catat gaji karyawan bulanan di Rekap Gaji. Nilainya langsung tercatat sebagai biaya usaha di Biaya Operasional; rincian lembur per tanggal bisa dibuka dari riwayat. Tidak perlu memasukkan gaji yang sama lagi.',
       'Untuk listrik, internet, atau biaya lain yang mencakup masa pemakaian, isi tanggal awal dan akhir periode. Aplikasi menghitung nominal ÷ jumlah hari kalender, termasuk tanggal awal dan akhir. Periode kosong tidak menghasilkan rata-rata.',
       'Satu pembayaran tetap menjadi satu catatan pada tanggal transaksi. Perhitungan rata-rata tidak membuat catatan harian. Catat bayaran pekerja Borongan di kategorinya sendiri, dan pembelian alat produksi di kategori terpisah.',
       'Kategori lain meliputi listrik, kuota/Wi-Fi, marketing/iklan, infaq/sedekah, kendaraan, mesin cetak, jasa ongkir/bongkar, uang jalan luar kota, bangunan, admin bank, dan lainnya.',
       'Lihat biaya operasional periode itu dan hasil setelah biaya tercatat. Jika HPP atau omset belum lengkap, laba kotor tidak ditampilkan.',
+    ],
+    efek: [
+      'Potongan gaji = gaji bulanan ÷ hari kerja per bulan × hari tanpa upah. Gaji dibayar = gaji bulanan − potongan + lembur. Izin atau cuti dibayar tidak dipotong.',
+      'Menyimpan gaji karyawan menambah satu catatan biaya usaha di Biaya Operasional, jadi angka biaya operasional dan hasil setelah biaya di Laporan Omset ikut berubah.',
+      'Biaya dengan periode pemakaian dibagi rata per hari kalender hanya untuk rata-rata harian. Catatan transaksi tetap satu pada tanggal bayar.',
+      'Laba kotor = omset − HPP barang − HPP packing. Hasil setelah biaya = laba kotor − biaya operasional, belum dikurangi rugi return.',
     ],
     catatan:
       'Laba kotor = omset − HPP barang − HPP packing, sebelum potongan return. HPP packing diambil dari selisih HPP total kiriman, jadi tidak dihitung dua kali. Setiap pembayaran operasional dicatat satu kali di ledger. Periode pemakaian hanya dipakai untuk rata-rata harian, bukan untuk membagi transaksi. Hasil setelah biaya tercatat belum dikurangi rugi return dan bukan laba bersih.',
@@ -307,6 +378,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Periksa periode yang tertera, angka omset, HPP barang, HPP packing, biaya operasional, dan hasil setelah biaya tercatat. Biaya yang dimasukkan mencakup gaji, iklan, dan pembelian alat yang dicatat; rugi return belum dihitung, jadi angka ini bukan laba bersih.',
       'Tekan Cetak laporan, lalu pilih printer atau Simpan sebagai PDF.',
     ],
+    efek: ['Cetak hanya membuat keluaran printer atau PDF dari periode yang dipilih. Angka laporan tidak berubah.'],
     catatan: 'Cetak mengikuti periode yang dipilih dan tidak mengubah perhitungan maupun angka pada laporan.',
     tujuan: { tab: 'laporan', label: 'Laporan Omset' },
   },
@@ -331,9 +403,17 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Untuk upah kelompok, pilih Kelompok dan Bulan gajian. Isi Hari masuk dan Pendapatan tiap anggota sesuai laporan leader, lalu tekan Simpan upah kelompok. Total semua anggota tercatat.',
       'Satu kelompok hanya punya satu catatan untuk tiap bulan gajian. Simpan ulang pada bulan yang sama untuk memperbarui. Di Riwayat upah kelompok, tekan Lihat untuk melihat hari masuk dan pendapatan tiap anggota, atau Hapus untuk membatalkan catatan.',
       'Saat upah kelompok disimpan, totalnya otomatis tercatat di menu Biaya Operasional dengan kategori Gaji borongan pada tanggal akhir bulan gajian. Menyimpan ulang catatan upah memperbarui nominalnya, dan menghapus catatan upah ikut menghapus biaya itu. Catatan otomatis ini tidak perlu dihapus atau dicatat ulang manual.',
-      'Bonus dan THR dicatat di Biaya Operasional dengan kategori bonus_karyawan dan thr_karyawan.',
+      'Bonus dan THR dicatat di Rekap Gaji lewat bagian Catat biaya gaji dan perjalanan. Di Biaya Operasional keduanya tampil sebagai bonus karyawan dan THR karyawan.',
       'Hari kerja sebulan bisa dihitung otomatis dengan tombol Hitung (26 hari + jumlah Minggu pada bulan itu).',
-      'Absensi harian memuat semua karyawan. Gaji Borongan dan Harian dicatat lewat Biaya Operasional. Pencarian nama menampilkan daftar vertikal yang rapi, hanya nama.',
+      'Absensi harian memuat semua karyawan. Gaji Borongan dan Harian dicatat lewat Rekap Gaji. Pencarian nama menampilkan daftar vertikal yang rapi, hanya nama.',
+    ],
+    efek: [
+      'Jenis karyawan menentukan cara upah dihitung: Bulanan = gaji bulanan ÷ hari kerja, Harian = gaji harian, Borongan = barang × harga per pcs, Campuran mengikuti Jenis hari.',
+      'Persentase Reward MK, tunjangan divisi, dan Gaji TK yang diisi di Pengaturan reward dipakai di Rekap Gaji. Reward MK = dana bonus bulanan × persen Reward MK; tunjangan divisi = dana bonus × persen tunjangan divisi; Gaji TK = dana bonus × persen Gaji TK, hanya bila masa kerja lebih dari 6 bulan.',
+      'Tarif lembur per jam menambah gaji dibayar sesuai jam lembur di absensi. Hari setengah dihitung setengah upah; tanpa upah tidak dihitung.',
+      'Centang Supir/kernet menambah uang makan pada hari itu dan memakai Gaji supir/kernet per hari bila diisi. Hari tidak hadir tidak mendapat uang makan.',
+      'Upah kelompok tercatat otomatis di Biaya Operasional sebagai Gaji borongan pada tanggal akhir bulan gajian. Simpan ulang memperbarui nominal; hapus catatan upah ikut menghapus biaya itu.',
+      'Bonus dan THR yang dicatat masuk ke Total diterima karyawan dengan nama yang sama di Rekap Gaji.',
     ],
     catatan:
       'Upah borongan kelompok dicatat sekali per periode sebagai Gaji borongan, jadi jangan catat upah yang sama lagi secara manual.',
@@ -349,6 +429,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Kategori yang masih dipakai bahan tidak meminta konfirmasi. Alasannya langsung tampil di panel Kelola kategori. Pindahkan atau hapus bahannya dulu, baru kategorinya bisa dihapus.',
       'Akun staff yang menekan hapus kategori membuka PanelIzin untuk mengirim permintaan ke master, sama seperti menghapus bahan. Perubahan baru berlaku setelah master menyetujui.',
       'Semua tombol Ubah dan Hapus pada data yang sudah ada hanya bisa dijalankan akun master. Staff menekan tombolnya untuk minta izin lewat PanelIzin; menambah data baru tetap boleh bagi staff.',
+    ],
+    efek: [
+      'Kategori hanya bisa dihapus bila tidak dipakai bahan. Bahan yang masih memakai kategori itu tetap aman.',
+      'Perubahan dari akun staff baru berlaku setelah master menyetujui permintaan izin.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
   },
@@ -370,6 +454,17 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Tekan Unduh CSV untuk menyimpan rekap bulan itu ke berkas. Berkas memuat kolom bonus, THR, Gaji TK, potongan, dan total diterima.',
       'Tekan Catat total gaji ke biaya operasional untuk menyimpan total diterima periode itu sebagai satu catatan biaya gaji karyawan di menu Biaya Operasional. Gunakan bila total gaji belum tercatat.',
     ],
+    efek: [
+      'Persentase Reward MK di Absensi Karyawan dikalikan dana bonus bulanan. Contoh: dana bonus Rp10.000.000 dan Reward MK 5% menghasilkan reward masa kerja Rp500.000 di Rekap Gaji.',
+      'Persentase tunjangan divisi dikalikan dana bonus dan masuk ke tunjangan divisi. Persentase Gaji TK juga dikalikan dana bonus, tetapi hanya dihitung bila masa kerja lebih dari 6 bulan sejak tanggal masuk.',
+      'Reward otomatis dari dana bonus menggantikan reward masa kerja atau tunjangan divisi yang tercatat manual bila nilainya lebih dari nol. Bila dana bonus belum diisi, reward memakai catatan biaya operasional.',
+      'Gaji bulanan hanya dihitung bila jumlah hari kerja di absensi sama dengan hari kerja terjadwal. Potongan absensi = gaji bulanan − gaji kotor. Gaji dibayar = gaji kotor + lembur.',
+      'Catat gaji karyawan bulanan menyimpan catatan gaji karyawan di Biaya Operasional untuk karyawan bulanan yang belum tercatat di periode itu. Karyawan yang sudah tercatat dilewati. Angka biaya operasional ikut bertambah.',
+      'Catat potongan karyawan mengurangi Total diterima karyawan dengan nama yang sama di Keterangan. Potongan hanya dihitung bila nama di Keterangan sama dengan nama karyawan.',
+      'Catat biaya gaji dan perjalanan menambah kolom sesuai jenisnya untuk karyawan dengan nama di Keterangan. Bonus, THR, dan reward kinerja masuk Total diterima; gaji borongan, gaji harian, dan uang jalan masuk gaji tercatat; semua tercatat sebagai biaya operasional.',
+      'Ganti periode mengubah perhitungan tanpa mengubah data absensi atau biaya. Dana bonus selalu memakai bulan tanggal selesai.',
+      'Catat total gaji membuat satu catatan biaya gaji karyawan baru di Biaya Operasional dengan total diterima periode itu. Angka biaya operasional bertambah, jadi periksa sebelum menekan.',
+    ],
     catatan: 'Dana bonus bulanan disimpan per bulan. Rentang tanggal hanya mengubah periode hitung, bukan data absensi atau biaya. Tombol Catat total gaji membuat satu catatan biaya gaji karyawan baru; gunakan bila total gaji belum tercatat.',
     tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },
   },
@@ -384,6 +479,12 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Periksa daftar karyawan, jumlah absensi, potongan, reward kinerja, dan peringatan. Aplikasi juga menampilkan perkiraan jumlah data lama yang akan diganti. Tekan Impor sekarang untuk menyimpan.',
       'Setelah selesai, aplikasi membuka periode tersebut di Rekap Gaji. Karyawan dengan nama sama diperbarui. Absensi, potongan, dan reward kinerja karyawan yang ada di file pada periode itu diganti dengan isi Excel: data lama dihapus lalu diisi ulang, jadi impor ulang tidak menggandakan nominal.',
       'Cadangan data lama disimpan saat impor berhasil. Tombol Pulihkan impor terakhir tersedia selama periode Rekap Gaji sama persis dengan periode impor.',
+    ],
+    efek: [
+      'Absensi, potongan, dan reward kinerja periode itu untuk karyawan di file diganti. Data lama dihapus lalu diisi ulang, jadi impor ulang tidak menggandakan nominal.',
+      'Persentase Reward MK (Reward MK 1 + Reward MK 2), tunjangan divisi, Gaji TK, dan tanggal masuk ikut diperbarui, jadi perhitungan reward di Rekap Gaji memakai nilai baru.',
+      'Dana bonus bulan tanggal selesai diganti. Kategori biaya lain dan karyawan di luar file tidak berubah.',
+      'Pulihkan impor terakhir mengembalikan data lama hanya jika periode Rekap Gaji sama persis dengan periode impor.',
     ],
     catatan: 'Impor Excel mengganti data payroll periode itu untuk karyawan yang ada di file, bukan menambah. Isinya: karyawan (divisi, tanggal masuk, persentase Reward MK dari Reward MK 1 + Reward MK 2, tunjangan divisi, dan Gaji TK), absensi harian, dana bonus bulanan, potongan dari bagian POTONGAN di slip (Kasbon, Rokok, Warung, Terlambat, atau Potongan lain), dan Reward Kinerja dan Kehadiran. Data karyawan lain dan biaya operasional jenis lain tidak diubah, kecuali opsi ganti semua karyawan dicentang. File .xls lama harus disimpan ulang sebagai .xlsx. Impor hanya untuk akun master.',
     tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },

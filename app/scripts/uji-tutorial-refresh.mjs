@@ -13,6 +13,8 @@ assert.deepEqual(
 for (const poin of PANDUAN) {
   assert.ok(poin.judul.trim(), `Poin ${poin.nomor} harus punya judul`)
   for (const langkah of poin.langkah) assert.ok(langkah.trim(), `Poin ${poin.nomor} punya langkah kosong`)
+  assert.ok(poin.efek.length > 0, `Poin ${poin.nomor} harus punya efek`)
+  for (const efek of poin.efek) assert.ok(efek.trim(), `Poin ${poin.nomor} punya efek kosong`)
   if (poin.tujuan) {
     assert.ok(TAB_IDS.includes(poin.tujuan.tab), `Tujuan poin ${poin.nomor} harus mengarah ke menu yang ada`)
     assert.notEqual(poin.tujuan.tab, 'tutorial', `Poin ${poin.nomor} tidak boleh kembali ke Tutorial`)
@@ -39,6 +41,7 @@ assert.ok(PANDUAN[24].langkah.some((langkah) => langkah.includes('Borongan kelom
 assert.ok(PANDUAN[24].langkah.some((langkah) => langkah.includes('Simpan upah kelompok')))
 assert.ok(PANDUAN[24].langkah.some((langkah) => langkah.includes('Bulan gajian')))
 assert.ok(PANDUAN[24].langkah.some((langkah) => langkah.includes('otomatis tercatat di menu Biaya Operasional')))
+assert.ok(PANDUAN[26].efek.some((efek) => efek.includes('dana bonus bulanan')))
 
 const navigasi = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
 const menuUtama = navigasi.slice(navigasi.indexOf('const TAB:'), navigasi.indexOf('const TAB_HP'))
