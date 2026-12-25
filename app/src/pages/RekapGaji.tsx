@@ -426,39 +426,103 @@ export default function RekapGaji({
     if (menyimpanCatat || memuat || !rentang.valid) return
     setPesanCatat(null)
     if (pilihanGajiBulanan) {
-      const tercatat = new Set(
+      const barisNama = new Map(
+        baris.map((r) => [r.nama.trim().toLocaleLowerCase('id-ID'), r]),
+      )
+      const tercatatGaji = new Set(
         biaya
           .filter((b) => b.jenis === 'gaji_karyawan')
           .map((b) => b.keterangan.trim().toLocaleLowerCase('id-ID')),
       )
-      const belum = karyawan.filter(
-        (p) =>
+      const bulananBelum = karyawan.filter((p) => {
+        const kunci = p.nama.trim().toLocaleLowerCase('id-ID')
+        const r = barisNama.get(kunci)
+        return (
           p.jenis === 'bulanan' &&
-          !tercatat.has(p.nama.trim().toLocaleLowerCase('id-ID')),
+          !tercatatGaji.has(kunci) &&
+          r !== undefined &&
+          r.absensiLengkap &&
+          r.gajiDibayar !== null
+        )
+      })
+      const namaDisimpan = new Set(
+        bulananBelum.map((p) => p.nama.trim().toLocaleLowerCase('id-ID')),
       )
-      if (belum.length === 0) {
-        setPesanCatat('Semua gaji karyawan bulanan sudah tercatat untuk periode ini.')
+      // Sisanya: selisih Total diterima dengan yang sudah tercatat, jadi tidak dobel.
+      const sisaLain = baris
+        .map((r) => {
+          const kunci = r.nama.trim().toLocaleLowerCase('id-ID')
+          const sudah = r.tercatat + (namaDisimpan.has(kunci) ? (r.gajiDibayar ?? 0) : 0)
+          return { nama: r.nama, sisa: bulatUang((r.totalDiterima ?? 0) - sudah) }
+        })
+        .filter((r) => r.sisa > 0)
+      const totalSisa = bulatUang(
+        bulananBelum.reduce((a, p) => {
+          const r = barisNama.get(p.nama.trim().toLocaleLowerCase('id-ID'))
+          return a + (r?.gajiDibayar ?? 0)
+        }, 0) + sisaLain.reduce((a, r) => a + r.sisa, 0),
+      )
+      const jumlah = bulananBelum.length + sisaLain.length
+      if (jumlah === 0) {
+        const adaBelumLengkap = karyawan.some((p) => {
+          if (p.jenis !== 'bulanan') return false
+          const kunci = p.nama.trim().toLocaleLowerCase('id-ID')
+          if (tercatatGaji.has(kunci)) return false
+          const r = barisNama.get(kunci)
+          return r === undefined || !r.absensiLengkap || r.gajiDibayar === null
+        })
+        setPesanCatat(
+          adaBelumLengkap
+            ? 'Gaji bulanan belum bisa dihitung: absensi bulan ini belum lengkap.'
+            : 'Semua gaji di rekap sudah tercatat di Biaya Operasional.',
+        )
         return
       }
       if (
         !window.confirm(
-          `Simpan gaji ${belum.length} karyawan bulanan ke Biaya Operasional untuk periode ${tanggalTampil(rentang.mulai)} s/d ${tanggalTampil(rentang.selesai)}?`,
+          `Simpan gaji ${jumlah} karyawan (Rp.${angka(totalSisa)}) ke Biaya Operasional untuk periode ${tanggalTampil(rentang.mulai)} s/d ${tanggalTampil(rentang.selesai)}? Yang sudah tercatat dilewati.`,
         )
       )
         return
       setMenyimpanCatat(true)
-      const hasil = await supabase.rpc('catat_gaji_karyawan_dengan_absensi_banyak', {
-        p_tanggal: rentang.selesai,
-        p_periode_mulai: rentang.mulai,
-        p_periode_selesai: rentang.selesai,
-        p_baris: belum.map((p) => ({ karyawan_id: p.id })),
-      })
-      setMenyimpanCatat(false)
-      if (hasil.error) {
-        setPesanCatat(`Gaji karyawan gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
-        return
+      let berhasil = 0
+      let gagal: string | null = null
+      if (bulananBelum.length > 0) {
+        const hasil = await supabase.rpc('catat_gaji_karyawan_dengan_absensi_banyak', {
+          p_tanggal: rentang.selesai,
+          p_periode_mulai: rentang.mulai,
+          p_periode_selesai: rentang.selesai,
+          p_baris: bulananBelum.map((p) => ({ karyawan_id: p.id })),
+        })
+        if (hasil.error) {
+          gagal = pesanGalat(hasil.error, 'tulis')
+        } else {
+          berhasil += bulananBelum.length
+        }
       }
-      setPesanCatat(`${belum.length} gaji karyawan tersimpan di Biaya Operasional.`)
+      if (!gagal) {
+        for (const r of sisaLain) {
+          const hasil = await supabase.rpc('catat_biaya_operasional_dengan_periode', {
+            p_jenis: 'gaji_karyawan',
+            p_keterangan: r.nama,
+            p_tanggal: rentang.selesai,
+            p_nilai: r.sisa,
+            p_periode_mulai: rentang.mulai,
+            p_periode_selesai: rentang.selesai,
+          })
+          if (hasil.error) {
+            gagal = `${r.nama}: ${pesanGalat(hasil.error, 'tulis')}`
+            break
+          }
+          berhasil += 1
+        }
+      }
+      setMenyimpanCatat(false)
+      if (gagal) {
+        setPesanCatat(`${berhasil} gaji tersimpan. Gagal menyimpan: ${gagal}`)
+      } else {
+        setPesanCatat(`${berhasil} gaji tersimpan di Biaya Operasional.`)
+      }
       void muat(rentang.mulai, rentang.selesai, rentang.bulanPool)
       return
     }
@@ -579,6 +643,121 @@ export default function RekapGaji({
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
+      {rentang.valid && (
+        <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+          <div className="bagian-kepala">
+            <div className="flex items-start gap-2.5">
+              <span className="ikon-petak" aria-hidden>
+                <Receipt size={15} />
+              </span>
+              <div>
+                <h2 className="bagian-judul">Catat gaji dan biaya karyawan</h2>
+                <p className="bagian-sub">
+                  Pilih jenis catatan, isi datanya, lalu tekan Simpan. Pilih Gaji rekap periode ini untuk menyimpan
+                  semua gaji di rekap yang belum tercatat ke Biaya Operasional. Potongan mengurangi Total diterima.
+                </p>
+              </div>
+            </div>
+          </div>
+          <form
+            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void simpanCatatanGaji()
+            }}
+          >
+            <label className="ruas min-w-0 sm:col-span-2">
+              <span className="label">Jenis</span>
+              <select
+                className="isian"
+                value={catatanJenis}
+                onChange={(e) => {
+                  setCatatanJenis(e.target.value)
+                  setPesanCatat(null)
+                }}
+                disabled={menyimpanCatat || memuat}
+              >
+                <option value="gaji_bulanan">Gaji rekap periode ini (semua karyawan)</option>
+                {JENIS_POTONGAN_KARYAWAN.map((j) => (
+                  <option key={`potongan:${j.id}`} value={`potongan:${j.id}`}>
+                    {j.label === 'Potongan lain' ? j.label : `Potongan ${j.label}`}
+                  </option>
+                ))}
+                {kategoriGajiPerjalanan.map((j) => (
+                  <option key={j.id} value={j.id}>
+                    {j.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!pilihanGajiBulanan && (
+              <>
+                <label className="ruas min-w-0">
+                  <span className="label">{pilihanPotongan ? 'Karyawan' : 'Karyawan (opsional)'}</span>
+                  <select
+                    className="isian"
+                    value={catatanKaryawanId}
+                    onChange={(e) => setCatatanKaryawanId(e.target.value)}
+                    disabled={menyimpanCatat || memuat}
+                  >
+                    <option value="">{pilihanPotongan ? 'Pilih karyawan' : 'Tanpa karyawan'}</option>
+                    {karyawan.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nama}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="ruas min-w-0">
+                  <span className="label">Nominal (Rp)</span>
+                  <RupiahInput
+                    nilai={catatanNilai}
+                    onNilai={setCatatanNilai}
+                    disabled={menyimpanCatat || memuat}
+                  />
+                </label>
+                <label className="ruas min-w-0">
+                  <span className="label">Tanggal</span>
+                  <input
+                    type="date"
+                    className="isian"
+                    value={catatanTanggal}
+                    onChange={(e) => setCatatanTanggal(e.target.value)}
+                    disabled={menyimpanCatat || memuat}
+                  />
+                </label>
+                <label className="ruas min-w-0">
+                  <span className="label">Keterangan (opsional)</span>
+                  <input
+                    type="text"
+                    className="isian"
+                    value={catatanKeterangan}
+                    onChange={(e) => setCatatanKeterangan(e.target.value)}
+                    disabled={menyimpanCatat || memuat}
+                    placeholder="Nama karyawan atau rincian"
+                  />
+                </label>
+              </>
+            )}
+            <div className="sm:col-span-2 xl:col-span-5 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button
+                type="submit"
+                className="tombol tombol-utama min-h-11"
+                disabled={menyimpanCatat || memuat}
+              >
+                {menyimpanCatat ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                Simpan
+              </button>
+              {pesanCatat && (
+                <p role="status" className="bantuan">
+                  {pesanCatat}
+                </p>
+              )}
+            </div>
+          </form>
+        </section>
+      )}
+
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div className="bagian-kepala">
           <div className="flex items-start gap-2.5">
@@ -894,125 +1073,6 @@ export default function RekapGaji({
           </>
         )}
       </section>
-
-      {rentang.valid && (
-        <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
-          <div className="bagian-kepala">
-            <div className="flex items-start gap-2.5">
-              <span className="ikon-petak" aria-hidden>
-                <Receipt size={15} />
-              </span>
-              <div>
-                <h2 className="bagian-judul">Catat gaji dan biaya karyawan</h2>
-                <p className="bagian-sub">
-                  Pilih jenis catatan, isi datanya, lalu tekan Simpan. Gaji bulanan dihitung dari absensi periode ini.
-                  Potongan mengurangi Total diterima. Jenis lain masuk ke Biaya Operasional.
-                </p>
-              </div>
-            </div>
-          </div>
-          <form
-            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void simpanCatatanGaji()
-            }}
-          >
-            <label className="ruas min-w-0">
-              <span className="label">Jenis</span>
-              <select
-                className="isian"
-                value={catatanJenis}
-                onChange={(e) => {
-                  setCatatanJenis(e.target.value)
-                  setPesanCatat(null)
-                }}
-                disabled={menyimpanCatat || memuat}
-              >
-                <option value="gaji_bulanan">Gaji bulanan (semua karyawan)</option>
-                {JENIS_POTONGAN_KARYAWAN.map((j) => (
-                  <option key={`potongan:${j.id}`} value={`potongan:${j.id}`}>
-                    {j.label === 'Potongan lain' ? j.label : `Potongan ${j.label}`}
-                  </option>
-                ))}
-                {kategoriGajiPerjalanan.map((j) => (
-                  <option key={j.id} value={j.id}>
-                    {j.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {!pilihanGajiBulanan && (
-              <>
-                <label className="ruas min-w-0">
-                  <span className="label">{pilihanPotongan ? 'Karyawan' : 'Karyawan (opsional)'}</span>
-                  <select
-                    className="isian"
-                    value={catatanKaryawanId}
-                    onChange={(e) => setCatatanKaryawanId(e.target.value)}
-                    disabled={menyimpanCatat || memuat}
-                  >
-                    <option value="">{pilihanPotongan ? 'Pilih karyawan' : 'Tanpa karyawan'}</option>
-                    {karyawan.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nama}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="ruas min-w-0">
-                  <span className="label">Nominal (Rp)</span>
-                  <RupiahInput
-                    nilai={catatanNilai}
-                    onNilai={setCatatanNilai}
-                    disabled={menyimpanCatat || memuat}
-                  />
-                </label>
-                <label className="ruas min-w-0">
-                  <span className="label">Tanggal</span>
-                  <input
-                    type="date"
-                    className="isian"
-                    value={catatanTanggal}
-                    onChange={(e) => setCatatanTanggal(e.target.value)}
-                    disabled={menyimpanCatat || memuat}
-                  />
-                </label>
-                <label className="ruas min-w-0">
-                  <span className="label">Keterangan (opsional)</span>
-                  <input
-                    type="text"
-                    className="isian"
-                    value={catatanKeterangan}
-                    onChange={(e) => setCatatanKeterangan(e.target.value)}
-                    disabled={menyimpanCatat || memuat}
-                    placeholder="Nama karyawan atau rincian"
-                  />
-                </label>
-              </>
-            )}
-            <div className="sm:col-span-2 xl:col-span-5 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <button
-                type="submit"
-                className="tombol tombol-utama min-h-11"
-                disabled={
-                  menyimpanCatat ||
-                  memuat ||
-                  (pilihanGajiBulanan && karyawan.filter((p) => p.jenis === 'bulanan').length === 0)
-                }
-              >
-                {menyimpanCatat ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-                Simpan
-              </button>
-              {pesanCatat && (
-                <p role="status" className="bantuan">
-                  {pesanCatat}
-                </p>
-              )}
-            </div>
-          </form>
-        </section>
-      )}
 
       {imporTerbuka && (
         <ImporPayrollExcel
