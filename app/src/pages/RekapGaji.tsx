@@ -780,7 +780,7 @@ export default function RekapGaji({
           )}
         </div>
         <p className="bantuan">
-          Cara atur persentase: buka menu Absensi Karyawan, klik ikon pensil pada karyawan, gulir ke bagian Pengaturan
+          Cara atur persentase: buka menu Karyawan & Absensi, klik ikon pensil pada karyawan, gulir ke bagian Pengaturan
           reward, isi Tanggal masuk dan persentase Reward MK / tunjangan divisi / Gaji TK, lalu Simpan. Isi hanya yang
           berlaku, kosongkan yang tidak. Dana bonus bulanan dibagi ke karyawan sesuai persentase masing-masing.
         </p>
@@ -824,7 +824,7 @@ export default function RekapGaji({
               <Receipt size={20} />
             </span>
             <p className="kosong-judul">Belum ada karyawan</p>
-            <p className="kosong-teks">Tambahkan karyawan di menu Absensi Karyawan terlebih dahulu.</p>
+            <p className="kosong-teks">Tambahkan karyawan di menu Karyawan & Absensi terlebih dahulu.</p>
           </div>
         ) : (
           <>

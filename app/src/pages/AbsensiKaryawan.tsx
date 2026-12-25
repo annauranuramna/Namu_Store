@@ -2489,7 +2489,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
               <div>
                 <h4 className="text-sm font-semibold">Pengaturan reward</h4>
                 <p className="bantuan">
-                  Persentase dihitung dari dana bonus bulanan di menu Rekap Gaji. Isi persentase yang berlaku untuk karyawan ini; kosongkan yang tidak berlaku. Reward MK untuk masa kerja, tunjangan divisi untuk divisi, Gaji TK hanya bila masa kerja lebih dari 6 bulan sejak tanggal masuk.
+                  Persentase dihitung dari dana bonus bulanan di menu Penggajian. Isi persentase yang berlaku untuk karyawan ini; kosongkan yang tidak berlaku. Reward MK untuk masa kerja, tunjangan divisi untuk divisi, Gaji TK hanya bila masa kerja lebih dari 6 bulan sejak tanggal masuk.
                 </p>
               </div>
               {rewardTerkunci && (
@@ -3747,7 +3747,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                 </div>
                 <p className="bantuan">
                   Isi sesuai laporan leader: jumlah hari hadir dan jumlah pendapatan tiap anggota. Total
-                  semua anggota tercatat sebagai Gaji borongan di Biaya Operasional.
+                  semua anggota tercatat sebagai Gaji borongan di Biaya Usaha.
                 </p>
                 {mingguanAktif && (
                   <p className="bantuan">Bulan ini sudah tercatat. Ubah isian lalu simpan untuk memperbarui.</p>

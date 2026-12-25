@@ -591,7 +591,7 @@ export default function BiayaOperasional() {
                 rincian dan nominal. Nominal masih bisa diubah manual sesudahnya.
               </p>
               <p className="bantuan mt-1">
-                                 Upah borongan kelompok dari menu Absensi Karyawan tercatat otomatis di sini sebagai Gaji
+                                 Upah borongan kelompok dari menu Karyawan & Absensi tercatat otomatis di sini sebagai Gaji
                  borongan pada tanggal akhir bulan gajian. Jangan catat ulang.
               </p>
             </div>

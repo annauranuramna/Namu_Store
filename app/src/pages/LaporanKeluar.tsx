@@ -73,7 +73,7 @@ function tambahHari(iso: string, hari: number) {
   return new Date(Date.UTC(tahun, bulan - 1, tanggal + hari)).toISOString().slice(0, 10)
 }
 
-// Minggu dimulai Senin, sama seperti Laporan Pembelian.
+// Minggu dimulai Senin, sama seperti Pembelian Bahan.
 function awalMinggu(iso: string) {
   const [tahun, bulan, tanggal] = iso.split('-').map(Number)
   const utc = Date.UTC(tahun, bulan - 1, tanggal)

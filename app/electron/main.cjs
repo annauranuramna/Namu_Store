@@ -357,17 +357,17 @@ async function ujiDemo(jendela, keluar) {
       !awal.menu[1].includes('Produksi') ||
       !awal.menu[2].includes('Data Pengiriman') ||
       !awal.menu[3].includes('Data Return') ||
-      !awal.menu[4].includes('Pengeluaran Packing') ||
+      !awal.menu[4].includes('Pemakaian Packing') ||
       !awal.menu[5].includes('Data Rejeck Bahan') ||
-      !awal.menu[6].includes('Absensi Karyawan') ||
-      !awal.menu[7].includes('Biaya Operasional') ||
-      !awal.menu[8].includes('Laporan Pembelian') ||
-      !awal.menu[9].includes('Laporan Gabungan') ||
-      !awal.menu[10].includes('Laporan Omset') ||
+      !awal.menu[6].includes('Karyawan & Absensi') ||
+      !awal.menu[7].includes('Biaya Usaha') ||
+      !awal.menu[8].includes('Pembelian Bahan') ||
+      !awal.menu[9].includes('Pergerakan Stok') ||
+      !awal.menu[10].includes('Laporan Keuangan') ||
       !awal.menu[11].includes('Tutorial')
     ) {
       throw new Error(
-        'urutan menu tidak sesuai alur: Daftar Bahan + Produksi + Data Pengiriman + Data Return + Pengeluaran Packing + Data Rejeck Bahan + Absensi Karyawan + Biaya Operasional + Laporan Pembelian + Laporan Gabungan + Laporan Omset + Tutorial: ' +
+        'urutan menu tidak sesuai alur: Daftar Bahan + Produksi + Data Pengiriman + Data Return + Pemakaian Packing + Data Rejeck Bahan + Karyawan & Absensi + Biaya Usaha + Pembelian Bahan + Pergerakan Stok + Laporan Keuangan + Tutorial: ' +
           JSON.stringify(awal.menu),
       )
     }
@@ -493,15 +493,15 @@ async function ujiDemo(jendela, keluar) {
         const hasil = [];
         for (const [nama, tungguSampai] of [
           ['Data Rejeck Bahan', () => document.querySelector('input[aria-label="Alasan rejeck"]')],
-          ['Absensi Karyawan', () => document.querySelector('.judul-halaman')?.textContent.trim() === 'Absensi Karyawan' && [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Tambah karyawan')],
-          ['Biaya Operasional', () => document.querySelector('input[type="date"]') && document.querySelector('input[type="number"]') && document.querySelector('select')],
-          ['Laporan Gabungan', () => document.querySelector('.judul-halaman')?.textContent.trim() === 'Laporan Gabungan'],
-          ['Laporan Omset', () => document.querySelector('.judul-halaman')?.textContent.trim() === 'Laporan Omset'],
+          ['Karyawan & Absensi', () => document.querySelector('.judul-halaman')?.textContent.trim() === 'Karyawan & Absensi' && [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Tambah karyawan')],
+          ['Biaya Usaha', () => document.querySelector('input[type="date"]') && document.querySelector('input[type="number"]') && document.querySelector('select')],
+          ['Pergerakan Stok', () => document.querySelector('.judul-halaman')?.textContent.trim() === 'Pergerakan Stok'],
+          ['Laporan Keuangan', () => document.querySelector('.judul-halaman')?.textContent.trim() === 'Laporan Keuangan'],
           ['Tutorial', () => document.querySelectorAll('details').length > 0],
         ]) {
           menu(nama).click();
           await sampaiUi(tungguSampai, 'halaman ' + nama);
-          if (nama === 'Absensi Karyawan') {
+          if (nama === 'Karyawan & Absensi') {
             [...document.querySelectorAll('button')]
               .find((b) => b.innerText.trim() === 'Tambah karyawan')
               .click();
@@ -599,9 +599,9 @@ async function ujiDemo(jendela, keluar) {
       const menu = (nama) => [...document.querySelectorAll('aside nav button')].find((b) =>
         b.innerText.replace(/\\s+/g, ' ').trim().startsWith(nama)
       );
-      if (!menu('Absensi Karyawan')) throw new Error('menu Absensi Karyawan tidak ditemukan');
-      menu('Absensi Karyawan').click();
-      await sampaiUi(() => document.querySelector('.judul-halaman')?.textContent.trim() === 'Absensi Karyawan', 'halaman Absensi Karyawan');
+      if (!menu('Karyawan & Absensi')) throw new Error('menu Karyawan & Absensi tidak ditemukan');
+      menu('Karyawan & Absensi').click();
+      await sampaiUi(() => document.querySelector('.judul-halaman')?.textContent.trim() === 'Karyawan & Absensi', 'halaman Karyawan & Absensi');
       [...document.querySelectorAll('button')]
         .find((b) => b.innerText.trim() === 'Tambah karyawan')
         .click();
@@ -795,8 +795,8 @@ async function ujiDemo(jendela, keluar) {
         .find((l) => l.innerText.trim() === 'Sampai tanggal')?.parentElement?.querySelector('input[type="date"]');
       const rekapOk = rekapSection && Boolean(rekapMulai?.value) && Boolean(rekapSelesai?.value);
 
-      menu('Biaya Operasional').click();
-      await sampaiUi(() => document.querySelector('.judul-halaman')?.textContent.trim() === 'Biaya Operasional', 'halaman Biaya Operasional');
+      menu('Biaya Usaha').click();
+      await sampaiUi(() => document.querySelector('.judul-halaman')?.textContent.trim() === 'Biaya Usaha', 'halaman Biaya Usaha');
       setNilai(labelKontrol('Periode gaji, mulai', 'input'), iso(kemarin));
       setNilai(labelKontrol('Periode gaji, sampai', 'input'), tanggalHariIni);
       const pilihKaryawan = await sampaiUi(
@@ -2490,8 +2490,8 @@ async function ujiDemo(jendela, keluar) {
         await sampai(() => isian('Bahan yang rejeck'), 20000, 'form rejeck terbuka');
       }
       async function keLaporan() {
-        tombol('Laporan Omset').click();
-        await sampai(() => tombol('7 hari terakhir'), 20000, 'halaman Laporan Omset terbuka');
+        tombol('Laporan Keuangan').click();
+        await sampai(() => tombol('7 hari terakhir'), 20000, 'halaman Laporan Keuangan terbuka');
       }
       async function stokBahan(kode) {
         tombol('Daftar Bahan').click();
@@ -4349,7 +4349,7 @@ async function ujiDemo(jendela, keluar) {
         throw new Error('bekal paket varian tidak kembali sekali saja: ' + kode + ' = ' + kirimVarian.packingPulang[kode])
     }
 
-    // --- Laporan Omset: angka yang sama dengan rekap, bisa dipotong per periode ---
+    // --- Laporan Keuangan: angka yang sama dengan rekap, bisa dipotong per periode ---
     const laporan = await jendela.webContents.executeJavaScript(`(async () => {
       ${alat}
       ${navigasi}
@@ -4534,7 +4534,7 @@ async function ujiDemo(jendela, keluar) {
 
     const biayaUi = await jendela.webContents.executeJavaScript(`(async () => {
       ${alat}
-      tombol('Biaya Operasional').click();
+      tombol('Biaya Usaha').click();
       await sampai(
         () =>
           document.querySelector('form input[type="date"]') &&
@@ -4736,7 +4736,7 @@ async function ujiDemo(jendela, keluar) {
       throw new Error('form biaya operasional gagal: ' + JSON.stringify(biayaUi))
     const biayaLaporan = await jendela.webContents.executeJavaScript(`(async () => {
       const menu = [...document.querySelectorAll('aside nav button')].find((b) =>
-        b.innerText.replace(/\\s+/g, ' ').trim().startsWith('Laporan Omset')
+        b.innerText.replace(/\\s+/g, ' ').trim().startsWith('Laporan Keuangan')
       );
       menu.click();
       const sampaiLaporan = async (fn) => {
@@ -4769,10 +4769,10 @@ async function ujiDemo(jendela, keluar) {
           .map((e) => e.innerText.replace(/\\s+/g, ' ').trim()).join(' // ').slice(0, 300);
         throw new Error('waktu habis: ' + label + ' | pesan: ' + pesanLayar + ' | ' + document.body.innerText.replace(/\\s+/g, ' ').slice(-400));
       };
-      tombol('Laporan Gabungan').click();
+      tombol('Pergerakan Stok').click();
       await sampaiCsv(() => {
         const judul = document.querySelector('.judul-halaman');
-        return judul && judul.textContent.trim() === 'Laporan Gabungan';
+        return judul && judul.textContent.trim() === 'Pergerakan Stok';
       }, 'halaman laporan gabungan');
       const ekspor = await sampaiCsv(() => {
         const b = tombol('Unduh CSV untuk Excel');
@@ -6185,7 +6185,7 @@ async function ujiDemo(jendela, keluar) {
     if (!resetUji.adaContoh) throw new Error('data contoh tidak kembali setelah reset template uji')
     if (resetUji.adaUji) throw new Error('template uji masih ada setelah reset')
 
-    // Poin 7 — Laporan Pembelian. Setiap lapisan masuk membawa tanggal dan harga belinya
+    // Poin 7 — Pembelian Bahan. Setiap lapisan masuk membawa tanggal dan harga belinya
     // sendiri; laporan menjumlahkannya per periode. Baseline di sini sudah bersih (Reset data
     // barusan), jadi totalnya = nilai aset awal 18 bahan + 8 packing.
     const laporanBeli = await jendela.webContents.executeJavaScript(`(async () => {
@@ -6212,7 +6212,7 @@ async function ujiDemo(jendela, keluar) {
       const barisResin = () => barisNominal().find((b) => sel(b)[1] === 'Resin Epoxy Set 1 kg');
       window.__langkah = 'awal';
 
-      tombol('Laporan Pembelian').click();
+      tombol('Pembelian Bahan').click();
       await sampai(() => barisNominal().length > 0, 20000, 'tabel laporan pembelian terisi');
       const awalBaris = barisNominal();
       const awalKartu = kartu();
@@ -6259,7 +6259,7 @@ async function ujiDemo(jendela, keluar) {
       );
 
       // Kembali ke laporan: pembelian 12 hari lalu tidak masuk jendela 7 hari.
-      tombol('Laporan Pembelian').click();
+      tombol('Pembelian Bahan').click();
       await sampai(() => barisNominal().length > 0, 20000, 'laporan kedua terisi');
       const keduaBaris = barisNominal();
       const keduaKartu = kartu();
@@ -6309,7 +6309,7 @@ async function ujiDemo(jendela, keluar) {
 
       // Pembelian packing yang mundur juga tidak masuk jendela 7 hari.
       window.__langkah = 'laporan-3';
-      tombol('Laporan Pembelian').click();
+      tombol('Pembelian Bahan').click();
       await sampai(() => barisNominal().length > 0 && barisTotal().includes('Total 26 catatan'), 20000, 'laporan ketiga terisi');
       const ketigaKartu = kartu();
       const ketigaTotal = barisTotal();
@@ -7816,11 +7816,11 @@ async function ujiDemo(jendela, keluar) {
       const tabel = () => [...document.querySelectorAll('.packing-keluar table.tabel')];
       const baris = (nomor) => tabel()[nomor] ? [...tabel()[nomor].querySelectorAll('tbody tr')].map(bersih) : [];
 
-      tombol('Pengeluaran Packing').click();
+      tombol('Pemakaian Packing').click();
       const pilihPacking = await sampai(() => {
         const s = pilih('Bahan packing baris 1');
         return s && !s.disabled && s.options.length > 1 ? s : null;
-      }, 20000, 'form Pengeluaran Packing termuat');
+      }, 20000, 'form Pemakaian Packing termuat');
       const opsi = [...pilihPacking.options].find((o) => o.textContent.includes('Solasi Bening 1 inch'));
       if (!opsi) throw new Error('bahan packing Solasi Bening tidak ada di pilihan');
       setNilai(pilihPacking, opsi.value);
@@ -7949,9 +7949,9 @@ async function ujiDemo(jendela, keluar) {
     jendela.setMinimumSize(1024, 660)
     await tunggu(900)
     if (sempitPacking.bocor || sempitPacking.tabel.some((x) => x === 'visible'))
-      throw new Error('Pengeluaran Packing bocor di layar sempit: ' + JSON.stringify(sempitPacking))
+      throw new Error('Pemakaian Packing bocor di layar sempit: ' + JSON.stringify(sempitPacking))
     if (sempitPacking.tombol.some((x) => x < 44))
-      throw new Error('target sentuh Pengeluaran Packing kurang dari 44px: ' + JSON.stringify(sempitPacking.tombol))
+      throw new Error('target sentuh Pemakaian Packing kurang dari 44px: ' + JSON.stringify(sempitPacking.tombol))
 
     await tunggu(900)
     await geserBingkai(jendela)
@@ -8081,7 +8081,7 @@ async function ujiCobaDemo(jendela, keluar) {
       const menu = (nama) => [...document.querySelectorAll('aside nav button')]
         .find((b) => b.innerText.replace(/\\s+/g, ' ').includes(nama));
       const hasil = {};
-      for (const nama of ['Produksi', 'Data Pengiriman', 'Data Return', 'Laporan Omset', 'Data Rejeck Bahan']) {
+      for (const nama of ['Produksi', 'Data Pengiriman', 'Data Return', 'Laporan Keuangan', 'Data Rejeck Bahan']) {
         const tombol = menu(nama);
         if (!tombol) { hasil[nama] = 'menu tidak ada'; continue; }
         tombol.click();
@@ -8097,7 +8097,7 @@ async function ujiCobaDemo(jendela, keluar) {
       Produksi: 'Produksi',
       'Data Pengiriman': 'Data Pengiriman',
       'Data Return': 'Data Return',
-      'Laporan Omset': 'Laporan Omset',
+      'Laporan Keuangan': 'Laporan Keuangan',
       'Data Rejeck Bahan': 'Data Rejeck Bahan',
     }
     for (const [nama, judul] of Object.entries(judulHarap)) {
@@ -9271,12 +9271,12 @@ async function ujiCobaDemoLatihan(jendela, keluar) {
         ['Produksi', 'Produksi', 'Celengan Kaleng', true],
         ['Data Pengiriman', 'Data Pengiriman', 'Toko Barokah', true],
         ['Data Return', 'Data Return', 'Celengan Kaleng', true],
-        ['Laporan Omset', 'Laporan Omset', 'Rp', true],
-        ['Absensi Karyawan', 'Absensi Karyawan', 'Sari Wulandari', false],
-        ['Biaya Operasional', 'Biaya Operasional', 'Tagihan Wi-Fi gudang', true],
-        ['Laporan Pembelian', 'Laporan Pembelian', 'Seragam sekolah putih', true],
-        ['Laporan Gabungan', 'Laporan Gabungan', 'Celengan Kaleng', true],
-        ['Pengeluaran Packing', 'Pengeluaran Packing', 'Packing ulang pesanan batal', true],
+        ['Laporan Keuangan', 'Laporan Keuangan', 'Rp', true],
+        ['Karyawan & Absensi', 'Karyawan & Absensi', 'Sari Wulandari', false],
+        ['Biaya Usaha', 'Biaya Usaha', 'Tagihan Wi-Fi gudang', true],
+        ['Pembelian Bahan', 'Pembelian Bahan', 'Seragam sekolah putih', true],
+        ['Pergerakan Stok', 'Pergerakan Stok', 'Celengan Kaleng', true],
+        ['Pemakaian Packing', 'Pemakaian Packing', 'Packing ulang pesanan batal', true],
         ['Data Rejeck Bahan', 'Data Rejeck Bahan', 'Kena noda minyak', true],
         ['Tutorial', 'Tutorial', 'Poin 1', false],
       ];
@@ -9313,7 +9313,7 @@ async function ujiCobaDemoLatihan(jendela, keluar) {
     const interaksiAbsensi = await jendela.webContents.executeJavaScript(`(async () => {
       const tunggu = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const menu = [...document.querySelectorAll('aside nav button')].find((b) =>
-        b.innerText.replace(/\\s+/g, ' ').trim().startsWith('Absensi Karyawan')
+        b.innerText.replace(/\\s+/g, ' ').trim().startsWith('Karyawan & Absensi')
       );
       if (!menu) return { gagal: 'menu tidak ditemukan' };
       menu.click();
@@ -9458,13 +9458,13 @@ async function ujiCobaDemoLatihan(jendela, keluar) {
       if (!tahan?.biayaUji && modePersistensi !== 'cek') {
         const pindahBiaya = await jendela.webContents.executeJavaScript(`(() => {
           const tombol = [...document.querySelectorAll('aside nav button')].find((b) =>
-            b.innerText.replace(/\\s+/g, ' ').trim().startsWith('Biaya Operasional')
+            b.innerText.replace(/\\s+/g, ' ').trim().startsWith('Biaya Usaha')
           );
           if (!tombol) return false;
           tombol.click();
           return true;
         })()`)
-        if (!pindahBiaya) throw new Error('menu Biaya Operasional tidak ditemukan untuk input uji')
+        if (!pindahBiaya) throw new Error('menu Biaya Usaha tidak ditemukan untuk input uji')
         const formSiap = await sampaiNilai(
           () => jendela.webContents.executeJavaScript(
             `!![...document.querySelectorAll('form')].find((f) => f.innerText.includes('Catat biaya operasional'))`,

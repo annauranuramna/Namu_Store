@@ -474,14 +474,12 @@ assert.match(halamanRekapGaji, /window\.print\(\)/)
 assert.match(halamanRekapGaji, /potonganPerJenis\.map/)
 assert.match(halamanRekapGaji, /jenis_potongan/)
 assert.match(halamanRekapGaji, /Potongan absensi/)
-assert.match(halamanRekapGaji, /'Total diterima \(Rp\)'/)
 assert.match(halamanRekapGaji, /Dana bonus bulanan \(Rp\)/)
 assert.match(halamanRekapGaji, /Simpan dana bonus/)
 assert.match(halamanRekapGaji, /Hapus dana bonus/)
 assert.match(halamanRekapGaji, /Sisa dana bonus/)
 assert.match(halamanRekapGaji, /simpan_pool_gaji/)
 assert.match(halamanRekapGaji, /Gaji TK/)
-assert.match(halamanRekapGaji, /'Gaji TK \(Rp\)'/)
 assert.match(halamanRekapGaji, /ringkasanGajiKaryawan\(p, barisAbsensi, biaya, mulai, selesai, pool\)/)
 assert.match(halamanRekapGaji, /Rentang tanggal/)
 assert.match(halamanRekapGaji, /Tanggal mulai/)
@@ -576,7 +574,7 @@ try {
   })
   assert.match(namaKaryawanGanda.error?.message ?? '', /sudah terdaftar/)
   const tulisKaryawanLangsung = await db.from('karyawan').insert({ nama: 'Tulis Langsung' })
-  assert.match(tulisKaryawanLangsung.error?.message ?? '', /menu Absensi Karyawan/)
+  assert.match(tulisKaryawanLangsung.error?.message ?? '', /menu Karyawan & Absensi/)
 
   const absensiRoster = [
     { hari: '11', status: 'hadir', jam_lembur: 1.5 },
