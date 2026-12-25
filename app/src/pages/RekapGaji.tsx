@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CalendarDays, CircleAlert, Download, FileSpreadsheet, Loader2, Printer, Receipt, Save } from 'lucide-react'
+import { CalendarDays, CircleAlert, FileSpreadsheet, Loader2, Printer, Receipt, Save } from 'lucide-react'
 import RupiahInput from '../components/RupiahInput'
 import ImporPayrollExcel from '../components/ImporPayrollExcel'
 import { izinMaster, type Peran } from '../lib/izin'
@@ -619,65 +619,6 @@ export default function RekapGaji({
     }
   }
 
-  function eksporCsv() {
-    const kepala = [
-      'Nama',
-      'Jenis',
-      'Divisi',
-      'Gaji pokok',
-      'Hari kerja terjadwal',
-      'Hari kerja',
-      'Tanpa upah',
-      'Setengah hari',
-      'Hadir',
-      'Izin dibayar',
-      'Lembur (Rp)',
-      'Gaji dibayar (Rp)',
-      'Reward masa kerja (Rp)',
-      'Tunjangan divisi (Rp)',
-      'Gaji TK (Rp)',
-      'Reward kinerja (Rp)',
-      'Bonus (Rp)',
-      'THR (Rp)',
-      'Potongan (Rp)',
-      'Total diterima (Rp)',
-      'Tercatat (Rp)',
-    ]
-    const barisCsv = baris.map((r) =>
-      [
-        `"${r.nama.replace(/"/g, '""')}"`,
-        r.jenis,
-        `"${(r.divisi ?? '').replace(/"/g, '""')}"`,
-        r.gajiPokok ?? '',
-        r.hariKerjaTerjadwal ?? '',
-        r.hariKerja,
-        r.hariTanpaUpah,
-        r.hariSetengah,
-        r.hadir,
-        r.izinDibayar,
-        r.lembur,
-        r.gajiDibayar ?? '',
-        r.rewardMasaKerja,
-        r.tunjanganDivisi,
-        r.gajiTk,
-        r.rewardKinerja,
-        r.bonus,
-        r.thr,
-        r.potongan,
-        r.totalDiterima ?? '',
-        r.tercatat,
-      ].join(';'),
-    )
-    const csv = '\uFEFF' + [kepala.join(';'), ...barisCsv].join('\r\n')
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const tautan = document.createElement('a')
-    tautan.href = url
-    const namaBerkas = modePeriode === 'bulan' ? bulan : `${rentang.mulai}_${rentang.selesai}`
-    tautan.download = `rekap-gaji-${namaBerkas}.csv`
-    tautan.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 0)
-  }
-
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
@@ -754,9 +695,6 @@ export default function RekapGaji({
               </label>
             </>
           )}
-          <button type="button" className="tombol min-h-11" onClick={eksporCsv} disabled={memuat || !rentang.valid || baris.length === 0}>
-            <Download size={15} /> Unduh CSV
-          </button>
           <button
             type="button"
             className="tombol min-h-11"

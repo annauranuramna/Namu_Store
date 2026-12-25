@@ -451,7 +451,6 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Catat gaji bulanan dan potongan karyawan di menu Rekap Gaji pada bagian Catat gaji dan potongan karyawan. Tekan Catat gaji karyawan bulanan untuk menyimpan gaji karyawan bulanan periode ini. Untuk potongan, pilih Karyawan dan Jenis potongan: Kasbon, Rokok, Warung, Terlambat, atau Lainnya, isi Nominal dan Tanggal, lalu tekan Catat potongan karyawan.',
       'Catat bonus, THR, reward masa kerja, tunjangan divisi, reward kinerja, gaji borongan, gaji harian, dan uang jalan di menu Rekap Gaji lewat bagian Catat biaya gaji dan perjalanan. Pilih Jenis, isi Nominal, Tanggal, dan Keterangan (nama karyawan bila perlu), lalu tekan Catat biaya. Kategori gaji dan perjalanan tidak ada di menu Biaya Operasional; catatan lama tetap tampil di riwayat.',
       'Tekan Slip pada baris karyawan untuk melihat rincian penghasilan dan potongan pada periode itu. Potongan tampil per jenis: Kasbon, Rokok, Warung, Terlambat, dan Potongan lain, ditambah potongan absensi bila ada. Di dalam slip, tekan Cetak untuk mencetak slip gaji. Tutup slip dengan tombol Tutup atau tombol Escape.',
-      'Tekan Unduh CSV untuk menyimpan rekap bulan itu ke berkas. Berkas memuat kolom bonus, THR, Gaji TK, potongan, dan total diterima.',
       'Tekan Catat total gaji ke biaya operasional untuk menyimpan total diterima periode itu sebagai satu catatan biaya gaji karyawan di menu Biaya Operasional. Gunakan bila total gaji belum tercatat.',
     ],
     efek: [
