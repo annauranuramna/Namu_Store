@@ -886,6 +886,11 @@ export default function RekapGaji({
               dibayar atau gaji tercatat + reward + bonus + THR − potongan. Tekan Slip untuk melihat dan mencetak rincian
               karyawan.
             </p>
+            <p className="bantuan">
+              Total di sini bisa berbeda dari Rekap Absensi. Rekap Absensi hanya menghitung upah kehadiran, lembur, dan
+              uang makan supir/kernet. Total diterima di sini sudah ditambah reward, tunjangan, bonus, THR, dan gaji yang
+              tercatat, lalu dikurangi potongan.
+            </p>
           </>
         )}
       </section>

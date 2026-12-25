@@ -407,6 +407,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Hari kerja sebulan bisa dihitung otomatis dengan tombol Hitung (26 hari + jumlah Minggu pada bulan itu).',
       'Absensi harian memuat semua karyawan. Gaji Borongan dan Harian dicatat lewat Rekap Gaji. Pencarian nama menampilkan daftar vertikal yang rapi, hanya nama.',
       'Di halaman yang bagiannya bisa dibuka-tutup, semua bagian selalu mulai tertutup saat menu dibuka. Tekan judul bagian untuk membukanya. Membuka satu bagian menutup bagian lain.',
+      'Total uang di Rekap Absensi dan Rekap Gaji bisa berbeda. Rekap Absensi hanya menghitung upah kehadiran, lembur, dan uang makan supir/kernet. Rekap Gaji menambah reward, tunjangan, bonus, THR, dan gaji tercatat, lalu mengurangi potongan. Gaji bulanan baru tampil bila absensi lengkap.',
     ],
     efek: [
       'Jenis karyawan menentukan cara upah dihitung: Bulanan = gaji bulanan ÷ hari kerja, Harian = gaji harian, Borongan = barang × harga per pcs, Campuran mengikuti Jenis hari.',
@@ -416,6 +417,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Upah kelompok tercatat otomatis di Biaya Operasional sebagai Gaji borongan pada tanggal akhir bulan gajian. Simpan ulang memperbarui nominal; hapus catatan upah ikut menghapus biaya itu.',
       'Bonus dan THR yang dicatat masuk ke Total diterima karyawan dengan nama yang sama di Rekap Gaji.',
       'Bagian yang mulai tertutup tidak menampilkan isinya sampai judulnya ditekan. Hanya satu bagian yang bisa terbuka sekaligus.',
+      'Keterangan di bawah tabel Rekap Absensi dan Rekap Gaji menjelaskan perbedaan total uang keduanya.',
     ],
     catatan:
       'Upah borongan kelompok dicatat sekali per periode sebagai Gaji borongan, jadi jangan catat upah yang sama lagi secara manual.',

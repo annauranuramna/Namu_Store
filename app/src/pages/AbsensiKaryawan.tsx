@@ -3956,6 +3956,10 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                 : `${rekapTotal.total} catatan, ${rekapTotal.hadir} hadir, ${rekapTotal.telat} telat. Upah Rp.${rekapTotal.upah === null ? '-' : angka(rekapTotal.upah)}${rekapTotal.uangMakan > 0 ? ` (termasuk uang makan Rp.${angka(rekapTotal.uangMakan)})` : ''}, lembur Rp.${angka(rekapTotal.lembur)}, total gaji Rp.${rekapTotal.upah === null ? '-' : angka(rekapTotal.upah + rekapTotal.lembur)}`}
           </p>
         </div>
+        <p className="bantuan">
+          Total di sini hanya upah kehadiran, lembur, dan uang makan supir/kernet. Potongan, bonus, THR, reward, dan
+          tunjangan belum dihitung. Karena itu totalnya bisa berbeda dari Rekap Gaji.
+        </p>
 
         {memuatRekap ? (
           <div className="kosong flex-1 justify-center">
