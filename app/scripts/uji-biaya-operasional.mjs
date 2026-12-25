@@ -501,7 +501,7 @@ assert.match(tutorial, /lebih dari 6 bulan/)
 assert.match(tutorial, /Rentang tanggal/)
 assert.match(tutorial, /24 Oktober sampai 23 November/)
 assert.match(tutorial, /Tanggal mulai dan Tanggal selesai/)
-assert.match(tutorial, /Jenis potongan: Kasbon, Rokok, Warung, Terlambat, atau Lainnya/)
+assert.match(tutorial, /Potongan Kasbon, Rokok, Warung, Terlambat, atau Potongan lain/)
 assert.match(tutorial, /Potongan tampil per jenis: Kasbon, Rokok, Warung, Terlambat, dan Potongan lain/)
 
 const simpanan = new Map()
