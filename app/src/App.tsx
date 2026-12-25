@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import type { Session } from '@supabase/supabase-js'
 import {
+  Banknote,
   BookOpen,
   Boxes,
   CalendarDays,
   Calculator,
   Eye,
   Factory,
+  FileBarChart,
   Info,
   Layers,
   Loader2,
@@ -84,10 +86,10 @@ const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'packing-keluar', label: 'Pengeluaran Packing', sub: 'Pemakaian manual & nilainya', ikon: PackageMinus },
   { id: 'rejeck', label: 'Data Rejeck Bahan', sub: 'Cacat, rusak, rugi', ikon: PackageX },
   { id: 'absensi', label: 'Absensi Karyawan', sub: 'Pegawai, kehadiran & gaji', ikon: CalendarDays },
-  { id: 'rekap-gaji', label: 'Rekap Gaji', sub: 'Rekap gaji bulanan karyawan', ikon: Receipt },
+  { id: 'rekap-gaji', label: 'Rekap Gaji', sub: 'Rekap gaji bulanan karyawan', ikon: Banknote },
   { id: 'biaya-operasional', label: 'Biaya Operasional', sub: 'Gaji & pengeluaran usaha', ikon: Receipt },
   { id: 'laporan-beli', label: 'Laporan Pembelian', sub: 'Barang masuk & nominal', ikon: PackagePlus },
-  { id: 'keluar', label: 'Laporan Gabungan', sub: 'Pemakaian, kiriman, SO & rugi', ikon: PackageMinus },
+  { id: 'keluar', label: 'Laporan Gabungan', sub: 'Pemakaian, kiriman, SO & rugi', ikon: FileBarChart },
   { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, biaya usaha', ikon: Calculator },
   { id: 'tutorial', label: 'Tutorial', sub: 'Cara memakai aplikasi', ikon: BookOpen },
 ]
