@@ -707,7 +707,7 @@ export default function RekapGaji({
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-end gap-2.5">
             <label className="ruas w-full sm:w-72">
-              <span className="label">Dana bonus bulanan (Rp)</span>
+              <span className="label">Total dana bonus bulanan (Rp)</span>
               <RupiahInput
                 nilai={poolInput}
                 onNilai={setPoolInput}
@@ -735,14 +735,12 @@ export default function RekapGaji({
           </div>
           <p className="bantuan">
             {rentang.valid
-              ? `Isi total dana bonus untuk bulan ${labelBulanPool} dalam rupiah penuh, contoh 10.000.000. Angka ini dikali persentase reward tiap karyawan.`
+              ? `Tulis total dana bonus yang disiapkan untuk karyawan bulan ${labelBulanPool}, bukan per orang. Contoh: 10.000.000. Reward tiap karyawan = angka ini × persentase di menu Absensi Karyawan bagian Pengaturan reward. Kalau tidak ada bonus, biarkan kosong.`
               : 'Isi rentang tanggal yang valid untuk memuat dana bonus.'}
           </p>
         </div>
         <p className="bantuan">
-          Cara atur persentase: buka menu Absensi Karyawan, klik ikon pensil pada karyawan, gulir ke bagian Pengaturan
-          reward, isi Tanggal masuk dan persentase Reward MK / tunjangan divisi / Gaji TK, lalu Simpan. Isi hanya yang
-          berlaku, kosongkan yang tidak. Dana bonus bulanan dibagi ke karyawan sesuai persentase masing-masing.
+          Ubah persentase: buka menu Absensi Karyawan, klik ikon pensil pada karyawan, lalu isi bagian Pengaturan reward.
         </p>
         {!izinMaster(peran) && pool > 0 && (
           <p className="bantuan">Dana bonus bulan {labelBulanPool} sudah diisi. Perubahan dana bonus hanya bisa dilakukan master.</p>
