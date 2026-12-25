@@ -657,7 +657,7 @@ export default function RekapGaji({
                 <p className="bagian-sub">
                   Pilih jenis catatan, isi datanya, lalu tekan Simpan. Catatan yang disimpan tampil di tabel Rekap gaji
                   bulanan di bawah. Untuk menyimpan gaji rekap ke Biaya Operasional, pakai tombol Simpan ke Biaya
-                  Operasional di bagian Rekap gaji bulanan. Potongan mengurangi Total diterima.
+                  Operasional di bagian paling bawah Rekap gaji bulanan. Potongan mengurangi Total diterima.
                 </p>
               </div>
             </div>
@@ -855,31 +855,33 @@ export default function RekapGaji({
               </button>
             )}
         </div>
-        {!izinMaster(peran) && (
-          <p className="bantuan">Impor Excel hanya bisa dilakukan akun master.</p>
-        )}
-        {pesanImpor && (
-          <p role="status" className="bantuan">
-            {pesanImpor}
-          </p>
-        )}
-        {riwayatImpor && (
-          <p className="bantuan">
-            Impor terakhir: {new Date(riwayatImpor.tanggal).toLocaleString('id-ID')} - {riwayatImpor.ringkasan}
-          </p>
-        )}
-        {cadanganImpor && (
-          <p className="bantuan">
-            Cadangan impor terakhir tersedia untuk periode {cadanganImpor.mulai} s/d {cadanganImpor.selesai}.
-          </p>
-        )}
-        {modePeriode === 'rentang' && (
-          <p className="bantuan">
-            {rentang.valid
-              ? `Contoh periode slip: 24 Oktober sampai 23 November. Pool reward memakai bulan tanggal selesai (${labelBulanPool}).`
-              : 'Contoh periode slip: 24 Oktober sampai 23 November. Perbaiki rentang tanggal untuk menghitung rekap dan dana bonus.'}
-          </p>
-        )}
+        <div className="flex flex-col gap-1 empty:hidden">
+          {!izinMaster(peran) && (
+            <p className="bantuan">Impor Excel hanya bisa dilakukan akun master.</p>
+          )}
+          {pesanImpor && (
+            <p role="status" className="bantuan">
+              {pesanImpor}
+            </p>
+          )}
+          {riwayatImpor && (
+            <p className="bantuan">
+              Impor terakhir: {new Date(riwayatImpor.tanggal).toLocaleString('id-ID')} - {riwayatImpor.ringkasan}
+            </p>
+          )}
+          {cadanganImpor && (
+            <p className="bantuan">
+              Cadangan impor terakhir tersedia untuk periode {cadanganImpor.mulai} s/d {cadanganImpor.selesai}.
+            </p>
+          )}
+          {modePeriode === 'rentang' && (
+            <p className="bantuan">
+              {rentang.valid
+                ? `Contoh periode slip: 24 Oktober sampai 23 November. Pool reward memakai bulan tanggal selesai (${labelBulanPool}).`
+                : 'Contoh periode slip: 24 Oktober sampai 23 November. Perbaiki rentang tanggal untuk menghitung rekap dan dana bonus.'}
+            </p>
+          )}
+        </div>
 
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-end gap-2.5">
@@ -912,48 +914,24 @@ export default function RekapGaji({
           </div>
           <p className="bantuan">
             {rentang.valid
-              ? `Tulis total dana bonus yang disiapkan untuk karyawan bulan ${labelBulanPool}, bukan per orang. Contoh: 10.000.000. Reward tiap karyawan = angka ini × persentase di menu Absensi Karyawan bagian Pengaturan reward. Kalau tidak ada bonus, biarkan kosong.`
+              ? `Tulis total dana bonus yang disiapkan untuk karyawan bulan ${labelBulanPool}, bukan per orang. Contoh: 10.000.000. Reward tiap karyawan = angka ini × persentase di menu Absensi Karyawan (ikon pensil, bagian Pengaturan reward). Kalau tidak ada bonus, biarkan kosong.`
               : 'Isi rentang tanggal yang valid untuk memuat dana bonus.'}
           </p>
-        </div>
-        <p className="bantuan">
-          Ubah persentase: buka menu Absensi Karyawan, klik ikon pensil pada karyawan, lalu isi bagian Pengaturan reward.
-        </p>
-        {!izinMaster(peran) && pool > 0 && (
-          <p className="bantuan">Dana bonus bulan {labelBulanPool} sudah diisi. Perubahan dana bonus hanya bisa dilakukan master.</p>
-        )}
-        {pesanPool && (
-          <p role="status" className="bantuan">
-            {pesanPool}
-          </p>
-        )}
-        {pool > 0 && (
-          <p className="bantuan">
-            Dana bonus bulan {labelBulanPool} Rp.{angka(pool)}. Total reward otomatis Rp.{angka(totalRewardOtomatis)}. Sisa dana bonus Rp.{angka(sisaPool)}.
-          </p>
-        )}
-
-        <div className="flex flex-col gap-1.5 border-t border-[var(--garis)] pt-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              className="tombol tombol-utama min-h-11"
-              onClick={() => void simpanGajiKeBiaya()}
-              disabled={menyimpanCatat || memuat || !rentang.valid}
-            >
-              {menyimpanCatat ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-              Simpan ke Biaya Operasional
-            </button>
-            {pesanGaji && (
+          <div className="flex flex-col gap-1 empty:hidden">
+            {pool > 0 && (
+              <p className="bantuan">
+                Dana bonus bulan {labelBulanPool} Rp.{angka(pool)}. Total reward otomatis Rp.{angka(totalRewardOtomatis)}. Sisa dana bonus Rp.{angka(sisaPool)}.
+              </p>
+            )}
+            {!izinMaster(peran) && pool > 0 && (
+              <p className="bantuan">Dana bonus bulan {labelBulanPool} sudah diisi. Perubahan dana bonus hanya bisa dilakukan master.</p>
+            )}
+            {pesanPool && (
               <p role="status" className="bantuan">
-                {pesanGaji}
+                {pesanPool}
               </p>
             )}
           </div>
-          <p className="bantuan">
-            Menyimpan semua gaji di rekap periode ini yang belum tercatat ke Biaya Operasional. Gaji yang sudah
-            tercatat dilewati, jadi tidak dobel.
-          </p>
         </div>
 
         {pesan && (
@@ -1078,20 +1056,47 @@ export default function RekapGaji({
                 </tbody>
               </table>
             </div>
-            <p className="bantuan">
-              Periode {tanggalTampil(rentang.mulai)} s/d {tanggalTampil(rentang.selesai)}. Gaji bulanan tampil
-              bila absensi bulanan lengkap (jumlah hari kerja cocok). Reward MK, tunjangan divisi, dan Gaji TK dihitung
-              otomatis dari pool bulanan dikali persentase karyawan. Gaji TK hanya berlaku bila masa kerja lebih dari 6
-              bulan. Bila pool bulan ini belum diisi, reward memakai catatan biaya operasional. Total diterima = gaji
-              dibayar atau gaji tercatat + reward + bonus + THR − potongan. Tekan Slip untuk melihat dan mencetak rincian
-              karyawan.
-            </p>
-            <p className="bantuan">
-              Total di sini bisa berbeda dari Rekap Absensi. Rekap Absensi hanya menghitung upah kehadiran, lembur, dan
-              uang makan supir/kernet. Total diterima di sini sudah ditambah reward, tunjangan, bonus, THR, dan gaji yang
-              tercatat, lalu dikurangi potongan.
-            </p>
+            <div className="flex flex-col gap-1.5 rounded-[var(--radius-component)] border border-[var(--garis)] p-3">
+              <p className="bantuan">
+                Periode {tanggalTampil(rentang.mulai)} s/d {tanggalTampil(rentang.selesai)}. Gaji bulanan tampil
+                bila absensi bulanan lengkap (jumlah hari kerja cocok). Reward MK, tunjangan divisi, dan Gaji TK dihitung
+                otomatis dari pool bulanan dikali persentase karyawan. Gaji TK hanya berlaku bila masa kerja lebih dari 6
+                bulan. Bila pool bulan ini belum diisi, reward memakai catatan biaya operasional. Total diterima = gaji
+                dibayar atau gaji tercatat + reward + bonus + THR − potongan. Tekan Slip untuk melihat dan mencetak rincian
+                karyawan.
+              </p>
+              <p className="bantuan">
+                Total di sini bisa berbeda dari Rekap Absensi. Rekap Absensi hanya menghitung upah kehadiran, lembur, dan
+                uang makan supir/kernet. Total diterima di sini sudah ditambah reward, tunjangan, bonus, THR, dan gaji yang
+                tercatat, lalu dikurangi potongan.
+              </p>
+            </div>
           </>
+        )}
+
+        {rentang.valid && (
+          <div className="flex flex-col gap-1.5 border-t border-[var(--garis)] pt-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                className="tombol tombol-utama min-h-11"
+                onClick={() => void simpanGajiKeBiaya()}
+                disabled={menyimpanCatat || memuat || !rentang.valid}
+              >
+                {menyimpanCatat ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                Simpan ke Biaya Operasional
+              </button>
+              {pesanGaji && (
+                <p role="status" className="bantuan">
+                  {pesanGaji}
+                </p>
+              )}
+            </div>
+            <p className="bantuan">
+              Menyimpan semua gaji di rekap periode ini yang belum tercatat ke Biaya Operasional. Gaji yang sudah
+              tercatat dilewati, jadi tidak dobel.
+            </p>
+          </div>
         )}
       </section>
 
