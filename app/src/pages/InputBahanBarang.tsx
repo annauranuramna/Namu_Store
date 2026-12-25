@@ -102,7 +102,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)
   const [ubahId, setUbahId] = useState<string | null>(null)
-  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('tambah-bahan')
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>(null)
   const [bukaTambah, setBukaTambah] = useState(false)
   const [kategoriBaru, setKategoriBaru] = useState('')
   const [bukaKelola, setBukaKelola] = useState(false)

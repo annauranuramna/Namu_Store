@@ -51,7 +51,7 @@ export default function LaporanOmset() {
   const [rentang, setRentang] = useState<RentangOmset>('7hari')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
-  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('omset-gabungan')
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>(null)
 
   // Jendela tanggal dihitung ulang tiap render supaya "7 hari terakhir" ikut bergulir kalau
   // aplikasi ditinggal menyala melewati tengah malam.

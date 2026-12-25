@@ -327,7 +327,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
   const [pesan, setPesan] = useState<string | null>(null)
   const [formTerbuka, setFormTerbuka] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
-  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('data-karyawan')
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>(null)
   const [hargaBorongan, setHargaBorongan] = useState<HargaBoronganKaryawan[]>([])
   const [semuaHarga, setSemuaHarga] = useState<HargaBoronganKaryawan[]>([])
   const [boronganHarian, setBoronganHarian] = useState<Record<string, BarisBorongan[]>>({})

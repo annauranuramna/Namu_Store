@@ -91,7 +91,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
   // Bahan packing yang sudah dipakai resep produksi, supaya pemakaian ganda bisa diingatkan.
   const [packingResep, setPackingResep] = useState<Set<string>>(new Set())
   const [ubahId, setUbahId] = useState<string | null>(null)
-  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('buat-paket')
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>(null)
   const [pesan, setPesan] = useState<Pesan | null>(null)
   const [memuat, setMemuat] = useState(true)
   const [sibuk, setSibuk] = useState(false)

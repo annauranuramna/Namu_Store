@@ -111,7 +111,7 @@ export default function PengeluaranPacking() {
   const [kelompok, setKelompok] = useState<Kelompok>('hari')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
-  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('catat-packing')
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>(null)
 
   const muat = useCallback(async () => {
     setMemuat(true)

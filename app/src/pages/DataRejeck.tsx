@@ -121,7 +121,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
   const [rentang, setRentang] = useState<Rentang>('7hari')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
-  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('catat-rejeck')
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>(null)
   const [minta, setMinta] = useState<MintaIzin | null>(null)
 
   const batas: [string, string] =

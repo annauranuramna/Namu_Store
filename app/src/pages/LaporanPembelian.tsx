@@ -90,7 +90,7 @@ export default function LaporanPembelian() {
   const [kelompok, setKelompok] = useState<Kelompok>('hari')
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
-  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('pembelian-gabungan')
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>(null)
 
   // Jendela tanggal dihitung ulang tiap render supaya "7 hari terakhir" ikut bergulir kalau
   // aplikasi ditinggal menyala melewati tengah malam.

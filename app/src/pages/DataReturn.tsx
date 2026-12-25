@@ -299,7 +299,7 @@ export default function DataReturn({
   const [packingBaik, setPackingBaik] = useState('')
   const [packingRusak, setPackingRusak] = useState('')
   const [packingBuang, setPackingBuang] = useState('')
-  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('barang-return')
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>(null)
 
   // Jendela tanggal dihitung ulang tiap render, bukan ditahan dari saat halaman dibuka:
   // aplikasi gudang ditinggal menyala melewati tengah malam, dan "7 hari terakhir" harus ikut

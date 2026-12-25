@@ -111,7 +111,7 @@ export default function LaporanKeluar() {
   const [dari, setDari] = useState(tanggalHilang(6))
   const [sampai, setSampai] = useState(hariIni())
   const [pesanEkspor, setPesanEkspor] = useState<string | null>(null)
-  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>('laporan-gabungan')
+  const [bagianTerbuka, setBagianTerbuka] = useState<string | null>(null)
 
   // Jendela tanggal dihitung ulang tiap render supaya "7 hari terakhir" ikut bergulir kalau
   // aplikasi ditinggal menyala melewati tengah malam.
