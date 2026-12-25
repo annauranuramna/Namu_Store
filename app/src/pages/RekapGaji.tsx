@@ -109,7 +109,8 @@ export default function RekapGaji({
   const [poolInput, setPoolInput] = useState('')
   const [menyimpanPool, setMenyimpanPool] = useState(false)
   const [pesanPool, setPesanPool] = useState<string | null>(null)
-  const [catatanJenis, setCatatanJenis] = useState('gaji_bulanan')
+  const [pesanGaji, setPesanGaji] = useState<string | null>(null)
+  const [catatanJenis, setCatatanJenis] = useState('potongan:kasbon')
   const [catatanKaryawanId, setCatatanKaryawanId] = useState('')
   const [catatanNilai, setCatatanNilai] = useState('')
   const [catatanTanggal, setCatatanTanggal] = useState(() => new Date().toISOString().slice(0, 10))
@@ -389,7 +390,6 @@ export default function RekapGaji({
   const kategoriGajiPerjalanan = JENIS_BIAYA_OPERASIONAL.filter(
     (j) => j.kelompok === 'Gaji & perjalanan' && j.id !== 'gaji_karyawan' && j.id !== 'potongan_karyawan',
   )
-  const pilihanGajiBulanan = catatanJenis === 'gaji_bulanan'
   const pilihanPotongan = catatanJenis.startsWith('potongan:')
 
   async function simpanPool(hapus = false) {
@@ -422,10 +422,9 @@ export default function RekapGaji({
     )
   }
 
-  async function simpanCatatanGaji() {
+  async function simpanGajiKeBiaya() {
     if (menyimpanCatat || memuat || !rentang.valid) return
-    setPesanCatat(null)
-    if (pilihanGajiBulanan) {
+    setPesanGaji(null)
       const barisNama = new Map(
         baris.map((r) => [r.nama.trim().toLocaleLowerCase('id-ID'), r]),
       )
@@ -471,7 +470,7 @@ export default function RekapGaji({
           const r = barisNama.get(kunci)
           return r === undefined || !r.absensiLengkap || r.gajiDibayar === null
         })
-        setPesanCatat(
+        setPesanGaji(
           adaBelumLengkap
             ? 'Gaji bulanan belum bisa dihitung: absensi bulan ini belum lengkap.'
             : 'Semua gaji di rekap sudah tercatat di Biaya Operasional.',
@@ -519,13 +518,16 @@ export default function RekapGaji({
       }
       setMenyimpanCatat(false)
       if (gagal) {
-        setPesanCatat(`${berhasil} gaji tersimpan. Gagal menyimpan: ${gagal}`)
+        setPesanGaji(`${berhasil} gaji tersimpan. Gagal menyimpan: ${gagal}`)
       } else {
-        setPesanCatat(`${berhasil} gaji tersimpan di Biaya Operasional.`)
+        setPesanGaji(`${berhasil} gaji tersimpan di Biaya Operasional.`)
       }
       void muat(rentang.mulai, rentang.selesai, rentang.bulanPool)
-      return
-    }
+  }
+
+  async function simpanCatatanGaji() {
+    if (menyimpanCatat || memuat || !rentang.valid) return
+    setPesanCatat(null)
     const pegawai = karyawan.find((p) => p.id === catatanKaryawanId)
     if (pilihanPotongan) {
       const jenisPotongan = catatanJenis.slice('potongan:'.length) as JenisPotonganKaryawan
@@ -578,7 +580,7 @@ export default function RekapGaji({
       setPesanCatat(`Biaya gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
       return
     }
-    setPesanCatat('Biaya tersimpan di Biaya Operasional.')
+    setPesanCatat('Catatan tersimpan dan tampil di Rekap Gaji.')
     setCatatanNilai('')
     setCatatanKeterangan('')
     void muat(rentang.mulai, rentang.selesai, rentang.bulanPool)
@@ -653,8 +655,9 @@ export default function RekapGaji({
               <div>
                 <h2 className="bagian-judul">Catat gaji dan biaya karyawan</h2>
                 <p className="bagian-sub">
-                  Pilih jenis catatan, isi datanya, lalu tekan Simpan. Pilih Gaji rekap periode ini untuk menyimpan
-                  semua gaji di rekap yang belum tercatat ke Biaya Operasional. Potongan mengurangi Total diterima.
+                  Pilih jenis catatan, isi datanya, lalu tekan Simpan. Catatan yang disimpan tampil di tabel Rekap gaji
+                  bulanan di bawah. Untuk menyimpan gaji rekap ke Biaya Operasional, pakai tombol Simpan ke Biaya
+                  Operasional di bagian Rekap gaji bulanan. Potongan mengurangi Total diterima.
                 </p>
               </div>
             </div>
@@ -666,7 +669,7 @@ export default function RekapGaji({
               void simpanCatatanGaji()
             }}
           >
-            <label className="ruas min-w-0 sm:col-span-2">
+            <label className="ruas min-w-0">
               <span className="label">Jenis</span>
               <select
                 className="isian"
@@ -677,7 +680,6 @@ export default function RekapGaji({
                 }}
                 disabled={menyimpanCatat || memuat}
               >
-                <option value="gaji_bulanan">Gaji rekap periode ini (semua karyawan)</option>
                 {JENIS_POTONGAN_KARYAWAN.map((j) => (
                   <option key={`potongan:${j.id}`} value={`potongan:${j.id}`}>
                     {j.label === 'Potongan lain' ? j.label : `Potongan ${j.label}`}
@@ -690,8 +692,6 @@ export default function RekapGaji({
                 ))}
               </select>
             </label>
-            {!pilihanGajiBulanan && (
-              <>
                 <label className="ruas min-w-0">
                   <span className="label">{pilihanPotongan ? 'Karyawan' : 'Karyawan (opsional)'}</span>
                   <select
@@ -737,8 +737,6 @@ export default function RekapGaji({
                     placeholder="Nama karyawan atau rincian"
                   />
                 </label>
-              </>
-            )}
             <div className="sm:col-span-2 xl:col-span-5 flex flex-col gap-2 sm:flex-row sm:items-center">
               <button
                 type="submit"
@@ -934,6 +932,29 @@ export default function RekapGaji({
             Dana bonus bulan {labelBulanPool} Rp.{angka(pool)}. Total reward otomatis Rp.{angka(totalRewardOtomatis)}. Sisa dana bonus Rp.{angka(sisaPool)}.
           </p>
         )}
+
+        <div className="flex flex-col gap-1.5 border-t border-[var(--garis)] pt-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              className="tombol tombol-utama min-h-11"
+              onClick={() => void simpanGajiKeBiaya()}
+              disabled={menyimpanCatat || memuat || !rentang.valid}
+            >
+              {menyimpanCatat ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+              Simpan ke Biaya Operasional
+            </button>
+            {pesanGaji && (
+              <p role="status" className="bantuan">
+                {pesanGaji}
+              </p>
+            )}
+          </div>
+          <p className="bantuan">
+            Menyimpan semua gaji di rekap periode ini yang belum tercatat ke Biaya Operasional. Gaji yang sudah
+            tercatat dilewati, jadi tidak dobel.
+          </p>
+        </div>
 
         {pesan && (
           <p role="alert" className="pesan pesan-salah">
