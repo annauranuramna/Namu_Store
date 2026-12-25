@@ -574,7 +574,7 @@ try {
   })
   assert.match(namaKaryawanGanda.error?.message ?? '', /sudah terdaftar/)
   const tulisKaryawanLangsung = await db.from('karyawan').insert({ nama: 'Tulis Langsung' })
-  assert.match(tulisKaryawanLangsung.error?.message ?? '', /menu Karyawan & Absensi/)
+  assert.match(tulisKaryawanLangsung.error?.message ?? '', /menu Absensi Karyawan/)
 
   const absensiRoster = [
     { hari: '11', status: 'hadir', jam_lembur: 1.5 },

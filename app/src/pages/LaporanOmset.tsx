@@ -210,7 +210,7 @@ export default function LaporanOmset() {
         className={`kaca flex flex-col gap-3 p-4 sm:p-5 ${bagianTerbuka === 'omset-gabungan' ? '' : 'section-tertutup'}`}
       >
         <header className="laporan-omset-print-only">
-          <h1>Laporan Keuangan</h1>
+          <h1>Laporan Omset</h1>
           <p>Periode {labelRentang}</p>
           {rentang === '7hari' && (
             <p>

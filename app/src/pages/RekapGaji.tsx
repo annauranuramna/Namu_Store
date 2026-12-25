@@ -442,7 +442,7 @@ export default function RekapGaji({
       }
       if (
         !window.confirm(
-          `Simpan gaji ${belum.length} karyawan bulanan ke Biaya Usaha untuk periode ${tanggalTampil(rentang.mulai)} s/d ${tanggalTampil(rentang.selesai)}?`,
+          `Simpan gaji ${belum.length} karyawan bulanan ke Biaya Operasional untuk periode ${tanggalTampil(rentang.mulai)} s/d ${tanggalTampil(rentang.selesai)}?`,
         )
       )
         return
@@ -458,7 +458,7 @@ export default function RekapGaji({
         setPesanCatat(`Gaji karyawan gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
         return
       }
-      setPesanCatat(`${belum.length} gaji karyawan tersimpan di Biaya Usaha.`)
+      setPesanCatat(`${belum.length} gaji karyawan tersimpan di Biaya Operasional.`)
       void muat(rentang.mulai, rentang.selesai, rentang.bulanPool)
       return
     }
@@ -514,7 +514,7 @@ export default function RekapGaji({
       setPesanCatat(`Biaya gagal disimpan: ${pesanGalat(hasil.error, 'tulis')}`)
       return
     }
-    setPesanCatat('Biaya tersimpan di Biaya Usaha.')
+    setPesanCatat('Biaya tersimpan di Biaya Operasional.')
     setCatatanNilai('')
     setCatatanKeterangan('')
     void muat(rentang.mulai, rentang.selesai, rentang.bulanPool)
@@ -738,7 +738,7 @@ export default function RekapGaji({
           )}
         </div>
         <p className="bantuan">
-          Cara atur persentase: buka menu Karyawan & Absensi, klik ikon pensil pada karyawan, gulir ke bagian Pengaturan
+          Cara atur persentase: buka menu Absensi Karyawan, klik ikon pensil pada karyawan, gulir ke bagian Pengaturan
           reward, isi Tanggal masuk dan persentase Reward MK / tunjangan divisi / Gaji TK, lalu Simpan. Isi hanya yang
           berlaku, kosongkan yang tidak. Dana bonus bulanan dibagi ke karyawan sesuai persentase masing-masing.
         </p>
@@ -782,7 +782,7 @@ export default function RekapGaji({
               <Receipt size={20} />
             </span>
             <p className="kosong-judul">Belum ada karyawan</p>
-            <p className="kosong-teks">Tambahkan karyawan di menu Karyawan & Absensi terlebih dahulu.</p>
+            <p className="kosong-teks">Tambahkan karyawan di menu Absensi Karyawan terlebih dahulu.</p>
           </div>
         ) : (
           <>
@@ -901,7 +901,7 @@ export default function RekapGaji({
                 <h2 className="bagian-judul">Catat gaji dan biaya karyawan</h2>
                 <p className="bagian-sub">
                   Pilih jenis catatan, isi datanya, lalu tekan Simpan. Gaji bulanan dihitung dari absensi periode ini.
-                  Potongan mengurangi Total diterima. Jenis lain masuk ke Biaya Usaha.
+                  Potongan mengurangi Total diterima. Jenis lain masuk ke Biaya Operasional.
                 </p>
               </div>
             </div>

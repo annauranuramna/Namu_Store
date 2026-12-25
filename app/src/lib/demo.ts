@@ -6878,13 +6878,13 @@ export function buatKlienDemo() {
 
     tulis(): Hasil {
       if (this.tabel === 'karyawan') {
-        throw buatGalat('Daftar karyawan hanya bisa diubah lewat menu Karyawan & Absensi.', '42501')
+        throw buatGalat('Daftar karyawan hanya bisa diubah lewat menu Absensi Karyawan.', '42501')
       }
       if (this.tabel === 'pengeluaran_packing') {
-        throw buatGalat('Catatan pemakaian packing hanya bisa dibuat lewat form Pemakaian Packing.', '42501')
+        throw buatGalat('Catatan pemakaian packing hanya bisa dibuat lewat form Pengeluaran Packing.', '42501')
       }
       if (this.tabel === 'biaya_operasional') {
-        throw buatGalat('Catatan biaya operasional hanya bisa dibuat lewat form Biaya Usaha.', '42501')
+        throw buatGalat('Catatan biaya operasional hanya bisa dibuat lewat form Biaya Operasional.', '42501')
       }
       if (this.operasi === 'tambah') {
         const daftar = Array.isArray(this.muatan) ? this.muatan : this.muatan ? [this.muatan] : []

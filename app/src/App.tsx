@@ -81,14 +81,14 @@ const TAB: { id: Tab; label: string; sub: string; ikon: LucideIcon }[] = [
   { id: 'produksi', label: 'Produksi', sub: 'Template & catatan harian', ikon: Factory },
   { id: 'pengiriman', label: 'Data Pengiriman', sub: 'Barang berangkat ke pembeli', ikon: Truck },
   { id: 'return', label: 'Data Return', sub: 'Return, rugi, berhasil', ikon: Undo2 },
-  { id: 'packing-keluar', label: 'Pemakaian Packing', sub: 'Packing terpakai & nilainya', ikon: PackageMinus },
+  { id: 'packing-keluar', label: 'Pengeluaran Packing', sub: 'Pemakaian manual & nilainya', ikon: PackageMinus },
   { id: 'rejeck', label: 'Data Rejeck Bahan', sub: 'Cacat, rusak, rugi', ikon: PackageX },
-  { id: 'absensi', label: 'Karyawan & Absensi', sub: 'Data pegawai & kehadiran', ikon: CalendarDays },
-  { id: 'biaya-operasional', label: 'Biaya Usaha', sub: 'Biaya usaha selain gaji', ikon: Receipt },
-  { id: 'rekap-gaji', label: 'Penggajian', sub: 'Hitung & catat gaji karyawan', ikon: Receipt },
-  { id: 'laporan-beli', label: 'Pembelian Bahan', sub: 'Barang masuk & nominal', ikon: PackagePlus },
-  { id: 'keluar', label: 'Pergerakan Stok', sub: 'Pemakaian, kiriman, rejeck, return', ikon: PackageMinus },
-  { id: 'laporan', label: 'Laporan Keuangan', sub: 'Omset, HPP, laba & biaya', ikon: Calculator },
+  { id: 'absensi', label: 'Absensi Karyawan', sub: 'Pegawai, kehadiran & gaji', ikon: CalendarDays },
+  { id: 'biaya-operasional', label: 'Biaya Operasional', sub: 'Gaji & pengeluaran usaha', ikon: Receipt },
+  { id: 'rekap-gaji', label: 'Rekap Gaji', sub: 'Rekap gaji bulanan karyawan', ikon: Receipt },
+  { id: 'laporan-beli', label: 'Laporan Pembelian', sub: 'Barang masuk & nominal', ikon: PackagePlus },
+  { id: 'keluar', label: 'Laporan Gabungan', sub: 'Pemakaian, kiriman, SO & rugi', ikon: PackageMinus },
+  { id: 'laporan', label: 'Laporan Omset', sub: 'Omset, HPP, biaya usaha', ikon: Calculator },
   { id: 'tutorial', label: 'Tutorial', sub: 'Cara memakai aplikasi', ikon: BookOpen },
 ]
 
@@ -125,40 +125,40 @@ const KEPALA: Record<Tab, { eyebrow: string; judul: string; teks: string }> = {
   },
   laporan: {
     eyebrow: 'Uang masuk',
-    judul: 'Laporan Keuangan',
+    judul: 'Laporan Omset',
     teks:
-      'Lihat omset, HPP, laba, dan biaya usaha tercatat untuk 7 hari terakhir, bulan ini, atau rentang sendiri.',
+      'Lihat omset, HPP, dan biaya operasional tercatat untuk 7 hari terakhir, bulan ini, atau rentang sendiri.',
   },
   absensi: {
     eyebrow: 'Karyawan & gaji',
-    judul: 'Karyawan & Absensi',
-    teks: 'Atur nama, cara bayar, gaji pokok, dan divisi pegawai. Catat kehadiran dan lembur karyawan Bulanan dan Campuran setiap hari.'
+    judul: 'Absensi Karyawan',
+    teks: 'Atur nama, cara bayar, dan divisi pegawai. Catat kehadiran karyawan Bulanan dan Campuran setiap hari.'
   },
   'biaya-operasional': {
     eyebrow: 'Uang keluar',
-    judul: 'Biaya Usaha',
-    teks: 'Catat biaya usaha selain gaji: listrik, kendaraan, perawatan, dan alat produksi. Catatan gaji dan potongan karyawan diisi di menu Penggajian.'
+    judul: 'Biaya Operasional',
+    teks: 'Catat gaji dan biaya usaha. Gaji Bulanan dihitung dari absensi. Gaji Borongan, Harian, dan Campuran diisi nama dan nominalnya di sini.'
   },
   'rekap-gaji': {
     eyebrow: 'Gaji karyawan',
-    judul: 'Penggajian',
-    teks: 'Hitung gaji bulanan per karyawan dari absensi dan catatan gaji. Pilih bulan atau rentang tanggal untuk melihat rincian, lalu catat ke Biaya Usaha.'
+    judul: 'Rekap Gaji',
+    teks: 'Rekap gaji bulanan per karyawan dari absensi dan catatan biaya operasional. Pilih bulan atau rentang tanggal untuk melihat rinciannya.'
   },
   'laporan-beli': {
     eyebrow: 'Uang keluar',
-    judul: 'Pembelian Bahan',
+    judul: 'Laporan Pembelian',
     teks:
       'Lihat semua barang yang masuk dari Tambah Stok: jumlah dan nominalnya per hari, per minggu, atau per bulan.',
   },
   keluar: {
     eyebrow: 'Pergerakan stok',
-    judul: 'Pergerakan Stok',
+    judul: 'Laporan Gabungan',
     teks:
       'Lihat pemakaian bahan dan packing, barang yang dikirim, penyesuaian stok, rejeck, dan rugi return dalam satu laporan. Pilih periode lalu unduh rincian untuk Excel.',
   },
   'packing-keluar': {
     eyebrow: 'Packing terpakai',
-    judul: 'Pemakaian Packing',
+    judul: 'Pengeluaran Packing',
     teks:
       'Catat packing yang dipakai di luar template, kurangi stok packing, dan lihat nilainya per hari, minggu, atau bulan.',
   },

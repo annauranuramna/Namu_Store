@@ -1,4 +1,4 @@
-// Hitungan HPP dan bekal dipakai di dua tempat: Rekap kirim dan Laporan Keuangan. Angkanya harus
+// Hitungan HPP dan bekal dipakai di dua tempat: Rekap kirim dan Laporan Omset. Angkanya harus
 // sama persis, jadi rumusnya ditulis sekali di sini dan mengikuti Produksi/Template Paket.
 
 export const bulatUang = (n: number) => Math.round(n * 100) / 100
