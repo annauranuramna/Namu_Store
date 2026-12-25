@@ -7,7 +7,6 @@ import {
   Boxes,
   CalendarDays,
   Calculator,
-  Eye,
   Factory,
   FileBarChart,
   Info,
@@ -38,7 +37,6 @@ import {
   DEMO_BAWAAN,
   KUNCI_DEMO,
   keluarDemo,
-  mulaiDemo,
   peranDemo,
   type PeranDemo,
 } from './lib/mode'
@@ -375,14 +373,6 @@ export default function App() {
     setPesan(error ? pesanMasuk(error.message) : '')
   }
 
-  function cobaDemo() {
-    setPesan('')
-    setSibuk(false)
-    setCek('memuat')
-    mulaiDemo()
-    setSession(SESI_DEMO)
-  }
-
   function keluar() {
     setPesan('')
     setProfil(null)
@@ -468,17 +458,6 @@ export default function App() {
 
             <p className="masuk-catatan">
               Akun dibuat oleh pemilik toko. Orang lain tidak bisa mendaftar sendiri. Minta email dan kata sandi ke pemilik toko.
-            </p>
-
-            <div className="masuk-pisah" aria-hidden>
-              <span>atau</span>
-            </div>
-            <button type="button" className="tombol tombol-halus w-full" onClick={cobaDemo}>
-              <Eye size={16} />
-              Coba demo tanpa akun
-            </button>
-            <p className="masuk-catatan">
-              Demo berisi data contoh. Perubahan hanya tersimpan di perangkat ini dan tidak tersambung ke data toko.
             </p>
 
             <p className="masuk-catatan masuk-versi">Versi {VERSI_APP}</p>
