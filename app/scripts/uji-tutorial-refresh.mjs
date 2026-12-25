@@ -27,8 +27,8 @@ assert.ok(PANDUAN[23].langkah.some((langkah) => langkah.includes('Cetak laporan'
 assert.equal(PANDUAN[23].tujuan?.tab, 'laporan')
 assert.deepEqual(TAB_IDS.slice(-7), [
   'absensi',
-  'biaya-operasional',
   'rekap-gaji',
+  'biaya-operasional',
   'laporan-beli',
   'keluar',
   'laporan',
