@@ -51,6 +51,10 @@ export const LANGKAH_AWAL: readonly { judul: string; teks: string; tab: Tab; lab
 ]
 
 export const ISTILAH: readonly { istilah: string; arti: string }[] = [
+  {
+    istilah: 'Akun aplikasi',
+    arti: 'Akun dibuat oleh pemilik toko. Orang lain tidak bisa mendaftar sendiri. Minta email dan kata sandi ke pemilik toko.',
+  },
   { istilah: 'HPP', arti: 'Harga pokok atau modal barang. Angka ini dipakai untuk menghitung untung.' },
   { istilah: 'Komposisi', arti: 'Daftar bahan dan jumlahnya untuk membuat 1 produk.' },
   { istilah: 'Template packing', arti: 'Daftar bahan pembungkus yang dipakai untuk 1 paket kiriman.' },
