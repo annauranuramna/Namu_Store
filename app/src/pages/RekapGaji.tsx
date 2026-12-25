@@ -704,38 +704,40 @@ export default function RekapGaji({
           </p>
         )}
 
-        <div className="flex flex-wrap items-end gap-2.5">
-          <label className="ruas w-full sm:w-72">
-            <span className="label">Dana bonus bulanan (Rp)</span>
-            <RupiahInput
-              nilai={poolInput}
-              onNilai={setPoolInput}
-              disabled={memuat || menyimpanPool || !bolehUbahPool || !rentang.valid}
-            />
-            <span className="bantuan">
-              {rentang.valid
-                ? `Dasar hitung reward otomatis bulan ${labelBulanPool}.`
-                : 'Isi rentang tanggal yang valid untuk memuat dana bonus.'}
-            </span>
-          </label>
-          <button
-            type="button"
-            className="tombol tombol-utama min-h-11"
-            onClick={() => void simpanPool()}
-            disabled={memuat || menyimpanPool || !bolehUbahPool || !rentang.valid}
-          >
-            {menyimpanPool ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan dana bonus
-          </button>
-          {pool > 0 && izinMaster(peran) && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-end gap-2.5">
+            <label className="ruas w-full sm:w-72">
+              <span className="label">Dana bonus bulanan (Rp)</span>
+              <RupiahInput
+                nilai={poolInput}
+                onNilai={setPoolInput}
+                disabled={memuat || menyimpanPool || !bolehUbahPool || !rentang.valid}
+              />
+            </label>
             <button
               type="button"
-              className="tombol min-h-11"
-              onClick={() => void simpanPool(true)}
-              disabled={memuat || menyimpanPool}
+              className="tombol tombol-utama min-h-11"
+              onClick={() => void simpanPool()}
+              disabled={memuat || menyimpanPool || !bolehUbahPool || !rentang.valid}
             >
-              Hapus dana bonus
+              {menyimpanPool ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan dana bonus
             </button>
-          )}
+            {pool > 0 && izinMaster(peran) && (
+              <button
+                type="button"
+                className="tombol min-h-11"
+                onClick={() => void simpanPool(true)}
+                disabled={memuat || menyimpanPool}
+              >
+                Hapus dana bonus
+              </button>
+            )}
+          </div>
+          <p className="bantuan">
+            {rentang.valid
+              ? `Isi total dana bonus untuk bulan ${labelBulanPool} dalam rupiah penuh, contoh 10.000.000. Angka ini dikali persentase reward tiap karyawan.`
+              : 'Isi rentang tanggal yang valid untuk memuat dana bonus.'}
+          </p>
         </div>
         <p className="bantuan">
           Cara atur persentase: buka menu Absensi Karyawan, klik ikon pensil pada karyawan, gulir ke bagian Pengaturan
