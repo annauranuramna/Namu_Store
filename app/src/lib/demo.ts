@@ -1215,7 +1215,7 @@ export function buatKlienDemo() {
     simpanDemo()
   }
 
-  if (demoAwalDenganData && contohKaryawanVersi < 3) {
+  if (demoAwalDenganData && (contohKaryawanVersi < 3 || !daftarKaryawan.some((item) => String(item.pemilik) === uidSekarang))) {
     for (const contoh of KARYAWAN_DEMO) {
       const kunciContoh = contoh.nama.toLocaleLowerCase('id-ID')
       if (
