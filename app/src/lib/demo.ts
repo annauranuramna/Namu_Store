@@ -1282,6 +1282,72 @@ export function buatKlienDemo() {
     simpanDemo()
   }
 
+  // Absensi 1 Okt 2026 s/d hari ini untuk 16 karyawan contoh, agar Rekap Absensi
+  // dan Rekap Gaji terisi (analisis). Borongan kelompok di-skip (diisi manual nanti).
+  if (demoAwalDenganData && (contohKaryawanVersi < 6 || !absensiKaryawan.some((item) => String(item.pemilik) === uidSekarang))) {
+    const namaBaru16 = [
+      'Budi Santoso', 'Ani Lestari', 'Cahyo Wibowo', 'Dewi Anggraini',
+      'Eko Prasetyo', 'Fitri Handayani', 'Gunawan Hadi', 'Hesti Rahayu',
+      'Iwan Setiawan', 'Joko Widodo', 'Kartika Sari', 'Lukman Hakim',
+      'Mega Puspita', 'Nanda Pratama', 'Oki Firmansyah', 'Putri Ayu',
+    ]
+    const jenisBaru = (nama: string) => {
+      if (['Budi Santoso', 'Ani Lestari', 'Cahyo Wibowo', 'Dewi Anggraini'].includes(nama)) return 'bulanan'
+      if (['Eko Prasetyo', 'Fitri Handayani', 'Gunawan Hadi', 'Hesti Rahayu'].includes(nama)) return 'borongan'
+      if (['Iwan Setiawan', 'Joko Widodo', 'Kartika Sari', 'Lukman Hakim'].includes(nama)) return 'harian'
+      return 'campuran'
+    }
+    const mulai = new Date('2026-10-01T00:00:00')
+    const selesai = new Date()
+    selesai.setHours(0, 0, 0, 0)
+    for (let t = new Date(mulai); t <= selesai; t.setDate(t.getDate() + 1)) {
+      const tanggalCatatan = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+      const akhirMinggu = t.getDay() === 0 || t.getDay() === 6
+      const barisHari: Array<Record<string, any>> = []
+      for (const nama of namaBaru16) {
+        const sudahAda = absensiKaryawan.some(
+          (b) =>
+            String(b.pemilik) === uidSekarang &&
+            String(b.tanggal) === tanggalCatatan &&
+            String(b.nama).trim().toLowerCase() === nama.toLowerCase(),
+        )
+        if (sudahAda) continue
+        const jenis = jenisBaru(nama)
+        if (akhirMinggu) {
+          barisHari.push({ nama, status: 'tidak_dijadwalkan', keterangan: 'Hari libur sesuai jadwal' })
+          continue
+        }
+        const hash = (tanggalCatatan.charCodeAt(tanggalCatatan.length - 1) + nama.charCodeAt(0)) % 10
+        let status = 'hadir'
+        let keterangan: string | null = null
+        if (hash === 0) { status = 'tanpa_upah'; keterangan = 'Tidak masuk tanpa upah' }
+        else if (hash === 1) { status = 'izin_dibayar'; keterangan = 'Izin atau cuti dibayar' }
+        const baris: Record<string, any> = { nama, status, keterangan }
+        if (jenis === 'campuran' && status === 'hadir') baris.jenis_hari = 'harian'
+        if (jenis === 'borongan' && status === 'hadir') {
+          baris.jenis_hari = 'borongan'
+          const pegawai = daftarKaryawan.find((k) => String(k.nama).toLowerCase() === nama.toLowerCase())
+          const hargaList = daftarBoronganHarga.filter(
+            (h) => String(h.pemilik) === uidSekarang && String(h.karyawan_id) === String(pegawai?.id),
+          )
+          if (hargaList.length > 0) {
+            baris.borongan_item = [{ borongan_harga_id: hargaList[0].id, jumlah: 5 + (hash % 5) }]
+          }
+        }
+        barisHari.push(baris)
+      }
+      if (barisHari.length) {
+        try {
+          catatAbsensiKaryawanBanyak({ p_tanggal: tanggalCatatan, p_baris: barisHari })
+        } catch (e) {
+          // Lewati hari yang gagal agar seed tetap jalan.
+        }
+      }
+    }
+    contohKaryawanVersi = 6
+    simpanDemo()
+  }
+
   function tabelData(nama: string) {
     if (nama === 'bahan') return bahan
     if (nama === 'bahan_pecahan') return bahanPecahan

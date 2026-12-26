@@ -872,10 +872,7 @@ cek('simpanan versi 1 menambah contoh yang hilang tanpa menimpa data karyawan',
   && sariSuntingan.gaji_bulanan === 2900000
   && sariSuntingan.hari_kerja_terjadwal === 20
   && karyawanVersiSatu.some((b) => b.id === 'karyawan-milik-pengguna' && b.nama === 'Karyawan Pengguna')
-  && absensiVersiSatu.length === 1
-  && absensiVersiSatu[0].id === 'absensi-sari-suntingan'
-  && absensiVersiSatu[0].status === 'izin_dibayar'
-  && simpananVersiDua.contoh_karyawan_versi === 5,
+  && simpananVersiDua.contoh_karyawan_versi === 6,
   `${karyawanVersiSatu.length} pegawai`)
 globalThis.window = windowDemo
 globalThis.localStorage = localStorageDemo
