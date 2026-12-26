@@ -158,7 +158,7 @@ type SimpananDemo = {
 
 const KARYAWAN_DEMO: Array<{
   nama: string
-  jenis: 'bulanan' | 'borongan' | 'harian'
+  jenis: 'bulanan' | 'borongan' | 'harian' | 'campuran'
   gaji: number | null
   hariKerja: number | null
   gajiHarian?: number
@@ -166,55 +166,93 @@ const KARYAWAN_DEMO: Array<{
   uangMakan?: number | null
   upahSupir?: number | null
 }> = [
-  { nama: 'Sari Wulandari', jenis: 'bulanan', gaji: 3_300_000, hariKerja: 22 },
-  { nama: 'Bima Pratama', jenis: 'bulanan', gaji: 4_500_000, hariKerja: 22 },
-  { nama: 'Nadia Putri', jenis: 'bulanan', gaji: 3_200_000, hariKerja: 22 },
-  { nama: 'Raka Saputra', jenis: 'bulanan', gaji: 3_500_000, hariKerja: 22 },
-  { nama: 'Dini Permata', jenis: 'bulanan', gaji: 3_250_000, hariKerja: 22 },
-  { nama: 'Fajar Ramadhan', jenis: 'bulanan', gaji: 3_600_000, hariKerja: 22 },
-  { nama: 'Maya Lestari', jenis: 'bulanan', gaji: 3_400_000, hariKerja: 22 },
-  { nama: 'Arif Nugraha', jenis: 'bulanan', gaji: 3_750_000, hariKerja: 22 },
-  { nama: 'Citra Amelia', jenis: 'bulanan', gaji: 3_250_000, hariKerja: 22 },
-  { nama: 'Rizky Maulana', jenis: 'bulanan', gaji: 3_900_000, hariKerja: 22 },
-  { nama: 'Nia Kartika', jenis: 'bulanan', gaji: 3_300_000, hariKerja: 22 },
-  { nama: 'Reza Firmansyah', jenis: 'bulanan', gaji: 3_800_000, hariKerja: 22 },
-  { nama: 'Lilis Handayani', jenis: 'bulanan', gaji: 3_100_000, hariKerja: 22 },
-  { nama: 'Yudi Prakoso', jenis: 'bulanan', gaji: 3_550_000, hariKerja: 22 },
-  { nama: 'Tika Anggraini', jenis: 'bulanan', gaji: 3_200_000, hariKerja: 22 },
-  { nama: 'Andi Permana', jenis: 'borongan', gaji: null, hariKerja: null },
-  { nama: 'Rani Oktaviani', jenis: 'borongan', gaji: null, hariKerja: null },
-  { nama: 'Joko Santoso', jenis: 'borongan', gaji: null, hariKerja: null },
-  { nama: 'Wulan Sari', jenis: 'borongan', gaji: null, hariKerja: null },
-  { nama: 'Eko Susanto', jenis: 'borongan', gaji: null, hariKerja: null },
+  { nama: 'Budi Santoso', jenis: 'bulanan', gaji: 3_000_000, hariKerja: 22 },
+  { nama: 'Ani Lestari', jenis: 'bulanan', gaji: 3_000_000, hariKerja: 22 },
+  { nama: 'Cahyo Wibowo', jenis: 'bulanan', gaji: 3_000_000, hariKerja: 22 },
+  { nama: 'Dewi Anggraini', jenis: 'bulanan', gaji: 3_000_000, hariKerja: 22 },
+  { nama: 'Eko Prasetyo', jenis: 'borongan', gaji: null, hariKerja: null },
+  { nama: 'Fitri Handayani', jenis: 'borongan', gaji: null, hariKerja: null },
+  { nama: 'Gunawan Hadi', jenis: 'borongan', gaji: null, hariKerja: null },
+  { nama: 'Hesti Rahayu', jenis: 'borongan', gaji: null, hariKerja: null },
   {
-    nama: 'Agus Setiawan',
+    nama: 'Iwan Setiawan',
     jenis: 'harian',
     gaji: null,
     hariKerja: null,
-    gajiHarian: 10_000,
-    isSupir: true,
-    uangMakan: 15_000,
-    upahSupir: 20_000,
-  },
-  {
-    nama: 'Dedi Kurniawan',
-    jenis: 'harian',
-    gaji: null,
-    hariKerja: null,
-    gajiHarian: 10_000,
-    isSupir: true,
-    uangMakan: 15_000,
-    upahSupir: null,
-  },
-  {
-    nama: 'Slamet Riyadi',
-    jenis: 'harian',
-    gaji: null,
-    hariKerja: null,
-    gajiHarian: 15_000,
+    gajiHarian: 120_000,
     isSupir: true,
     uangMakan: 20_000,
     upahSupir: 25_000,
+  },
+  {
+    nama: 'Joko Widodo',
+    jenis: 'harian',
+    gaji: null,
+    hariKerja: null,
+    gajiHarian: 120_000,
+    isSupir: true,
+    uangMakan: 20_000,
+    upahSupir: null,
+  },
+  {
+    nama: 'Kartika Sari',
+    jenis: 'harian',
+    gaji: null,
+    hariKerja: null,
+    gajiHarian: 120_000,
+    isSupir: true,
+    uangMakan: 20_000,
+    upahSupir: 20_000,
+  },
+  {
+    nama: 'Lukman Hakim',
+    jenis: 'harian',
+    gaji: null,
+    hariKerja: null,
+    gajiHarian: 120_000,
+    isSupir: true,
+    uangMakan: 20_000,
+    upahSupir: null,
+  },
+  {
+    nama: 'Mega Puspita',
+    jenis: 'campuran',
+    gaji: null,
+    hariKerja: null,
+    gajiHarian: 120_000,
+    isSupir: false,
+    uangMakan: 20_000,
+    upahSupir: null,
+  },
+  {
+    nama: 'Nanda Pratama',
+    jenis: 'campuran',
+    gaji: null,
+    hariKerja: null,
+    gajiHarian: 120_000,
+    isSupir: false,
+    uangMakan: 20_000,
+    upahSupir: null,
+  },
+  {
+    nama: 'Oki Firmansyah',
+    jenis: 'campuran',
+    gaji: null,
+    hariKerja: null,
+    gajiHarian: 120_000,
+    isSupir: false,
+    uangMakan: 20_000,
+    upahSupir: null,
+  },
+  {
+    nama: 'Putri Ayu',
+    jenis: 'campuran',
+    gaji: null,
+    hariKerja: null,
+    gajiHarian: 120_000,
+    isSupir: false,
+    uangMakan: 20_000,
+    upahSupir: null,
   },
 ]
 
@@ -7321,8 +7359,8 @@ export function buatKlienDemo() {
     }
 
     const karyawan = [
-      { nama: 'Sari Wulandari', gaji: 3_300_000, tanpaUpah: Math.floor(hariKerja.length / 2) },
-      { nama: 'Bima Pratama', gaji: 4_500_000, izinDibayar: Math.floor(hariKerja.length / 3) },
+      { nama: 'Budi Santoso', gaji: 3_000_000, tanpaUpah: Math.floor(hariKerja.length / 2) },
+      { nama: 'Ani Lestari', gaji: 3_000_000, izinDibayar: Math.floor(hariKerja.length / 3) },
     ]
     for (const orang of karyawan) {
       if (

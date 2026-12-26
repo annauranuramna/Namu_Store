@@ -439,8 +439,8 @@ cek('biaya operasional: seluruh 14 kategori punya contoh',
   && biayaOperasional.some((b) => b.jenis === 'alat_produksi' && b.keterangan === 'Bor listrik'),
   `${jumlahBiayaAwal} catatan, ${jenisBiayaContoh.size} kategori`)
 const gajiContoh = biayaOperasional.filter((b) => b.jenis === 'gaji_karyawan')
-const gajiSari = gajiContoh.find((b) => b.keterangan === 'Sari Wulandari')
-const gajiBima = gajiContoh.find((b) => b.keterangan === 'Bima Pratama')
+const gajiSari = gajiContoh.find((b) => b.keterangan === 'Budi Santoso')
+const gajiBima = gajiContoh.find((b) => b.keterangan === 'Ani Lestari')
 const absensiSari = absensiKaryawan.filter(
   (b) =>
     b.nama === gajiSari?.keterangan &&
@@ -464,15 +464,16 @@ cek('gaji bulanan: satu absen tanpa upah dipotong, izin dibayar tidak dipotong',
   && absensiBima.some((b) => b.status === 'izin_dibayar'),
   `gaji ${gajiSari?.nilai}/${gajiBima?.nilai}; absensi ${absensiKaryawan.length} baris`)
 cek('daftar karyawan: pegawai contoh siap untuk absensi dan gaji',
-  karyawan.length === 23
-  && karyawan.filter((b) => b.jenis === 'bulanan').length === 15
-  && karyawan.filter((b) => b.jenis === 'borongan').length === 5
-  && karyawan.filter((b) => b.jenis === 'harian' && b.is_supir === true).length === 3
+  karyawan.length === 16
+  && karyawan.filter((b) => b.jenis === 'bulanan').length === 4
+  && karyawan.filter((b) => b.jenis === 'borongan').length === 4
+  && karyawan.filter((b) => b.jenis === 'harian' && b.is_supir === true).length === 4
+  && karyawan.filter((b) => b.jenis === 'campuran').length === 4
   && karyawan.filter((b) => b.jenis === 'harian').every((b) => Number(b.gaji_harian) > 0 && Number(b.uang_makan) > 0)
   && karyawan.filter((b) => b.jenis === 'bulanan').every((b) => Number(b.gaji_bulanan) > 0 && b.hari_kerja_terjadwal > 0)
   && karyawan.filter((b) => b.jenis === 'borongan').every((b) => b.gaji_bulanan === null && b.hari_kerja_terjadwal === null)
-  && karyawan.some((b) => b.nama === 'Sari Wulandari')
-  && karyawan.some((b) => b.nama === 'Bima Pratama'),
+  && karyawan.some((b) => b.nama === 'Budi Santoso')
+  && karyawan.some((b) => b.nama === 'Ani Lestari'),
   `${karyawan.length} pegawai`)
 cek('absensi: status hadir, tanpa upah, izin dibayar, dan tidak dijadwalkan tersedia',
   ['hadir', 'tanpa_upah', 'izin_dibayar', 'tidak_dijadwalkan'].every((status) =>
@@ -688,8 +689,8 @@ cek('Coba demo di build terpasang memuat seluruh data latihan',
   && contohTerpasang.return.data.some((r) => r.hasil_tipe === 'urai')
   && contohTerpasang.biaya.data.length === 15
   && contohTerpasang.absensi.data.length > 40
-  && contohTerpasang.karyawan.data.length === 23
-  && contohTerpasang.karyawan.data.filter((k) => k.is_supir).length === 3)
+  && contohTerpasang.karyawan.data.length === 16
+  && contohTerpasang.karyawan.data.filter((k) => k.is_supir).length === 4)
 
 const windowSebelumnya = globalThis.window
 const penyimpananSebelumnya = globalThis.localStorage
@@ -707,7 +708,7 @@ cek('build Demo membuka contoh lengkap tanpa flag uji',
   dataDemoStandalone.template.data.length === 21
   && dataDemoStandalone.biaya.data.length === 15
   && dataDemoStandalone.absensi.data.length > 40
-  && dataDemoStandalone.karyawan.data.length === 23)
+  && dataDemoStandalone.karyawan.data.length === 16)
 globalThis.window = windowSebelumnya
 globalThis.localStorage = penyimpananSebelumnya
 
@@ -866,7 +867,7 @@ const absensiVersiSatu = (await demoVersiSatu.from('absensi_karyawan')).data
 const simpananVersiDua = JSON.parse(simpananTerpasang.get('namu-demo-v2'))
 const sariSuntingan = karyawanVersiSatu.find((b) => b.id === 'karyawan-sari-suntingan')
 cek('simpanan versi 1 menambah contoh yang hilang tanpa menimpa data karyawan',
-  karyawanVersiSatu.length === 24
+  karyawanVersiSatu.length === 18
   && sariSuntingan?.nama === 'Sari Wulandari'
   && sariSuntingan.gaji_bulanan === 2900000
   && sariSuntingan.hari_kerja_terjadwal === 20
