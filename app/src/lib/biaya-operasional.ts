@@ -427,7 +427,7 @@ export function ringkasanGajiKaryawan(
   // nominal saat absensi belum lengkap. Tidak dipakai untuk menyimpan gaji.
   let upahTerakumulasi = 0
   if (abs !== null) {
-    const hariEfektif = (abs.hadir - abs.hariSetengah) + 0.5 * abs.hariSetengah + abs.izinDibayar
+    const hariEfektif = abs.hadir - 0.5 * abs.hariSetengah + abs.izinDibayar
     if (bulanan && pegawai.gaji_bulanan !== null && pegawai.hari_kerja_terjadwal !== null && pegawai.hari_kerja_terjadwal > 0 && hariEfektif > 0) {
       upahTerakumulasi = bulatUang((pegawai.gaji_bulanan / pegawai.hari_kerja_terjadwal) * hariEfektif)
     } else if (pegawai.jenis === 'harian' && pegawai.gaji_harian != null && pegawai.gaji_harian > 0 && hariEfektif > 0) {
