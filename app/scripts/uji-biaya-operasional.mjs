@@ -1080,4 +1080,92 @@ try {
   await server.close()
 }
 
+// Uji perhitungan otomatis borongan, harian, dan campuran dari absensi.
+const pegawaiBoronganUji = { nama: 'Borongan Uji', jenis: 'borongan', gaji_bulanan: null, hari_kerja_terjadwal: null, gaji_harian: null }
+const ringkasBoronganAbsensi = ringkasanGajiKaryawan(
+  pegawaiBoronganUji,
+  [
+    {
+      nama: 'Borongan Uji',
+      tanggal: '2027-04-10',
+      status: 'hadir',
+      jam_lembur: 0,
+      nominal_lembur: 0,
+      setengah_hari: false,
+      jenis_hari: 'borongan',
+      borongan_item: [
+        { hargaId: null, namaBarang: 'Barang A', harga: 1000, jumlah: 3 },
+        { hargaId: null, namaBarang: 'Barang B', harga: 2000, jumlah: 2 },
+      ],
+    },
+  ],
+  [],
+  '2027-04-01',
+  '2027-04-30',
+)
+assert.equal(ringkasBoronganAbsensi.upahTerakumulasi, 7000, 'upah borongan terkumpul dari absensi')
+assert.equal(ringkasBoronganAbsensi.totalDiterima, 7000, 'total diterima borongan memakai upah terkumpul')
+
+const pegawaiHarianUji = { nama: 'Harian Uji', jenis: 'harian', gaji_bulanan: null, hari_kerja_terjadwal: null, gaji_harian: 15000 }
+const ringkasHarianAbsensi = ringkasanGajiKaryawan(
+  pegawaiHarianUji,
+  [
+    { nama: 'Harian Uji', tanggal: '2027-04-10', status: 'hadir', jam_lembur: 0, nominal_lembur: 0, setengah_hari: false },
+    { nama: 'Harian Uji', tanggal: '2027-04-11', status: 'hadir', jam_lembur: 0, nominal_lembur: 0, setengah_hari: true },
+    { nama: 'Harian Uji', tanggal: '2027-04-12', status: 'izin_dibayar', jam_lembur: 0, nominal_lembur: 0, setengah_hari: false },
+  ],
+  [],
+  '2027-04-01',
+  '2027-04-30',
+)
+assert.equal(ringkasHarianAbsensi.upahTerakumulasi, 37500, 'upah harian terkumpul termasuk setengah hari dan izin dibayar')
+assert.equal(ringkasHarianAbsensi.totalDiterima, 37500, 'total diterima harian memakai upah terkumpul')
+
+const pegawaiCampuranUji = { nama: 'Campuran Uji', jenis: 'campuran', gaji_bulanan: null, hari_kerja_terjadwal: null, gaji_harian: 12000 }
+const ringkasCampuranAbsensi = ringkasanGajiKaryawan(
+  pegawaiCampuranUji,
+  [
+    {
+      nama: 'Campuran Uji',
+      tanggal: '2027-04-10',
+      status: 'hadir',
+      jam_lembur: 0,
+      nominal_lembur: 0,
+      setengah_hari: false,
+      jenis_hari: 'borongan',
+      borongan_item: [{ hargaId: null, namaBarang: 'Barang C', harga: 5000, jumlah: 1 }],
+    },
+    { nama: 'Campuran Uji', tanggal: '2027-04-11', status: 'hadir', jam_lembur: 0, nominal_lembur: 0, setengah_hari: false },
+    { nama: 'Campuran Uji', tanggal: '2027-04-12', status: 'izin_dibayar', jam_lembur: 0, nominal_lembur: 0, setengah_hari: false },
+  ],
+  [],
+  '2027-04-01',
+  '2027-04-30',
+)
+assert.equal(ringkasCampuranAbsensi.upahTerakumulasi, 29000, 'upah campuran menggabungkan borongan dan harian')
+assert.equal(ringkasCampuranAbsensi.totalDiterima, 29000, 'total diterima campuran memakai upah terkumpul')
+
+// Guard terhadap double counting bila catatan lama Biaya Operasional masih ada.
+const ringkasDoubleUji = ringkasanGajiKaryawan(
+  pegawaiBoronganUji,
+  [
+    {
+      nama: 'Borongan Uji',
+      tanggal: '2027-04-10',
+      status: 'hadir',
+      jam_lembur: 0,
+      nominal_lembur: 0,
+      setengah_hari: false,
+      jenis_hari: 'borongan',
+      borongan_item: [{ hargaId: null, namaBarang: 'Barang A', harga: 1000, jumlah: 3 }],
+    },
+  ],
+  [{ jenis: 'gaji_borongan', keterangan: 'Borongan Uji', tanggal: '2027-04-10', nilai: 3000 }],
+  '2027-04-01',
+  '2027-04-30',
+)
+assert.equal(ringkasDoubleUji.gajiTercatat, 3000, 'catatan lama tetap terbaca')
+assert.equal(ringkasDoubleUji.upahTerakumulasi, 3000, 'upah terkumpul dari absensi tetap terhitung')
+assert.equal(ringkasDoubleUji.totalDiterima, 3000, 'total diterima tidak menggandakan upah terkumpul bila catatan lama sudah ada')
+
 console.log('LULUS: kategori, validasi, total, proration, periode penggunaan, rincian dan slip gaji, reward otomatis dari pool bulanan, demo atomik, persistensi, dan layout responsif.')

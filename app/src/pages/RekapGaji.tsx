@@ -900,10 +900,9 @@ export default function RekapGaji({
             </span>
             <div>
               <h2 className="bagian-judul">Rekap gaji bulanan</h2>
-              <p className="bagian-sub">
-                Pilih periode bulanan atau rentang tanggal gaji. Gaji bulanan dihitung dari absensi; borongan, harian,
-                dan campuran diambil dari catatan biaya operasional pada periode yang sama.
-              </p>
+                      <p className="bagian-sub">
+          Pilih periode bulanan atau rentang tanggal gaji. Gaji bulanan, borongan, harian, dan campuran dihitung dari absensi; catatan Biaya Operasional dipakai untuk gaji yang sudah dibayar.
+        </p>
             </div>
           </div>
         </div>
@@ -1151,9 +1150,11 @@ export default function RekapGaji({
                             : r.upahTerakumulasi > 0
                               ? `Rp.${angka(r.upahTerakumulasi)}`
                               : '—'
-                          : r.upahTerakumulasi > 0
-                            ? `Rp.${angka(r.upahTerakumulasi)}`
-                            : '—'}
+                          : r.gajiTercatat > 0
+                            ? `Rp.${angka(r.gajiTercatat)}`
+                            : r.upahTerakumulasi > 0
+                              ? `Rp.${angka(r.upahTerakumulasi)}`
+                              : '—'}
                       </td>
                       <td className="angka text-right">Rp.{angka(r.rewardMasaKerja)}</td>
                       <td className="angka text-right">Rp.{angka(r.tunjanganDivisi)}</td>
