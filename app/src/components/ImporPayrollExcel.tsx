@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { CircleAlert, FileSpreadsheet, Loader2, Upload } from 'lucide-react'
 import RupiahInput from './RupiahInput'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { izinMaster, type Peran } from '../lib/izin'
 import { labelJenisPotongan, type Karyawan } from '../lib/biaya-operasional'
@@ -102,24 +103,32 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
           ? [...rencana.karyawan.map((k) => k.nama), ...karyawanLama.map((k) => k.nama)]
           : rencana.karyawan.map((k) => k.nama)
         const namaSet = new Set(namaDasar.map((n) => n.trim().toLowerCase()))
-        const absRes = await supabase
-          .from('absensi_karyawan')
-          .select('nama')
-          .eq('pemilik', uid)
-          .gte('tanggal', rencana.periodeMulai)
-          .lte('tanggal', rencana.periodeSelesai)
+        const absRes = await bacaSemua((dari, sampai) =>
+          supabase
+            .from('absensi_karyawan')
+            .select('nama')
+            .eq('pemilik', uid)
+            .gte('tanggal', rencana.periodeMulai)
+            .lte('tanggal', rencana.periodeSelesai)
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        )
         if (!aktif) return
         if (absRes.error) throw absRes.error
         const nAbs = (absRes.data ?? []).filter((r) =>
           namaSet.has(String(r.nama ?? '').trim().toLowerCase()),
         ).length
 
-        const biayaRes = await supabase
-          .from('biaya_operasional')
-          .select('jenis,keterangan')
-          .eq('pemilik', uid)
-          .gte('tanggal', rencana.periodeMulai)
-          .lte('tanggal', rencana.periodeSelesai)
+        const biayaRes = await bacaSemua((dari, sampai) =>
+          supabase
+            .from('biaya_operasional')
+            .select('jenis,keterangan')
+            .eq('pemilik', uid)
+            .gte('tanggal', rencana.periodeMulai)
+            .lte('tanggal', rencana.periodeSelesai)
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        )
         if (!aktif) return
         if (biayaRes.error) throw biayaRes.error
         let nPot = 0
@@ -246,18 +255,26 @@ export default function ImporPayrollExcel({ peran, karyawanLama, onTutup, onSele
           ),
         ]
         const namaSetCadangan = new Set(namaCadangan.map((n) => n.trim().toLowerCase()))
-        const absCad = await supabase
-          .from('absensi_karyawan')
-          .select('*')
-          .eq('pemilik', uidCadangan)
-          .gte('tanggal', rencana.periodeMulai)
-          .lte('tanggal', rencana.periodeSelesai)
-        const biayaCad = await supabase
-          .from('biaya_operasional')
-          .select('*')
-          .eq('pemilik', uidCadangan)
-          .gte('tanggal', rencana.periodeMulai)
-          .lte('tanggal', rencana.periodeSelesai)
+        const absCad = await bacaSemua((dari, sampai) =>
+          supabase
+            .from('absensi_karyawan')
+            .select('*')
+            .eq('pemilik', uidCadangan)
+            .gte('tanggal', rencana.periodeMulai)
+            .lte('tanggal', rencana.periodeSelesai)
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        )
+        const biayaCad = await bacaSemua((dari, sampai) =>
+          supabase
+            .from('biaya_operasional')
+            .select('*')
+            .eq('pemilik', uidCadangan)
+            .gte('tanggal', rencana.periodeMulai)
+            .lte('tanggal', rencana.periodeSelesai)
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        )
         const absRows = (absCad.data ?? []).filter((r) =>
           namaSetCadangan.has(String((r as Record<string, unknown>).nama ?? '').trim().toLowerCase()),
         )

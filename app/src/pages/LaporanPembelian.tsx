@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, CircleAlert, Loader2, PackagePlus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
 import UrutJudul from '../components/UrutJudul'
@@ -105,10 +106,34 @@ export default function LaporanPembelian() {
     let hidup = true
     void (async () => {
       const [hLapisB, hLapisP, hBahan, hPacking] = await Promise.all([
-        supabase.from('lapisan_bahan').select('id,bahan_id,tanggal,jumlah_awal,harga'),
-        supabase.from('lapisan_packing').select('id,packing_id,tanggal,jumlah_awal,harga'),
-        supabase.from('bahan').select('id,kategori,nama,satuan'),
-        supabase.from('packing').select('id,kategori,nama,satuan'),
+        bacaSemua((dari, sampai) =>
+          supabase
+            .from('lapisan_bahan')
+            .select('id,bahan_id,tanggal,jumlah_awal,harga')
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        ),
+        bacaSemua((dari, sampai) =>
+          supabase
+            .from('lapisan_packing')
+            .select('id,packing_id,tanggal,jumlah_awal,harga')
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        ),
+        bacaSemua((dari, sampai) =>
+          supabase
+            .from('bahan')
+            .select('id,kategori,nama,satuan')
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        ),
+        bacaSemua((dari, sampai) =>
+          supabase
+            .from('packing')
+            .select('id,kategori,nama,satuan')
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        ),
       ])
       if (!hidup) return
       setMemuat(false)

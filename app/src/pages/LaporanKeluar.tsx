@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, CircleAlert, Download, Loader2, PackageMinus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
 import { buatCsvExcel, ringkasMenurutJenis, rugiReturnDariBagian } from '../lib/laporan-gabungan'
@@ -143,28 +144,102 @@ export default function LaporanKeluar() {
         hReturnBagian,
       ] =
         await Promise.all([
-          supabase.from('pengiriman').select('id,tanggal'),
-          supabase
-            .from('pengiriman_barang')
-            .select('pengiriman_id,template_id,template_nama,jumlah,paket_id,jumlah_paket,hpp_buah,hpp_total'),
-          supabase.from('produksi').select('id,tanggal'),
-          supabase.from('produksi_bahan').select('produksi_id,bahan_id,bahan_nama,bahan_satuan,terpakai,biaya'),
-          supabase
-            .from('produksi_packing')
-            .select('produksi_id,packing_id,packing_nama,packing_satuan,terpakai,biaya'),
-          supabase.from('produksi_setengah').select('produksi_id,komponen_id,komponen_nama,terpakai,biaya'),
-          supabase.from('rejeck_bahan').select('id,tanggal,bahan_id,bahan_nama,bahan_satuan,jumlah,rugi'),
-          supabase.from('rejeck_stok').select('tanggal,template_id,template_nama,jumlah,rugi'),
+          bacaSemua((dari, sampai) =>
+            supabase.from('pengiriman').select('id,tanggal').order('id', { ascending: true }).range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('pengiriman_barang')
+              .select('pengiriman_id,template_id,template_nama,jumlah,paket_id,jumlah_paket,hpp_buah,hpp_total')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase.from('produksi').select('id,tanggal').order('id', { ascending: true }).range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('produksi_bahan')
+              .select('produksi_id,bahan_id,bahan_nama,bahan_satuan,terpakai,biaya')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('produksi_packing')
+              .select('produksi_id,packing_id,packing_nama,packing_satuan,terpakai,biaya')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('produksi_setengah')
+              .select('produksi_id,komponen_id,komponen_nama,terpakai,biaya')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('rejeck_bahan')
+              .select('id,tanggal,bahan_id,bahan_nama,bahan_satuan,jumlah,rugi')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('rejeck_stok')
+              .select('tanggal,template_id,template_nama,jumlah,rugi')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
           // Bekal kirim tidak disimpan per baris, jadi dipakai format paket yang sekarang.
-          supabase.from('template_packing_bagian').select('paket_id,packing_id,jumlah'),
-          supabase.from('packing').select('id,nama,satuan,harga'),
-          supabase.from('template').select('id,nama'),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('template_packing_bagian')
+              .select('paket_id,packing_id,jumlah')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('packing')
+              .select('id,nama,satuan,harga')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase.from('template').select('id,nama').order('id', { ascending: true }).range(dari, sampai),
+          ),
           // Penyesuaian harus terbaca supaya laporan gabungan tidak menyajikan angka parsial.
-          supabase.from('penyesuaian_stok_barang').select('tanggal,template_id,jumlah,nilai'),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('penyesuaian_stok_barang')
+              .select('tanggal,template_id,jumlah,nilai')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
           // Catatan packing manual berdiri sendiri dan tidak terhubung ke pengiriman.
-          supabase.from('pengeluaran_packing').select('tanggal,packing_id,packing_nama,satuan,jumlah,nilai'),
-          supabase.from('return_barang').select('id,tanggal,template_nama'),
-          supabase.from('return_bagian').select('return_id,rejeck_id,bahan_id,bahan_nama,bahan_satuan,jumlah,tindakan,rugi'),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('pengeluaran_packing')
+              .select('tanggal,packing_id,packing_nama,satuan,jumlah,nilai')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('return_barang')
+              .select('id,tanggal,template_nama')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
+          bacaSemua((dari, sampai) =>
+            supabase
+              .from('return_bagian')
+              .select('return_id,rejeck_id,bahan_id,bahan_nama,bahan_satuan,jumlah,tindakan,rugi')
+              .order('id', { ascending: true })
+              .range(dari, sampai),
+          ),
         ])
       if (!hidup) return
       setMemuat(false)

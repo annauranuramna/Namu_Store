@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CircleAlert, Loader2, Printer, Receipt } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua, UKURAN_HALAMAN } from '../lib/baca-semua'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import { bulatUang } from '../lib/hpp'
@@ -35,22 +36,34 @@ type AbsensiBorongan = {
 async function bacaAbsensiBorongan(pemilik: string, mulai: string, selesai: string) {
   const kolomDasar =
     'id,nama,tanggal,borongan_harga_id,borongan_nama_barang,borongan_harga,borongan_jumlah'
-  const buat = (kolom: string) =>
-    supabase
-      .from('absensi_karyawan')
-      .select(kolom)
-      .eq('pemilik', pemilik)
-      .gte('tanggal', mulai)
-      .lte('tanggal', selesai)
-  let hasil = await buat(`${kolomDasar},borongan_item`)
-  if (
-    hasil.error &&
-    (hasil.error.code === '42703' ||
-      /column .*borongan_item.* does not exist/i.test(hasil.error.message ?? ''))
-  ) {
-    hasil = await buat(kolomDasar)
+  const data: Record<string, unknown>[] = []
+  let pakaiKolomBaru = true
+  for (;;) {
+    const buat = (kolom: string) =>
+      supabase
+        .from('absensi_karyawan')
+        .select(kolom)
+        .eq('pemilik', pemilik)
+        .gte('tanggal', mulai)
+        .lte('tanggal', selesai)
+        .order('tanggal', { ascending: true })
+        .order('id', { ascending: true })
+        .range(data.length, data.length + UKURAN_HALAMAN - 1)
+    let hasil = await buat(pakaiKolomBaru ? `${kolomDasar},borongan_item` : kolomDasar)
+    if (
+      pakaiKolomBaru &&
+      hasil.error &&
+      (hasil.error.code === '42703' ||
+        /column .*borongan_item.* does not exist/i.test(hasil.error.message ?? ''))
+    ) {
+      pakaiKolomBaru = false
+      hasil = await buat(kolomDasar)
+    }
+    if (hasil.error) return { data: null, error: hasil.error }
+    const halaman = (hasil.data ?? []) as unknown as Record<string, unknown>[]
+    if (halaman.length === 0) return { data, error: null }
+    data.push(...halaman)
   }
-  return hasil
 }
 type HargaBorongan = {
   id: string
@@ -139,13 +152,17 @@ export default function BiayaOperasional() {
   const muat = useCallback(async () => {
     setMemuat(true)
     setPesanBaca(null)
-    const hasil = await supabase
-      .from('biaya_operasional')
-      .select(
-        'id,jenis,keterangan,tanggal,nilai,jenis_potongan,periode_mulai,periode_selesai,periode_gaji_mulai,periode_gaji_selesai,hari_kerja_terjadwal,hari_tanpa_upah,hari_setengah,jam_lembur,nominal_lembur,rincian_lembur,dibuat_pada',
-      )
-      .order('tanggal', { ascending: false })
-      .order('dibuat_pada', { ascending: false })
+    const hasil = await bacaSemua((dari, sampai) =>
+      supabase
+        .from('biaya_operasional')
+        .select(
+          'id,jenis,keterangan,tanggal,nilai,jenis_potongan,periode_mulai,periode_selesai,periode_gaji_mulai,periode_gaji_selesai,hari_kerja_terjadwal,hari_tanpa_upah,hari_setengah,jam_lembur,nominal_lembur,rincian_lembur,dibuat_pada',
+        )
+        .order('tanggal', { ascending: false })
+        .order('dibuat_pada', { ascending: false })
+        .order('id', { ascending: true })
+        .range(dari, sampai),
+    )
     setMemuat(false)
     if (hasil.error) {
       setPesanBaca(`Riwayat biaya operasional gagal dimuat: ${pesanGalat(hasil.error, 'baca')}`)
@@ -200,11 +217,15 @@ export default function BiayaOperasional() {
       setMemuatKaryawan(false)
       return
     }
-    const hasil = await supabase
-      .from('karyawan')
-      .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk')
-      .eq('pemilik', pemilik)
-      .order('nama', { ascending: true })
+    const hasil = await bacaSemua((dari, sampai) =>
+      supabase
+        .from('karyawan')
+        .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk')
+        .eq('pemilik', pemilik)
+        .order('nama', { ascending: true })
+        .order('id', { ascending: true })
+        .range(dari, sampai),
+    )
     setMemuatKaryawan(false)
     if (hasil.error) {
       return
@@ -275,10 +296,14 @@ export default function BiayaOperasional() {
         return
       }
       const [hasilHarga, hasilAbsensi] = await Promise.all([
-        supabase
-          .from('karyawan_borongan_harga')
-          .select('id,karyawan_id,nama_barang,harga')
-          .eq('karyawan_id', boronganKaryawanId),
+        bacaSemua((dari, sampai) =>
+          supabase
+            .from('karyawan_borongan_harga')
+            .select('id,karyawan_id,nama_barang,harga')
+            .eq('karyawan_id', boronganKaryawanId)
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        ),
         bacaAbsensiBorongan(pemilik, boronganMulai, boronganSelesai),
       ])
       if (!aktif) return

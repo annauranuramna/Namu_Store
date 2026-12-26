@@ -5,6 +5,7 @@ import RupiahInput from '../components/RupiahInput'
 import ImporPayrollExcel from '../components/ImporPayrollExcel'
 import { izinMaster, type Peran } from '../lib/izin'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
 import {
@@ -232,23 +233,37 @@ export default function RekapGaji({
     }
     const pemilik = akun.data.user.id
     const [hKaryawan, hAbsensi, hBiaya] = await Promise.all([
-      supabase
-        .from('karyawan')
-        .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk,tanggal_masuk,persen_reward_mk,persen_tunjangan_divisi,persen_gaji_tk')
-        .eq('pemilik', pemilik)
-        .order('nama', { ascending: true }),
-      supabase
-        .from('absensi_karyawan')
-        .select('nama,tanggal,status,jam_lembur,nominal_lembur,setengah_hari')
-        .eq('pemilik', pemilik)
-        .gte('tanggal', mulai)
-        .lte('tanggal', selesai),
-      supabase
-        .from('biaya_operasional')
-        .select('id,jenis,keterangan,tanggal,nilai,jenis_potongan,periode_gaji_mulai,periode_gaji_selesai,dibuat_pada')
-        .eq('pemilik', pemilik)
-        .gte('tanggal', mulai)
-        .lte('tanggal', selesai),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('karyawan')
+          .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk,tanggal_masuk,persen_reward_mk,persen_tunjangan_divisi,persen_gaji_tk')
+          .eq('pemilik', pemilik)
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('absensi_karyawan')
+          .select('id,nama,tanggal,status,jam_lembur,nominal_lembur,setengah_hari')
+          .eq('pemilik', pemilik)
+          .gte('tanggal', mulai)
+          .lte('tanggal', selesai)
+          .order('tanggal', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('biaya_operasional')
+          .select('id,jenis,keterangan,tanggal,nilai,jenis_potongan,periode_gaji_mulai,periode_gaji_selesai,dibuat_pada')
+          .eq('pemilik', pemilik)
+          .gte('tanggal', mulai)
+          .lte('tanggal', selesai)
+          .order('tanggal', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
     ])
     setMemuat(false)
     const gagal = hKaryawan.error ?? hAbsensi.error ?? hBiaya.error

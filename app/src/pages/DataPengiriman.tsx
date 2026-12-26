@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { DEMO } from '../lib/mode'
 import { angka, angkaSaja, numerik, pesanGalat, tanggalTampil, teksAngka } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
@@ -298,9 +299,29 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
   // baris kirim yang belum disimpan operator, jadi hanya bagian format yang diambil ulang.
   const muatFormat = useCallback(async () => {
     const [hFormat, hBagian, hPacking] = await Promise.all([
-      supabase.from('template_packing').select('id,nama,muat').order('nama', { ascending: true }),
-      supabase.from('template_packing_bagian').select('paket_id,packing_id,jumlah,urutan'),
-      supabase.from('packing').select('id,nama'),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('template_packing')
+          .select('id,nama,muat')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('template_packing_bagian')
+          .select('paket_id,packing_id,jumlah,urutan')
+          .order('paket_id', { ascending: true })
+          .order('packing_id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('packing')
+          .select('id,nama')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
     ])
     const gagal = hFormat.error ?? hBagian.error ?? hPacking.error
     if (gagal) return pesanGalat(gagal, 'baca')
@@ -332,18 +353,49 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
 
   const muat = useCallback(async () => {
     const [hProduk, hHari, hBarang, hBalik, hStok, galatFormat] = await Promise.all([
-      supabase.from('template').select('id,nama,harga_jual').order('nama', { ascending: true }),
-      supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('template')
+          .select('id,nama,harga_jual')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('pengiriman')
+          .select('id,tanggal')
+          .order('tanggal', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
       // paket_sisa hanya ada di emulator demo; database asli memakai daftar kolom yang sudah
       // dikenal tipenya, termasuk paket_grup untuk menghubungkan varian satu paket.
-      (DEMO
-        ? supabase.from('pengiriman_barang').select('*')
-        : supabase
-            .from('pengiriman_barang')
-            .select('id,pengiriman_id,template_id,template_nama,jumlah,pembeli,urutan,paket_id,jumlah_paket,paket_grup,hpp_buah,hpp_total,harga_jual')
-      ).order('urutan', { ascending: true }),
-      supabase.from('return_barang').select('pengiriman_barang_id,jumlah'),
-      supabase.from('v_barang_jadi').select('template_id,stok'),
+      bacaSemua((dari, sampai) =>
+        (DEMO
+          ? supabase.from('pengiriman_barang').select('*')
+          : supabase
+              .from('pengiriman_barang')
+              .select('id,pengiriman_id,template_id,template_nama,jumlah,pembeli,urutan,paket_id,jumlah_paket,paket_grup,hpp_buah,hpp_total,harga_jual')
+        )
+          .order('urutan', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('return_barang')
+          .select('pengiriman_barang_id,jumlah')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('v_barang_jadi')
+          .select('template_id,stok')
+          .order('template_id', { ascending: true })
+          .range(dari, sampai),
+      ),
       muatFormat(),
     ])
     setMemuat(false)

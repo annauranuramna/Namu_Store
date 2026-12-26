@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { angka, angkaSaja, bulat, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import {
   bahanReturnDidukung,
@@ -314,53 +315,96 @@ export default function DataReturn({
 
   const muat = useCallback(async () => {
     const [hHari, hBarang, hBahan, hIsi, hBalik, hBagian, hUrai, hTemplate, hPaket, hPacking, hReturnPacking] = await Promise.all([
-      supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
-      supabase
-        .from('pengiriman_barang')
-        .select(
-          DEMO
-            ? '*'
-            : 'id,pengiriman_id,template_id,template_nama,pembeli,jumlah,urutan,komposisi_snapshot,komposisi_setengah_snapshot,paket_snapshot',
-        )
-        .order('urutan', { ascending: true }),
-      supabase
-        .from('bahan')
-        .select('id,nama,kode,kategori,harga,satuan,cara_hitung,produk_per_kemasan')
-        .order('nama', { ascending: true }),
-      supabase
-        .from('template_bahan')
-        .select('template_id,bahan_id,komponen_id,jumlah,urutan,per_kemasan')
-        .order('urutan', { ascending: true }),
-      supabase
-        .from('return_barang')
-        .select('id,tanggal,pengiriman_barang_id,jumlah,rugi,catatan,hasil_tipe,hasil_template_id,hasil_template_nama,baik,rusak,buang')
-        .order('tanggal', { ascending: false })
-        .order('dibuat_pada', { ascending: false }),
-      supabase
-        .from('return_bagian')
-        .select('return_id,bahan_id,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan')
-        .order('urutan', { ascending: true }),
-      supabase
-        .from('return_urai_bagian')
-        .select('return_id,template_id,template_nama,template_satuan,harga,jumlah,tindakan,rugi,urutan')
-        .order('urutan', { ascending: true }),
-      supabase
-        .from('v_barang_jadi')
-        .select('template_id,template_nama,jenis,stok')
-        .order('template_nama', { ascending: true }),
-      supabase
-        .from('return_packing_bagian')
-        .select('return_id,paket_id,paket_nama,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan,kembali')
-        .order('urutan', { ascending: true }),
-      supabase
-        .from('packing')
-        .select('id,nama,satuan,harga,kuantitas')
-        .order('nama', { ascending: true }),
-      supabase
-        .from('return_packing')
-        .select('id,tanggal,packing_id,packing_nama,satuan,harga,jumlah,baik,rusak,buang,rugi,catatan')
-        .order('tanggal', { ascending: false })
-        .order('dibuat_pada', { ascending: false }),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('pengiriman')
+          .select('id,tanggal')
+          .order('tanggal', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('pengiriman_barang')
+          .select(
+            DEMO
+              ? '*'
+              : 'id,pengiriman_id,template_id,template_nama,pembeli,jumlah,urutan,komposisi_snapshot,komposisi_setengah_snapshot,paket_snapshot',
+          )
+          .order('urutan', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('bahan')
+          .select('id,nama,kode,kategori,harga,satuan,cara_hitung,produk_per_kemasan')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('template_bahan')
+          .select('template_id,bahan_id,komponen_id,jumlah,urutan,per_kemasan')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('return_barang')
+          .select('id,tanggal,pengiriman_barang_id,jumlah,rugi,catatan,hasil_tipe,hasil_template_id,hasil_template_nama,baik,rusak,buang')
+          .order('tanggal', { ascending: false })
+          .order('dibuat_pada', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('return_bagian')
+          .select('return_id,bahan_id,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('return_urai_bagian')
+          .select('return_id,template_id,template_nama,template_satuan,harga,jumlah,tindakan,rugi,urutan')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('v_barang_jadi')
+          .select('template_id,template_nama,jenis,stok')
+          .order('template_nama', { ascending: true })
+          .order('template_id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('return_packing_bagian')
+          .select('return_id,paket_id,paket_nama,bahan_nama,bahan_satuan,harga,jumlah,tindakan,rugi,urutan,kembali')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('packing')
+          .select('id,nama,satuan,harga,kuantitas')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('return_packing')
+          .select('id,tanggal,packing_id,packing_nama,satuan,harga,jumlah,baik,rusak,buang,rugi,catatan')
+          .order('tanggal', { ascending: false })
+          .order('dibuat_pada', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
     ])
     setMemuat(false)
     if (hHari.error) {

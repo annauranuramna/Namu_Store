@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, ChevronDown, CircleAlert, Loader2, PackageMinus, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { angka, angkaSaja, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
 import UrutJudul from '../components/UrutJudul'
@@ -117,17 +118,32 @@ export default function PengeluaranPacking() {
     setMemuat(true)
     setPesanBaca(null)
     const [hPacking, hRiwayat, hReturn] = await Promise.all([
-      supabase.from('packing').select('id,nama,satuan,kuantitas').order('nama', { ascending: true }),
-      supabase
-        .from('pengeluaran_packing')
-        .select('id,packing_id,packing_nama,satuan,tanggal,jumlah,nilai,catatan,dibuat_pada')
-        .order('tanggal', { ascending: false })
-        .order('dibuat_pada', { ascending: false }),
-      supabase
-        .from('return_packing')
-        .select('id,tanggal,packing_nama,satuan,baik,catatan')
-        .gt('baik', 0)
-        .order('tanggal', { ascending: false }),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('packing')
+          .select('id,nama,satuan,kuantitas')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('pengeluaran_packing')
+          .select('id,packing_id,packing_nama,satuan,tanggal,jumlah,nilai,catatan,dibuat_pada')
+          .order('tanggal', { ascending: false })
+          .order('dibuat_pada', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('return_packing')
+          .select('id,tanggal,packing_nama,satuan,baik,catatan')
+          .gt('baik', 0)
+          .order('tanggal', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
     ])
     setMemuat(false)
     const gagal = hPacking.error ?? hRiwayat.error ?? hReturn.error

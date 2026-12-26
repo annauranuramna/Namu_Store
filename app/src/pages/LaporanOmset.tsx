@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Calculator, ChevronDown, CircleAlert, Loader2, Printer } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { DEMO } from '../lib/mode'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
@@ -64,16 +65,40 @@ export default function LaporanOmset() {
 
   const muat = useCallback(async () => {
     const [hHari, hBarang, hBalik, hBiaya] = await Promise.all([
-      supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('pengiriman')
+          .select('id,tanggal')
+          .order('tanggal', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
       // paket_sisa hanya ada di emulator demo; database asli belum punya kolomnya.
-      DEMO
-        ? supabase.from('pengiriman_barang').select('*')
-        : supabase
-            .from('pengiriman_barang')
-            .select('id,pengiriman_id,template_id,jumlah,paket_id,jumlah_paket,harga_jual,hpp_buah,hpp_total')
-            .order('urutan', { ascending: true }),
-      supabase.from('return_barang').select('pengiriman_barang_id,jumlah'),
-      supabase.from('biaya_operasional').select('tanggal,nilai'),
+      bacaSemua((dari, sampai) =>
+        (DEMO
+          ? supabase.from('pengiriman_barang').select('*')
+          : supabase
+              .from('pengiriman_barang')
+              .select('id,pengiriman_id,template_id,jumlah,paket_id,jumlah_paket,harga_jual,hpp_buah,hpp_total')
+        )
+          .order('urutan', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('return_barang')
+          .select('pengiriman_barang_id,jumlah')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('biaya_operasional')
+          .select('tanggal,nilai')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
     ])
     setMemuat(false)
     const gagal = hHari.error ?? hBarang.error ?? hBalik.error ?? hBiaya.error

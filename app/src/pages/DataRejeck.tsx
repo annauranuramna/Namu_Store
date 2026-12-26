@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { angka, angkaSaja, numerik, pesanGalat, tanggalTampil, teksAngka } from '../lib/format'
 import { filterRejeckHistory } from '../lib/rejeck'
 import UrutJudul from '../components/UrutJudul'
@@ -140,29 +141,66 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
 
   const muat = useCallback(async () => {
     const [hBahan, hStok, hProduksi, hDaftar, hRejeckStok, hReturn, hBuang] = await Promise.all([
-      supabase
-        .from('bahan')
-        .select('id,nama,kode,harga,kuantitas,satuan,isi_per_kemasan')
-        .order('nama', { ascending: true }),
-      supabase.from('v_barang_jadi').select('template_id,template_nama,jenis,stok'),
-      supabase.from('produksi').select('template_id,jumlah,hpp_total'),
-      supabase
-        .from('rejeck_bahan')
-        .select('id,tanggal,bahan_id,bahan_nama,bahan_satuan,harga,isi_per_kemasan,biji,jumlah,rugi,alasan')
-        .order('tanggal', { ascending: false })
-        .order('dibuat_pada', { ascending: false }),
-      supabase
-        .from('rejeck_stok')
-        .select('id,tanggal,template_id,template_nama,template_jenis,harga,jumlah,rugi,alasan')
-        .order('tanggal', { ascending: false })
-        .order('dibuat_pada', { ascending: false }),
-      supabase
-        .from('return_barang')
-        .select('hasil_template_id,hasil_hpp_buah,jumlah'),
-      supabase
-        .from('v_return_buang')
-        .select('return_id,tanggal,jenis,nama,satuan,jumlah,harga,rugi')
-        .order('tanggal', { ascending: false }),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('bahan')
+          .select('id,nama,kode,harga,kuantitas,satuan,isi_per_kemasan')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('v_barang_jadi')
+          .select('template_id,template_nama,jenis,stok')
+          .order('template_id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('produksi')
+          .select('template_id,jumlah,hpp_total')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('rejeck_bahan')
+          .select('id,tanggal,bahan_id,bahan_nama,bahan_satuan,harga,isi_per_kemasan,biji,jumlah,rugi,alasan')
+          .order('tanggal', { ascending: false })
+          .order('dibuat_pada', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('rejeck_stok')
+          .select('id,tanggal,template_id,template_nama,template_jenis,harga,jumlah,rugi,alasan')
+          .order('tanggal', { ascending: false })
+          .order('dibuat_pada', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('return_barang')
+          .select('hasil_template_id,hasil_hpp_buah,jumlah')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('v_return_buang')
+          .select('return_id,tanggal,jenis,nama,satuan,jumlah,harga,rugi')
+          .order('tanggal', { ascending: false })
+          .order('return_id', { ascending: true })
+          .order('jenis', { ascending: true })
+          .order('nama', { ascending: true })
+          .order('satuan', { ascending: true })
+          .order('jumlah', { ascending: true })
+          .order('rugi', { ascending: true })
+          .range(dari, sampai),
+      ),
     ])
     setMemuat(false)
     if (hBahan.error) {
