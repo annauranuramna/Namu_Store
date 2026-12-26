@@ -64,12 +64,23 @@ const TABEL = [
   'produksi_packing',
   'produksi_setengah',
   'rejeck_bahan',
+  'rejeck_stok',
   'pengiriman',
   'pengiriman_barang',
   'return_barang',
   'return_bagian',
+  'return_packing',
+  'return_packing_bagian',
   'mutasi',
   'profil',
+  'karyawan',
+  'karyawan_borongan_harga',
+  'absensi_karyawan',
+  'biaya_operasional',
+  'borongan_kelompok',
+  'borongan_kelompok_anggota',
+  'borongan_kelompok_mingguan',
+  'borongan_kelompok_mingguan_anggota',
   'v_stok_barang',
 ]
 
@@ -92,7 +103,8 @@ async function ambilSemua(tabel: string) {
     if (error) throw new Error(error.message)
     if (jumlah === null) jumlah = count ?? 0
     semua.push(...(data ?? []))
-    if (!data || data.length < HALAMAN) break
+    if (!data || data.length === 0) break
+    if (jumlah !== null && semua.length >= jumlah) break
   }
   if (semua.length !== jumlah) throw new Error(`baris yang terbaca ${semua.length}, seharusnya ${jumlah}`)
   return semua
