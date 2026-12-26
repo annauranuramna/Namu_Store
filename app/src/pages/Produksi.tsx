@@ -651,36 +651,56 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     // Kolom bundling baru ada sesudah migrasi 0080. Kalau kueri ditolak karena kolomnya belum
     // ada, kueri diulang tanpa kolom itu supaya sisa halaman Produksi tetap terbuka.
     const kueriTemplate = async () => {
-      const hasil = await supabase
-        .from('template')
-        .select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli,bundling,satuan,cara_hitung,produk_per_kemasan,potongan')
-        .order('nama', { ascending: true })
+      const hasil = await bacaSemua((dari, sampai) =>
+        supabase
+          .from('template')
+          .select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli,bundling,satuan,cara_hitung,produk_per_kemasan,potongan')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      )
       if (!hasil.error) return hasil
-      const tanpa = await supabase
-        .from('template')
-        .select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli,satuan,cara_hitung,produk_per_kemasan,potongan')
-        .order('nama', { ascending: true })
+      const tanpa = await bacaSemua((dari, sampai) =>
+        supabase
+          .from('template')
+          .select('id,nama,catatan,harga_jual,stok_minimum,jenis,dibeli,satuan,cara_hitung,produk_per_kemasan,potongan')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      )
       if (!tanpa.error) setBundlingSiap(false)
       return tanpa
     }
     const kueriStokJadi = async () => {
-      const hasil = await supabase
-        .from('v_barang_jadi')
-        .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis,stok_minimum,bundling')
-        .order('template_nama', { ascending: true })
+      const hasil = await bacaSemua((dari, sampai) =>
+        supabase
+          .from('v_barang_jadi')
+          .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis,stok_minimum,bundling')
+          .order('template_nama', { ascending: true })
+          .order('template_id', { ascending: true })
+          .range(dari, sampai),
+      )
       if (!hasil.error) return hasil
-      const tanpa = await supabase
-        .from('v_barang_jadi')
-        .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis,stok_minimum')
-        .order('template_nama', { ascending: true })
+      const tanpa = await bacaSemua((dari, sampai) =>
+        supabase
+          .from('v_barang_jadi')
+          .select('template_id,template_nama,diproduksi,masuk,dikirim,stok,terpakai,jenis,stok_minimum')
+          .order('template_nama', { ascending: true })
+          .order('template_id', { ascending: true })
+          .range(dari, sampai),
+      )
       if (!tanpa.error) setBundlingSiap(false)
       return tanpa
     }
-    const kueriBahan = (
-      DEMO
+    const kueriBahan = bacaSemua((dari, sampai) =>
+      (DEMO
         ? supabase.from('bahan').select('*')
-        : supabase.from('bahan').select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan')
-    ).order('nama', { ascending: true })
+        : supabase.from('bahan').select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan,pakai_p1,pakai_p2,pakai_p3')
+      )
+        .order('nama', { ascending: true })
+        .order('id', { ascending: true })
+        .range(dari, sampai),
+    )
     const [
       hBahan,
       hPacking,
@@ -698,34 +718,72 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     ] =
       await Promise.all([
       kueriBahan,
-      supabase
-        .from('packing')
-        .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan')
-        .order('nama', { ascending: true }),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('packing')
+          .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
       kueriTemplate(),
-      supabase
-        .from('template_bahan')
-        .select('id,template_id,bahan_id,komponen_id,packing_id,jumlah,urutan,per_kemasan'),
-      supabase
-        .from('produksi')
-        .select('id,tanggal,dibuat_pada,template_id,template_nama,jumlah,harga_jual,hpp_buah,hpp_total,catatan,sumber')
-        .order('tanggal', { ascending: false })
-        .order('dibuat_pada', { ascending: false }),
-      supabase
-        .from('return_barang')
-        .select('tanggal,dibuat_pada,hasil_template_id,hasil_hpp_buah,jumlah')
-        .order('tanggal', { ascending: false })
-        .order('dibuat_pada', { ascending: false }),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('template_bahan')
+          .select('id,template_id,bahan_id,komponen_id,packing_id,jumlah,urutan,per_kemasan')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('produksi')
+          .select('id,tanggal,dibuat_pada,template_id,template_nama,jumlah,harga_jual,hpp_buah,hpp_total,catatan,sumber')
+          .order('tanggal', { ascending: false })
+          .order('dibuat_pada', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('return_barang')
+          .select('tanggal,dibuat_pada,hasil_template_id,hasil_hpp_buah,jumlah')
+          .order('tanggal', { ascending: false })
+          .order('dibuat_pada', { ascending: false })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
       kueriStokJadi(),
-      supabase
-        .from('v_stok_harian')
-        .select(
-          'tanggal,template_id,template_nama,diproduksi,masuk,dikirim,terpakai,penyesuaian,dikembalikan,urai_masuk,rejeck',
-        )
-        .order('tanggal', { ascending: false }),
-      supabase.from('bahan_pecahan').select('id,bahan_id,jumlah_bagian'),
-      supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
-      supabase.from('template_packing_bagian').select('packing_id'),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('v_stok_harian')
+          .select(
+            'tanggal,template_id,template_nama,diproduksi,masuk,dikirim,terpakai,penyesuaian,dikembalikan,urai_masuk,rejeck',
+          )
+          .order('tanggal', { ascending: false })
+          .order('template_id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('bahan_pecahan')
+          .select('id,bahan_id,jumlah_bagian')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('packing_pecahan')
+          .select('id,packing_id,jumlah_bagian')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('template_packing_bagian')
+          .select('packing_id')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
       bacaSemua((dari, sampai) =>
         supabase
           .from('lapisan_bahan')
@@ -1457,14 +1515,13 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
             (b) =>
               b.kategori === kategori &&
               !sudahSusun.has(kunciBahan(b.id)) &&
-              (!DEMO ||
-                (jenisTab === 'setengah'
-                  ? b.pakai_p1
-                  : jenisTab === 'setengah2'
-                    ? b.pakai_p2
-                    : jenisTab === 'setengah3'
-                      ? b.pakai_p3
-                      : true)),
+              (jenisTab === 'setengah'
+                ? b.pakai_p1
+                : jenisTab === 'setengah2'
+                  ? b.pakai_p2
+                  : jenisTab === 'setengah3'
+                    ? b.pakai_p3
+                    : true),
           )
         : [],
     [bahan, kategori, sudahSusun, jenisTab],

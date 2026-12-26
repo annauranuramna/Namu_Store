@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarDays, ChevronDown, CircleAlert, Download, Loader2, Pencil, Plus, Save, Search, Trash2, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import {
@@ -399,11 +400,15 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
       return false
     }
 
-    const hasil = await supabase
-      .from('karyawan')
-      .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk,tanggal_masuk,persen_reward_mk,persen_tunjangan_divisi,persen_gaji_tk')
-      .eq('pemilik', pemilik)
-      .order('nama', { ascending: true })
+    const hasil = await bacaSemua((dari, sampai) =>
+      supabase
+        .from('karyawan')
+        .select('id,pemilik,nama,jenis,gaji_bulanan,hari_kerja_terjadwal,tarif_lembur_per_jam,divisi,gaji_harian,is_supir,uang_makan,upah_supir,jam_masuk,tanggal_masuk,persen_reward_mk,persen_tunjangan_divisi,persen_gaji_tk')
+        .eq('pemilik', pemilik)
+        .order('nama', { ascending: true })
+        .order('id', { ascending: true })
+        .range(dari, sampai),
+    )
     if (hasil.error) {
       setMemuatDaftar(false)
       setPesanBacaDaftar(`Daftar karyawan gagal dimuat: ${pesanGalat(hasil.error, 'baca')}`)
@@ -484,6 +489,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
             .eq('pemilik', pemilik)
             .eq('tanggal', tanggal)
             .order('nama', { ascending: true })
+            .order('id', { ascending: true })
             .range(awal, awal + 499)
         let hasil = await buatKueri(pakaiKolomBaru ? KOLOM_ABSENSI : KOLOM_ABSENSI_DASAR)
         if (pakaiKolomBaru && hasil.error && kolomBaruBelumAda(hasil.error)) {
@@ -498,7 +504,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
         }
         const halaman = (hasil.data ?? []) as unknown as Record<string, unknown>[]
         semua.push(...halaman.map(mapCatatan))
-        if (halaman.length < 500) break
+        if (halaman.length === 0) break
       }
       setAbsensiTanggal(semua)
       setMemuatTanggal(false)
@@ -535,6 +541,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
             .gte('tanggal', rekapMulai)
             .lte('tanggal', rekapSelesai)
             .order('tanggal', { ascending: true })
+            .order('id', { ascending: true })
             .range(awalRange, awalRange + 499)
         let hasil = await buatKueri(pakaiKolomBaru ? KOLOM_ABSENSI : KOLOM_ABSENSI_DASAR)
         if (pakaiKolomBaru && hasil.error && kolomBaruBelumAda(hasil.error)) {
@@ -548,7 +555,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
         }
         const halaman = (hasil.data ?? []) as unknown as Record<string, unknown>[]
         semua.push(...halaman.map(mapCatatan))
-        if (halaman.length < 500) break
+        if (halaman.length === 0) break
       }
       if (aktif) {
         setRekapAbsensi(semua)
@@ -586,6 +593,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
             .gte('tanggal', boronganMulai)
             .lte('tanggal', boronganSelesai)
             .order('tanggal', { ascending: true })
+            .order('id', { ascending: true })
             .range(awalRange, awalRange + 499)
         let hasil = await buatKueri(pakaiKolomBaru ? KOLOM_ABSENSI : KOLOM_ABSENSI_DASAR)
         if (pakaiKolomBaru && hasil.error && kolomBaruBelumAda(hasil.error)) {
@@ -599,7 +607,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
         }
         const halaman = (hasil.data ?? []) as unknown as Record<string, unknown>[]
         semua.push(...halaman.map(mapCatatan))
-        if (halaman.length < 500) break
+        if (halaman.length === 0) break
       }
       if (aktif) {
         setRekapBoronganAbsensi(semua)
@@ -616,10 +624,14 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
     void (async () => {
       const akun = await supabase.auth.getUser()
       if (akun.error || !akun.data.user?.id) return
-      const hasil = await supabase
-        .from('karyawan_borongan_harga')
-        .select('id,pemilik,karyawan_id,nama_barang,harga,dibuat_pada')
-        .order('nama_barang', { ascending: true })
+      const hasil = await bacaSemua((dari, sampai) =>
+        supabase
+          .from('karyawan_borongan_harga')
+          .select('id,pemilik,karyawan_id,nama_barang,harga,dibuat_pada')
+          .order('nama_barang', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      )
       if (hasil.error) return
       setSemuaHarga(
         (hasil.data ?? []).map((r: Record<string, unknown>) => ({
@@ -648,22 +660,42 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
       }
       const pemilik = akun.data.user.id
       const [hasilKelompok, hasilAnggota, hasilMingguan, hasilMingguanAnggota] = await Promise.all([
-        supabase.from('borongan_kelompok').select('id,pemilik,nama').eq('pemilik', pemilik).order('nama', { ascending: true }),
-        supabase
-          .from('borongan_kelompok_anggota')
-          .select('id,pemilik,kelompok_id,nama,pemimpin,urutan')
-          .eq('pemilik', pemilik)
-          .order('urutan', { ascending: true }),
-        supabase
-          .from('borongan_kelompok_mingguan')
-          .select('id,pemilik,kelompok_id,mulai,selesai,total_pendapatan,total_hari')
-          .eq('pemilik', pemilik)
-          .order('mulai', { ascending: false }),
-        supabase
-          .from('borongan_kelompok_mingguan_anggota')
-          .select('id,pemilik,mingguan_id,nama,pemimpin,hari_masuk,upah,urutan')
-          .eq('pemilik', pemilik)
-          .order('urutan', { ascending: true }),
+        bacaSemua((dari, sampai) =>
+          supabase
+            .from('borongan_kelompok')
+            .select('id,pemilik,nama')
+            .eq('pemilik', pemilik)
+            .order('nama', { ascending: true })
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        ),
+        bacaSemua((dari, sampai) =>
+          supabase
+            .from('borongan_kelompok_anggota')
+            .select('id,pemilik,kelompok_id,nama,pemimpin,urutan')
+            .eq('pemilik', pemilik)
+            .order('urutan', { ascending: true })
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        ),
+        bacaSemua((dari, sampai) =>
+          supabase
+            .from('borongan_kelompok_mingguan')
+            .select('id,pemilik,kelompok_id,mulai,selesai,total_pendapatan,total_hari')
+            .eq('pemilik', pemilik)
+            .order('mulai', { ascending: false })
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        ),
+        bacaSemua((dari, sampai) =>
+          supabase
+            .from('borongan_kelompok_mingguan_anggota')
+            .select('id,pemilik,mingguan_id,nama,pemimpin,hari_masuk,upah,urutan')
+            .eq('pemilik', pemilik)
+            .order('urutan', { ascending: true })
+            .order('id', { ascending: true })
+            .range(dari, sampai),
+        ),
       ])
       if (!aktif) return
       const galat =
@@ -1914,11 +1946,15 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
         setMemuatHargaBorongan(false)
         return
       }
-      const hasil = await supabase
-        .from('karyawan_borongan_harga')
-        .select('id,pemilik,karyawan_id,nama_barang,harga,dibuat_pada')
-        .eq('karyawan_id', detailId)
-        .order('nama_barang', { ascending: true })
+      const hasil = await bacaSemua((dari, sampai) =>
+        supabase
+          .from('karyawan_borongan_harga')
+          .select('id,pemilik,karyawan_id,nama_barang,harga,dibuat_pada')
+          .eq('karyawan_id', detailId)
+          .order('nama_barang', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      )
       if (!aktif) return
       if (hasil.error) {
         setPesanHarga(`Harga borongan gagal dimuat: ${pesanGalat(hasil.error, 'baca')}`)

@@ -131,7 +131,14 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
           .order('id', { ascending: true })
           .range(dari, sampai),
       ),
-      supabase.from('kategori_bahan').select('id,nama').order('nama'),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('kategori_bahan')
+          .select('id,nama')
+          .order('nama')
+          .order('id')
+          .range(dari, sampai),
+      ),
       bacaSemua((dari, sampai) =>
         supabase
           .from('lapisan_bahan')
@@ -142,7 +149,13 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
           .order('id')
           .range(dari, sampai),
       ),
-      supabase.from('bahan_pecahan').select('id,bahan_id,jumlah_bagian'),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('bahan_pecahan')
+          .select('id,bahan_id,jumlah_bagian')
+          .order('id')
+          .range(dari, sampai),
+      ),
     ])
     setMemuat(false)
     if (hasilBahan.error) {

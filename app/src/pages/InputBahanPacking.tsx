@@ -113,7 +113,14 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
           .order('id', { ascending: true })
           .range(dari, sampai),
       ),
-      supabase.from('kategori_packing').select('id,nama').order('nama'),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('kategori_packing')
+          .select('id,nama')
+          .order('nama')
+          .order('id')
+          .range(dari, sampai),
+      ),
       bacaSemua((dari, sampai) =>
         supabase
           .from('lapisan_packing')
@@ -124,7 +131,13 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
           .order('id')
           .range(dari, sampai),
       ),
-      supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('packing_pecahan')
+          .select('id,packing_id,jumlah_bagian')
+          .order('id')
+          .range(dari, sampai),
+      ),
     ])
     setMemuat(false)
     if (hasilPacking.error) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Boxes, CheckCircle2, ChevronDown, CircleAlert, Loader2, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { angka, angkaSaja, galatHapus, numerik, pesanGalat, teksAngka } from '../lib/format'
 import { DEMO } from '../lib/mode'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
@@ -98,28 +99,65 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
   const [minta, setMinta] = useState<MintaIzin | null>(null)
 
   const muat = useCallback(async () => {
-    const kueriBahan = supabase
-      .from('bahan')
-      .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,pakai_template_kemasan')
-      .order('kategori', { ascending: true })
-      .order('nama', { ascending: true })
-    const kueriBagian = (
-      DEMO
+    const kueriBahan = bacaSemua((dari, sampai) =>
+      supabase
+        .from('bahan')
+        .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,pakai_template_kemasan')
+        .order('kategori', { ascending: true })
+        .order('nama', { ascending: true })
+        .order('id', { ascending: true })
+        .range(dari, sampai),
+    )
+    const kueriBagian = bacaSemua((dari, sampai) =>
+      (DEMO
         ? supabase.from('template_packing_bagian').select('*')
         : supabase.from('template_packing_bagian').select('id,paket_id,packing_id,jumlah,urutan,per_kemasan')
-    ).order('urutan', { ascending: true })
+      )
+        .order('urutan', { ascending: true })
+        .order('id', { ascending: true })
+        .range(dari, sampai),
+    )
     const [hPacking, hBahan, hPaket, hBagian, hKirim, hPecahan, hResep] = await Promise.all([
-      supabase
-        .from('packing')
-        .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan')
-        .order('kategori', { ascending: true })
-        .order('nama', { ascending: true }),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('packing')
+          .select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,paket_per_kemasan')
+          .order('kategori', { ascending: true })
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
       kueriBahan,
-      supabase.from('template_packing').select('id,nama,muat').order('nama', { ascending: true }),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('template_packing')
+          .select('id,nama,muat')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
       kueriBagian,
-      supabase.from('pengiriman_barang').select('paket_id'),
-      supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
-      supabase.from('template_bahan').select('packing_id'),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('pengiriman_barang')
+          .select('paket_id')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('packing_pecahan')
+          .select('id,packing_id,jumlah_bagian')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('template_bahan')
+          .select('packing_id')
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
     ])
     setMemuat(false)
     const galat = hPacking.error ?? (DEMO ? hBahan.error : null) ?? hPaket.error ?? hBagian.error ?? hKirim.error
