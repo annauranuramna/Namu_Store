@@ -35,6 +35,7 @@ import {
   aturPeranDemo,
   DEMO,
   DEMO_BAWAAN,
+  mulaiDemo,
   KUNCI_DEMO,
   keluarDemo,
   peranDemo,
@@ -455,6 +456,19 @@ export default function App() {
                 {sibuk ? 'Memeriksa…' : 'Masuk'}
               </button>
             </form>
+
+            {!DEMO && (
+              <button
+                type="button"
+                className="tombol tombol-halus mt-2 w-full"
+                onClick={() => {
+                  mulaiDemo()
+                  window.location.reload()
+                }}
+              >
+                Coba demo (data contoh)
+              </button>
+            )}
 
             <p className="masuk-catatan">
               Akun dibuat oleh pemilik toko. Orang lain tidak bisa mendaftar sendiri. Minta email dan kata sandi ke pemilik toko.
