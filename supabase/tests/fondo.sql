@@ -8994,6 +8994,128 @@ exception when others then
   values ('131. impor payroll Excel mengganti data periode, bukan menambah', false, 'galat: ' || sqlerrm);
 end $$;
 
+-- === 132. varian dalam satu paket tersimpan satu grup dan kapasitas dihitung dari total varian ===
+
+do $$
+declare
+  v_t1 uuid := '00000000-0000-4000-8000-0000000001f1';
+  v_t2 uuid := '00000000-0000-4000-8000-0000000001f2';
+  v_dus uuid := '00000000-0000-4000-8000-0000000001f3';
+  v_roll uuid := '00000000-0000-4000-8000-0000000001f4';
+  v_paket uuid := '00000000-0000-4000-8000-0000000001f5';
+  v_hari uuid;
+  v_baris1 uuid;
+  v_baris2 uuid;
+  v_dus_awal numeric;
+  v_dus_stok numeric;
+  v_roll_stok numeric;
+  v_pesan text := '';
+  n_baris int := 0;
+  n_grup int := 0;
+  n_paket int := 0;
+  ok_tolak boolean := false;
+  ok_simpan boolean := false;
+  ok_ubah boolean := false;
+  msg text := '';
+begin
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into public.packing (id, kategori, nama, kode, satuan, harga, kuantitas)
+  values (v_dus, 'Dus Uji', 'Dus Varian Uji', 'PKG-UJI-VAR-D', 'buah', 1000, 20),
+         (v_roll, 'Lakban Uji', 'Lakban Varian Uji', 'PKG-UJI-VAR-R', 'roll', 2000, 20);
+  insert into public.template_packing (id, nama, muat)
+  values (v_paket, 'Paket Varian Uji', 7);
+  insert into public.template_packing_bagian (paket_id, packing_id, jumlah, urutan)
+  values (v_paket, v_dus, 1, 1), (v_paket, v_roll, 0.25, 2);
+  insert into public.template (id, nama, jenis)
+  values (v_t1, 'Produk Varian A Uji', 'jadi'),
+         (v_t2, 'Produk Varian B Uji', 'jadi');
+  insert into public.produksi (template_id, template_nama, jumlah)
+  values (v_t1, 'Produk Varian A Uji', 20),
+         (v_t2, 'Produk Varian B Uji', 20);
+  select kuantitas into v_dus_awal from public.packing where id = v_dus;
+
+  set local role authenticated;
+
+  begin
+    perform public.catat_pengiriman(date '2099-06-01', jsonb_build_array(
+      jsonb_build_object('template_id', v_t1, 'jumlah', 4, 'pembeli', 'Uji Varian',
+                         'paket_id', v_paket, 'jumlah_paket', 1, 'paket_grup', 'uji-varian-1'),
+      jsonb_build_object('template_id', v_t2, 'jumlah', 4, 'pembeli', 'Uji Varian',
+                         'paket_id', null, 'jumlah_paket', 1, 'paket_grup', 'uji-varian-1')));
+    msg := msg || 'dua varian 8 buah dengan 1 paket muat 7 diterima; ';
+  exception when raise_exception then
+    v_pesan := sqlerrm;
+    ok_tolak := v_pesan like '%muat 7 barang%butuh paling sedikit 2 paket%'
+      and not exists (select 1 from public.pengiriman where tanggal = date '2099-06-01');
+    if not ok_tolak then msg := msg || 'tolak: ' || v_pesan || '; '; end if;
+  end;
+
+  v_hari := (public.catat_pengiriman(date '2099-06-01', jsonb_build_array(
+    jsonb_build_object('template_id', v_t1, 'jumlah', 4, 'pembeli', 'Uji Varian',
+                       'paket_id', v_paket, 'jumlah_paket', 1, 'paket_grup', 'uji-varian-1'),
+    jsonb_build_object('template_id', v_t2, 'jumlah', 3, 'pembeli', 'Uji Varian',
+                       'paket_id', null, 'jumlah_paket', 1, 'paket_grup', 'uji-varian-1')))).id;
+  select count(*), count(distinct paket_grup) into n_baris, n_grup
+    from public.pengiriman_barang where pengiriman_id = v_hari;
+  select count(*) into n_paket
+    from public.pengiriman_barang where pengiriman_id = v_hari and paket_id = v_paket;
+  select kuantitas into v_dus_stok from public.packing where id = v_dus;
+  select kuantitas into v_roll_stok from public.packing where id = v_roll;
+  ok_simpan := v_hari is not null and n_baris = 2 and n_grup = 1 and n_paket = 1
+    and v_dus_stok = v_dus_awal - 1 and v_roll_stok = 19.75;
+
+  select id into v_baris1 from public.pengiriman_barang
+   where pengiriman_id = v_hari and template_id = v_t1;
+  select id into v_baris2 from public.pengiriman_barang
+   where pengiriman_id = v_hari and template_id = v_t2;
+  begin
+    perform public.ubah_pengiriman(v_hari, date '2099-06-01', jsonb_build_array(
+      jsonb_build_object('id', v_baris1, 'template_id', v_t1, 'jumlah', 4, 'pembeli', 'Uji Varian',
+                         'paket_id', v_paket, 'jumlah_paket', 1, 'paket_grup', 'uji-varian-1'),
+      jsonb_build_object('id', v_baris2, 'template_id', v_t2, 'jumlah', 4, 'pembeli', 'Uji Varian',
+                         'paket_id', null, 'jumlah_paket', 1, 'paket_grup', 'uji-varian-1')));
+    msg := msg || 'ubah ke 8 buah dengan 1 paket diterima; ';
+  exception when raise_exception then
+    v_pesan := sqlerrm;
+    ok_ubah := v_pesan like '%muat 7 barang%butuh paling sedikit 2 paket%';
+    if not ok_ubah then msg := msg || 'ubah tolak: ' || v_pesan || '; '; end if;
+  end;
+
+  begin
+    perform public.ubah_pengiriman(v_hari, date '2099-06-01', jsonb_build_array(
+      jsonb_build_object('id', v_baris1, 'template_id', v_t1, 'jumlah', 4, 'pembeli', 'Uji Varian',
+                         'paket_id', v_paket, 'jumlah_paket', 2, 'paket_grup', 'uji-varian-1'),
+      jsonb_build_object('id', v_baris2, 'template_id', v_t2, 'jumlah', 4, 'pembeli', 'Uji Varian',
+                         'paket_id', null, 'jumlah_paket', 1, 'paket_grup', 'uji-varian-1')));
+    select count(*), count(distinct paket_grup) into n_baris, n_grup
+      from public.pengiriman_barang where pengiriman_id = v_hari;
+    select count(*) into n_paket
+      from public.pengiriman_barang where pengiriman_id = v_hari and paket_id = v_paket;
+    select kuantitas into v_dus_stok from public.packing where id = v_dus;
+    select kuantitas into v_roll_stok from public.packing where id = v_roll;
+    ok_ubah := ok_ubah and n_baris = 2 and n_grup = 1 and n_paket = 1
+      and v_dus_stok = v_dus_awal - 2 and v_roll_stok = 19.5;
+  exception when others then
+    msg := msg || 'ubah sah: ' || sqlerrm || '; ';
+    ok_ubah := false;
+  end;
+  reset role;
+
+  insert into uji (nama, lulus, catatan)
+  values ('132. varian satu paket tersimpan dalam satu grup dan kapasitas dicek dari total varian',
+          ok_tolak and ok_simpan and ok_ubah,
+          'tolak=' || ok_tolak || ', simpan=' || ok_simpan || ', ubah=' || ok_ubah
+          || ', baris=' || n_baris || ', grup=' || n_grup || ', ketua=' || n_paket
+          || ', dus=' || v_dus_stok || ', roll=' || v_roll_stok || ' | ' || msg);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('132. varian satu paket tersimpan dalam satu grup dan kapasitas dicek dari total varian',
+          false, 'galat: ' || sqlerrm || ' | ' || msg);
+end $$;
+
 delete from public.pool_gaji_bulanan;
 delete from public.return_bagian;
 delete from public.return_barang;

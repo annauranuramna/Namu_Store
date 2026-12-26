@@ -282,6 +282,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Isi nama pembeli. Pada kolom Produk, ketik dua huruf nama barang lalu pilih dari saran. Sisa stok ikut tampil.',
       'Isi jumlah barang yang dikirim dan harga jual per barang.',
       'Template paket opsional. Pilih template kalau bahan packingnya perlu ikut terpotong, lalu isi jumlah paket.',
+      'Untuk mengirim beberapa varian dalam satu paket, isi varian pertama lalu tekan Tambah Varian Barang. Pilih produk dan jumlah tiap varian. Pembeli dan template paket berlaku untuk seluruh paket, dan kapasitas paket dihitung dari total semua varian.',
       'Tekan Simpan data kirim. Pada bagian Rekap kirim, tekan Cetak faktur untuk melihat pratinjau lalu mencetaknya.',
     ],
     efek: [

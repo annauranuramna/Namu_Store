@@ -107,7 +107,7 @@ function barisKosong(): BarisForm {
   nomorBaris += 1
   return {
     kunci: `baru-${nomorBaris}`,
-    grup: `grup-${nomorBaris}`,
+    grup: `grup-${Date.now().toString(36)}-${nomorBaris}-${Math.random().toString(36).slice(2, 8)}`,
     id: null,
     template_id: '',
     jumlah: '',
@@ -334,13 +334,13 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
     const [hProduk, hHari, hBarang, hBalik, hStok, galatFormat] = await Promise.all([
       supabase.from('template').select('id,nama,harga_jual').order('nama', { ascending: true }),
       supabase.from('pengiriman').select('id,tanggal').order('tanggal', { ascending: false }),
-      // paket_sisa hanya ada di emulator demo; database asli belum punya kolomnya, jadi
-      // mode asli tetap memakai daftar kolom yang sudah dikenal tipenya.
+      // paket_sisa hanya ada di emulator demo; database asli memakai daftar kolom yang sudah
+      // dikenal tipenya, termasuk paket_grup untuk menghubungkan varian satu paket.
       (DEMO
         ? supabase.from('pengiriman_barang').select('*')
         : supabase
             .from('pengiriman_barang')
-            .select('id,pengiriman_id,template_id,template_nama,jumlah,pembeli,urutan,paket_id,jumlah_paket,hpp_buah,hpp_total,harga_jual')
+            .select('id,pengiriman_id,template_id,template_nama,jumlah,pembeli,urutan,paket_id,jumlah_paket,paket_grup,hpp_buah,hpp_total,harga_jual')
       ).order('urutan', { ascending: true }),
       supabase.from('return_barang').select('pengiriman_barang_id,jumlah'),
       supabase.from('v_barang_jadi').select('template_id,stok'),
@@ -806,7 +806,6 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
       if (contoh.paket_id && !f) {
         return { galat: `Paket ${p.nomor}: template paketnya sudah tidak ada di daftar. Buka tab Template Paket, lalu pilih lagi.` }
       }
-      const grupDemo = DEMO ? { paket_grup: p.grup } : {}
       // Tanpa template paket, stok packing memang tidak ikut dipotong.
       if (!f) {
         for (const { b, n, harga } of rincian) {
@@ -818,7 +817,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
             pembeli,
             paket_id: null,
             jumlah_paket: 1,
-            ...grupDemo,
+            paket_grup: p.grup,
           })
         }
         continue
@@ -900,7 +899,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
           paket_id: urut === 0 ? f.id : null,
           jumlah_paket: urut === 0 ? ke : 1,
           ...(urut === 0 && paketSisa ? { paket_sisa: paketSisa } : {}),
-          ...grupDemo,
+          paket_grup: p.grup,
         })
       })
     }
@@ -936,7 +935,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
           paket_id: b.paket_id || null,
           jumlah_paket: b.jumlah_paket,
           ...(b.paket_sisa ? { paket_sisa: b.paket_sisa } : {}),
-          ...(DEMO && b.paket_grup ? { paket_grup: b.paket_grup } : {}),
+          paket_grup: b.paket_grup || b.id,
         }))
       : []
     const muatan = tambah ? [...lama, ...hasil.muatan] : hasil.muatan
@@ -1322,17 +1321,15 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                     })}
                   </div>
 
-                  {DEMO && (
-                    <button
-                      type="button"
-                      onClick={() => tambahVarian(p.grup)}
-                      disabled={sibuk}
-                      className="tombol tombol-halus self-start"
-                    >
-                      <Plus size={15} />
-                      Tambah Varian Barang
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => tambahVarian(p.grup)}
+                    disabled={sibuk}
+                    className="tombol tombol-halus self-start"
+                  >
+                    <Plus size={15} />
+                    Tambah Varian Barang
+                  </button>
 
                   <div className="grid items-end gap-3 sm:grid-cols-12">
                     <label className="ruas col-span-12 sm:col-span-5">

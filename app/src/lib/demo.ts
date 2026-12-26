@@ -4010,6 +4010,7 @@ export function buatKlienDemo() {
       Number(lama.urutan) !== Number(baru.urutan) ||
       String(lama.paket_id ?? '') !== String(baru.paket_id ?? '') ||
       jumlahPaketDari(lama) !== jumlahPaketDari(baru) ||
+      String(lama.paket_grup ?? '') !== String(baru.paket_grup ?? '') ||
       kunciSisa(lama.paket_sisa) !== kunciSisa(baru.paket_sisa)
     )
   }
@@ -4100,7 +4101,7 @@ export function buatKlienDemo() {
       kunci.add(tanda)
       total.set(templateId, (total.get(templateId) ?? 0) + jumlah)
 
-      // Baris tanpa paket_grup (data lama atau mode asli) diperlakukan sebagai paket sendiri.
+      // Baris tanpa paket_grup (data lama) diperlakukan sebagai paket sendiri.
       const kunciGrup = calon.paket_grup ? String(calon.paket_grup) : `baris-${i + 1}`
       const sudah = grup.get(kunciGrup)
       if (!sudah) {
