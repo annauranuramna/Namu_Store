@@ -457,6 +457,10 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
   }, [muatDaftar])
 
   useEffect(() => {
+    if (formTerbuka) setBagianTerbuka('data-karyawan')
+  }, [formTerbuka])
+
+  useEffect(() => {
     let aktif = true
     setMemuatTanggal(true)
     setPesanBacaTanggal(null)
@@ -2180,9 +2184,13 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
       >
         <div
           className="bagian-kepala cursor-pointer select-none"
-          onClick={() =>
+          onClick={() => {
+            if (formTerbuka) {
+              setBagianTerbuka('data-karyawan')
+              return
+            }
             setBagianTerbuka((b) => (b === 'data-karyawan' ? null : 'data-karyawan'))
-          }
+          }}
           role="button"
           tabIndex={0}
         >
