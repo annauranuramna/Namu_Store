@@ -421,7 +421,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Untuk karyawan Borongan dan Campuran, harga per barang diisi lewat tombol Lihat pada daftar karyawan. Barang yang dikerjakan dipilih saat absensi.',
       'Pada bagian Absensi Harian, pilih tanggal dan Masuk Kerja. Cari nama dengan minimal dua huruf, lalu tekan Enter atau Space untuk menambahkannya. Nama yang sudah dipilih tidak muncul lagi.',
       'Buka Tidak Masuk untuk memeriksa sisa karyawan. Pilih status dan isi keterangan untuk setiap orang. Jam lembur dihitung memakai tarif tersimpan. Ganti tanggal untuk memuat catatan hari itu; catatan sebelumnya tetap tersimpan.',
-      'Di Rekap Gaji, pilih periode gaji. Jumlah hari kerja pada periode harus cocok dengan absensi. Potongan = gaji bulanan ÷ hari kerja per bulan × hari tanpa upah. Gaji dibayar = gaji bulanan − potongan + lembur sesuai tarif per jam. Izin atau cuti dibayar tidak dipotong.',
+      'Di Rekap Gaji, pilih periode gaji. Jumlah hari kerja pada periode harus cocok dengan absensi. Potongan = gaji bulanan ÷ hari kerja per bulan × hari tanpa upah. Gaji dibayar = gaji bulanan − potongan + lembur sesuai tarif per jam. Izin atau cuti dibayar tidak dipotong. Bila absensi belum lengkap, kolom Gaji dibayar menampilkan upah harian yang sudah terkumpul.',
       'Simpan gaji ke Biaya Operasional lewat tombol Simpan ke Biaya Operasional di bagian paling bawah Rekap gaji bulanan. Aplikasi menyimpan gaji di rekap yang belum tercatat ke Biaya Operasional. Yang sudah tercatat dilewati, jadi tidak dobel. Lihat rincian lembur per tanggal bila perlu.',
       'Untuk biaya seperti listrik atau internet yang mencakup masa pemakaian, isi tanggal awal dan akhir periode. Aplikasi menghitung nominal ÷ jumlah hari kalender, termasuk tanggal awal dan akhir. Periode kosong tidak menghasilkan rata-rata.',
       'Satu pembayaran tetap menjadi satu catatan pada tanggal transaksi. Perhitungan rata-rata tidak membuat catatan harian. Catat bayaran pekerja Borongan di kategorinya sendiri, dan pembelian alat produksi di kategori terpisah.',
@@ -481,7 +481,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Hari kerja sebulan bisa dihitung otomatis dengan tombol Hitung (26 hari + jumlah Minggu pada bulan itu).',
       'Absensi harian memuat semua karyawan. Gaji Borongan dan Harian dicatat lewat Rekap Gaji. Pencarian nama menampilkan daftar vertikal yang rapi, hanya nama.',
       'Di halaman yang bagiannya bisa dibuka-tutup, semua bagian selalu mulai tertutup saat menu dibuka. Tekan judul bagian untuk membukanya. Membuka satu bagian menutup bagian lain.',
-      'Total uang di Rekap Absensi dan Rekap Gaji bisa berbeda. Rekap Absensi hanya menghitung upah kehadiran, lembur, dan uang makan supir/kernet. Rekap Gaji menambah reward, tunjangan, bonus, THR, dan gaji tercatat, lalu mengurangi potongan. Gaji bulanan baru tampil bila absensi lengkap.',
+      'Total uang di Rekap Absensi dan Rekap Gaji bisa berbeda. Rekap Absensi hanya menghitung upah kehadiran, lembur, dan uang makan supir/kernet. Rekap Gaji menambah reward, tunjangan, bonus, THR, dan gaji tercatat, lalu mengurangi potongan. Gaji bulanan baru tampil bila absensi lengkap; bila belum lengkap, Rekap Gaji menampilkan upah harian yang sudah terkumpul pada kolom Gaji dibayar.',
     ],
     efek: [
       'Jenis karyawan menentukan cara upah dihitung: Bulanan = gaji bulanan ÷ hari kerja, Harian = gaji harian, Borongan = barang × harga per pcs, Campuran mengikuti Jenis hari.',
