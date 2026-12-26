@@ -761,7 +761,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
         nama: [(p) => p.nama, (p) => p.kode],
         harga: [(p) => p.harga, (p) => p.nama],
         kuantitas: [(p) => p.kuantitas, (p) => p.nama],
-        nilai: [(p) => nilaiAsetLapisan(p, lapisanPer.get(p.id) ?? []), (p) => p.nama],
+        nilai: [(p) => nilaiAsetLapisan(p, lapisanPer.get(p.id)), (p) => p.nama],
         satuan: [(p) => p.satuan, (p) => p.nama],
         cara: [(p) => (p.cara_hitung === 'kemasan' ? 0 : 1), (p) => p.nama],
       }),
@@ -781,7 +781,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
   // Nilai aset packing = jumlah sisa tiap lapisan harga aktif kali harganya.
   // Totalnya ikut daftar yang sedang tampil: kalau kotak cari terisi, hanya yang cocok yang dihitung.
   const totalNilai = useMemo(
-    () => daftarSaring.reduce((a, p) => a + nilaiAsetLapisan(p, lapisanPer.get(p.id) ?? []), 0),
+    () => daftarSaring.reduce((a, p) => a + nilaiAsetLapisan(p, lapisanPer.get(p.id)), 0),
     [daftarSaring, lapisanPer],
   )
 

@@ -88,9 +88,12 @@ type Isi = {
 type Pecahan = { id: string; bahan_id: string; jumlah_bagian: number }
 type PecahanPacking = { id: string; packing_id: string; jumlah_bagian: number }
 
-function kelompokLapisan(rows: Record<string, unknown>[], kolom: 'bahan_id' | 'packing_id') {
+function kelompokLapisan(
+  rows: readonly Record<string, unknown>[] | null,
+  kolom: 'bahan_id' | 'packing_id',
+) {
   const peta = new Map<string, LapisanHarga[]>()
-  for (const row of rows) {
+  for (const row of rows ?? []) {
     const id = String(row[kolom] ?? '')
     if (!id) continue
     const isi = peta.get(id) ?? []
@@ -794,18 +797,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     )
     // Lapisan hanya dipakai untuk menghitung nilai aset. Kalau tabelnya belum ada, nilai
     // memakai harga stok kali kuantitas sebagai cadangan.
-    setLapisanBahanPer(
-      hLapBahan.error
-        ? new Map()
-        : kelompokLapisan((hLapBahan.data ?? []) as unknown as Record<string, unknown>[], 'bahan_id'),
-    )
+    setLapisanBahanPer(hLapBahan.error ? new Map() : kelompokLapisan(hLapBahan.data, 'bahan_id'))
     setLapisanPackingPer(
-      hLapPacking.error
-        ? new Map()
-        : kelompokLapisan(
-            (hLapPacking.data ?? []) as unknown as Record<string, unknown>[],
-            'packing_id',
-          ),
+      hLapPacking.error ? new Map() : kelompokLapisan(hLapPacking.data, 'packing_id'),
     )
     setDaftar(
       (hTemplate.data ?? []).map((t: Record<string, unknown>) => ({
@@ -1012,19 +1006,12 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     )
   }, [packing, cariStok])
   const nilaiBahan = useMemo(
-    () =>
-      bahanStokSaring.reduce(
-        (a, b) => a + nilaiAsetLapisan(b, lapisanBahanPer.get(b.id) ?? []),
-        0,
-      ),
+    () => bahanStokSaring.reduce((a, b) => a + nilaiAsetLapisan(b, lapisanBahanPer.get(b.id)), 0),
     [bahanStokSaring, lapisanBahanPer],
   )
   const nilaiPacking = useMemo(
     () =>
-      packingStokSaring.reduce(
-        (a, p) => a + nilaiAsetLapisan(p, lapisanPackingPer.get(p.id) ?? []),
-        0,
-      ),
+      packingStokSaring.reduce((a, p) => a + nilaiAsetLapisan(p, lapisanPackingPer.get(p.id)), 0),
     [packingStokSaring, lapisanPackingPer],
   )
   const stokSiap = useMemo(() => stokJadiSaring.reduce((a, s) => a + s.stok, 0), [stokJadiSaring])
@@ -5448,7 +5435,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               </td>
                               <td>{b.satuan}</td>
                               <td className="angka text-right">Rp.{angka(b.harga)}</td>
-                              <td className="angka text-right sel-nilai">Rp.{angka(nilaiAsetLapisan(b, lapisanBahanPer.get(b.id) ?? []))}</td>
+                              <td className="angka text-right sel-nilai">
+                                Rp.{angka(nilaiAsetLapisan(b, lapisanBahanPer.get(b.id)))}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -5523,7 +5512,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               </td>
                               <td>{p.satuan}</td>
                               <td className="angka text-right">Rp.{angka(p.harga)}</td>
-                              <td className="angka text-right sel-nilai">Rp.{angka(nilaiAsetLapisan(p, lapisanPackingPer.get(p.id) ?? []))}</td>
+                              <td className="angka text-right sel-nilai">
+                                Rp.{angka(nilaiAsetLapisan(p, lapisanPackingPer.get(p.id)))}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
