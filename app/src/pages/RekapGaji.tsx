@@ -574,17 +574,8 @@ export default function RekapGaji({
       }
       if (!gagal) {
         for (const r of sisaLain) {
-          const pegawaiSisa = karyawan.find(
-            (p) => p.nama.trim().toLocaleLowerCase('id-ID') === r.nama.trim().toLocaleLowerCase('id-ID'),
-          )
-          const jenisBiayaSisa =
-            pegawaiSisa?.jenis === 'borongan'
-              ? 'gaji_borongan'
-              : pegawaiSisa?.jenis === 'harian'
-                ? 'gaji_harian'
-                : 'gaji_karyawan'
           const hasil = await supabase.rpc('catat_biaya_operasional_dengan_periode', {
-            p_jenis: jenisBiayaSisa,
+            p_jenis: 'gaji_karyawan',
             p_keterangan: r.nama,
             p_tanggal: rentang.selesai,
             p_nilai: r.sisa,
