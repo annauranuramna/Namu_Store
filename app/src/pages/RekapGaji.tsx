@@ -10,6 +10,7 @@ import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import { bulatUang } from '../lib/hpp'
 import {
   ringkasanGajiKaryawan,
+  bacaItemBorongan,
   JENIS_POTONGAN_KARYAWAN,
   JENIS_BIAYA_OPERASIONAL,
   type Karyawan,
@@ -101,7 +102,7 @@ export default function RekapGaji({
 }) {
   const [bulan, setBulan] = useState(bulanIni)
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
-  const [absensi, setAbsensi] = useState<{ nama: string; tanggal: string; status: string; jam_lembur: number; nominal_lembur: number; setengah_hari: boolean | null }[]>([])
+  const [absensi, setAbsensi] = useState<{ nama: string; tanggal: string; status: string; jam_lembur: number; nominal_lembur: number; setengah_hari: boolean | null; jenis_hari: 'harian' | 'borongan' | null; borongan_item: ReturnType<typeof bacaItemBorongan> }[]>([])
   const [biaya, setBiaya] = useState<BiayaOperasional[]>([])
   const [memuat, setMemuat] = useState(true)
   const [pesan, setPesan] = useState<string | null>(null)
@@ -232,7 +233,7 @@ export default function RekapGaji({
       return
     }
     const pemilik = akun.data.user.id
-    const [hKaryawan, hAbsensi, hBiaya] = await Promise.all([
+    const [hKaryawan, hAbsensi, hBiaya, hHarga] = await Promise.all([
       bacaSemua((dari, sampai) =>
         supabase
           .from('karyawan')
@@ -245,7 +246,7 @@ export default function RekapGaji({
       bacaSemua((dari, sampai) =>
         supabase
           .from('absensi_karyawan')
-          .select('id,nama,tanggal,status,jam_lembur,nominal_lembur,setengah_hari')
+          .select('id,nama,tanggal,status,jam_lembur,nominal_lembur,setengah_hari,jenis_hari,borongan_harga_id,borongan_nama_barang,borongan_harga,borongan_jumlah,borongan_item')
           .eq('pemilik', pemilik)
           .gte('tanggal', mulai)
           .lte('tanggal', selesai)
@@ -264,13 +265,26 @@ export default function RekapGaji({
           .order('id', { ascending: true })
           .range(dari, sampai),
       ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('karyawan_borongan_harga')
+          .select('id,karyawan_id,nama_barang,harga')
+          .eq('pemilik', pemilik)
+          .range(dari, sampai),
+      ),
     ])
     setMemuat(false)
-    const gagal = hKaryawan.error ?? hAbsensi.error ?? hBiaya.error
+    const gagal = hKaryawan.error ?? hAbsensi.error ?? hBiaya.error ?? hHarga.error
     if (gagal) {
       setPesan(`Rekap gaji gagal dimuat: ${pesanGalat(gagal, 'baca')}`)
       return
     }
+    const hargaList = ((hHarga.data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
+      id: String(r.id),
+      karyawan_id: String(r.karyawan_id),
+      nama_barang: String(r.nama_barang ?? ''),
+      harga: Number(r.harga ?? 0),
+    }))
     setKaryawan(
       (hKaryawan.data ?? []).map((r: Record<string, unknown>) => ({
         id: String(r.id),
@@ -312,21 +326,63 @@ export default function RekapGaji({
         jam_lembur: Number(r.jam_lembur ?? 0),
         nominal_lembur: Number(r.nominal_lembur ?? 0),
         setengah_hari: r.setengah_hari === true,
+        jenis_hari: r.jenis_hari === 'harian' || r.jenis_hari === 'borongan' ? (r.jenis_hari as 'harian' | 'borongan') : null,
+        borongan_item: bacaItemBorongan(r).map((item) => {
+          if (item.harga !== null) return item
+          const harga = item.hargaId ? hargaList.find((h) => h.id === item.hargaId) : undefined
+          return {
+            ...item,
+            namaBarang: harga?.nama_barang ?? item.namaBarang,
+            harga: harga?.harga ?? item.harga,
+          }
+        }),
       })),
     )
-    setBiaya(
-      ((hBiaya.data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
-        id: String(r.id),
-        jenis: String(r.jenis) as BiayaOperasional['jenis'],
-        keterangan: String(r.keterangan ?? ''),
-        tanggal: String(r.tanggal ?? ''),
-        nilai: Number(r.nilai ?? 0),
-        jenis_potongan: r.jenis_potongan ? (String(r.jenis_potongan) as BiayaOperasional['jenis_potongan']) : null,
-        periode_gaji_mulai: r.periode_gaji_mulai ? String(r.periode_gaji_mulai) : null,
-        periode_gaji_selesai: r.periode_gaji_selesai ? String(r.periode_gaji_selesai) : null,
-        dibuat_pada: String(r.dibuat_pada ?? ''),
-      })),
-    )
+    const biayaDasar = ((hBiaya.data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
+      id: String(r.id),
+      jenis: String(r.jenis) as BiayaOperasional['jenis'],
+      keterangan: String(r.keterangan ?? ''),
+      tanggal: String(r.tanggal ?? ''),
+      nilai: Number(r.nilai ?? 0),
+      jenis_potongan: r.jenis_potongan ? (String(r.jenis_potongan) as BiayaOperasional['jenis_potongan']) : null,
+      periode_gaji_mulai: r.periode_gaji_mulai ? String(r.periode_gaji_mulai) : null,
+      periode_gaji_selesai: r.periode_gaji_selesai ? String(r.periode_gaji_selesai) : null,
+      dibuat_pada: String(r.dibuat_pada ?? ''),
+    }))
+    // Tarik upah borongan kelompok per anggota agar ikut terakumulasi di Rekap Gaji.
+    let biayaGabung = biayaDasar
+    try {
+      const hGroup = await supabase
+        .from('borongan_kelompok_mingguan')
+        .select('id,selesai')
+        .eq('pemilik', pemilik)
+        .gte('selesai', mulai)
+        .lte('selesai', selesai)
+      const groupById = new Map<string, string>()
+      for (const r of hGroup.data ?? []) groupById.set(String(r.id), String(r.selesai))
+      const ids = [...groupById.keys()]
+      if (ids.length > 0) {
+        const hAnggota = await supabase
+          .from('borongan_kelompok_mingguan_anggota')
+          .select('mingguan_id,nama,upah')
+          .in('mingguan_id', ids)
+        const sintetis = (hAnggota.data ?? []).map((r: Record<string, unknown>, index: number) => ({
+          id: `borongan-kelompok-${String(r.mingguan_id)}-${index}`,
+          jenis: 'gaji_borongan' as BiayaOperasional['jenis'],
+          keterangan: String(r.nama ?? ''),
+          tanggal: groupById.get(String(r.mingguan_id)) ?? selesai,
+          nilai: Number(r.upah ?? 0),
+          jenis_potongan: null,
+          periode_gaji_mulai: null,
+          periode_gaji_selesai: null,
+          dibuat_pada: '',
+        }))
+        biayaGabung = [...biayaDasar, ...sintetis]
+      }
+    } catch {
+      biayaGabung = biayaDasar
+    }
+    setBiaya(biayaGabung)
     const hPool = await supabase
       .from('pool_gaji_bulanan')
       .select('id,pemilik,bulan,nilai')
@@ -371,6 +427,8 @@ export default function RekapGaji({
       jam_lembur: a.jam_lembur,
       nominal_lembur: a.nominal_lembur,
       setengah_hari: a.setengah_hari,
+      jenis_hari: a.jenis_hari,
+      borongan_item: a.borongan_item,
     }))
     return karyawan.map((p) => ({
       ...ringkasanGajiKaryawan(p, barisAbsensi, biaya, mulai, selesai, pool),
@@ -516,8 +574,17 @@ export default function RekapGaji({
       }
       if (!gagal) {
         for (const r of sisaLain) {
+          const pegawaiSisa = karyawan.find(
+            (p) => p.nama.trim().toLocaleLowerCase('id-ID') === r.nama.trim().toLocaleLowerCase('id-ID'),
+          )
+          const jenisBiayaSisa =
+            pegawaiSisa?.jenis === 'borongan'
+              ? 'gaji_borongan'
+              : pegawaiSisa?.jenis === 'harian'
+                ? 'gaji_harian'
+                : 'gaji_karyawan'
           const hasil = await supabase.rpc('catat_biaya_operasional_dengan_periode', {
-            p_jenis: 'gaji_karyawan',
+            p_jenis: jenisBiayaSisa,
             p_keterangan: r.nama,
             p_tanggal: rentang.selesai,
             p_nilai: r.sisa,
@@ -1030,7 +1097,9 @@ export default function RekapGaji({
                             : r.upahTerakumulasi > 0
                               ? `Rp.${angka(r.upahTerakumulasi)}`
                               : '—'
-                          : '—'}
+                          : r.upahTerakumulasi > 0
+                            ? `Rp.${angka(r.upahTerakumulasi)}`
+                            : '—'}
                       </td>
                       <td className="angka text-right">Rp.{angka(r.rewardMasaKerja)}</td>
                       <td className="angka text-right">Rp.{angka(r.tunjanganDivisi)}</td>

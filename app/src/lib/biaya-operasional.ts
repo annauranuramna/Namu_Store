@@ -124,6 +124,13 @@ export const STATUS_ABSENSI_KARYAWAN = [
   { id: 'tidak_dijadwalkan', label: 'Tidak dijadwalkan' },
 ] as const
 export type StatusAbsensiKaryawan = (typeof STATUS_ABSENSI_KARYAWAN)[number]['id']
+export type ItemBoronganAbsensi = {
+  hargaId: string | null
+  namaBarang: string | null
+  harga: number | null
+  jumlah: number | null
+}
+
 export type BarisAbsensiKaryawan = {
   nama: string
   tanggal: string
@@ -132,6 +139,9 @@ export type BarisAbsensiKaryawan = {
   jam_lembur?: number | null
   nominal_lembur?: number | null
   setengah_hari?: boolean | null
+  jenis_hari?: 'harian' | 'borongan' | null
+  borongan_item?: readonly ItemBoronganAbsensi[] | null
+  borongan_total?: number | null
 }
 
 export type RincianLemburKaryawan = {
@@ -432,6 +442,52 @@ export function ringkasanGajiKaryawan(
       upahTerakumulasi = bulatUang((pegawai.gaji_bulanan / pegawai.hari_kerja_terjadwal) * hariEfektif)
     } else if (pegawai.jenis === 'harian' && pegawai.gaji_harian != null && pegawai.gaji_harian > 0 && hariEfektif > 0) {
       upahTerakumulasi = bulatUang(pegawai.gaji_harian * hariEfektif)
+    } else if (pegawai.jenis === 'borongan' || pegawai.jenis === 'campuran') {
+      let totalBorongan = 0
+      const cocok = absensi.filter(
+        (item) =>
+          item.nama.trim().toLowerCase() === pegawai.nama.trim().toLowerCase() &&
+          item.tanggal >= mulai &&
+          item.tanggal <= selesai,
+      )
+      for (const item of cocok) {
+        if (item.status === 'izin_dibayar') {
+          if (
+            pegawai.jenis === 'campuran' &&
+            (item.jenis_hari === 'harian' || !item.jenis_hari) &&
+            pegawai.gaji_harian != null &&
+            pegawai.gaji_harian > 0
+          ) {
+            totalBorongan += pegawai.gaji_harian
+          }
+          continue
+        }
+        if (item.status !== 'hadir') continue
+        const hariBorongan =
+          item.jenis_hari === 'borongan' ||
+          (Array.isArray(item.borongan_item) && item.borongan_item.length > 0) ||
+          pegawai.jenis === 'borongan'
+        if (hariBorongan) {
+          if (item.borongan_total != null) {
+            totalBorongan += Number(item.borongan_total)
+          } else {
+            for (const b of item.borongan_item ?? []) {
+              if (!b || b.jumlah === null || b.jumlah === undefined || Number(b.jumlah) <= 0) continue
+              const harga = b.harga === null || b.harga === undefined ? 0 : Number(b.harga)
+              if (harga <= 0) continue
+              totalBorongan += Number(b.jumlah) * harga
+            }
+          }
+        } else if (
+          pegawai.jenis === 'campuran' &&
+          pegawai.gaji_harian != null &&
+          pegawai.gaji_harian > 0
+        ) {
+          const faktor = item.setengah_hari === true ? 0.5 : 1
+          totalBorongan += pegawai.gaji_harian * faktor
+        }
+      }
+      upahTerakumulasi = bulatUang(totalBorongan)
     }
   }
   const jamLembur = bulanan ? (lemburRingkas?.jam ?? 0) : 0
@@ -592,12 +648,6 @@ function totalSesuaiPeriode<T extends BiayaOperasionalPeriode>(
   return sen / 100
 }
 
-export type ItemBoronganAbsensi = {
-  hargaId: string | null
-  namaBarang: string | null
-  harga: number | null
-  jumlah: number | null
-}
 
 function teksAtauNull(nilai: unknown) {
   return nilai === null || nilai === undefined ? null : String(nilai)
