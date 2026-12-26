@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Boxes, Check, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, CornerDownRight, Layers, Loader2, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { nilaiAsetLapisan } from '../lib/nilai-aset'
 import { angka, angkaSaja, galatHapus, numerik, pesanGalat, tanggalTampil, teksAngka } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
@@ -121,19 +122,26 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
   const atasForm = useRef<HTMLDivElement>(null)
 
   const muat = useCallback(async () => {
-    const kueriBahan = supabase
-      .from('bahan')
-      .select('id,kategori,nama,kode,harga,kuantitas,stok_minimum,satuan,cara_hitung,produk_per_kemasan,isi_per_kemasan,pakai_p1,pakai_p2,pakai_p3,pakai_template_kemasan')
-      .order('nama', { ascending: true })
     const [hasilBahan, hasilKategori, hasilLapisan, hasilPecahan] = await Promise.all([
-      kueriBahan,
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('bahan')
+          .select('id,kategori,nama,kode,harga,kuantitas,stok_minimum,satuan,cara_hitung,produk_per_kemasan,isi_per_kemasan,pakai_p1,pakai_p2,pakai_p3,pakai_template_kemasan')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
       supabase.from('kategori_bahan').select('id,nama').order('nama'),
-      supabase
-        .from('lapisan_bahan')
-        .select('id,bahan_id,tanggal,jumlah_awal,sisa,harga,dibuat_pada')
-        .gt('sisa', 0)
-        .order('tanggal')
-        .order('dibuat_pada'),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('lapisan_bahan')
+          .select('id,bahan_id,tanggal,jumlah_awal,sisa,harga,dibuat_pada')
+          .gt('sisa', 0)
+          .order('tanggal')
+          .order('dibuat_pada')
+          .order('id')
+          .range(dari, sampai),
+      ),
       supabase.from('bahan_pecahan').select('id,bahan_id,jumlah_bagian'),
     ])
     setMemuat(false)

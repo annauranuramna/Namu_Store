@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Boxes, Check, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, CornerDownRight, Layers, Loader2, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
 import { nilaiAsetLapisan } from '../lib/nilai-aset'
 import { angka, angkaSaja, galatHapus, numerik, pesanGalat, tanggalTampil, teksAngka } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
@@ -104,14 +105,25 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
 
   const muat = useCallback(async () => {
     const [hasilPacking, hasilKategori, hasilLapisan, hasilPecahan] = await Promise.all([
-      supabase.from('packing').select('id,kategori,nama,kode,harga,kuantitas,stok_minimum,satuan,cara_hitung,paket_per_kemasan').order('nama', { ascending: true }),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('packing')
+          .select('id,kategori,nama,kode,harga,kuantitas,stok_minimum,satuan,cara_hitung,paket_per_kemasan')
+          .order('nama', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
       supabase.from('kategori_packing').select('id,nama').order('nama'),
-      supabase
-        .from('lapisan_packing')
-        .select('id,packing_id,tanggal,jumlah_awal,sisa,harga,dibuat_pada')
-        .gt('sisa', 0)
-        .order('tanggal')
-        .order('dibuat_pada'),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('lapisan_packing')
+          .select('id,packing_id,tanggal,jumlah_awal,sisa,harga,dibuat_pada')
+          .gt('sisa', 0)
+          .order('tanggal')
+          .order('dibuat_pada')
+          .order('id')
+          .range(dari, sampai),
+      ),
       supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
     ])
     setMemuat(false)
