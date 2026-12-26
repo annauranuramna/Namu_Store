@@ -152,7 +152,8 @@ export const PANDUAN: readonly PoinTutorial[] = [
     judul: 'Melihat nilai persediaan',
     status: 'Tersedia',
     langkah: [
-      'Lihat Total aset bahan atau Total aset packing di halaman Daftar Bahan.',
+      'Lihat Total aset bahan atau Total aset packing di halaman Daftar Bahan, atau Total nilai bahan dan bahan packing di ringkasan Stok barang pada halaman Produksi.',
+      'Nilai aset bahan dan packing dihitung dari jumlah sisa tiap lapisan harga yang masih aktif dikali harganya. Klik baris yang punya beberapa harga di Daftar Bahan untuk melihat rincian lapisannya.',
       'Untuk barang jadi dan setengah jadi, buka Produksi lalu pilih Stok barang. Pilih Nilai modal atau Nilai jual.',
     ],
     efek: ['Angka ini hanya ringkasan nilai persediaan. Tidak ada stok atau harga yang diubah.'],

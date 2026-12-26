@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Boxes, Check, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, CornerDownRight, Layers, Loader2, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { nilaiAsetLapisan } from '../lib/nilai-aset'
 import { angka, angkaSaja, galatHapus, numerik, pesanGalat, tanggalTampil, teksAngka } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import TambahStok from '../components/TambahStok'
@@ -760,11 +761,11 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
         nama: [(p) => p.nama, (p) => p.kode],
         harga: [(p) => p.harga, (p) => p.nama],
         kuantitas: [(p) => p.kuantitas, (p) => p.nama],
-        nilai: [(p) => p.harga * p.kuantitas, (p) => p.nama],
+        nilai: [(p) => nilaiAsetLapisan(p, lapisanPer.get(p.id) ?? []), (p) => p.nama],
         satuan: [(p) => p.satuan, (p) => p.nama],
         cara: [(p) => (p.cara_hitung === 'kemasan' ? 0 : 1), (p) => p.nama],
       }),
-    [daftar, urut],
+    [daftar, urut, lapisanPer],
   )
 
   // Kotak cari baru menyaring setelah 2 huruf; sebelum itu daftar tampil utuh.
@@ -777,11 +778,11 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
     return perKategori.filter((p) => p.nama.toLowerCase().includes(k) || p.kode.toLowerCase().includes(k))
   }, [daftarUrut, cari, filterKategori])
 
-  // Nilai aset packing = harga yang berlaku sekarang kali sisa kuantitas.
+  // Nilai aset packing = jumlah sisa tiap lapisan harga aktif kali harganya.
   // Totalnya ikut daftar yang sedang tampil: kalau kotak cari terisi, hanya yang cocok yang dihitung.
   const totalNilai = useMemo(
-    () => daftarSaring.reduce((a, p) => a + p.harga * p.kuantitas, 0),
-    [daftarSaring],
+    () => daftarSaring.reduce((a, p) => a + nilaiAsetLapisan(p, lapisanPer.get(p.id) ?? []), 0),
+    [daftarSaring, lapisanPer],
   )
 
   function klikBaris(id: string, adaLapis: boolean) {
@@ -1399,8 +1400,8 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
               <p className="bagian-sub">
                 Urut kategori lalu nama, A-Z. Klik judul kolom untuk urutan lain, klik lagi untuk membalik arah.
                 Barang yang punya beberapa harga ditandai. Klik barisnya untuk melihat stok tiap harga,
-                yang paling lama dipakai lebih dulu. Nilai = harga yang berlaku kali sisa kuantitas, dan
-                total di bawah tabel ikut daftar yang sedang tampil.
+                yang paling lama dipakai lebih dulu. Nilai = jumlah sisa tiap lapisan harga aktif dikali harganya,
+                dan total di bawah tabel ikut daftar yang sedang tampil.
               </p>
             </div>
           </div>
@@ -1561,7 +1562,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                             </p>
                           )}
                         </td>
-                        <td className="angka text-right sel-nilai">Rp.{angka(p.harga * p.kuantitas)}</td>
+                        <td className="angka text-right sel-nilai">Rp.{angka(nilaiAsetLapisan(p, lapis))}</td>
                         <td className="text-[0.78rem]">{p.satuan || '—'}</td>
                         <td className="text-[0.78rem]">
                           {p.cara_hitung === 'kemasan'

@@ -21,6 +21,8 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { bacaSemua } from '../lib/baca-semua'
+import { nilaiAsetLapisan, type LapisanHarga } from '../lib/nilai-aset'
 import { angka, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import { DEMO } from '../lib/mode'
@@ -85,6 +87,18 @@ type Isi = {
 }
 type Pecahan = { id: string; bahan_id: string; jumlah_bagian: number }
 type PecahanPacking = { id: string; packing_id: string; jumlah_bagian: number }
+
+function kelompokLapisan(rows: Record<string, unknown>[], kolom: 'bahan_id' | 'packing_id') {
+  const peta = new Map<string, LapisanHarga[]>()
+  for (const row of rows) {
+    const id = String(row[kolom] ?? '')
+    if (!id) continue
+    const isi = peta.get(id) ?? []
+    isi.push({ sisa: Number(row.sisa ?? 0), harga: Number(row.harga ?? 0) })
+    peta.set(id, isi)
+  }
+  return peta
+}
 /** Bahan, bahan packing, atau ½ jadi yang sedang dikumpulkan untuk satu template, belum disimpan. */
 type Susun = {
   bahan_id: string
@@ -489,6 +503,8 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
   const [bundlingSiap, setBundlingSiap] = useState(true)
   const [bahan, setBahan] = useState<Bahan[]>([])
   const [packing, setPacking] = useState<Packing[]>([])
+  const [lapisanBahanPer, setLapisanBahanPer] = useState<Map<string, LapisanHarga[]>>(new Map())
+  const [lapisanPackingPer, setLapisanPackingPer] = useState<Map<string, LapisanHarga[]>>(new Map())
   const [daftar, setDaftar] = useState<Template[]>([])
   const [isi, setIsi] = useState<Isi[]>([])
   const [riwayat, setRiwayat] = useState<Catatan[]>([])
@@ -659,7 +675,21 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         ? supabase.from('bahan').select('*')
         : supabase.from('bahan').select('id,kategori,nama,kode,harga,kuantitas,satuan,cara_hitung,produk_per_kemasan')
     ).order('nama', { ascending: true })
-    const [hBahan, hPacking, hTemplate, hIsi, hRiwayat, hReturnHpp, hStok, hStokHari, hPecahan, hPecahanP, hFormat] =
+    const [
+      hBahan,
+      hPacking,
+      hTemplate,
+      hIsi,
+      hRiwayat,
+      hReturnHpp,
+      hStok,
+      hStokHari,
+      hPecahan,
+      hPecahanP,
+      hFormat,
+      hLapBahan,
+      hLapPacking,
+    ] =
       await Promise.all([
       kueriBahan,
       supabase
@@ -688,6 +718,22 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       supabase.from('bahan_pecahan').select('id,bahan_id,jumlah_bagian'),
       supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
       supabase.from('template_packing_bagian').select('packing_id'),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('lapisan_bahan')
+          .select('bahan_id,sisa,harga')
+          .gt('sisa', 0)
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
+      bacaSemua((dari, sampai) =>
+        supabase
+          .from('lapisan_packing')
+          .select('packing_id,sisa,harga')
+          .gt('sisa', 0)
+          .order('id', { ascending: true })
+          .range(dari, sampai),
+      ),
     ])
     setMemuat(false)
     for (const h of [hBahan, hTemplate, hIsi, hRiwayat, hReturnHpp, hStok, hStokHari]) {
@@ -739,6 +785,21 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         ? new Set<string>()
         : new Set(
             (hFormat.data ?? []).map((b: Record<string, unknown>) => String(b.packing_id ?? '')),
+          ),
+    )
+    // Lapisan hanya dipakai untuk menghitung nilai aset. Kalau tabelnya belum ada, nilai
+    // memakai harga stok kali kuantitas sebagai cadangan.
+    setLapisanBahanPer(
+      hLapBahan.error
+        ? new Map()
+        : kelompokLapisan((hLapBahan.data ?? []) as unknown as Record<string, unknown>[], 'bahan_id'),
+    )
+    setLapisanPackingPer(
+      hLapPacking.error
+        ? new Map()
+        : kelompokLapisan(
+            (hLapPacking.data ?? []) as unknown as Record<string, unknown>[],
+            'packing_id',
           ),
     )
     setDaftar(
@@ -943,12 +1004,20 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
     )
   }, [packing, cariStok])
   const nilaiBahan = useMemo(
-    () => bahanStokSaring.reduce((a, b) => a + b.harga * b.kuantitas, 0),
-    [bahanStokSaring],
+    () =>
+      bahanStokSaring.reduce(
+        (a, b) => a + nilaiAsetLapisan(b, lapisanBahanPer.get(b.id) ?? []),
+        0,
+      ),
+    [bahanStokSaring, lapisanBahanPer],
   )
   const nilaiPacking = useMemo(
-    () => packingStokSaring.reduce((a, p) => a + p.harga * p.kuantitas, 0),
-    [packingStokSaring],
+    () =>
+      packingStokSaring.reduce(
+        (a, p) => a + nilaiAsetLapisan(p, lapisanPackingPer.get(p.id) ?? []),
+        0,
+      ),
+    [packingStokSaring, lapisanPackingPer],
   )
   const stokSiap = useMemo(() => stokJadiSaring.reduce((a, s) => a + s.stok, 0), [stokJadiSaring])
 
@@ -5310,7 +5379,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                       </span>
                       <div>
                         <h3 className="bagian-judul">Stok bahan barang</h3>
-                        <p className="bagian-sub">Isian dari Input Bahan Barang, bukan hasil produksi.</p>
+                        <p className="bagian-sub">
+                          Isian dari Input Bahan Barang, bukan hasil produksi. Nilai dihitung dari
+                          sisa tiap lapisan harga aktif.
+                        </p>
                       </div>
                     </div>
                     <span className="chip chip-kaca">{bahanStokSaring.length} bahan</span>
@@ -5353,7 +5425,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               </td>
                               <td>{b.satuan}</td>
                               <td className="angka text-right">Rp.{angka(b.harga)}</td>
-                              <td className="angka text-right sel-nilai">Rp.{angka(b.harga * b.kuantitas)}</td>
+                              <td className="angka text-right sel-nilai">Rp.{angka(nilaiAsetLapisan(b, lapisanBahanPer.get(b.id) ?? []))}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -5382,7 +5454,10 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                       </span>
                       <div>
                         <h3 className="bagian-judul">Stok bahan packing</h3>
-                        <p className="bagian-sub">Isian dari Input Bahan Packing, bukan hasil produksi.</p>
+                        <p className="bagian-sub">
+                          Isian dari Input Bahan Packing, bukan hasil produksi. Nilai dihitung dari
+                          sisa tiap lapisan harga aktif.
+                        </p>
                       </div>
                     </div>
                     <span className="chip chip-kaca">{packingStokSaring.length} bahan packing</span>
@@ -5425,7 +5500,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                               </td>
                               <td>{p.satuan}</td>
                               <td className="angka text-right">Rp.{angka(p.harga)}</td>
-                              <td className="angka text-right sel-nilai">Rp.{angka(p.harga * p.kuantitas)}</td>
+                              <td className="angka text-right sel-nilai">Rp.{angka(nilaiAsetLapisan(p, lapisanPackingPer.get(p.id) ?? []))}</td>
                             </tr>
                           ))}
                         </tbody>
