@@ -448,17 +448,16 @@ export function ringkasanGajiKaryawan(
   let rewardKinerja = 0
   let potongan = 0
   const rincianPotongan: RincianPotonganKaryawan[] = []
-  const jenisGaji =
-    pegawai.jenis === 'borongan'
-      ? 'gaji_borongan'
-      : pegawai.jenis === 'harian'
-        ? 'gaji_harian'
-        : null
+  // Jenis biaya gaji yang dihitung sebagai gaji tercatat per jenis karyawan.
+  // Campuran bisa punya gaji borongan maupun gaji harian, jadi keduanya dihitung.
+  const jenisGajiTercatat = new Set<string>(['gaji_karyawan', 'uang_jalan_luar_kota'])
+  if (pegawai.jenis === 'borongan' || pegawai.jenis === 'campuran') jenisGajiTercatat.add('gaji_borongan')
+  if (pegawai.jenis === 'harian' || pegawai.jenis === 'campuran') jenisGajiTercatat.add('gaji_harian')
   if (namaK) {
     for (const b of biaya) {
       if (b.tanggal < mulai || b.tanggal > selesai) continue
       if (kunciNamaGaji(b.keterangan) !== namaK) continue
-      if (b.jenis === 'gaji_karyawan' || (jenisGaji !== null && b.jenis === jenisGaji) || b.jenis === 'uang_jalan_luar_kota') {
+      if (jenisGajiTercatat.has(b.jenis)) {
         gajiTercatat = bulatUang(gajiTercatat + b.nilai)
       } else if (b.jenis === 'bonus_karyawan') {
         bonus = bulatUang(bonus + b.nilai)
