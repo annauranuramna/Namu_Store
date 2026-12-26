@@ -158,7 +158,7 @@ type SimpananDemo = {
 
 const KARYAWAN_DEMO: Array<{
   nama: string
-  jenis: 'bulanan' | 'borongan' | 'harian' | 'campuran'
+  jenis: 'bulanan' | 'borongan' | 'harian'
   gaji: number | null
   hariKerja: number | null
   gajiHarian?: number
@@ -215,94 +215,6 @@ const KARYAWAN_DEMO: Array<{
     isSupir: true,
     uangMakan: 20_000,
     upahSupir: 25_000,
-  },
-  { nama: 'Budi Santoso', jenis: 'bulanan', gaji: 3_000_000, hariKerja: 22 },
-  { nama: 'Ani Lestari', jenis: 'bulanan', gaji: 3_000_000, hariKerja: 22 },
-  { nama: 'Cahyo Wibowo', jenis: 'bulanan', gaji: 3_000_000, hariKerja: 22 },
-  { nama: 'Dewi Anggraini', jenis: 'bulanan', gaji: 3_000_000, hariKerja: 22 },
-  { nama: 'Eko Prasetyo', jenis: 'borongan', gaji: null, hariKerja: null },
-  { nama: 'Fitri Handayani', jenis: 'borongan', gaji: null, hariKerja: null },
-  { nama: 'Gunawan Hadi', jenis: 'borongan', gaji: null, hariKerja: null },
-  { nama: 'Hesti Rahayu', jenis: 'borongan', gaji: null, hariKerja: null },
-  {
-    nama: 'Iwan Setiawan',
-    jenis: 'harian',
-    gaji: null,
-    hariKerja: null,
-    gajiHarian: 120_000,
-    isSupir: true,
-    uangMakan: 20_000,
-    upahSupir: 25_000,
-  },
-  {
-    nama: 'Joko Widodo',
-    jenis: 'harian',
-    gaji: null,
-    hariKerja: null,
-    gajiHarian: 120_000,
-    isSupir: true,
-    uangMakan: 20_000,
-    upahSupir: null,
-  },
-  {
-    nama: 'Kartika Sari',
-    jenis: 'harian',
-    gaji: null,
-    hariKerja: null,
-    gajiHarian: 120_000,
-    isSupir: true,
-    uangMakan: 20_000,
-    upahSupir: 20_000,
-  },
-  {
-    nama: 'Lukman Hakim',
-    jenis: 'harian',
-    gaji: null,
-    hariKerja: null,
-    gajiHarian: 120_000,
-    isSupir: true,
-    uangMakan: 20_000,
-    upahSupir: null,
-  },
-  {
-    nama: 'Mega Puspita',
-    jenis: 'campuran',
-    gaji: null,
-    hariKerja: null,
-    gajiHarian: 120_000,
-    isSupir: false,
-    uangMakan: 20_000,
-    upahSupir: null,
-  },
-  {
-    nama: 'Nanda Pratama',
-    jenis: 'campuran',
-    gaji: null,
-    hariKerja: null,
-    gajiHarian: 120_000,
-    isSupir: false,
-    uangMakan: 20_000,
-    upahSupir: null,
-  },
-  {
-    nama: 'Oki Firmansyah',
-    jenis: 'campuran',
-    gaji: null,
-    hariKerja: null,
-    gajiHarian: 120_000,
-    isSupir: false,
-    uangMakan: 20_000,
-    upahSupir: null,
-  },
-  {
-    nama: 'Putri Ayu',
-    jenis: 'campuran',
-    gaji: null,
-    hariKerja: null,
-    gajiHarian: 120_000,
-    isSupir: false,
-    uangMakan: 20_000,
-    upahSupir: null,
   },
 ]
 
@@ -1293,108 +1205,6 @@ export function buatKlienDemo() {
       })
     }
     contohKaryawanVersi = 3
-    simpanDemo()
-  }
-
-  if (demoAwalDenganData && contohKaryawanVersi < 4) {
-    const namaBaru16 = [
-      'Budi Santoso', 'Ani Lestari', 'Cahyo Wibowo', 'Dewi Anggraini',
-      'Eko Prasetyo', 'Fitri Handayani', 'Gunawan Hadi', 'Hesti Rahayu',
-      'Iwan Setiawan', 'Joko Widodo', 'Kartika Sari', 'Lukman Hakim',
-      'Mega Puspita', 'Nanda Pratama', 'Oki Firmansyah', 'Putri Ayu',
-    ]
-    const jenisBaru = (nama: string) => {
-      if (['Budi Santoso', 'Ani Lestari', 'Cahyo Wibowo', 'Dewi Anggraini'].includes(nama)) return 'bulanan'
-      if (['Eko Prasetyo', 'Fitri Handayani', 'Gunawan Hadi', 'Hesti Rahayu'].includes(nama)) return 'borongan'
-      if (['Iwan Setiawan', 'Joko Widodo', 'Kartika Sari', 'Lukman Hakim'].includes(nama)) return 'harian'
-      return 'campuran'
-    }
-    // Harga borongan per karyawan borongan/campuran.
-    const hargaBoronganBaru: Record<string, Array<{ nama: string; harga: number }>> = {
-      'Eko Prasetyo': [{ nama: 'Jahit label', harga: 5000 }, { nama: 'Potong kain', harga: 3000 }],
-      'Fitri Handayani': [{ nama: 'Jahit label', harga: 5000 }, { nama: ' obras', harga: 4000 }],
-      'Gunawan Hadi': [{ nama: 'Potong kain', harga: 3000 }, { nama: ' obras', harga: 4000 }],
-      'Hesti Rahayu': [{ nama: 'Jahit label', harga: 5000 }, { nama: 'Potong kain', harga: 3000 }],
-      'Mega Puspita': [{ nama: 'Jahit label', harga: 5000 }],
-      'Nanda Pratama': [{ nama: 'Potong kain', harga: 3000 }],
-      'Oki Firmansyah': [{ nama: 'Jahit label', harga: 5000 }],
-      'Putri Ayu': [{ nama: ' obras', harga: 4000 }],
-    }
-    for (const nama of namaBaru16) {
-      const pegawai = daftarKaryawan.find(
-        (b) => String(b.pemilik) === uidSekarang && String(b.nama).trim().toLowerCase() === nama.toLowerCase(),
-      )
-      if (!pegawai) continue
-      const daftarHarga = hargaBoronganBaru[nama]
-      if (daftarHarga) {
-        for (const h of daftarHarga) {
-          const sudahAda = daftarBoronganHarga.some(
-            (b) => String(b.pemilik) === uidSekarang && String(b.karyawan_id) === String(pegawai.id) && String(b.nama_barang) === h.nama,
-          )
-          if (sudahAda) continue
-          daftarBoronganHarga.push({
-            id: idBaru('kbh'),
-            pemilik: uidSekarang,
-            karyawan_id: pegawai.id,
-            nama_barang: h.nama,
-            harga: h.harga,
-            dibuat_pada: new Date().toISOString(),
-          })
-        }
-      }
-    }
-    // Absensi 1 Okt 2026 s/d hari ini hanya di instalasi baru (bukan migrasi),
-    // agar simpanan lama tidak tertimpa absensinya.
-    if (!simpanan) {
-    const mulai = new Date('2026-10-01T00:00:00')
-    const selesai = new Date()
-    selesai.setHours(0, 0, 0, 0)
-    for (let t = new Date(mulai); t <= selesai; t.setDate(t.getDate() + 1)) {
-      const tanggalCatatan = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
-      const akhirMinggu = t.getDay() === 0 || t.getDay() === 6
-      const barisHari: Array<Record<string, any>> = []
-      for (const nama of namaBaru16) {
-        const sudahAda = absensiKaryawan.some(
-          (b) =>
-            String(b.pemilik) === uidSekarang &&
-            String(b.tanggal) === tanggalCatatan &&
-            String(b.nama).trim().toLowerCase() === nama.toLowerCase(),
-        )
-        if (sudahAda) continue
-        const jenis = jenisBaru(nama)
-        if (akhirMinggu) {
-          barisHari.push({ nama, status: 'tidak_dijadwalkan', keterangan: 'Hari libur sesuai jadwal' })
-          continue
-        }
-        // Status: hadir (kebanyakan), kadang tanpa_upah/izin.
-        const hash = (tanggalCatatan.charCodeAt(tanggalCatatan.length - 1) + nama.charCodeAt(0)) % 10
-        let status = 'hadir'
-        let keterangan: string | null = null
-        if (hash === 0) { status = 'tanpa_upah'; keterangan = 'Tidak masuk tanpa upah' }
-        else if (hash === 1) { status = 'izin_dibayar'; keterangan = 'Izin atau cuti dibayar' }
-        const baris: Record<string, any> = { nama, status, keterangan }
-        if (jenis === 'campuran' && status === 'hadir') baris.jenis_hari = 'harian'
-        if (jenis === 'borongan' && status === 'hadir') {
-          baris.jenis_hari = 'borongan'
-          const hargaList = daftarBoronganHarga.filter(
-            (h) => String(h.pemilik) === uidSekarang && String(h.karyawan_id) === String(daftarKaryawan.find((k) => String(k.nama).toLowerCase() === nama.toLowerCase())?.id),
-          )
-          if (hargaList.length > 0) {
-            baris.borongan_item = [{ borongan_harga_id: hargaList[0].id, jumlah: 5 + (hash % 5) }]
-          }
-        }
-        barisHari.push(baris)
-      }
-      if (barisHari.length) {
-        try {
-          catatAbsensiKaryawanBanyak({ p_tanggal: tanggalCatatan, p_baris: barisHari })
-        } catch (e) {
-          // Lewati hari yang gagal agar seed tetap jalan.
-        }
-      }
-    }
-    }
-    contohKaryawanVersi = 4
     simpanDemo()
   }
 
