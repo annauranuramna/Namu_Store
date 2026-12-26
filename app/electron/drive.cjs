@@ -438,6 +438,7 @@ async function sinkronFoto(userData, akarLokal) {
 
 function tipeBerkas(nama) {
   if (/\.json$/i.test(nama)) return 'application/json; charset=utf-8'
+  if (/\.xlsx$/i.test(nama)) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   if (/\.csv$/i.test(nama)) return 'text/csv; charset=utf-8'
   return 'text/plain; charset=utf-8'
 }

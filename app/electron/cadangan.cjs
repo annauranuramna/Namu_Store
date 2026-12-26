@@ -3,6 +3,7 @@ const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { akarAtauGagal, modeLokal } = require('./penyimpanan.cjs')
 const { statusAuth } = require('./google.cjs')
+const ExcelJS = require('exceljs')
 const {
   unggahCadangan,
   statusCadanganDrive,
@@ -14,37 +15,37 @@ const SIMPAN_HARI = 30
 const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/
 
 const NAMA_BERKAS = {
-  gudang: 'gudang.csv',
-  lokasi: 'rak.csv',
-  kategori: 'kategori.csv',
-  barang: 'barang.csv',
-  barang_harga: 'harga.csv',
-  barang_satuan: 'satuan.csv',
-  barang_pengganti: 'pengganti.csv',
-  resep: 'resep.csv',
-  bahan: 'bahan.csv',
-  kategori_bahan: 'kategori-bahan.csv',
-  packing: 'packing.csv',
-  lapisan_packing: 'lapisan-packing.csv',
-  pengeluaran_packing: 'pengeluaran-packing.csv',
-  kategori_packing: 'kategori-packing.csv',
-  template: 'template.csv',
-  template_bahan: 'isi-template.csv',
-  template_packing: 'format-paket.csv',
-  template_packing_bagian: 'isi-format-paket.csv',
-  penyesuaian_stok_barang: 'penyesuaian-stok.csv',
-  produksi: 'produksi.csv',
-  produksi_bahan: 'rincian-produksi.csv',
-  produksi_packing: 'rincian-packing.csv',
-  produksi_setengah: 'rincian-setengah.csv',
-  rejeck_bahan: 'rejeck-bahan.csv',
-  pengiriman: 'kirim-hari.csv',
-  pengiriman_barang: 'isi-kirim.csv',
-  return_barang: 'barang-return.csv',
-  return_bagian: 'isi-return.csv',
-  mutasi: 'mutasi.csv',
-  profil: 'pengguna.csv',
-  v_stok_barang: 'stok.csv',
+  gudang: 'gudang.xlsx',
+  lokasi: 'rak.xlsx',
+  kategori: 'kategori.xlsx',
+  barang: 'barang.xlsx',
+  barang_harga: 'harga.xlsx',
+  barang_satuan: 'satuan.xlsx',
+  barang_pengganti: 'pengganti.xlsx',
+  resep: 'resep.xlsx',
+  bahan: 'bahan.xlsx',
+  kategori_bahan: 'kategori-bahan.xlsx',
+  packing: 'packing.xlsx',
+  lapisan_packing: 'lapisan-packing.xlsx',
+  pengeluaran_packing: 'pengeluaran-packing.xlsx',
+  kategori_packing: 'kategori-packing.xlsx',
+  template: 'template.xlsx',
+  template_bahan: 'isi-template.xlsx',
+  template_packing: 'format-paket.xlsx',
+  template_packing_bagian: 'isi-format-paket.xlsx',
+  penyesuaian_stok_barang: 'penyesuaian-stok.xlsx',
+  produksi: 'produksi.xlsx',
+  produksi_bahan: 'rincian-produksi.xlsx',
+  produksi_packing: 'rincian-packing.xlsx',
+  produksi_setengah: 'rincian-setengah.xlsx',
+  rejeck_bahan: 'rejeck-bahan.xlsx',
+  pengiriman: 'kirim-hari.xlsx',
+  pengiriman_barang: 'isi-kirim.xlsx',
+  return_barang: 'barang-return.xlsx',
+  return_bagian: 'isi-return.xlsx',
+  mutasi: 'mutasi.xlsx',
+  profil: 'pengguna.xlsx',
+  v_stok_barang: 'stok.xlsx',
 }
 
 function duaAngka(n) {
@@ -198,6 +199,40 @@ async function bersihkanLama(lokal) {
   return terhapus
 }
 
+async function xlsxBuffer(baris) {
+  const wb = new ExcelJS.Workbook()
+  const ws = wb.addWorksheet('Data')
+  if (Array.isArray(baris) && baris.length > 0) {
+    const kolom = []
+    const terlihat = new Set()
+    for (const satu of baris) {
+      if (!satu || typeof satu !== 'object') continue
+      for (const kunci of Object.keys(satu)) {
+        if (!terlihat.has(kunci)) {
+          terlihat.add(kunci)
+          kolom.push(kunci)
+        }
+      }
+    }
+    ws.columns = kolom.map((kunci) => ({ header: kunci, key: kunci }))
+    for (const satu of baris) {
+      const barisData = {}
+      for (const kunci of kolom) {
+        const nilai = satu ? satu[kunci] : undefined
+        barisData[kunci] =
+          nilai === null || nilai === undefined
+            ? ''
+            : typeof nilai === 'object'
+              ? JSON.stringify(nilai)
+              : nilai
+      }
+      ws.addRow(barisData)
+    }
+  }
+  const buf = await wb.xlsx.writeBuffer()
+  return Buffer.from(buf)
+}
+
 async function tulisCadangan(userData, muatan) {
   let folder = ''
   let tanggal = tanggalLokal()
@@ -227,9 +262,9 @@ async function tulisCadangan(userData, muatan) {
     const baris = {}
     for (const [nama, isi] of Object.entries(tabel)) {
       if (!NAMA_BERKAS[nama] || !Array.isArray(isi)) continue
-      const teks = csv(isi)
-      await fsp.writeFile(path.join(folder, NAMA_BERKAS[nama]), teks, 'utf8')
-      berkas.push({ nama: NAMA_BERKAS[nama], isi: teks })
+      const buffer = await xlsxBuffer(isi)
+      await fsp.writeFile(path.join(folder, NAMA_BERKAS[nama]), buffer)
+      berkas.push({ nama: NAMA_BERKAS[nama], isi: buffer })
       baris[nama] = isi.length
     }
 
@@ -240,7 +275,7 @@ async function tulisCadangan(userData, muatan) {
       '',
       ...Object.entries(baris).map(([nama, jumlah]) => `${NAMA_BERKAS[nama]}: ${jumlah} baris`),
       '',
-      'Berkas CSV bisa dibuka dengan Excel atau Google Sheets.',
+      'Berkas Excel (.xlsx) bisa dibuka dengan Excel atau Google Sheets.',
       'lengkap.json berisi seluruh data sebagai arsip, untuk ditelusuri manual bila perlu.',
       `Cadangan disimpan maksimal ${SIMPAN_HARI} hari.`,
       '',
