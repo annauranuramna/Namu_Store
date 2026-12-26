@@ -567,4 +567,18 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Impor Excel mengganti data payroll periode itu untuk karyawan yang ada di file, bukan menambah. Isinya: karyawan (divisi, tanggal masuk, persentase Reward MK dari Reward MK 1 + Reward MK 2, tunjangan divisi, dan Gaji TK), absensi harian, dana bonus bulanan, potongan dari bagian POTONGAN di slip (Kasbon, Rokok, Warung, Terlambat, atau Potongan lain), dan Reward Kinerja dan Kehadiran. Data karyawan lain dan biaya operasional jenis lain tidak diubah, kecuali opsi ganti semua karyawan dicentang. File .xls lama harus disimpan ulang sebagai .xlsx. Impor hanya untuk akun master.',
     tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },
   },
+  {
+    nomor: 29,
+    judul: 'Melihat return, urai, dan rejeck di stok harian',
+    status: 'Tersedia',
+    langkah: [
+      'Buka Produksi, pilih Stok barang, lalu pilih rentang tanggal di bagian Keluar-masuk barang per hari.',
+      'Periksa kolom Return, Urai, dan Rejeck di tabel stok harian.',
+      'Return menghitung bagian Baik dari return barang jadi dan seluruh jumlah return jenis lain. Urai menghitung jumlah hasil urai return yang tercatat di stok. Rejeck menghitung barang yang dicatat sebagai rejeck, termasuk bagian Buang dari return.',
+    ],
+    efek: [
+      'Angka harian memakai aturan yang sama dengan stok barang jadi: return Baik menambah stok, bagian Rusak tidak menambah stok, dan bagian Buang masuk rejeck.',
+    ],
+    tujuan: { tab: 'produksi', label: 'Produksi' },
+  },
 ]

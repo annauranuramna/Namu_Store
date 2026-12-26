@@ -9116,6 +9116,92 @@ exception when others then
           false, 'galat: ' || sqlerrm || ' | ' || msg);
 end $$;
 
+-- === 133. v_stok_harian menyamai v_barang_jadi untuk return Baik/Rusak/Buang ===
+
+do $$
+declare
+  v_jadi uuid := '00000000-0000-4000-8000-0000000001f6';
+  v_paket uuid := '00000000-0000-4000-8000-0000000001f7';
+  v_tgl_kirim date := date '2094-02-01';
+  v_tgl_ret date := date '2094-02-02';
+  v_tgl_rusak date := date '2094-02-03';
+  v_kirim public.pengiriman;
+  v_baris uuid;
+  v_ret1 public.return_barang;
+  v_ret2 public.return_barang;
+  v_stok numeric := -1;
+  v_rejeck numeric := -1;
+  v_jadi_ret int := -1;
+  v_hari_ret int := -1;
+  v_hari_rejeck numeric := -1;
+  v_hari_urai numeric := -1;
+  v_baris_rusak int := -1;
+  v_ok boolean := false;
+  msg text := '';
+begin
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into public.template (id, pemilik, nama, jenis, harga_jual)
+  values (v_jadi, '00000000-0000-4000-8000-000000000031', 'Produk Uji Return Harian', 'jadi', 5000);
+  insert into public.template_packing (id, nama, muat)
+  values (v_paket, 'Paket Uji Return Harian', 100);
+  insert into public.produksi
+    (pemilik, template_id, template_nama, jumlah, hpp_buah, hpp_total)
+  values ('00000000-0000-4000-8000-000000000031', v_jadi, 'Produk Uji Return Harian', 20, 2000, 40000);
+
+  set local role authenticated;
+  v_kirim := public.catat_pengiriman(v_tgl_kirim, jsonb_build_array(
+    jsonb_build_object('template_id', v_jadi, 'jumlah', 15, 'pembeli', 'Uji Return Harian',
+                       'paket_id', v_paket, 'jumlah_paket', 1)));
+  select b.id into v_baris from public.pengiriman_barang b where b.pengiriman_id = v_kirim.id;
+
+  v_ret1 := public.catat_return_barang_jadi(v_baris, 5, 3, 2, v_tgl_ret, 'campuran');
+  v_ret2 := public.catat_return_barang_jadi(v_baris, 0, 2, 0, v_tgl_rusak, 'rusak saja');
+
+  select v.stok, v.rejeck, v.dikembalikan
+    into v_stok, v_rejeck, v_jadi_ret
+    from public.v_barang_jadi v
+   where v.template_id = v_jadi;
+  select h.dikembalikan, h.rejeck, h.urai_masuk
+    into v_hari_ret, v_hari_rejeck, v_hari_urai
+    from public.v_stok_harian h
+   where h.tanggal = v_tgl_ret and h.template_id = v_jadi;
+  select count(*) into v_baris_rusak
+    from public.v_stok_harian h
+   where h.tanggal = v_tgl_rusak and h.template_id = v_jadi;
+
+  v_ok := v_stok = 8 and v_rejeck = 2 and v_jadi_ret = 5
+          and v_hari_ret = 5 and v_hari_rejeck = 2 and v_hari_urai = 0
+          and v_ret1.baik = 5 and v_ret1.rusak = 3 and v_ret1.buang = 2
+          and v_ret2.rusak = 2 and v_baris_rusak = 0;
+  if not v_ok then
+    msg := 'stok=' || v_stok || ', rejeck jadi=' || v_rejeck
+           || ', return jadi=' || v_jadi_ret
+           || ', harian return=' || coalesce(v_hari_ret::text, 'null')
+           || ', harian rejeck=' || coalesce(v_hari_rejeck::text, 'null')
+           || ', harian urai=' || coalesce(v_hari_urai::text, 'null')
+           || ', baris rusak=' || v_baris_rusak;
+  end if;
+
+  -- Bersihkan return uji lebih dulu: hapus rejeck bagian Buang supaya FK melepas
+  -- rejeck_stok_id sebelum baris return dihapus oleh pembersihan akhir.
+  reset role;
+  if v_ret1.rejeck_stok_id is not null then
+    delete from public.rejeck_stok where id = v_ret1.rejeck_stok_id;
+  end if;
+  delete from public.return_barang where id in (v_ret1.id, v_ret2.id);
+
+  insert into uji (nama, lulus, catatan)
+  values ('133. v_stok_harian menyamai v_barang_jadi untuk return Baik/Rusak/Buang',
+          v_ok, msg);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('133. v_stok_harian menyamai v_barang_jadi untuk return Baik/Rusak/Buang',
+          false, 'galat: ' || sqlerrm || ' | ' || msg);
+end $$;
+
 delete from public.pool_gaji_bulanan;
 delete from public.return_bagian;
 delete from public.return_barang;

@@ -3369,6 +3369,7 @@ export function buatKlienDemo() {
           penyesuaian: 0,
           rejeck: 0,
           dikembalikan: 0,
+          urai_masuk: 0,
         }
         peta.set(kunci, row)
       }
@@ -3405,8 +3406,20 @@ export function buatKlienDemo() {
     }
     for (const n of returnBarang) {
       if (!n.hasil_template_id) continue
+      const tambah =
+        String(n.hasil_tipe ?? '') === 'barang_jadi'
+          ? Number(n.baik == null ? n.jumlah : n.baik ?? 0)
+          : Number(n.jumlah ?? 0)
+      if (!(tambah > 0)) continue
       const row = ambil(String(n.tanggal), String(n.hasil_template_id))
-      if (row) row.dikembalikan = Number(row.dikembalikan) + Number(n.jumlah ?? 0)
+      if (row) row.dikembalikan = Number(row.dikembalikan) + tambah
+    }
+    for (const b of returnUraiBagian) {
+      if (b.tindakan !== 'stok' && b.tindakan !== 'buang') continue
+      const r = returnBarang.find((x) => String(x.id) === String(b.return_id))
+      if (!r) continue
+      const row = ambil(String(r.tanggal), String(b.template_id))
+      if (row) row.urai_masuk = Number(row.urai_masuk) + Number(b.jumlah ?? 0)
     }
     return [...peta.values()]
   }

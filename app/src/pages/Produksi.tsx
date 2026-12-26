@@ -152,7 +152,7 @@ type StokJadi = {
   stok_minimum: number
   bundling: boolean
 }
-/** Baris v_stok_harian: produksi, barang masuk, kiriman, pemakaian ½ jadi, dan SO pada satu tanggal. */
+/** Baris v_stok_harian: produksi, barang masuk, kiriman, pemakaian ½ jadi, SO, return, urai, dan rejeck pada satu tanggal. */
 type StokHarian = {
   tanggal: string
   template_id: string
@@ -162,6 +162,9 @@ type StokHarian = {
   dikirim: number
   terpakai: number
   penyesuaian: number
+  dikembalikan: number
+  urai_masuk: number
+  rejeck: number
 }
 /** Satu catatan stock opname dari tabel penyesuaian_stok_barang. */
 type RiwayatSo = {
@@ -713,7 +716,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
       kueriStokJadi(),
       supabase
         .from('v_stok_harian')
-        .select('tanggal,template_id,template_nama,diproduksi,masuk,dikirim,terpakai,penyesuaian')
+        .select(
+          'tanggal,template_id,template_nama,diproduksi,masuk,dikirim,terpakai,penyesuaian,dikembalikan,urai_masuk,rejeck',
+        )
         .order('tanggal', { ascending: false }),
       supabase.from('bahan_pecahan').select('id,bahan_id,jumlah_bagian'),
       supabase.from('packing_pecahan').select('id,packing_id,jumlah_bagian'),
@@ -912,6 +917,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         dikirim: Number(s.dikirim ?? 0),
         terpakai: Number(s.terpakai ?? 0),
         penyesuaian: Number(s.penyesuaian ?? 0),
+        dikembalikan: Number(s.dikembalikan ?? 0),
+        urai_masuk: Number(s.urai_masuk ?? 0),
+        rejeck: Number(s.rejeck ?? 0),
       })),
     )
     // Tabel penyesuaian belum tentu ada kalau migrasi 0038 belum dipasang. Yang hilang hanya
@@ -1078,8 +1086,20 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
           kirim: a.kirim + s.dikirim,
           terpakai: a.terpakai + s.terpakai,
           penyesuaian: a.penyesuaian + s.penyesuaian,
+          dikembalikan: a.dikembalikan + s.dikembalikan,
+          urai: a.urai + s.urai_masuk,
+          rejeck: a.rejeck + s.rejeck,
         }),
-        { produksi: 0, masuk: 0, kirim: 0, terpakai: 0, penyesuaian: 0 },
+        {
+          produksi: 0,
+          masuk: 0,
+          kirim: 0,
+          terpakai: 0,
+          penyesuaian: 0,
+          dikembalikan: 0,
+          urai: 0,
+          rejeck: 0,
+        },
       ),
     [barisStok],
   )
@@ -1096,6 +1116,9 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
         kirim: [(s) => s.dikirim, (s) => s.template_nama],
         terpakai: [(s) => s.terpakai, (s) => s.template_nama],
         penyesuaian: [(s) => s.penyesuaian, (s) => s.template_nama],
+        return: [(s) => s.dikembalikan, (s) => s.template_nama],
+        urai: [(s) => s.urai_masuk, (s) => s.template_nama],
+        rejeck: [(s) => s.rejeck, (s) => s.template_nama],
       }),
     [barisStok, urutStok.urut],
   )
@@ -6118,6 +6141,30 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                             onKlik={urutStok.klikUrut}
                           />
                         </th>
+                        <th className="w-28 text-right" aria-sort={urutStok.ariaUrut('return')}>
+                          <UrutJudul
+                            label="Return"
+                            kunci="return"
+                            urut={urutStok.urut}
+                            onKlik={urutStok.klikUrut}
+                          />
+                        </th>
+                        <th className="w-28 text-right" aria-sort={urutStok.ariaUrut('urai')}>
+                          <UrutJudul
+                            label="Urai"
+                            kunci="urai"
+                            urut={urutStok.urut}
+                            onKlik={urutStok.klikUrut}
+                          />
+                        </th>
+                        <th className="w-28 text-right" aria-sort={urutStok.ariaUrut('rejeck')}>
+                          <UrutJudul
+                            label="Rejeck"
+                            kunci="rejeck"
+                            urut={urutStok.urut}
+                            onKlik={urutStok.klikUrut}
+                          />
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -6141,6 +6188,13 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                           <td className="angka text-right">
                             {s.penyesuaian !== 0 ? `${s.penyesuaian > 0 ? '+' : ''}${angka(s.penyesuaian)}` : '—'}
                           </td>
+                          <td className="angka text-right">
+                            {s.dikembalikan > 0 ? angka(s.dikembalikan) : '—'}
+                          </td>
+                          <td className="angka text-right">
+                            {s.urai_masuk > 0 ? angka(s.urai_masuk) : '—'}
+                          </td>
+                          <td className="angka text-right">{s.rejeck > 0 ? angka(s.rejeck) : '—'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -6154,12 +6208,20 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                         <td className="angka text-right">
                           {`${totalStok.penyesuaian > 0 ? '+' : ''}${angka(totalStok.penyesuaian)}`}
                         </td>
+                        <td className="angka text-right">{angka(totalStok.dikembalikan)}</td>
+                        <td className="angka text-right">{angka(totalStok.urai)}</td>
+                        <td className="angka text-right">{angka(totalStok.rejeck)}</td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
               )}
 
+              <p className="bantuan">
+                Kolom Return menghitung bagian Baik dari return barang jadi dan seluruh jumlah return
+                jenis lain. Kolom Urai menghitung hasil urai return yang masuk. Kolom Rejeck menghitung
+                barang yang dicatat sebagai rejeck, termasuk bagian Buang dari return.
+              </p>
               <p className="bantuan">
                 {cariStok.trim()
                   ? `Stok “${cariStok.trim()}” di gudang sekarang ${angka(stokCari)} barang. `
