@@ -440,6 +440,69 @@ export default function RekapGaji({
     }))
   }, [karyawan, absensi, biaya, rentang.valid, rentang.mulai, rentang.selesai, pool])
 
+  const rincianNonBulanan = useMemo(() => {
+    const peta = new Map<
+      string,
+      { borongan: { namaBarang: string; jumlah: number; harga: number; hasil: number }[]; harian: number }
+    >()
+    for (const p of karyawan) {
+      if (p.jenis === 'bulanan') continue
+      const kunci = p.nama.trim().toLocaleLowerCase('id-ID')
+      const itemMap = new Map<string, { namaBarang: string; jumlah: number; harga: number; hasil: number }>()
+      let harian = 0
+      const cocok = absensi.filter(
+        (a) =>
+          a.nama.trim().toLocaleLowerCase('id-ID') === kunci &&
+          a.tanggal >= rentang.mulai &&
+          a.tanggal <= rentang.selesai,
+      )
+      for (const r of cocok) {
+        if (r.status === 'izin_dibayar') {
+          if (
+            p.jenis === 'campuran' &&
+            (r.jenis_hari === 'harian' || !r.jenis_hari) &&
+            p.gaji_harian != null &&
+            p.gaji_harian > 0
+          ) {
+            harian += p.gaji_harian
+          }
+          continue
+        }
+        if (r.status !== 'hadir') continue
+        const hariBorongan =
+          r.jenis_hari === 'borongan' ||
+          (Array.isArray(r.borongan_item) && r.borongan_item.length > 0) ||
+          p.jenis === 'borongan'
+        if (hariBorongan) {
+          for (const item of r.borongan_item ?? []) {
+            if (!item || item.jumlah === null || item.jumlah === undefined || Number(item.jumlah) <= 0) continue
+            const harga = item.harga === null || item.harga === undefined ? 0 : Number(item.harga)
+            if (harga <= 0) continue
+            const namaBarang = item.namaBarang ?? '-'
+            const kunciItem = `${namaBarang}|${harga}`
+            const lama = itemMap.get(kunciItem)
+            if (lama) {
+              lama.jumlah += Number(item.jumlah)
+              lama.hasil += Number(item.jumlah) * harga
+            } else {
+              itemMap.set(kunciItem, {
+                namaBarang,
+                jumlah: Number(item.jumlah),
+                harga,
+                hasil: Number(item.jumlah) * harga,
+              })
+            }
+          }
+        } else if (p.jenis === 'campuran' && p.gaji_harian != null && p.gaji_harian > 0) {
+          const faktor = r.setengah_hari === true ? 0.5 : 1
+          harian += p.gaji_harian * faktor
+        }
+      }
+      peta.set(kunci, { borongan: [...itemMap.values()], harian: bulatUang(harian) })
+    }
+    return peta
+  }, [karyawan, absensi, rentang.mulai, rentang.selesai])
+
   const totalTercatat = bulatUang(baris.reduce((a, r) => a + r.tercatat, 0))
   const totalGajiDibayar = bulatUang(baris.reduce((a, r) => a + (r.gajiDibayar ?? r.upahTerakumulasi ?? 0), 0))
   const totalDiterima = bulatUang(baris.reduce((a, r) => a + (r.totalDiterima ?? 0), 0))
@@ -1271,6 +1334,28 @@ export default function RekapGaji({
               )}
               <div>
                 <p className="font-semibold">Penghasilan</p>
+                {slip.jenis !== 'bulanan' && (() => {
+                  const rincian = rincianNonBulanan.get(slip.nama.trim().toLocaleLowerCase('id-ID'))
+                  if (!rincian) return null
+                  return (
+                    <div className="mb-2 flex flex-col gap-1">
+                      {rincian.borongan.map((item, index) => (
+                        <div key={index} className="flex items-center justify-between gap-2 text-sm">
+                          <span className="min-w-0">
+                            {item.namaBarang}: {angka(item.jumlah)} x Rp.{angka(item.harga)}
+                          </span>
+                          <span className="angka">Rp.{angka(item.hasil)}</span>
+                        </div>
+                      ))}
+                      {rincian.harian > 0 && (
+                        <div className="flex items-center justify-between gap-2 text-sm">
+                          <span>Upah harian</span>
+                          <span className="angka">Rp.{angka(rincian.harian)}</span>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()}
                 <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
                   {slipGajiDihitung && slip.gajiPokok !== null && (
                     <BarisSlip label="Gaji pokok" nilai={slip.gajiPokok} />
