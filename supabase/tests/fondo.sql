@@ -9202,6 +9202,73 @@ exception when others then
           false, 'galat: ' || sqlerrm || ' | ' || msg);
 end $$;
 
+-- === 134. hapus_return menghapus return yang punya bagian Buang ===
+
+do $$
+declare
+  v_jadi uuid := '00000000-0000-4000-8000-0000000001f8';
+  v_paket uuid := '00000000-0000-4000-8000-0000000001f9';
+  v_tgl_kirim date := date '2094-03-01';
+  v_tgl_ret date := date '2094-03-02';
+  v_kirim public.pengiriman;
+  v_baris uuid;
+  v_ret public.return_barang;
+  v_stok numeric := -1;
+  v_stok_akhir numeric := -1;
+  v_rejeck_akhir numeric := -1;
+  v_ret_ada int := -1;
+  v_rejeck_ada int := -1;
+  v_galat text := '';
+  v_ok boolean := false;
+begin
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into public.template (id, pemilik, nama, jenis, harga_jual)
+  values (v_jadi, '00000000-0000-4000-8000-000000000031', 'Produk Uji Hapus Return Buang', 'jadi', 5000);
+  insert into public.template_packing (id, nama, muat)
+  values (v_paket, 'Paket Uji Hapus Return Buang', 100);
+  insert into public.produksi
+    (pemilik, template_id, template_nama, jumlah, hpp_buah, hpp_total)
+  values ('00000000-0000-4000-8000-000000000031', v_jadi, 'Produk Uji Hapus Return Buang', 10, 2000, 20000);
+
+  set local role authenticated;
+  v_kirim := public.catat_pengiriman(v_tgl_kirim, jsonb_build_array(
+    jsonb_build_object('template_id', v_jadi, 'jumlah', 5, 'pembeli', 'Uji Hapus Return Buang',
+                       'paket_id', v_paket, 'jumlah_paket', 1)));
+  select b.id into v_baris from public.pengiriman_barang b where b.pengiriman_id = v_kirim.id;
+  v_ret := public.catat_return_barang_jadi(v_baris, 2, 1, 1, v_tgl_ret, 'uji hapus buang');
+
+  select v.stok into v_stok from public.v_barang_jadi v where v.template_id = v_jadi;
+
+  begin
+    perform public.hapus_return(v_ret.id);
+  exception when others then
+    v_galat := sqlerrm;
+  end;
+
+  select v.stok, v.rejeck into v_stok_akhir, v_rejeck_akhir
+    from public.v_barang_jadi v where v.template_id = v_jadi;
+  select count(*) into v_ret_ada from public.return_barang where id = v_ret.id;
+  select count(*) into v_rejeck_ada from public.rejeck_stok where id = v_ret.rejeck_stok_id;
+
+  v_ok := v_galat = '' and v_stok = 6 and v_stok_akhir = 5
+          and v_rejeck_akhir = 0 and v_ret_ada = 0 and v_rejeck_ada = 0;
+
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('134. hapus_return menghapus return yang punya bagian Buang',
+          v_ok, 'galat=' || coalesce(nullif(v_galat, ''), '-') || ', stok=' || v_stok
+          || '->' || v_stok_akhir || ', rejeck=' || v_rejeck_akhir
+          || ', return tersisa=' || v_ret_ada || ', rejeck tersisa=' || v_rejeck_ada);
+exception when others then
+  reset role;
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  insert into uji (nama, lulus, catatan)
+  values ('134. hapus_return menghapus return yang punya bagian Buang',
+          false, 'galat: ' || sqlerrm);
+end $$;
+
 delete from public.pool_gaji_bulanan;
 delete from public.return_bagian;
 delete from public.return_barang;
