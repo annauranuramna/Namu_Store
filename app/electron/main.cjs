@@ -352,7 +352,7 @@ async function ujiDemo(jendela, keluar) {
     if (!awal.adaContoh) throw new Error('data contoh bahan tidak tampil')
     if (awal.judul !== 'Daftar Bahan') throw new Error('judul halaman bukan Daftar Bahan: ' + awal.judul)
     if (
-      awal.menu.length !== 12 ||
+      awal.menu.length !== 13 ||
       !awal.menu[0].includes('Daftar Bahan') ||
       !awal.menu[1].includes('Produksi') ||
       !awal.menu[2].includes('Data Pengiriman') ||
@@ -360,11 +360,12 @@ async function ujiDemo(jendela, keluar) {
       !awal.menu[4].includes('Pengeluaran Packing') ||
       !awal.menu[5].includes('Data Rejeck Bahan') ||
       !awal.menu[6].includes('Absensi Karyawan') ||
-      !awal.menu[7].includes('Biaya Operasional') ||
-      !awal.menu[8].includes('Laporan Pembelian') ||
-      !awal.menu[9].includes('Laporan Gabungan') ||
-      !awal.menu[10].includes('Laporan Omset') ||
-      !awal.menu[11].includes('Tutorial')
+      !awal.menu[7].includes('Rekap Gaji') ||
+      !awal.menu[8].includes('Biaya Operasional') ||
+      !awal.menu[9].includes('Laporan Pembelian') ||
+      !awal.menu[10].includes('Laporan Gabungan') ||
+      !awal.menu[11].includes('Laporan Omset') ||
+      !awal.menu[12].includes('Tutorial')
     ) {
       throw new Error(
         'urutan menu tidak sesuai alur: Daftar Bahan + Produksi + Data Pengiriman + Data Return + Pengeluaran Packing + Data Rejeck Bahan + Absensi Karyawan + Biaya Operasional + Laporan Pembelian + Laporan Gabungan + Laporan Omset + Tutorial: ' +
