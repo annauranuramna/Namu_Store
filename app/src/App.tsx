@@ -590,14 +590,13 @@ export default function App() {
     if (merestore) return
     setMerestore(true)
     try {
-      if (window.namuDemo?.pakaiBackup) {
-        // Launcher demo lokal memakai cadangan sebagai sumber data, jadi tombol ini
-        // memuat ulang dari cadangan terakhir.
-        const hasil = await window.namuDemo?.restore?.()
-        if (hasil?.ok && hasil.data) localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
+      // Coba pulihkan dari cadangan di drive D/C bila ada. Ini berlaku untuk demo lokal
+      // maupun demo biasa, supaya data latihan pengguna bisa dipulihkan.
+      const hasil = await window.namuDemo?.restore?.()
+      if (hasil?.ok && hasil.data) {
+        localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
       } else {
-        // Demo biasa: kembalikan data contoh awal. Berkas foto dibersihkan, lalu data
-        // simpanan dibuang supaya contoh dimuat ulang dari nol.
+        // Bila tidak ada cadangan, kembalikan data contoh awal.
         await window.namuDemo?.reset?.()
         localStorage.removeItem(KUNCI_DEMO)
       }
