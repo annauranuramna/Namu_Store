@@ -347,10 +347,17 @@ export default function App() {
 
   useEffect(() => {
     if (DEMO) return
-    if (!profil?.aktif || profil.peran !== 'admin') return
+    if (!profil?.aktif) return
+    // Cadangan Excel ke D:/C: (atau Google Drive) berjalan otomatis:
+    // saat aplikasi dibuka, setiap ada perubahan data (lewat proxy Supabase), dan tiap 30 menit.
+    // Paksa (true) agar cadangan hari ini ditimpa setiap ada perubahan, bukan hanya sekali per hari.
+    window.jadwalkanCadangan = () => void jalankanCadangan(true)
     void jalankanCadangan()
     const jeda = window.setInterval(() => void jalankanCadangan(), 30 * 60 * 1000)
-    return () => window.clearInterval(jeda)
+    return () => {
+      window.clearInterval(jeda)
+      delete window.jadwalkanCadangan
+    }
   }, [profil])
 
   // APK memeriksa rilis baru sejak dibuka dan tiap 6 jam, sama seperti aplikasi desktop.

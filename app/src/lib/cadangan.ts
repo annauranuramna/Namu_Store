@@ -114,12 +114,12 @@ function hasilGagal(pesan: string): HasilCadangan {
   return { ok: false, pesan, folder: '', tanggal: '', baris: {}, dibersihkan: [] }
 }
 
-async function masihAdminAktif() {
+async function penggunaAktif() {
   const { data: auth } = await supabase.auth.getUser()
   const id = auth.user?.id
   if (!id) return false
   const { data, error } = await supabase.from('profil').select('peran,aktif').eq('id', id).maybeSingle()
-  return !error && data?.peran === 'admin' && data.aktif === true
+  return !error && data?.aktif === true
 }
 
 async function prosesCadangan(paksa: boolean): Promise<HasilCadangan | null> {
@@ -128,7 +128,7 @@ async function prosesCadangan(paksa: boolean): Promise<HasilCadangan | null> {
 
   // Akun yang baru dinonaktifkan bisa saja masih membuka aplikasi; jangan biarkan
   // cadangan kosongnya menimpa cadangan yang sudah ada.
-  if (!(await masihAdminAktif())) {
+  if (!(await penggunaAktif())) {
     return hasilGagal('Cadangan dihentikan: akun ini bukan admin aktif.')
   }
 
@@ -157,7 +157,7 @@ async function prosesCadangan(paksa: boolean): Promise<HasilCadangan | null> {
     return hasilGagal(`Cadangan dibatalkan agar data lama tidak tertimpa. ${gagal.join('; ')}`)
   }
   // Periksa sekali lagi: akun bisa saja dinonaktifkan saat data sedang diambil.
-  if (!(await masihAdminAktif())) {
+  if (!(await penggunaAktif())) {
     return hasilGagal('Cadangan dibatalkan: akun ini baru saja dinonaktifkan.')
   }
   return jembatan.tulis({ tabel, gagal })
