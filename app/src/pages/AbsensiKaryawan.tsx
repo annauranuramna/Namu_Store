@@ -1244,7 +1244,10 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
 
   async function simpanKaryawan(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (menyimpan || memuatDaftar) return
+    if (menyimpan || memuatDaftar) {
+      setPesan('Daftar karyawan sedang dimuat, tunggu sebentar lalu coba lagi.')
+      return
+    }
     setPesan(null)
     if (pesanBacaDaftar) return setPesan('Pastikan daftar karyawan berhasil dimuat.')
 
