@@ -586,21 +586,34 @@ export default function App() {
     .join('')
     .toUpperCase()
 
+  const inputRestoreRef = useRef<HTMLInputElement>(null)
   async function restoreDemo() {
     if (merestore) return
+    inputRestoreRef.current?.click()
+  }
+  async function onFileRestore(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
     setMerestore(true)
     try {
-      // Coba pulihkan dari cadangan di drive D/C bila ada. Ini berlaku untuk demo lokal
-      // maupun demo biasa, supaya data latihan pengguna bisa dipulihkan.
-      const hasil = await window.namuDemo?.restore?.()
-      if (hasil?.ok && hasil.data) {
-        localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
-      } else {
-        // Bila tidak ada cadangan, kembalikan data contoh awal.
-        await window.namuDemo?.reset?.()
-        localStorage.removeItem(KUNCI_DEMO)
-      }
-    } catch {}
+      const teks = await file.text()
+      const parsed = JSON.parse(teks)
+      const data = parsed && typeof parsed === 'object' && 'data' in parsed ? parsed.data : parsed
+      if (!data) throw new Error('Berkas tidak berisi data.')
+      localStorage.setItem(KUNCI_DEMO, JSON.stringify(data))
+    } catch {
+      try {
+        const hasil = await window.namuDemo?.restore?.()
+        if (hasil?.ok && hasil.data) {
+          localStorage.setItem(KUNCI_DEMO, JSON.stringify(hasil.data))
+        } else {
+          await window.namuDemo?.reset?.()
+          localStorage.removeItem(KUNCI_DEMO)
+        }
+      } catch {}
+    }
+    setMerestore(false)
+    if (inputRestoreRef.current) inputRestoreRef.current.value = ''
     window.location.reload()
   }
 
@@ -733,6 +746,7 @@ export default function App() {
                 </button>
               </div>
               {!diAndroid && (
+                <>
                 <button
                   type="button"
                   className="tombol tombol-halus"
@@ -741,6 +755,14 @@ export default function App() {
                 >
                   {merestore ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Restore data
                 </button>
+                <input
+                  ref={inputRestoreRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="hidden"
+                  onChange={(e) => void onFileRestore(e)}
+                />
+                </>
               )}
               {!DEMO_BAWAAN && (
                 <button type="button" className="tombol tombol-halus" onClick={keluarModeDemo}>
