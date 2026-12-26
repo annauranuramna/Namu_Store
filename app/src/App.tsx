@@ -245,6 +245,7 @@ export default function App() {
   // APK Android tidak punya jembatan cadangan Electron, jadi "Restore data" tidak bisa dipakai.
   const diAndroid = Capacitor.isNativePlatform()
   const tutupMenuHp = useRef<HTMLButtonElement>(null)
+  const inputRestoreRef = useRef<HTMLInputElement>(null)
   const tanggalHariIni = pakaiHariIni()
 
   useEffect(() => {
@@ -586,7 +587,6 @@ export default function App() {
     .join('')
     .toUpperCase()
 
-  const inputRestoreRef = useRef<HTMLInputElement>(null)
   async function restoreDemo() {
     if (merestore) return
     inputRestoreRef.current?.click()
