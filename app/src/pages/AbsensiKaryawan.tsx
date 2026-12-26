@@ -1837,7 +1837,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
           total: akum.total + item.total,
           hariSupir: akum.hariSupir + item.hariSupir,
           uangMakan: akum.uangMakan + item.uangMakan,
-          upah: item.upah === null || akum.upah === null ? null : akum.upah + item.upah,
+          upah: item.upah === null && akum.upah === null ? null : (akum.upah ?? 0) + (item.upah ?? 0),
           lembur: akum.lembur + item.lembur,
         }),
         {
