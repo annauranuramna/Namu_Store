@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CircleAlert, Loader2, Printer, Receipt } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { bacaSemua, UKURAN_HALAMAN } from '../lib/baca-semua'
+import UrutJudul from '../components/UrutJudul'
+import { useUrut, urutkan } from '../lib/urut'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import { bulatUang } from '../lib/hpp'
@@ -149,6 +151,8 @@ export default function BiayaOperasional() {
   const [menyimpan, setMenyimpan] = useState(false)
   const [pesan, setPesan] = useState<string | null>(null)
   const [pesanBaca, setPesanBaca] = useState<string | null>(null)
+  const { urut, klikUrut, ariaUrut } = useUrut('tanggal', -1)
+  const { urut: urutJenis, klikUrut: klikUrutJenis, ariaUrut: ariaUrutJenis } = useUrut('jenis', 1)
   const muat = useCallback(async () => {
     setMemuat(true)
     setPesanBaca(null)
@@ -362,8 +366,27 @@ export default function BiayaOperasional() {
     () => (tanggalTidakBenar ? [] : riwayat.filter((r) => r.tanggal >= batas[0] && r.tanggal <= batas[1])),
     [riwayat, batas[0], batas[1], tanggalTidakBenar],
   )
+  const tampilUrut = useMemo(
+    () =>
+      urutkan(tampil, urut, {
+        tanggal: [(r) => r.tanggal, (r) => r.keterangan],
+        jenis: [(r) => labelJenisBiayaOperasional(r.jenis), (r) => r.tanggal],
+        rincian: [(r) => r.keterangan, (r) => r.tanggal],
+        nominal: [(r) => r.nilai, (r) => r.tanggal],
+      }),
+    [tampil, urut],
+  )
+
   const total = bulatUang(totalBiayaOperasional(tampil, batas))
   const rincianJenis = useMemo(() => rincianBiayaOperasional(tampil, batas), [tampil, batas[0], batas[1]])
+  const rincianJenisUrut = useMemo(
+    () =>
+      urutkan(rincianJenis, urutJenis, {
+        jenis: [(i) => i.label, (i) => i.total],
+        total: [(i) => i.total, (i) => i.label],
+      }),
+    [rincianJenis, urutJenis],
+  )
   const perluKeterangan = keteranganBiayaWajib(jenis)
   const labelKeterangan =
     jenis === 'alat_produksi'
@@ -830,12 +853,16 @@ export default function BiayaOperasional() {
               <caption className="px-3 py-2 text-left font-semibold">Total menurut jenis biaya</caption>
               <thead>
                 <tr>
-                  <th>Jenis biaya</th>
-                  <th className="text-right">Total</th>
+                  <th aria-sort={ariaUrutJenis('jenis')}>
+                    <UrutJudul label="Jenis biaya" kunci="jenis" urut={urutJenis} onKlik={klikUrutJenis} />
+                  </th>
+                  <th className="text-right" aria-sort={ariaUrutJenis('total')}>
+                    <UrutJudul label="Total" kunci="total" urut={urutJenis} onKlik={klikUrutJenis} />
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {rincianJenis.map((item) => (
+                {rincianJenisUrut.map((item) => (
                   <tr key={item.jenis}>
                     <td>{item.label}</td>
                     <td className="angka text-right">Rp.{angka(item.total)}</td>
@@ -869,15 +896,23 @@ export default function BiayaOperasional() {
             <table className="tabel">
               <thead>
                 <tr>
-                  <th className="w-32">Tanggal</th>
-                  <th className="w-36">Jenis biaya</th>
-                  <th>Rincian</th>
+                  <th className="w-32" aria-sort={ariaUrut('tanggal')}>
+                    <UrutJudul label="Tanggal" kunci="tanggal" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th className="w-36" aria-sort={ariaUrut('jenis')}>
+                    <UrutJudul label="Jenis biaya" kunci="jenis" urut={urut} onKlik={klikUrut} />
+                  </th>
+                  <th aria-sort={ariaUrut('rincian')}>
+                    <UrutJudul label="Rincian" kunci="rincian" urut={urut} onKlik={klikUrut} />
+                  </th>
                   <th>Periode penggunaan / rata-rata</th>
-                  <th className="text-right">Nominal</th>
+                  <th className="text-right" aria-sort={ariaUrut('nominal')}>
+                    <UrutJudul label="Nominal" kunci="nominal" urut={urut} onKlik={klikUrut} />
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {tampil.map((r) => (
+                {tampilUrut.map((r) => (
                   <tr key={r.id}>
                     <td className="mono text-[0.75rem]">{tanggalTampil(r.tanggal)}</td>
                     <td>

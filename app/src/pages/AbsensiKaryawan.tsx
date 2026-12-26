@@ -29,6 +29,8 @@ import {
 } from '../lib/biaya-operasional'
 import { izinMaster, type MintaIzin, type Peran } from '../lib/izin'
 import PanelIzin from '../components/PanelIzin'
+import UrutJudul from '../components/UrutJudul'
+import { useUrut, urutkan } from '../lib/urut'
 
 type BarisAbsensi = {
   karyawanId: string
@@ -312,6 +314,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
   const [rekapBoronganAbsensi, setRekapBoronganAbsensi] = useState<CatatanAbsensi[]>([])
   const [memuatBorongan, setMemuatBorongan] = useState(false)
   const [detailBorongan, setDetailBorongan] = useState<string | null>(null)
+  const { urut: urutBorongan, klikUrut: klikUrutBorongan, ariaUrut: ariaUrutBorongan } = useUrut('nama', 1)
   const [cariBorongan, setCariBorongan] = useState('')
   const [karyawan, setKaryawan] = useState<Karyawan[]>([])
   const [absensiTanggal, setAbsensiTanggal] = useState<CatatanAbsensi[]>([])
@@ -1893,9 +1896,17 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
       hari: hariPeta.get(kunci) ?? 0,
       total: totalPeta.get(kunci) ?? 0,
     }))
-    daftar.sort((a, b) => a.nama.localeCompare(b.nama))
     return daftar
   }, [rekapBoronganAbsensi, karyawan, semuaHarga])
+  const rekapBoronganPeriodeUrut = useMemo(
+    () =>
+      urutkan(rekapBoronganPeriode, urutBorongan, {
+        nama: [(i) => i.nama, (i) => i.total],
+        hari: [(i) => i.hari, (i) => i.nama],
+        total: [(i) => i.total, (i) => i.nama],
+      }),
+    [rekapBoronganPeriode, urutBorongan],
+  )
 
   const rekapPerTanggal = useMemo(() => {
     const urutanStatus: Record<StatusAbsensiKaryawan, number> = {
@@ -4383,21 +4394,27 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
             <Loader2 size={20} className="animate-spin text-[var(--color-masuk)]" aria-label="Memuat" />
             <p className="kosong-judul">Memuat rekap borongan</p>
           </div>
-        ) : rekapBoronganPeriode.filter((item) => item.nama.toLowerCase().includes(cariBorongan.toLowerCase())).length === 0 ? (
+        ) : rekapBoronganPeriodeUrut.filter((item) => item.nama.toLowerCase().includes(cariBorongan.toLowerCase())).length === 0 ? (
           <p className="bantuan">Belum ada hasil borongan pada rentang tanggal ini.</p>
         ) : (
           <div className="tabel-gulir">
             <table className="tabel">
               <thead>
                 <tr>
-                  <th>Karyawan</th>
-                  <th className="angka">Hari borongan</th>
-                  <th className="angka">Upah borongan</th>
+                  <th aria-sort={ariaUrutBorongan('nama')}>
+                    <UrutJudul label="Karyawan" kunci="nama" urut={urutBorongan} onKlik={klikUrutBorongan} />
+                  </th>
+                  <th className="angka" aria-sort={ariaUrutBorongan('hari')}>
+                    <UrutJudul label="Hari borongan" kunci="hari" urut={urutBorongan} onKlik={klikUrutBorongan} />
+                  </th>
+                  <th className="angka" aria-sort={ariaUrutBorongan('total')}>
+                    <UrutJudul label="Upah borongan" kunci="total" urut={urutBorongan} onKlik={klikUrutBorongan} />
+                  </th>
                   <th />
                 </tr>
               </thead>
               <tbody>
-                {rekapBoronganPeriode
+                {rekapBoronganPeriodeUrut
                   .filter((item) => item.nama.toLowerCase().includes(cariBorongan.toLowerCase()))
                   .map((item) => (
                   <Fragment key={item.nama}>

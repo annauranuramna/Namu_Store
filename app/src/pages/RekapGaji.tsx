@@ -7,6 +7,8 @@ import { izinMaster, type Peran } from '../lib/izin'
 import { supabase } from '../lib/supabase'
 import { bacaSemua } from '../lib/baca-semua'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
+import UrutJudul from '../components/UrutJudul'
+import { useUrut, urutkan } from '../lib/urut'
 import { bulatUang } from '../lib/hpp'
 import {
   ringkasanGajiKaryawan,
@@ -112,6 +114,7 @@ export default function RekapGaji({
   const [menyimpanPool, setMenyimpanPool] = useState(false)
   const [pesanPool, setPesanPool] = useState<string | null>(null)
   const [pesanGaji, setPesanGaji] = useState<string | null>(null)
+  const { urut, klikUrut, ariaUrut } = useUrut('nama', 1)
   const [catatanJenis, setCatatanJenis] = useState('potongan:kasbon')
   const [catatanKaryawanId, setCatatanKaryawanId] = useState('')
   const [catatanNilai, setCatatanNilai] = useState('')
@@ -439,6 +442,31 @@ export default function RekapGaji({
       hariKerjaTerjadwal: p.hari_kerja_terjadwal,
     }))
   }, [karyawan, absensi, biaya, rentang.valid, rentang.mulai, rentang.selesai, pool])
+
+  const barisUrut = useMemo(
+    () =>
+      urutkan(baris, urut, {
+        nama: [(r) => r.nama, (r) => r.jenis],
+        jenis: [(r) => r.jenis, (r) => r.nama],
+        divisi: [(r) => r.divisi ?? '', (r) => r.nama],
+        gajiPokok: [(r) => r.gajiPokok ?? 0, (r) => r.nama],
+        hariKerja: [(r) => r.hariKerjaTerjadwal ?? 0, (r) => r.nama],
+        tanpaUpah: [(r) => r.hariTanpaUpah, (r) => r.nama],
+        setengahHari: [(r) => r.hariSetengah, (r) => r.nama],
+        hadir: [(r) => r.hadir, (r) => r.nama],
+        izinDibayar: [(r) => r.izinDibayar, (r) => r.nama],
+        lembur: [(r) => r.lembur, (r) => r.nama],
+        gajiDibayar: [(r) => r.gajiDibayar ?? r.upahTerakumulasi ?? 0, (r) => r.nama],
+        rewardMk: [(r) => r.rewardMasaKerja, (r) => r.nama],
+        tunjDivisi: [(r) => r.tunjanganDivisi, (r) => r.nama],
+        gajiTk: [(r) => r.gajiTk, (r) => r.nama],
+        rewardKinerja: [(r) => r.rewardKinerja, (r) => r.nama],
+        potongan: [(r) => r.potongan, (r) => r.nama],
+        totalDiterima: [(r) => r.totalDiterima ?? 0, (r) => r.nama],
+        tercatat: [(r) => r.tercatat, (r) => r.nama],
+      }),
+    [baris, urut],
+  )
 
   const rincianNonBulanan = useMemo(() => {
     const peta = new Map<
@@ -1103,29 +1131,65 @@ export default function RekapGaji({
               <table className="tabel tabel-rekap-gaji">
                 <thead>
                   <tr>
-                    <th>Nama</th>
-                    <th>Jenis</th>
-                    <th>Divisi</th>
-                    <th className="text-right">Gaji pokok</th>
-                    <th className="text-right">Hari kerja</th>
-                    <th className="text-right">Tanpa upah</th>
-                    <th className="text-right">Setengah hari</th>
-                    <th className="text-right">Hadir</th>
-                    <th className="text-right">Izin dibayar</th>
-                    <th className="text-right">Lembur</th>
-                    <th className="text-right">Gaji dibayar</th>
-                    <th className="text-right">Reward MK</th>
-                    <th className="text-right">Tunj. divisi</th>
-                    <th className="text-right">Gaji TK</th>
-                    <th className="text-right">Reward kinerja</th>
-                    <th className="text-right">Potongan</th>
-                    <th className="text-right">Total diterima</th>
-                    <th className="text-right">Tercatat</th>
+                    <th aria-sort={ariaUrut('nama')}>
+                      <UrutJudul label="Nama" kunci="nama" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th aria-sort={ariaUrut('jenis')}>
+                      <UrutJudul label="Jenis" kunci="jenis" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th aria-sort={ariaUrut('divisi')}>
+                      <UrutJudul label="Divisi" kunci="divisi" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('gajiPokok')}>
+                      <UrutJudul label="Gaji pokok" kunci="gajiPokok" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('hariKerja')}>
+                      <UrutJudul label="Hari kerja" kunci="hariKerja" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('tanpaUpah')}>
+                      <UrutJudul label="Tanpa upah" kunci="tanpaUpah" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('setengahHari')}>
+                      <UrutJudul label="Setengah hari" kunci="setengahHari" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('hadir')}>
+                      <UrutJudul label="Hadir" kunci="hadir" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('izinDibayar')}>
+                      <UrutJudul label="Izin dibayar" kunci="izinDibayar" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('lembur')}>
+                      <UrutJudul label="Lembur" kunci="lembur" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('gajiDibayar')}>
+                      <UrutJudul label="Gaji dibayar" kunci="gajiDibayar" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('rewardMk')}>
+                      <UrutJudul label="Reward MK" kunci="rewardMk" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('tunjDivisi')}>
+                      <UrutJudul label="Tunj. divisi" kunci="tunjDivisi" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('gajiTk')}>
+                      <UrutJudul label="Gaji TK" kunci="gajiTk" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('rewardKinerja')}>
+                      <UrutJudul label="Reward kinerja" kunci="rewardKinerja" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('potongan')}>
+                      <UrutJudul label="Potongan" kunci="potongan" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('totalDiterima')}>
+                      <UrutJudul label="Total diterima" kunci="totalDiterima" urut={urut} onKlik={klikUrut} />
+                    </th>
+                    <th className="text-right" aria-sort={ariaUrut('tercatat')}>
+                      <UrutJudul label="Tercatat" kunci="tercatat" urut={urut} onKlik={klikUrut} />
+                    </th>
                     <th className="text-right">Slip</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {baris.map((r) => (
+                  {barisUrut.map((r) => (
                     <tr key={r.nama}>
                       <td className="font-semibold">{r.nama}</td>
                       <td>{labelJenis(r.jenis)}</td>
