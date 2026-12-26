@@ -1246,6 +1246,42 @@ export function buatKlienDemo() {
     simpanDemo()
   }
 
+  // Harga borongan contoh untuk 4 borongan + 4 campuran (2-3 barang per karyawan)
+  // agar "Ambil dari absensi borongan" bisa diuji di demo.
+  if (demoAwalDenganData) {
+    const hargaContoh: Record<string, Array<{ nama: string; harga: number }>> = {
+      'Eko Prasetyo': [{ nama: 'Jahit label', harga: 5000 }, { nama: 'Potong kain', harga: 3000 }, { nama: 'Obras', harga: 4000 }],
+      'Fitri Handayani': [{ nama: 'Jahit label', harga: 5000 }, { nama: 'Potong kain', harga: 3000 }],
+      'Gunawan Hadi': [{ nama: 'Potong kain', harga: 3000 }, { nama: 'Obras', harga: 4000 }, { nama: 'Jahit label', harga: 5000 }],
+      'Hesti Rahayu': [{ nama: 'Jahit label', harga: 5000 }, { nama: 'Potong kain', harga: 3000 }],
+      'Mega Puspita': [{ nama: 'Jahit label', harga: 5000 }, { nama: 'Obras', harga: 4000 }],
+      'Nanda Pratama': [{ nama: 'Potong kain', harga: 3000 }, { nama: 'Jahit label', harga: 5000 }],
+      'Oki Firmansyah': [{ nama: 'Jahit label', harga: 5000 }, { nama: 'Obras', harga: 4000 }, { nama: 'Potong kain', harga: 3000 }],
+      'Putri Ayu': [{ nama: 'Obras', harga: 4000 }, { nama: 'Jahit label', harga: 5000 }],
+    }
+    for (const [nama, daftar] of Object.entries(hargaContoh)) {
+      const pegawai = daftarKaryawan.find(
+        (b) => String(b.pemilik) === uidSekarang && String(b.nama).trim().toLowerCase() === nama.toLowerCase(),
+      )
+      if (!pegawai) continue
+      for (const h of daftar) {
+        const sudahAda = daftarBoronganHarga.some(
+          (b) => String(b.pemilik) === uidSekarang && String(b.karyawan_id) === String(pegawai.id) && String(b.nama_barang) === h.nama,
+        )
+        if (sudahAda) continue
+        daftarBoronganHarga.push({
+          id: idBaru('kbh'),
+          pemilik: uidSekarang,
+          karyawan_id: pegawai.id,
+          nama_barang: h.nama,
+          harga: uang(h.harga),
+          dibuat_pada: new Date().toISOString(),
+        })
+      }
+    }
+    simpanDemo()
+  }
+
   function tabelData(nama: string) {
     if (nama === 'bahan') return bahan
     if (nama === 'bahan_pecahan') return bahanPecahan
