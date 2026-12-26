@@ -74,7 +74,7 @@ type BarisBorongan = { barangId: string; jumlah: string }
 
 type AnggotaKelompokBorongan = { nama: string; pemimpin: boolean }
 type KelompokBorongan = { id: string; nama: string; anggota: AnggotaKelompokBorongan[] }
-type AnggotaMingguanBorongan = { nama: string; pemimpin: boolean; hariMasuk: number; upah: number }
+type AnggotaMingguanBorongan = { nama: string; pemimpin: boolean; hariMasuk: number; upah: number; namaBarang: string; jumlahBarang: number }
 type MingguanBorongan = {
   id: string
   kelompokId: string
@@ -359,6 +359,8 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
   })
   const [pendapatanMingguan, setPendapatanMingguan] = useState<Record<string, string>>({})
   const [hariMasukMingguan, setHariMasukMingguan] = useState<Record<string, string>>({})
+  const [barangMingguan, setBarangMingguan] = useState<Record<string, string>>({})
+  const [jumlahBarangMingguan, setJumlahBarangMingguan] = useState<Record<string, string>>({})
   const [menyimpanMingguan, setMenyimpanMingguan] = useState(false)
   const [pesanMingguan, setPesanMingguan] = useState<string | null>(null)
   const [detailMingguanId, setDetailMingguanId] = useState<string | null>(null)
@@ -697,7 +699,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
         bacaSemua((dari, sampai) =>
           supabase
             .from('borongan_kelompok_mingguan_anggota')
-            .select('id,pemilik,mingguan_id,nama,pemimpin,hari_masuk,upah,urutan')
+            .select('id,pemilik,mingguan_id,nama,pemimpin,hari_masuk,upah,urutan,nama_barang,jumlah_barang')
             .eq('pemilik', pemilik)
             .order('urutan', { ascending: true })
             .order('id', { ascending: true })
@@ -738,6 +740,8 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
               pemimpin: a.pemimpin === true,
               hariMasuk: Number(a.hari_masuk),
               upah: Number(a.upah),
+              namaBarang: a.nama_barang == null ? '' : String(a.nama_barang),
+              jumlahBarang: a.jumlah_barang == null ? 0 : Number(a.jumlah_barang),
             })),
         })),
       )
@@ -782,19 +786,27 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
     if (!kelompokAktif) {
       setHariMasukMingguan({})
       setPendapatanMingguan({})
+      setBarangMingguan({})
+      setJumlahBarangMingguan({})
       return
     }
     const petaHari: Record<string, string> = {}
     const petaUang: Record<string, string> = {}
+    const petaBarang: Record<string, string> = {}
+    const petaJumlah: Record<string, string> = {}
     for (const anggota of kelompokAktif.anggota) {
       const tersimpan = mingguanAktif?.anggota.find(
         (a) => kunciNama(a.nama) === kunciNama(anggota.nama),
       )
       petaHari[kunciNama(anggota.nama)] = tersimpan ? String(tersimpan.hariMasuk) : ''
       petaUang[kunciNama(anggota.nama)] = tersimpan ? String(tersimpan.upah) : ''
+      petaBarang[kunciNama(anggota.nama)] = tersimpan ? tersimpan.namaBarang : ''
+      petaJumlah[kunciNama(anggota.nama)] = tersimpan && tersimpan.jumlahBarang > 0 ? String(tersimpan.jumlahBarang) : ''
     }
     setHariMasukMingguan(petaHari)
     setPendapatanMingguan(petaUang)
+    setBarangMingguan(petaBarang)
+    setJumlahBarangMingguan(petaJumlah)
     if (mingguanAktif) {
       setBulanGajian(mingguanAktif.mulai.slice(0, 7))
     }
@@ -928,7 +940,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
     }
     const jumlahHari = jumlahHariTanggal(mingguMulai, mingguSelesai)
     if (!jumlahHari) return setPesanMingguan('Bulan gajian tidak valid.')
-    const anggota: { nama: string; hari_masuk: number; upah: number }[] = []
+    const anggota: { nama: string; hari_masuk: number; upah: number; barang: string; jumlah: number }[] = []
     for (const a of kelompokAktif.anggota) {
       const hari = hariMasukValid(hariMasukMingguan[kunciNama(a.nama)] ?? '', jumlahHari)
       if (hari === null) {
@@ -942,7 +954,13 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
       if (Math.round(upahAngka * 100) / 100 !== upahAngka) {
         return setPesanMingguan(`Pendapatan ${a.nama} maksimal dua angka desimal.`)
       }
-      anggota.push({ nama: a.nama, hari_masuk: hari, upah: upahAngka })
+      const barangTeks = (barangMingguan[kunciNama(a.nama)] ?? '').trim()
+      const jumlahTeks = (jumlahBarangMingguan[kunciNama(a.nama)] ?? '').trim()
+      const jumlahAngka = jumlahTeks === '' ? 0 : Number(jumlahTeks)
+      if (jumlahTeks !== '' && (!Number.isFinite(jumlahAngka) || jumlahAngka < 0)) {
+        return setPesanMingguan(`Jumlah barang ${a.nama} harus angka 0 atau lebih.`)
+      }
+      anggota.push({ nama: a.nama, hari_masuk: hari, upah: upahAngka, barang: barangTeks, jumlah: jumlahAngka })
     }
     const totalHari = anggota.reduce((n, a) => n + a.hari_masuk, 0)
     const totalUang = anggota.reduce((n, a) => n + a.upah, 0)
@@ -3765,6 +3783,8 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                       <tr>
                         <th>Anggota</th>
                         <th className="angka">Hari masuk</th>
+                        <th>Nama barang</th>
+                        <th className="angka">Jumlah barang</th>
                         <th className="angka">Pendapatan (Rp)</th>
                       </tr>
                     </thead>
@@ -3797,6 +3817,41 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                             />
                           </td>
                           <td>
+                            <input
+                              type="text"
+                              value={barangMingguan[kunciNama(a.nama)] ?? ''}
+                              onChange={(e) =>
+                                setBarangMingguan((lama) => ({
+                                  ...lama,
+                                  [kunciNama(a.nama)]: e.target.value,
+                                }))
+                              }
+                              disabled={menyimpanMingguan}
+                              className="isian isian-ringkas w-32"
+                              placeholder="Nama barang"
+                              aria-label={`Nama barang ${a.nama}`}
+                              maxLength={200}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={jumlahBarangMingguan[kunciNama(a.nama)] ?? ''}
+                              onChange={(e) =>
+                                setJumlahBarangMingguan((lama) => ({
+                                  ...lama,
+                                  [kunciNama(a.nama)]: e.target.value,
+                                }))
+                              }
+                              disabled={menyimpanMingguan}
+                              className="isian isian-ringkas w-24"
+                              placeholder="0"
+                              aria-label={`Jumlah barang ${a.nama}`}
+                            />
+                          </td>
+                          <td>
                             <RupiahInput
                               nilai={a.uang}
                               onNilai={(v) =>
@@ -3814,6 +3869,8 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                       <tr>
                         <td className="font-semibold">Total</td>
                         <td className="angka font-semibold">{totalHariMingguan} hari</td>
+                        <td />
+                        <td />
                         <td className="angka font-semibold">Rp.{angka(totalPendapatanAngka)}</td>
                       </tr>
                     </tbody>
@@ -3904,6 +3961,12 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                                             <span className="font-medium">{a.nama}</span>
                                             {a.pemimpin && <span className="chip">Leader</span>}
                                             <span className="bantuan">{a.hariMasuk} hari</span>
+                                            {a.namaBarang && (
+                                              <span className="bantuan">
+                                                {a.namaBarang}
+                                                {a.jumlahBarang > 0 ? ` × ${a.jumlahBarang}` : ''}
+                                              </span>
+                                            )}
                                             <span className="bantuan angka">Rp.{angka(a.upah)}</span>
                                           </li>
                                         ))}
