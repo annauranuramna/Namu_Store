@@ -277,6 +277,19 @@ assert.equal(ringkasBelumLengkap.absensiLengkap, false)
 assert.equal(ringkasBelumLengkap.gajiDibayar, null, 'gaji bulanan belum bisa dihitung bila absensi belum lengkap')
 assert.equal(ringkasBelumLengkap.gajiTercatat, 95000)
 assert.equal(ringkasBelumLengkap.totalDiterima, 95000, 'gaji tercatat dipakai bila absensi belum lengkap')
+const ringkasUpahTerakumulasi = ringkasanGajiKaryawan(
+  gajiBulananUji,
+  absensiGajiUji.slice(0, 2),
+  [],
+  '2027-04-01',
+  '2027-04-30',
+)
+assert.equal(ringkasUpahTerakumulasi.absensiLengkap, false)
+assert.equal(ringkasUpahTerakumulasi.gajiDibayar, null, 'gaji bulanan belum bisa dihitung bila absensi belum lengkap')
+assert.equal(ringkasUpahTerakumulasi.gajiTercatat, 0)
+assert.equal(ringkasUpahTerakumulasi.upahTerakumulasi, 40000, 'upah harian terkumpul dari satu hari hadir')
+assert.equal(ringkasUpahTerakumulasi.lembur, 30000, 'lembur pada hari hadir ikut terkumpul')
+assert.equal(ringkasUpahTerakumulasi.totalDiterima, 70000, 'total diterima memakai upah terkumpul ditambah lembur bila tidak ada gaji tercatat')
 const ringkasBorongan = ringkasanGajiKaryawan(
   { nama: 'Budi', jenis: 'borongan', gaji_bulanan: null, hari_kerja_terjadwal: null },
   [],
