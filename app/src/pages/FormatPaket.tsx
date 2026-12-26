@@ -111,7 +111,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
     const kueriBagian = bacaSemua((dari, sampai) =>
       (DEMO
         ? supabase.from('template_packing_bagian').select('*')
-        : supabase.from('template_packing_bagian').select('id,paket_id,packing_id,jumlah,urutan,per_kemasan')
+        : supabase.from('template_packing_bagian').select('id,paket_id,bahan_id,packing_id,jumlah,urutan,per_kemasan')
       )
         .order('urutan', { ascending: true })
         .order('id', { ascending: true })
@@ -160,7 +160,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
       ),
     ])
     setMemuat(false)
-    const galat = hPacking.error ?? (DEMO ? hBahan.error : null) ?? hPaket.error ?? hBagian.error ?? hKirim.error
+    const galat = hPacking.error ?? hBahan.error ?? hPaket.error ?? hBagian.error ?? hKirim.error
     if (galat) {
       setPesan({ nada: 'salah', teks: `Daftar template paket gagal dimuat: ${pesanGalat(galat, 'baca')}` })
       return false
@@ -563,9 +563,8 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
           nama,
           muat: dayaMuat,
           bagian: susun.map((s, i) => ({
-            ...(DEMO
-              ? { bahan_id: s.bahan_id || null, packing_id: s.packing_id || null }
-              : { packing_id: s.packing_id }),
+            bahan_id: s.bahan_id || null,
+            packing_id: s.packing_id || null,
             jumlah: s.jumlah,
             per_kemasan: s.per > 0 ? s.per : null,
             urutan: i + 1,
@@ -598,9 +597,8 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
     if (!galat && id) {
       const baru = susun.map((s, i) => ({
         paket_id: id,
-        ...(DEMO
-          ? { bahan_id: s.bahan_id || null, packing_id: s.packing_id || null }
-          : { packing_id: s.packing_id }),
+        bahan_id: s.bahan_id || null,
+        packing_id: s.packing_id || null,
         jumlah: s.jumlah,
         per_kemasan: s.per > 0 ? s.per : null,
         urutan: i + 1,
@@ -610,9 +608,8 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
         // disimpan: kalau sisipan gagal, format tidak boleh tinggal tanpa bekal sama sekali.
         const lama = (bagianPaket.get(ubahId) ?? []).map((b, i) => ({
           paket_id: id,
-          ...(DEMO
-            ? { bahan_id: b.bahan_id || null, packing_id: b.packing_id || null }
-            : { packing_id: b.packing_id }),
+          bahan_id: b.bahan_id || null,
+          packing_id: b.packing_id || null,
           jumlah: b.jumlah,
           per_kemasan: b.per_kemasan > 0 ? b.per_kemasan : null,
           urutan: i + 1,
