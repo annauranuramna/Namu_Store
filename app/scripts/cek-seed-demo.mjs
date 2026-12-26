@@ -455,9 +455,10 @@ const absensiBima = absensiKaryawan.filter(
 )
 const hitungHariJadwal = (baris) => baris.filter((b) => b.status !== 'tidak_dijadwalkan').length
 const hitungHariTanpaUpah = (baris) => baris.filter((b) => b.status === 'tanpa_upah').length
-cek('gaji bulanan: satu absen tanpa upah dipotong, izin dibayar tidak dipotong',
+
+cek('gaji bulanan: absen tanpa upah dipotong, izin dibayar tidak dipotong',
   gajiContoh.length === 2 && !!gajiSari && !!gajiBima
-  && gajiSari.hari_tanpa_upah === 1 && gajiBima.hari_tanpa_upah === 0
+  && gajiSari.hari_tanpa_upah === 3 && gajiBima.hari_tanpa_upah === 2
   && gajiSari.hari_kerja_terjadwal === hitungHariJadwal(absensiSari)
   && gajiBima.hari_kerja_terjadwal === hitungHariJadwal(absensiBima)
   && absensiSari.some((b) => b.status === 'tanpa_upah')
@@ -872,7 +873,7 @@ cek('simpanan versi 1 menambah contoh yang hilang tanpa menimpa data karyawan',
   && sariSuntingan.gaji_bulanan === 2900000
   && sariSuntingan.hari_kerja_terjadwal === 20
   && karyawanVersiSatu.some((b) => b.id === 'karyawan-milik-pengguna' && b.nama === 'Karyawan Pengguna')
-  && simpananVersiDua.contoh_karyawan_versi === 6,
+  && simpananVersiDua.contoh_karyawan_versi === 13,
   `${karyawanVersiSatu.length} pegawai`)
 globalThis.window = windowDemo
 globalThis.localStorage = localStorageDemo

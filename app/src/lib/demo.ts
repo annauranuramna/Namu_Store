@@ -1284,7 +1284,12 @@ export function buatKlienDemo() {
 
   // Absensi 1 Okt 2026 s/d hari ini untuk 16 karyawan contoh, agar Rekap Absensi
   // dan Rekap Gaji terisi (analisis). Borongan kelompok di-skip (diisi manual nanti).
-  if (demoAwalDenganData && (contohKaryawanVersi < 6 || !absensiKaryawan.some((item) => String(item.pemilik) === uidSekarang))) {
+  if (demoAwalDenganData && (contohKaryawanVersi < 13 || !absensiKaryawan.some((item) => String(item.pemilik) === uidSekarang && item.status === 'hadir'))) {
+    // Hapus absensi lama agar data hadir borongan/harian/campuran dibuat ulang.
+    // Hapus absensi lama agar data hadir borongan/harian/campuran dibuat ulang.
+    for (let i = absensiKaryawan.length - 1; i >= 0; i -= 1) {
+      if (String(absensiKaryawan[i].pemilik) === uidSekarang) absensiKaryawan.splice(i, 1)
+    }
     const namaBaru16 = [
       'Budi Santoso', 'Ani Lestari', 'Cahyo Wibowo', 'Dewi Anggraini',
       'Eko Prasetyo', 'Fitri Handayani', 'Gunawan Hadi', 'Hesti Rahayu',
@@ -1331,7 +1336,7 @@ export function buatKlienDemo() {
             (h) => String(h.pemilik) === uidSekarang && String(h.karyawan_id) === String(pegawai?.id),
           )
           if (hargaList.length > 0) {
-            baris.borongan_item = [{ borongan_harga_id: hargaList[0].id, jumlah: 5 + (hash % 5) }]
+            baris.borongan_item = [{ borongan_harga_id: hargaList[0].id, borongan_jumlah: 5 + (hash % 5) }]
           }
         }
         barisHari.push(baris)
@@ -1344,7 +1349,7 @@ export function buatKlienDemo() {
         }
       }
     }
-    contohKaryawanVersi = 6
+    contohKaryawanVersi = 13
     simpanDemo()
   }
 
