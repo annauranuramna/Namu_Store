@@ -3515,8 +3515,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                 />
               </h2>
               <p className="bagian-sub">
-                Pekerja borongan di rumah. Leader menyerahkan daftar bulanan: hari masuk dan pendapatan
-                tiap anggota dimasukkan ke sini.
+                Pekerja borongan di rumah. Anggota harus karyawan terdaftar dengan jenis borongan atau campuran. Leader menyerahkan daftar bulanan: hari masuk dan pendapatan tiap anggota dimasukkan ke sini.
               </p>
             </div>
           </div>
@@ -3581,16 +3580,33 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
               {formKelompokAnggota.map((anggota, index) => (
                 <div key={index} className="flex flex-wrap items-end gap-2">
                   <label className="ruas min-w-0 flex-1 basis-full">
-                    <span className="absensi-label bantuan">Nama anggota {index + 1}</span>
-                    <input
-                      type="text"
+                    <span className="absensi-label bantuan">Karyawan anggota {index + 1}</span>
+                    <select
                       value={anggota.nama}
                       onChange={(e) => ubahFormAnggota(index, e.target.value)}
                       disabled={menyimpanKelompok}
                       className="isian"
-                      aria-label={`Nama anggota ${index + 1}`}
-                      maxLength={200}
-                    />
+                      aria-label={`Karyawan anggota ${index + 1}`}
+                    >
+                      <option value="">Pilih karyawan borongan</option>
+                      {karyawan
+                        .filter((k) => k.jenis === 'borongan' || k.jenis === 'campuran')
+                        .sort((a, b) => a.nama.localeCompare(b.nama))
+                        .map((k) => {
+                          const dipakaiLain = formKelompokAnggota.some(
+                            (a, i) => i !== index && kunciNama(a.nama) === kunciNama(k.nama),
+                          )
+                          return (
+                            <option key={k.id} value={k.nama} disabled={dipakaiLain}>
+                              {k.nama}{k.jenis === 'campuran' ? ' (campuran)' : ''}
+                            </option>
+                          )
+                        })}
+                      {anggota.nama &&
+                        !karyawan.some((k) => kunciNama(k.nama) === kunciNama(anggota.nama)) && (
+                          <option value={anggota.nama}>{anggota.nama} (tidak terdaftar)</option>
+                        )}
+                    </select>
                   </label>
                   <label className="flex min-h-11 cursor-pointer items-center gap-2">
                     <input
