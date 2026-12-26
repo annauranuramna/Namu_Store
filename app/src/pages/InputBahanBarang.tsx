@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Boxes, Check, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, CornerDownRight, Layers, Loader2, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, angkaSaja, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import { angka, angkaSaja, galatHapus, numerik, pesanGalat, tanggalTampil, teksAngka } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import TambahStok from '../components/TambahStok'
 import PotonganKemasan from '../components/PotonganKemasan'
@@ -297,12 +297,12 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
       nama: b.nama,
       kode: b.kode,
       harga: angka(b.harga),
-      kuantitas: angka(b.kuantitas),
-      stok_minimum: angka(b.stok_minimum),
+      kuantitas: teksAngka(b.kuantitas),
+      stok_minimum: teksAngka(b.stok_minimum),
       satuan: b.satuan,
       cara_hitung: b.cara_hitung,
-      produk_per_kemasan: b.produk_per_kemasan ? angka(b.produk_per_kemasan) : '',
-      isi_per_kemasan: b.isi_per_kemasan ? angka(b.isi_per_kemasan) : '',
+      produk_per_kemasan: b.produk_per_kemasan ? teksAngka(b.produk_per_kemasan) : '',
+      isi_per_kemasan: b.isi_per_kemasan ? teksAngka(b.isi_per_kemasan) : '',
       pakai_p1: b.pakai_p1,
       pakai_p2: b.pakai_p2,
       pakai_p3: b.pakai_p3,
@@ -341,7 +341,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
     if (!ubahId) return
     const b = daftar.find((x) => x.id === ubahId)
     if (!b) return
-    setForm((lama) => ({ ...lama, kuantitas: angka(b.kuantitas), harga: angka(b.harga) }))
+    setForm((lama) => ({ ...lama, kuantitas: teksAngka(b.kuantitas), harga: angka(b.harga) }))
   }
 
   // Harga di baris induk adalah harga lapisan yang sedang dipakai (yang paling tua). Sesudah
@@ -1305,7 +1305,7 @@ export default function InputBahanBarang({ peran }: { peran: Peran }) {
                 id="produk-per-kemasan"
                 ref={inputTakaran}
                 value={form.produk_per_kemasan}
-                onChange={(e) => ganti('produk_per_kemasan', e.target.value)}
+                onChange={(e) => ganti('produk_per_kemasan', angkaSaja(e.target.value))}
                 inputMode="decimal"
                 placeholder="Mis. 150"
                 aria-label="Produk per kemasan"

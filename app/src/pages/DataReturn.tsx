@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, bulat, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import { angka, angkaSaja, bulat, numerik, pesanGalat, tanggalTampil } from '../lib/format'
 import {
   bahanReturnDidukung,
   hasilReturnAwal,
@@ -1064,7 +1064,7 @@ export default function DataReturn({
         <td key={t} className="text-right">
           <input
             value={teksKelompok[`${k.kunci}|${t}`] ?? teksPorsi(k.porsi[t])}
-            onChange={(e) => gantiPorsiKelompok(k, t, e.target.value)}
+            onChange={(e) => gantiPorsiKelompok(k, t, angkaSaja(e.target.value))}
             inputMode="decimal"
             placeholder="0"
             readOnly={t === 'stok' && akarOtomatis(k)}
@@ -1121,7 +1121,7 @@ export default function DataReturn({
         <td key={t} className="text-right">
           <input
             value={r.teks[t]}
-            onChange={(e) => gantiPorsi(r.bahan_id, t, e.target.value)}
+            onChange={(e) => gantiPorsi(r.bahan_id, t, angkaSaja(e.target.value))}
             inputMode="decimal"
             placeholder="0"
             disabled={r.jumlah <= 0}
@@ -1698,7 +1698,7 @@ export default function DataReturn({
               <span className="label">Jumlah barang return</span>
               <input
                 value={form.jumlah}
-                onChange={(e) => ganti('jumlah', e.target.value)}
+                onChange={(e) => ganti('jumlah', angkaSaja(e.target.value))}
                 inputMode="numeric"
                 placeholder="0"
                 aria-label="Jumlah barang return"
@@ -1768,7 +1768,7 @@ export default function DataReturn({
                     <span className="label">Baik (masuk stok)</span>
                     <input
                       value={baikInput}
-                      onChange={(e) => setBaikInput(e.target.value)}
+                      onChange={(e) => setBaikInput(angkaSaja(e.target.value))}
                       inputMode="numeric"
                       placeholder="0"
                       aria-label="Jumlah barang return yang baik"
@@ -1779,7 +1779,7 @@ export default function DataReturn({
                     <span className="label">Rusak (perbaiki)</span>
                     <input
                       value={rusakInput}
-                      onChange={(e) => setRusakInput(e.target.value)}
+                      onChange={(e) => setRusakInput(angkaSaja(e.target.value))}
                       inputMode="numeric"
                       placeholder="0"
                       aria-label="Jumlah barang return yang rusak"
@@ -1790,7 +1790,7 @@ export default function DataReturn({
                     <span className="label">Buang (cost reject)</span>
                     <input
                       value={buangInput}
-                      onChange={(e) => setBuangInput(e.target.value)}
+                      onChange={(e) => setBuangInput(angkaSaja(e.target.value))}
                       inputMode="numeric"
                       placeholder="0"
                       aria-label="Jumlah barang return yang dibuang"
@@ -1985,7 +1985,7 @@ export default function DataReturn({
                             <td key={t} className="text-right">
                               <input
                                 value={r.teks[t]}
-                                onChange={(e) => gantiPorsi(r.bahan_id, t, e.target.value)}
+                                onChange={(e) => gantiPorsi(r.bahan_id, t, angkaSaja(e.target.value))}
                                 inputMode="decimal"
                                 placeholder="0"
                                 disabled={r.jumlah <= 0}
@@ -2071,7 +2071,7 @@ export default function DataReturn({
                               <td key={t} className="text-right">
                                 <input
                                   value={r.teks[t]}
-                                  onChange={(e) => gantiPorsi(r.key, t, e.target.value)}
+                                  onChange={(e) => gantiPorsi(r.key, t, angkaSaja(e.target.value))}
                                   inputMode="decimal"
                                   placeholder="0"
                                   aria-label={`${LABEL_URAI[t]} ${r.nama} di ${r.paket_nama}`}

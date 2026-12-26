@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { DEMO } from '../lib/mode'
-import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import { angka, angkaSaja, numerik, pesanGalat, tanggalTampil, teksAngka } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import { bulatUang } from '../lib/hpp'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
@@ -153,14 +153,14 @@ function jadiBaris(h?: Hari): BarisForm[] {
       grup: b.paket_grup || b.id,
       id: b.id,
       template_id: b.template_id,
-      jumlah: angka(b.jumlah),
+      jumlah: teksAngka(b.jumlah),
       harga_jual: angka(b.harga_jual),
       pembeli: b.pembeli,
       paket_id: ketua.paket_id,
-      paket: ketua.paket_id ? angka(ketua.jumlah_paket) : '',
+      paket: ketua.paket_id ? teksAngka(ketua.jumlah_paket) : '',
       sisa_paket_id: ketua.paket_sisa?.paket_id ?? '',
-      sisa_paket: ketua.paket_sisa ? angka(ketua.paket_sisa.jumlah_paket) : '',
-      sisa_jumlah: ketua.paket_sisa ? angka(ketua.paket_sisa.jumlah) : '',
+      sisa_paket: ketua.paket_sisa ? teksAngka(ketua.paket_sisa.jumlah_paket) : '',
+      sisa_jumlah: ketua.paket_sisa ? teksAngka(ketua.paket_sisa.jumlah) : '',
     }
   })
 }
@@ -1268,7 +1268,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                             <span className="label">Jumlah barang yang dikirim</span>
                             <input
                               value={b.jumlah}
-                              onChange={(e) => tulisJumlah(i, e.target.value)}
+                              onChange={(e) => tulisJumlah(i, angkaSaja(e.target.value))}
                               inputMode="numeric"
                               placeholder="0"
                               aria-label={`Jumlah barang yang dikirim baris ${i + 1}`}
@@ -1358,7 +1358,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                       <span className="label">Jumlah paket</span>
                       <input
                         value={utama.paket}
-                        onChange={(e) => tulisPaket(p.grup, e.target.value)}
+                        onChange={(e) => tulisPaket(p.grup, angkaSaja(e.target.value))}
                         inputMode="numeric"
                         placeholder="0"
                         aria-label={`Jumlah paket ${p.nomor}`}
@@ -1397,7 +1397,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                         <span className="label">Jumlah barang sisa</span>
                         <input
                           value={utama.sisa_jumlah}
-                          onChange={(e) => tulisSisaJumlah(p.grup, e.target.value)}
+                          onChange={(e) => tulisSisaJumlah(p.grup, angkaSaja(e.target.value))}
                           inputMode="numeric"
                           placeholder="0"
                           aria-label={`Jumlah barang sisa ${p.nomor}`}
@@ -1425,7 +1425,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
                         <span className="label">Jumlah paket sisa</span>
                         <input
                           value={utama.sisa_paket}
-                          onChange={(e) => ubahGrup(p.grup, () => ({ sisa_paket: e.target.value }), false)}
+                          onChange={(e) => ubahGrup(p.grup, () => ({ sisa_paket: angkaSaja(e.target.value) }), false)}
                           inputMode="numeric"
                           placeholder="0"
                           aria-label={`Jumlah paket sisa ${p.nomor}`}

@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import { angka, angkaSaja, numerik, pesanGalat, tanggalTampil, teksAngka } from '../lib/format'
 import { filterRejeckHistory } from '../lib/rejeck'
 import UrutJudul from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
@@ -320,7 +320,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
 
   useEffect(() => {
     setSekali(null)
-    setTakaranBaru(isi > 0 ? angka(isi) : '')
+    setTakaranBaru(isi > 0 ? teksAngka(isi) : '')
   }, [form.bahan_id, form.cara, form.jenis, ubahId, isi])
 
   const biji = form.cara === 'biji' ? numerik(form.biji) : Number.NaN
@@ -433,7 +433,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
       barang_id: r.asal === 'barang' ? r.bahan_id : '',
       tanggal: r.tanggal,
       cara: r.biji === null ? 'satuan' : 'biji',
-      jumlah: r.biji === null ? angka(r.jumlah) : '',
+      jumlah: r.biji === null ? teksAngka(r.jumlah) : '',
       biji: r.biji === null ? '' : String(r.biji),
       alasan: r.alasan,
     })
@@ -800,7 +800,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                 <span className="label">Biji yang cacat</span>
                 <input
                   value={form.biji}
-                  onChange={(e) => ganti('biji', e.target.value)}
+                  onChange={(e) => ganti('biji', angkaSaja(e.target.value))}
                   inputMode="numeric"
                   placeholder="Mis. 30"
                   aria-label="Biji yang cacat"
@@ -812,7 +812,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                 <span className="label">{form.jenis === 'bahan' ? 'Jumlah bahan rejeck' : 'Jumlah barang rejeck'}</span>
                 <input
                   value={form.jumlah}
-                  onChange={(e) => ganti('jumlah', e.target.value)}
+                  onChange={(e) => ganti('jumlah', angkaSaja(e.target.value))}
                   inputMode="decimal"
                   placeholder={form.jenis === 'jadi' ? 'Mis. 2' : 'Mis. 0,3'}
                   aria-label={`Jumlah ${form.jenis === 'bahan' ? 'bahan' : 'barang'} rejeck`}
@@ -840,7 +840,7 @@ export default function DataRejeck({ peran }: { peran: Peran }) {
                   <span className="label">1 {satuan} isi berapa biji</span>
                   <input
                     value={takaranBaru}
-                    onChange={(e) => setTakaranBaru(e.target.value)}
+                    onChange={(e) => setTakaranBaru(angkaSaja(e.target.value))}
                     inputMode="decimal"
                     placeholder="Mis. 100"
                     aria-label="Isi biji per satuan"

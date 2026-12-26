@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, CircleAlert, History, Loader2, PackagePlus, Pencil, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import { angka, angkaSaja, numerik, pesanGalat, tanggalTampil, teksAngka } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import { urutkan, useUrut, type KolomUrut } from '../lib/urut'
 import { izinMaster, type MintaIzin, type Peran } from '../lib/izin'
@@ -322,7 +322,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
       satuan: b.satuan,
       harga: b.hpp !== null ? angka(b.hpp) : '',
       harga_jual: angka(b.harga_jual),
-      stok_minimum: angka(b.stok_minimum),
+      stok_minimum: teksAngka(b.stok_minimum),
     }])
     setPesan(null)
     inputNama.current?.focus()
@@ -572,7 +572,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
             <span className="label">{kunciUbah ? 'Tambah jumlah (boleh kosong)' : 'Jumlah'}</span>
             <input
               value={form.jumlah}
-              onChange={(e) => ganti('jumlah', e.target.value)}
+              onChange={(e) => ganti('jumlah', angkaSaja(e.target.value))}
               inputMode="numeric"
               placeholder="Mis. 24"
               aria-label="Jumlah"
@@ -600,7 +600,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
             <span className="label">Stok minimum</span>
             <input
               value={form.stok_minimum}
-              onChange={(e) => ganti('stok_minimum', e.target.value)}
+              onChange={(e) => ganti('stok_minimum', angkaSaja(e.target.value))}
               inputMode="decimal"
               placeholder="0"
               aria-label="Stok minimum barang"
@@ -668,7 +668,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
                 <span className="label">Jumlah</span>
                 <input
                   value={baris.jumlah}
-                  onChange={(e) => ubahBaris(baris.kunci, 'jumlah', e.target.value)}
+                  onChange={(e) => ubahBaris(baris.kunci, 'jumlah', angkaSaja(e.target.value))}
                   inputMode="numeric"
                   placeholder="Mis. 24"
                   aria-label={`Jumlah barang ${urutan + 2}`}
@@ -691,7 +691,7 @@ export default function InputBarangJadi({ peran }: { peran: Peran }) {
                 <span className="label">Stok minimum</span>
                 <input
                   value={baris.stok_minimum}
-                  onChange={(e) => ubahBaris(baris.kunci, 'stok_minimum', e.target.value)}
+                  onChange={(e) => ubahBaris(baris.kunci, 'stok_minimum', angkaSaja(e.target.value))}
                   inputMode="decimal"
                   placeholder="0"
                   aria-label={`Stok minimum barang ${urutan + 2}`}

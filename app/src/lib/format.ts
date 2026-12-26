@@ -17,26 +17,48 @@ export function tanggalTampil(iso: string) {
 }
 
 // Rupiah diketik dengan titik ribuan ("3.000"), kuantitas boleh desimal ("12,5" atau "12.5").
+// Satu titik diikuti tiga angka hanya dibaca ribuan kalau bentuknya memang kelompok ribuan
+// Indonesia ("1.250", "12.345"); angka seperti "0.125" tetap dibaca desimal, bukan 125.
 export function numerik(teks: string) {
-  const mentah = teks.trim().replace(/\s/g, '')
+  const mentah = String(teks ?? '').trim().replace(/\s/g, '')
   if (!mentah) return Number.NaN
-  const bersih = mentah.includes(',')
-    ? mentah.replace(/\./g, '').replace(',', '.')
-    : mentah.replace(/\.(?=\d{3}(\D|$))/g, '')
-  const n = Number(bersih)
+  if (mentah.includes(',')) {
+    const [depan, ...belakang] = mentah.split(',')
+    if (belakang.length !== 1 || belakang[0].includes('.')) return Number.NaN
+    const n = Number(`${depan.replace(/\./g, '')}.${belakang[0]}`)
+    return Number.isFinite(n) ? n : Number.NaN
+  }
+  const ribuan = /^[-+]?[1-9]\d{0,2}(\.\d{3})+$/.test(mentah)
+  const n = Number(ribuan ? mentah.replace(/\./g, '') : mentah)
   return Number.isFinite(n) ? n : Number.NaN
 }
 
+// Teks angka untuk isi kotak form: tanpa pemisah ribuan, desimal memakai koma. Dengan begitu
+// angka yang diketik atau disunting tidak pernah tertukar dengan pemisah ribuan.
+export function teksAngka(n: number | string | null | undefined) {
+  const x = Number(n ?? 0)
+  return Number.isFinite(x) ? String(bulat(x)).replace('.', ',') : ''
+}
+
 // Kotak angka hanya menerima digit dan satu pemisah desimal (koma atau titik), paling banyak
-// tiga angka di belakangnya — sama dengan batas tampilan. Huruf langsung dibuang saat diketik,
-// jadi salah ketik terlihat saat itu juga, bukan baru ketahuan setelah menekan Simpan.
+// tiga angka di belakangnya — sama dengan batas tampilan. Titik desimal disimpan sebagai koma
+// supaya "0.125" dan "1.125" tidak pernah dibaca sebagai ribuan. Huruf langsung dibuang saat
+// diketik, jadi salah ketik terlihat saat itu juga, bukan baru ketahuan setelah menekan Simpan.
 export function angkaSaja(teks: string) {
   const bersih = String(teks ?? '').replace(/[^\d.,]/g, '')
-  const posisi = bersih.search(/[.,]/)
-  if (posisi < 0) return bersih
-  const depan = bersih.slice(0, posisi)
-  const belakang = bersih.slice(posisi + 1).replace(/[.,]/g, '').slice(0, 3)
-  return `${depan}${bersih[posisi]}${belakang}`
+  const koma = bersih.indexOf(',')
+  if (koma >= 0) {
+    const depan = bersih.slice(0, koma).replace(/\./g, '')
+    const belakang = bersih.slice(koma + 1).replace(/[.,]/g, '').slice(0, 3)
+    return `${depan},${belakang}`
+  }
+  // Beberapa titik dengan kelompok tiga angka adalah ribuan yang ditempel (mis. 1.250.000).
+  if (/^[1-9]\d{0,2}(?:\.\d{3}){2,}$/.test(bersih)) return bersih.replace(/\./g, '')
+  const titik = bersih.indexOf('.')
+  if (titik < 0) return bersih
+  const depan = bersih.slice(0, titik)
+  const belakang = bersih.slice(titik + 1).replace(/[.,]/g, '').slice(0, 3)
+  return `${depan},${belakang}`
 }
 
 // Database menolak menghapus data yang masih dipakai (kode 23503), tapi kalimatnya bahasa

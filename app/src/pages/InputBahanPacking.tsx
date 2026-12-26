@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Boxes, Check, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, CornerDownRight, Layers, Loader2, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, angkaSaja, galatHapus, numerik, pesanGalat, tanggalTampil } from '../lib/format'
+import { angka, angkaSaja, galatHapus, numerik, pesanGalat, tanggalTampil, teksAngka } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
 import TambahStok from '../components/TambahStok'
 import PotonganKemasan from '../components/PotonganKemasan'
@@ -266,11 +266,11 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
       nama: p.nama,
       kode: p.kode,
       harga: angka(p.harga),
-      kuantitas: angka(p.kuantitas),
-      stok_minimum: angka(p.stok_minimum),
+      kuantitas: teksAngka(p.kuantitas),
+      stok_minimum: teksAngka(p.stok_minimum),
       satuan: p.satuan,
       cara_hitung: p.cara_hitung,
-      paket_per_kemasan: p.paket_per_kemasan ? angka(p.paket_per_kemasan) : '',
+      paket_per_kemasan: p.paket_per_kemasan ? teksAngka(p.paket_per_kemasan) : '',
     })
     setPotongan(
       semuaPecahan
@@ -304,7 +304,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
     if (!ubahId) return
     const p = daftar.find((x) => x.id === ubahId)
     if (!p) return
-    setForm((lama) => ({ ...lama, kuantitas: angka(p.kuantitas), harga: angka(p.harga) }))
+    setForm((lama) => ({ ...lama, kuantitas: teksAngka(p.kuantitas), harga: angka(p.harga) }))
   }
 
   // Harga di baris induk adalah harga lapisan yang sedang dipakai (yang paling tua). Sesudah
@@ -1234,7 +1234,7 @@ export default function InputBahanPacking({ peran }: { peran: Peran }) {
                   id="paket-per-kemasan"
                   ref={inputTakaran}
                   value={form.paket_per_kemasan}
-                  onChange={(e) => ganti('paket_per_kemasan', e.target.value)}
+                  onChange={(e) => ganti('paket_per_kemasan', angkaSaja(e.target.value))}
                   inputMode="decimal"
                   placeholder="Mis. 4"
                   aria-label="Paket per kemasan"

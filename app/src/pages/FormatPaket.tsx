@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Boxes, CheckCircle2, ChevronDown, CircleAlert, Loader2, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { angka, galatHapus, numerik, pesanGalat } from '../lib/format'
+import { angka, angkaSaja, galatHapus, numerik, pesanGalat, teksAngka } from '../lib/format'
 import { DEMO } from '../lib/mode'
 import UrutJudul, { UrutNo } from '../components/UrutJudul'
 import { useUrut, urutkan } from '../lib/urut'
@@ -328,7 +328,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
       const per =
         p?.sumber === 'packing' && p.cara_hitung === 'kemasan' ? Number(p.paket_per_kemasan ?? 0) : 0
       setCentang((lama) =>
-        lama[id] === undefined ? { ...lama, [id]: per > 0 ? angka(dasarKemasan(per)) : '1' } : lama,
+        lama[id] === undefined ? { ...lama, [id]: per > 0 ? teksAngka(dasarKemasan(per)) : '1' } : lama,
       )
       setKaliCentang((lama) => (lama[id] === undefined ? { ...lama, [id]: '1' } : lama))
       setCentangPer((lama) => (lama[id] === undefined ? { ...lama, [id]: 0 } : lama))
@@ -355,7 +355,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
   // paket, kalau ukurannya 150 paket dasar berubah jadi 0,007. Kali pakai tidak disentuh.
   function pilihPer(id: string, per: number) {
     setCentangPer((lama) => ({ ...lama, [id]: per }))
-    setCentang((lama) => ({ ...lama, [id]: angka(dasarKemasan(per)) }))
+    setCentang((lama) => ({ ...lama, [id]: teksAngka(dasarKemasan(per)) }))
   }
 
   function kunciBekal() {
@@ -445,7 +445,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
         if (s.kunci !== id) return s
         const dasar = dasarKemasan(per)
         const kali = numerik(s.kali)
-        return { ...s, per, teks: angka(dasar), jumlah: bulat(dasar * kali) || 0 }
+        return { ...s, per, teks: teksAngka(dasar), jumlah: bulat(dasar * kali) || 0 }
       }),
     )
   }
@@ -469,7 +469,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
     setPesan(null)
     setKategori('')
     setCentang({})
-    setForm({ nama: p.nama, muat: angka(p.muat) })
+    setForm({ nama: p.nama, muat: teksAngka(p.muat) })
     setSusun(
       (bagianPaket.get(p.id) ?? []).map((b) => {
         const kunci = kunciBagian(b)
@@ -487,7 +487,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
           bahan_id: b.bahan_id,
           packing_id: b.packing_id,
           jumlah: b.jumlah,
-          teks: angka(dasar),
+          teks: teksAngka(dasar),
           kali,
           per: b.per_kemasan,
         }
@@ -729,7 +729,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
               <span className="label">Muat berapa barang?</span>
               <input
                 value={form.muat}
-                onChange={(e) => ganti('muat', e.target.value)}
+                onChange={(e) => ganti('muat', angkaSaja(e.target.value))}
                 inputMode="numeric"
                 placeholder="Mis. 6"
                 aria-label="Muat berapa barang dalam satu paket"
@@ -830,7 +830,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
                                 <td className="text-right">
                                   <input
                                     value={centang[p.kunci] ?? ''}
-                                    onChange={(e) => setCentang((lama) => ({ ...lama, [p.kunci]: e.target.value }))}
+                                    onChange={(e) => setCentang((lama) => ({ ...lama, [p.kunci]: angkaSaja(e.target.value) }))}
                                     disabled={!aktif}
                                     inputMode="decimal"
                                     placeholder="0"
@@ -867,7 +867,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
                                   <input
                                     value={kaliCentang[p.kunci] ?? '1'}
                                     onChange={(e) =>
-                                      setKaliCentang((lama) => ({ ...lama, [p.kunci]: e.target.value }))
+                                      setKaliCentang((lama) => ({ ...lama, [p.kunci]: angkaSaja(e.target.value) }))
                                     }
                                     disabled={!aktif}
                                     inputMode="decimal"
@@ -958,7 +958,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
                               <td className="text-right">
                                 <input
                                   value={s.teks}
-                                  onChange={(e) => ubahSusun(s.kunci, 'teks', e.target.value)}
+                                  onChange={(e) => ubahSusun(s.kunci, 'teks', angkaSaja(e.target.value))}
                                   inputMode="decimal"
                                   placeholder="0"
                                   aria-label={`Jumlah ${p?.nama ?? 'bahan'} di 1 paket`}
@@ -993,7 +993,7 @@ export default function FormatPaket({ setelahUbah, peran }: { setelahUbah?: () =
                               <td className="text-right">
                                 <input
                                   value={s.kali}
-                                  onChange={(e) => ubahSusun(s.kunci, 'kali', e.target.value)}
+                                  onChange={(e) => ubahSusun(s.kunci, 'kali', angkaSaja(e.target.value))}
                                   inputMode="decimal"
                                   placeholder="1"
                                   aria-label={`Kali pakai ${p?.nama ?? 'bahan'} di 1 paket`}
