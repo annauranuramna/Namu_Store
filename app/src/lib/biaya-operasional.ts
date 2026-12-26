@@ -336,6 +336,7 @@ export type RingkasanGajiKaryawan = {
   jamLembur: number
   lembur: number
   gajiDibayar: number | null
+  upahTerakumulasi: number
   gajiTercatat: number
   bonus: number
   thr: number
@@ -388,7 +389,7 @@ export function lebihDariEnamBulan(tanggalMasuk: string | null | undefined, tang
 /** Rincian gaji satu karyawan pada satu periode untuk tabel dan slip gaji. */
 export function ringkasanGajiKaryawan(
   pegawai: Pick<Karyawan, 'nama' | 'jenis' | 'gaji_bulanan' | 'hari_kerja_terjadwal'> &
-    Partial<Pick<Karyawan, 'tanggal_masuk' | 'persen_reward_mk' | 'persen_tunjangan_divisi' | 'persen_gaji_tk'>>,
+    Partial<Pick<Karyawan, 'tanggal_masuk' | 'persen_reward_mk' | 'persen_tunjangan_divisi' | 'persen_gaji_tk' | 'gaji_harian'>>,
   absensi: readonly BarisAbsensiKaryawan[],
   biaya: readonly BarisBiayaGajiKaryawan[],
   mulai: string,
@@ -422,6 +423,17 @@ export function ringkasanGajiKaryawan(
           abs.hariSetengah,
         )
       : null
+  // Upah harian yang terkumpul (gaya Rekap Absensi) agar Rekap Gaji tetap menampilkan
+  // nominal saat absensi belum lengkap. Tidak dipakai untuk menyimpan gaji.
+  let upahTerakumulasi = 0
+  if (abs !== null) {
+    const hariEfektif = (abs.hadir - abs.hariSetengah) + 0.5 * abs.hariSetengah + abs.izinDibayar
+    if (bulanan && pegawai.gaji_bulanan !== null && pegawai.hari_kerja_terjadwal !== null && pegawai.hari_kerja_terjadwal > 0 && hariEfektif > 0) {
+      upahTerakumulasi = bulatUang((pegawai.gaji_bulanan / pegawai.hari_kerja_terjadwal) * hariEfektif)
+    } else if (pegawai.jenis === 'harian' && pegawai.gaji_harian != null && pegawai.gaji_harian > 0 && hariEfektif > 0) {
+      upahTerakumulasi = bulatUang(pegawai.gaji_harian * hariEfektif)
+    }
+  }
   const jamLembur = bulanan ? (lemburRingkas?.jam ?? 0) : 0
   const lembur = bulanan ? (lemburRingkas?.nominal ?? 0) : 0
   const gajiDibayar = gajiKotor === null ? null : bulatUang(gajiKotor + lembur)
@@ -488,11 +500,17 @@ export function ringkasanGajiKaryawan(
 
   let totalDiterima: number | null
   if (bulanan) {
-    const dasar = gajiDibayar ?? (gajiTercatat > 0 ? gajiTercatat : null)
+    const dasar =
+      gajiDibayar ??
+      (gajiTercatat > 0 ? gajiTercatat : upahTerakumulasi > 0 ? upahTerakumulasi + lembur : null)
     totalDiterima = dasar === null && tambahan <= 0 ? null : bulatUang((dasar ?? 0) + tambahan - potongan)
   } else {
     const adaCatatan = tercatat > 0 || potongan > 0 || tambahan > 0
-    totalDiterima = adaCatatan ? bulatUang(gajiTercatat + tambahan - potongan) : null
+    totalDiterima = adaCatatan
+      ? bulatUang(gajiTercatat + tambahan - potongan)
+      : upahTerakumulasi > 0
+        ? bulatUang(upahTerakumulasi + tambahan - potongan)
+        : null
   }
 
   return {
@@ -507,6 +525,7 @@ export function ringkasanGajiKaryawan(
     jamLembur,
     lembur,
     gajiDibayar,
+    upahTerakumulasi,
     gajiTercatat,
     bonus,
     thr,

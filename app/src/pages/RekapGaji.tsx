@@ -383,7 +383,7 @@ export default function RekapGaji({
   }, [karyawan, absensi, biaya, rentang.valid, rentang.mulai, rentang.selesai, pool])
 
   const totalTercatat = bulatUang(baris.reduce((a, r) => a + r.tercatat, 0))
-  const totalGajiDibayar = bulatUang(baris.reduce((a, r) => a + (r.gajiDibayar ?? 0), 0))
+  const totalGajiDibayar = bulatUang(baris.reduce((a, r) => a + (r.gajiDibayar ?? r.upahTerakumulasi ?? 0), 0))
   const totalDiterima = bulatUang(baris.reduce((a, r) => a + (r.totalDiterima ?? 0), 0))
   const slipGajiDihitung = slip !== null && slip.jenis === 'bulanan' && slip.gajiDibayar !== null
   const slipAdaPenghasilan =
@@ -1024,7 +1024,13 @@ export default function RekapGaji({
                         {r.jenis === 'bulanan' ? `Rp.${angka(r.lembur)}` : '—'}
                       </td>
                       <td className="angka text-right">
-                        {r.jenis === 'bulanan' && r.gajiDibayar !== null ? `Rp.${angka(r.gajiDibayar)}` : '—'}
+                        {r.jenis === 'bulanan'
+                          ? r.gajiDibayar !== null
+                            ? `Rp.${angka(r.gajiDibayar)}`
+                            : r.upahTerakumulasi > 0
+                              ? `Rp.${angka(r.upahTerakumulasi)}`
+                              : '—'
+                          : '—'}
                       </td>
                       <td className="angka text-right">Rp.{angka(r.rewardMasaKerja)}</td>
                       <td className="angka text-right">Rp.{angka(r.tunjanganDivisi)}</td>
@@ -1074,7 +1080,8 @@ export default function RekapGaji({
             <div className="flex flex-col gap-1.5 rounded-[var(--radius-component)] border border-[var(--garis)] p-3">
               <p className="bantuan">
                 Periode {tanggalTampil(rentang.mulai)} s/d {tanggalTampil(rentang.selesai)}. Gaji bulanan tampil
-                bila absensi bulanan lengkap (jumlah hari kerja cocok). Reward MK, tunjangan divisi, dan Gaji TK dihitung
+                bila absensi bulanan lengkap (jumlah hari kerja cocok). Saat belum lengkap, kolom Gaji dibayar menampilkan
+                upah harian yang sudah terkumpul. Reward MK, tunjangan divisi, dan Gaji TK dihitung
                 otomatis dari pool bulanan dikali persentase karyawan. Gaji TK hanya berlaku bila masa kerja lebih dari 6
                 bulan. Bila pool bulan ini belum diisi, reward memakai catatan biaya operasional. Total diterima = gaji
                 dibayar atau gaji tercatat + reward + bonus + THR − potongan. Tekan Slip untuk melihat dan mencetak rincian
@@ -1210,6 +1217,9 @@ export default function RekapGaji({
                   )}
                   {!slipGajiDihitung && slip.gajiTercatat > 0 && (
                     <BarisSlip label="Gaji tercatat" nilai={slip.gajiTercatat} />
+                  )}
+                  {!slipGajiDihitung && slip.upahTerakumulasi > 0 && slip.gajiTercatat === 0 && (
+                    <BarisSlip label="Upah terkumpul" nilai={slip.upahTerakumulasi} />
                   )}
                   {slip.lembur > 0 && <BarisSlip label={`Lembur (${slip.jamLembur} jam)`} nilai={slip.lembur} />}
                   {slip.bonus > 0 && <BarisSlip label="Bonus" nilai={slip.bonus} />}
