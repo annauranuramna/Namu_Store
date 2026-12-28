@@ -3928,7 +3928,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                 </div>
                 <p className="bantuan">
                   {jumlahHariMingguan
-                    ? `Bulan ${labelBulan(mingguMulai)} (${jumlahHariMingguan} hari). Isi total pendapatan kelompok dan barang produksi kelompok, lalu isi hari masuk tiap anggota. Upah dihitung otomatis dari total pendapatan dibagi total hari masuk.`
+                    ? `Bulan ${labelBulan(mingguMulai)} (${jumlahHariMingguan} hari). Isi total pendapatan kelompok, lalu isi hari masuk tiap anggota. Barang produksi kelompok boleh dikosongkan. Upah dihitung otomatis dari total pendapatan dibagi total hari masuk.`
                     : 'Pilih bulan gajian.'}
                 </p>
                 <label className="ruas w-full sm:max-w-xs">
@@ -3941,9 +3941,11 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                   />
                 </label>
                 <div className="flex flex-col gap-2">
-                  <span className="label">Barang produksi kelompok</span>
+                  <span className="label">Barang produksi kelompok (opsional)</span>
                   {barangProduksiMingguan.length === 0 && (
-                    <span className="bantuan">Belum ada barang untuk periode ini.</span>
+                    <span className="bantuan">
+                      Belum ada barang untuk periode ini. Tekan Tambah barang bila perlu.
+                    </span>
                   )}
                   {barangProduksiMingguan.map((it, idx) => (
                     <div key={idx} className="flex flex-wrap items-end gap-2">

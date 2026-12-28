@@ -110,14 +110,17 @@ begin
     raise exception 'Anggota kelompok maksimal 50 orang.';
   end if;
 
-  if p_barang_items is not null then
-    if jsonb_typeof(p_barang_items) is distinct from 'array' then
-      raise exception 'Daftar barang produksi kelompok tidak valid.';
-    end if;
-    if jsonb_array_length(p_barang_items) > 50 then
-      raise exception 'Barang produksi kelompok maksimal 50 baris.';
-    end if;
-    for v_it in select value from jsonb_array_elements(p_barang_items)
+  -- Barang produksi opsional. Null atau daftar kosong disimpan sebagai '[]'.
+  if p_barang_items is null or jsonb_typeof(p_barang_items) = 'null' then
+    p_barang_items := '[]'::jsonb;
+  end if;
+  if jsonb_typeof(p_barang_items) is distinct from 'array' then
+    raise exception 'Daftar barang produksi kelompok tidak valid.';
+  end if;
+  if jsonb_array_length(p_barang_items) > 50 then
+    raise exception 'Barang produksi kelompok maksimal 50 baris.';
+  end if;
+  for v_it in select value from jsonb_array_elements(p_barang_items)
     loop
       if jsonb_typeof(v_it) is distinct from 'object' then
         raise exception 'Baris barang produksi kelompok tidak valid.';
@@ -152,8 +155,7 @@ begin
       v_items_out := v_items_out || jsonb_build_array(
         jsonb_build_object('nama', v_nama_item, 'jumlah', v_jumlah_item)
       );
-    end loop;
-  end if;
+  end loop;
 
   select count(*) into v_total_kelompok
     from public.borongan_kelompok_anggota

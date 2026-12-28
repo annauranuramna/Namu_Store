@@ -974,5 +974,26 @@ if (!pertama.error) {
     notaMinus.error?.message)
 }
 
+const kelompokTanpaBarang = await kosong.rpc('simpan_borongan_kelompok', {
+  p_nama: 'Kelompok Tanpa Barang',
+  p_anggota: [{ nama: 'Anggota Tanpa Barang', pemimpin: true }],
+})
+const mingguanTanpaBarang = kelompokTanpaBarang.data
+  ? await kosong.rpc('simpan_borongan_kelompok_mingguan', {
+      p_kelompok_id: kelompokTanpaBarang.data.id,
+      p_mulai: '2026-11-01',
+      p_selesai: '2026-11-30',
+      p_total: 100000,
+      p_anggota: [{ nama: 'Anggota Tanpa Barang', hari_masuk: 10 }],
+    })
+  : { error: kelompokTanpaBarang.error }
+const mingguanTersimpan = (await kosong.from('borongan_kelompok_mingguan')).data
+  .find((m) => String(m.kelompok_id) === String(kelompokTanpaBarang.data?.id))
+cek('upah kelompok demo bisa disimpan tanpa barang produksi',
+  !mingguanTanpaBarang.error
+  && Array.isArray(mingguanTersimpan?.barang_items)
+  && mingguanTersimpan.barang_items.length === 0,
+  mingguanTanpaBarang.error?.message || `barang_items=${JSON.stringify(mingguanTersimpan?.barang_items)}`)
+
 console.log(gagal.length ? `GAGAL: ${gagal.length} pemeriksaan tidak lolos` : 'SEMUA LULUS')
 process.exit(gagal.length ? 1 : 0)

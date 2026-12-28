@@ -8052,6 +8052,7 @@ declare
   v_mingguan_id2 uuid;
   v_jumlah_biaya int;
   v_barang_salah_ditolak boolean := false;
+  v_tanpa_barang_ok boolean := false;
   v_ok boolean := false;
   v_detail text := '';
 begin
@@ -8246,7 +8247,27 @@ begin
           where mingguan_id = v_mingguan_id2 and nama = 'B')
     and (select count(*) = 1 from public.biaya_operasional
           where borongan_kelompok_mingguan_id = v_mingguan_id2
-            and tanggal = date '2027-09-04' and nilai = 500);
+            and tanggal = date '2027-09-04' and nilai = 500)
+    and (select barang_items from public.borongan_kelompok_mingguan where id = v_mingguan_id2)
+      = '[]'::jsonb;
+
+  -- Barang produksi opsional: simpan ulang dengan daftar barang kosong tetap diterima.
+  perform public.simpan_borongan_kelompok_mingguan(
+    v_kelompok.id, date '2027-09-01', date '2027-09-04', 500,
+    jsonb_build_array(
+      jsonb_build_object('nama', 'A', 'hari_masuk', 4),
+      jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+      jsonb_build_object('nama', 'C', 'hari_masuk', 0),
+      jsonb_build_object('nama', 'D', 'hari_masuk', 0)
+    ),
+    jsonb_build_array()
+  );
+  v_tanpa_barang_ok := (
+    select count(*) = 1
+      and bool_and(barang_items = '[]'::jsonb)
+    from public.borongan_kelompok_mingguan
+    where kelompok_id = v_kelompok.id and mulai = date '2027-09-01'
+  );
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
@@ -8376,7 +8397,7 @@ begin
     and v_anggota_asing_ditolak and v_total_nol_ditolak
     and v_kelompok_terpakai_ditolak and v_hapus_mingguan and v_hapus_kelompok
     and v_biaya_pertama and v_biaya_ulang and v_biaya_hapus
-    and v_periode_bebas and v_hari_lewat_ditolak and v_selesai_sebelum_ditolak
+    and v_periode_bebas and v_tanpa_barang_ok and v_hari_lewat_ditolak and v_selesai_sebelum_ditolak
     and v_barang_salah_ditolak;
 
   insert into uji (nama, lulus, catatan)
@@ -8386,6 +8407,7 @@ begin
             || ' | tolak dobel/leader=' || v_duplikat_ditolak || '/' || v_leader_ditolak
             || ' | tolak hari8/nol/asing/total0/barang=' || v_hari_lebih_ditolak || '/' || v_hari_nol_ditolak
             || '/' || v_anggota_asing_ditolak || '/' || v_total_nol_ditolak || '/' || v_barang_salah_ditolak
+            || ' | tanpa barang=' || v_tanpa_barang_ok
             || ' | tolak hapus terpakai=' || v_kelompok_terpakai_ditolak
             || ' | hapus mingguan/kelompok=' || v_hapus_mingguan || '/' || v_hapus_kelompok
             || ' | biaya pertama/ulang/hapus=' || v_biaya_pertama || '/' || v_biaya_ulang

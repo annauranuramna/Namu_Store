@@ -1850,6 +1850,7 @@ export function buatKlienDemo() {
     if (Math.round(total * 100) / 100 !== total) {
       throw buatGalat('Total pendapatan kelompok maksimal dua angka desimal.')
     }
+    // Barang produksi opsional: tanpa barang atau daftar kosong tetap boleh disimpan.
     const barangItems: { nama: string; jumlah: number }[] = []
     if (args.p_barang_items != null) {
       if (!Array.isArray(args.p_barang_items)) {
