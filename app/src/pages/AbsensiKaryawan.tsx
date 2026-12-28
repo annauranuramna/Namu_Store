@@ -1783,7 +1783,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
         borongan_harga_id: utama?.borongan_harga_id ?? null,
         borongan_jumlah: utama?.borongan_jumlah ?? null,
         borongan_item: boronganItem,
-        is_supir: item.supirHarian && item.uangMakan !== null,
+        is_supir: item.jenis !== 'campuran' && item.supirHarian && item.uangMakan !== null,
       })
     }
     if (daftar.length === 0) {
