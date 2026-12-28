@@ -20,20 +20,8 @@ insert into public.barang (id, kode_sku, nama, satuan, barcode, berat_gram) valu
   ('00000000-0000-4000-8000-000000000021', 'K-001', 'Kaos Polos Hitam', 'pcs', '8990000000001', 180),
   ('00000000-0000-4000-8000-000000000022', 'K-002', 'Topi Anyaman', 'pcs', '8990000000002', 90);
 
-insert into public.barang_harga (barang_id, harga_modal) values
-  ('00000000-0000-4000-8000-000000000021', 45000);
-
 insert into public.barang (id, kode_sku, nama, satuan, jenis) values
   ('00000000-0000-4000-8000-000000000023', 'K-003', 'Jasa Jahit', 'jasa', 'jasa');
-
-insert into public.kategori (id, nama) values
-  ('00000000-0000-4000-8000-000000000041', 'Kategori Uji');
-
-insert into public.barang_satuan (barang_id, urutan, satuan, rasio) values
-  ('00000000-0000-4000-8000-000000000021', 2, 'dus', 12);
-
-insert into public.barang_pengganti (barang_id, pengganti_id) values
-  ('00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000022');
 
 -- auth.users bentuknya beda-beda antar versi GoTrue (punya auth.users sendiri),
 -- jadi kolomnya dibaca dari katalog dulu, tidak ditulis manual.
@@ -134,8 +122,8 @@ begin
           '00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000031', 'pembelian awal', 'PO-100')
   returning id into v_id;
   insert into uji_id values ('masuk50', v_id);
-  select jumlah into v from public.v_stok_lokasi
-   where lokasi_id = '00000000-0000-4000-8000-000000000012' and barang_id = '00000000-0000-4000-8000-000000000021';
+  select coalesce(sum(e.delta), 0) into v from fun.mutasi_efek e
+   where e.lokasi_id = '00000000-0000-4000-8000-000000000012' and e.barang_id = '00000000-0000-4000-8000-000000000021';
   insert into uji (nama, lulus, catatan) values ('2. masuk 50 tercatat di rak', v = 50, 'rak B-03-2 = ' || v);
 end $$;
 
@@ -306,29 +294,19 @@ begin
   insert into uji (nama, lulus, catatan) values ('11. staff tidak bisa mengubah barang', n = 0, 'baris berubah=' || n || ' ' || msg);
 end $$;
 
+-- === 12. tabel dan view mati sudah dihapus (migrasi 0113) ===
+
 do $$
-declare staff int := -1; admin int := -1; msg text := '';
+declare sisa int;
 begin
-  begin
-    set local role authenticated;
-    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
-    select count(*) into staff from public.barang_harga;
-  exception when others then
-    msg := sqlerrm;
-  end;
-  reset role;
-  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
-  begin
-    set local role authenticated;
-    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
-    select count(*) into admin from public.barang_harga;
-  exception when others then
-    msg := msg || ' | admin: ' || sqlerrm;
-  end;
-  reset role;
-  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
+  select count(*) into sisa
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public'
+     and c.relname in ('kategori', 'barang_harga', 'barang_satuan', 'barang_pengganti',
+                        'v_resep_bahan', 'v_biaya_produk', 'v_stok_gudang', 'v_stok_lokasi');
   insert into uji (nama, lulus, catatan)
-  values ('12. harga modal hanya terlihat oleh admin', staff = 0 and admin = 1, 'staff lihat ' || staff || ', admin lihat ' || admin || ' ' || msg);
+  values ('12. tabel dan view mati sudah dihapus', sisa = 0, 'sisa=' || sisa);
 end $$;
 
 do $$
@@ -404,66 +382,6 @@ begin
     ok := v = 10;
   end if;
   insert into uji (nama, lulus, catatan) values ('15. staff tetap bisa mencatat mutasinya sendiri', ok, msg);
-end $$;
-
--- === 16. rasio satuan bertingkat harus lebih dari nol ===
-
-do $$
-declare ok boolean := false; msg text := '';
-begin
-  begin
-    insert into public.barang_satuan (barang_id, urutan, satuan, rasio)
-    values ('00000000-0000-4000-8000-000000000021', 3, 'karton', 0);
-    msg := 'DATA MASUK — rasio nol diterima';
-  exception when others then
-    ok := true; msg := sqlerrm;
-  end;
-  insert into uji (nama, lulus, catatan) values ('16. rasio satuan harus lebih dari nol', ok, msg);
-end $$;
-
--- === 17. barang tidak boleh jadi pengganti dirinya sendiri ===
-
-do $$
-declare ok boolean := false; msg text := '';
-begin
-  begin
-    insert into public.barang_pengganti (barang_id, pengganti_id)
-    values ('00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000021');
-    msg := 'DATA MASUK — pengganti diri sendiri diterima';
-  exception when others then
-    ok := true; msg := sqlerrm;
-  end;
-  insert into uji (nama, lulus, catatan) values ('17. barang tidak boleh menggantikan dirinya', ok, msg);
-end $$;
-
--- === 18. kategori master hanya bisa ditambah admin ===
-
-do $$
-declare ditolak boolean := false; n_admin int := -1; msg text := '';
-begin
-  begin
-    set local role authenticated;
-    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
-    insert into public.kategori (nama) values ('Kategori Staff');
-    msg := 'DATA MASUK — staff bisa menambah kategori';
-  exception when others then
-    ditolak := true; msg := sqlerrm;
-  end;
-  reset role;
-  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
-  begin
-    set local role authenticated;
-    set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
-    insert into public.kategori (nama) values ('Kategori Admin');
-    get diagnostics n_admin = row_count;
-  exception when others then
-    n_admin := -1; msg := msg || ' | admin: ' || sqlerrm;
-  end;
-  reset role;
-  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
-  insert into uji (nama, lulus, catatan)
-  values ('18. kategori hanya bisa ditambah admin', ditolak and n_admin = 1,
-          'admin=' || n_admin || ' ' || msg);
 end $$;
 
 -- === 19. barang jasa tidak punya mutasi ===
@@ -700,9 +618,9 @@ begin
   reset role;
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
-  select coalesce(jumlah, 0) into v_stok from public.v_stok_lokasi
-   where lokasi_id = '00000000-0000-4000-8000-000000000015'
-     and barang_id = '00000000-0000-4000-8000-000000000025';
+  select coalesce(sum(e.delta), 0) into v_stok from fun.mutasi_efek e
+   where e.lokasi_id = '00000000-0000-4000-8000-000000000015'
+     and e.barang_id = '00000000-0000-4000-8000-000000000025';
 
   insert into uji (nama, lulus, catatan)
   values ('25. akun yang disetujui bisa membaca & mencatat',
@@ -849,14 +767,8 @@ insert into public.barang (id, kode_sku, nama, satuan) values
   ('00000000-0000-4000-8000-000000000055', 'BHN-104', 'Pack Kiriman', 'pcs'),
   ('00000000-0000-4000-8000-000000000056', 'PAK-001', 'Paket Lebaran', 'paket');
 
-insert into public.barang_harga (barang_id, harga_modal) values
-  ('00000000-0000-4000-8000-000000000052', 3000),
-  ('00000000-0000-4000-8000-000000000053', 800),
-  ('00000000-0000-4000-8000-000000000054', 1200),
-  ('00000000-0000-4000-8000-000000000055', 1500);
-
 do $$
-declare v_biaya numeric; v_bahan int; v_terkecil numeric; msg text := '';
+declare v_bahan int; v_jumlah numeric; msg text := '';
 begin
   insert into public.resep (produk_id, bahan_id, jumlah) values
     ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000052', 1),
@@ -864,14 +776,12 @@ begin
     ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000054', 1),
     ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000055', 1);
 
-  select b.biaya_satuan, b.jumlah_bahan into v_biaya, v_bahan
-    from public.v_biaya_produk b where b.barang_id = '00000000-0000-4000-8000-000000000051';
-  select min(r.biaya) into v_terkecil from public.v_resep_bahan r
-   where r.produk_id = '00000000-0000-4000-8000-000000000051';
-  msg := 'biaya 1 produk=' || v_biaya || ', bahan=' || v_bahan || ', baris termurah=' || v_terkecil;
+  select count(*), coalesce(sum(r.jumlah), 0) into v_bahan, v_jumlah
+    from public.resep r where r.produk_id = '00000000-0000-4000-8000-000000000051';
+  msg := 'bahan=' || v_bahan || ', jumlah=' || v_jumlah;
 
   insert into uji (nama, lulus, catatan)
-  values ('29. resep menghitung biaya 1 produk', v_biaya = 7300 and v_bahan = 4 and v_terkecil = 1200, msg);
+  values ('29. resep menyimpan bahan dan jumlahnya', v_bahan = 4 and v_jumlah = 5, msg);
 end $$;
 
 -- === 30. rantai resep dijaga tetap satu tingkat ===
@@ -928,13 +838,12 @@ end $$;
 -- === 31. staff tidak bisa membaca maupun menambah resep ===
 
 do $$
-declare staff_resep int := -1; staff_biaya int := -1; n int := -1; admin_resep int := -1; msg text := '';
+declare staff_resep int := -1; n int := -1; admin_resep int := -1; msg text := '';
 begin
   begin
     set local role authenticated;
     set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000032","role":"authenticated","email":"uji-staff@namu.test"}';
     select count(*) into staff_resep from public.resep;
-    select count(*) into staff_biaya from public.v_biaya_produk;
     insert into public.resep (produk_id, bahan_id, jumlah)
     values ('00000000-0000-4000-8000-000000000056', '00000000-0000-4000-8000-000000000052', 1);
     get diagnostics n = row_count;
@@ -955,9 +864,9 @@ begin
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
 
   insert into uji (nama, lulus, catatan)
-  values ('31. resep dan biaya hanya terlihat oleh admin',
-          staff_resep = 0 and staff_biaya = 0 and n = 0 and admin_resep = 5,
-          'staff baca resep=' || staff_resep || ', staff baca biaya=' || staff_biaya ||
+  values ('31. resep hanya terlihat oleh admin',
+          staff_resep = 0 and n = 0 and admin_resep = 5,
+          'staff baca resep=' || staff_resep ||
           ', staff tambah=' || n || ', admin baca=' || admin_resep || ' ' || msg);
 end $$;
 
@@ -9344,17 +9253,14 @@ delete from public.rejeck_bahan;
 delete from public.bahan where kode like 'BHN-UJI-%';
 delete from public.kategori_bahan where nama in ('Kaleng', 'Kayu', 'Cetak', 'Bahan Baku');
 
-delete from public.barang_harga where barang_id in ('00000000-0000-4000-8000-000000000052', '00000000-0000-4000-8000-000000000053', '00000000-0000-4000-8000-000000000054', '00000000-0000-4000-8000-000000000055');
 delete from public.barang where id in ('00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000052', '00000000-0000-4000-8000-000000000053', '00000000-0000-4000-8000-000000000054', '00000000-0000-4000-8000-000000000055', '00000000-0000-4000-8000-000000000056');
 
 delete from public.mutasi where pembuat_id in ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000034');
-delete from public.barang_harga where barang_id = '00000000-0000-4000-8000-000000000021';
 delete from public.barang where id in ('00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000022', '00000000-0000-4000-8000-000000000023', '00000000-0000-4000-8000-000000000024', '00000000-0000-4000-8000-000000000025');
 delete from public.lokasi where gudang_id in ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000005');
 delete from public.gudang where id in ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000005');
 delete from public.profil where id in ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000034', '00000000-0000-4000-8000-000000000035');
 delete from auth.users where id in ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000034', '00000000-0000-4000-8000-000000000035');
-delete from public.kategori where id = '00000000-0000-4000-8000-000000000041' or nama like 'Kategori %';
 
 -- === hasil: satu tabel, baris terakhir ringkasan ===
 

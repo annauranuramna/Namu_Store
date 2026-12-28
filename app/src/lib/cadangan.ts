@@ -40,11 +40,7 @@ declare global {
 const TABEL = [
   'gudang',
   'lokasi',
-  'kategori',
   'barang',
-  'barang_harga',
-  'barang_satuan',
-  'barang_pengganti',
   'resep',
   'bahan',
   'kategori_bahan',

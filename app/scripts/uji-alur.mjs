@@ -137,11 +137,7 @@ try {
     headers: { Prefer: 'return=representation' },
     body: JSON.stringify({ kode_sku: 'UJI-1', nama: 'Barang Uji', satuan: 'pcs', stok_min: 5 }),
   })
-  await api('barang_satuan', {
-    method: 'POST',
-    body: JSON.stringify({ barang_id: barang.id, urutan: 2, satuan: 'dus', rasio: 12 }),
-  })
-  catat('buat barang + satuan dus (isi 12)', true)
+  catat('buat barang', true)
 
   const [mutasi] = await api('mutasi', {
     method: 'POST',
@@ -167,8 +163,6 @@ try {
     `jumlah=${stokBarang.jumlah}, di_bawah_min=${stokBarang.di_bawah_min}`,
   )
 
-  const [stokRak] = await api(`v_stok_lokasi?lokasi_id=eq.${rak.id}&barang_id=eq.${barang.id}&select=jumlah`)
-  catat('stok di rak jadi 36', Number(stokRak.jumlah) === 36, `jumlah=${stokRak.jumlah}`)
 
   const keluarTerlalu = await api('mutasi', {
     method: 'POST',

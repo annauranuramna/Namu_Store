@@ -17,11 +17,7 @@ const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/
 const NAMA_BERKAS = {
   gudang: 'gudang.xlsx',
   lokasi: 'rak.xlsx',
-  kategori: 'kategori.xlsx',
   barang: 'barang.xlsx',
-  barang_harga: 'harga.xlsx',
-  barang_satuan: 'satuan.xlsx',
-  barang_pengganti: 'pengganti.xlsx',
   resep: 'resep.xlsx',
   bahan: 'bahan.xlsx',
   kategori_bahan: 'kategori-bahan.xlsx',
