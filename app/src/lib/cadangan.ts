@@ -86,6 +86,17 @@ const TABEL = [
 
 const HALAMAN = 1000
 
+// Baris lama (sebelum migrasi 0112) belum punya barang_items di borongan_kelompok_mingguan.
+// Kolom lama per anggota (nama_barang, jumlah_barang, barang_items) dibiarkan apa adanya
+// supaya restore cadangan lama tetap bisa membaca barang dari data anggota.
+function rapikanBaris(tabel: string, baris: Record<string, unknown>[]) {
+  if (tabel !== 'borongan_kelompok_mingguan') return baris
+  return baris.map((satu) => ({
+    ...satu,
+    barang_items: Array.isArray(satu.barang_items) ? satu.barang_items : [],
+  }))
+}
+
 async function ambilSemua(tabel: string) {
   // Halaman berikutnya adalah permintaan tersendiri, jadi tanpa urutan yang tetap database boleh
   // saja mengembalikan baris yang sama dua kali atau melewatkan yang lain. Cadangan separuh itu
@@ -107,7 +118,7 @@ async function ambilSemua(tabel: string) {
     if (jumlah !== null && semua.length >= jumlah) break
   }
   if (semua.length !== jumlah) throw new Error(`baris yang terbaca ${semua.length}, seharusnya ${jumlah}`)
-  return semua
+  return rapikanBaris(tabel, semua)
 }
 
 function hasilGagal(pesan: string): HasilCadangan {
