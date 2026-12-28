@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, ChevronDown, CircleAlert, Download, Loader2, Pencil, Plus, Save, Search, Trash2, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { bacaSemua } from '../lib/baca-semua'
@@ -304,7 +304,7 @@ function cocokSaringan(
   return cocokJenis && cocokCari
 }
 
-export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
+export default function AbsensiKaryawan({ peran, demoAnimasi = null, onSelesaiDemo }: { peran: Peran; demoAnimasi?: 'harian-supir' | 'campuran-borongan' | null; onSelesaiDemo?: () => void }) {
   const [tanggal, setTanggal] = useState(hariIni)
   const [rekapMulai, setRekapMulai] = useState(awalBulanIni)
   const [rekapSelesai, setRekapSelesai] = useState(akhirBulanIni)
@@ -332,6 +332,9 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
   const [pesanBacaTanggal, setPesanBacaTanggal] = useState<string | null>(null)
   const [pesan, setPesan] = useState<string | null>(null)
   const [formTerbuka, setFormTerbuka] = useState(false)
+  const [demoKursor, setDemoKursor] = useState<{ x: number; y: number; klik: boolean } | null>(null)
+  const [demoToast, setDemoToast] = useState<string | null>(null)
+  const demoBerjalanRef = useRef(false)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [bagianTerbuka, setBagianTerbuka] = useState<string | null>(null)
   const [hargaBorongan, setHargaBorongan] = useState<HargaBoronganKaryawan[]>([])
@@ -467,6 +470,94 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
   useEffect(() => {
     if (formTerbuka) setBagianTerbuka('data-karyawan')
   }, [formTerbuka])
+
+  // Demo animasi: pindah kursor ke elemen nyata, isi contoh, seolah-olah menyimpan.
+  useEffect(() => {
+    if (!demoAnimasi) {
+      demoBerjalanRef.current = false
+      setDemoKursor(null)
+      setDemoToast(null)
+      return
+    }
+    if (demoBerjalanRef.current) return
+    if (karyawan.length === 0) return
+    demoBerjalanRef.current = true
+    let dibatalkan = false
+    const timer = (ms: number) => new Promise<void>((resolve) => {
+      window.setTimeout(() => { if (!dibatalkan) resolve() }, ms)
+    })
+          const pindahKursor = async (selector: string, ms = 600) => {
+        const el = document.querySelector(selector) as HTMLElement | null
+        if (el) {
+          const rect = el.getBoundingClientRect()
+          setDemoKursor({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, klik: false })
+        }
+        await timer(ms)
+      }
+    const jalankan = async () => {
+      setBagianTerbuka('data-karyawan')
+      await timer(400)
+      if (demoAnimasi === 'harian-supir') {
+        // buka form karyawan harian pertama
+        const harian = karyawan.find((k) => k.jenis === 'harian')
+        if (harian) {
+          ubahKaryawan(harian)
+          await timer(500)
+        }
+        await pindahKursor('[data-demo="form-supir"]')
+        setFormKaryawan((f) => ({ ...f, isSupir: true }))
+        setDemoKursor((k) => (k ? { ...k, klik: true } : k))
+        await timer(300)
+        setDemoKursor((k) => (k ? { ...k, klik: false } : k))
+        await pindahKursor('[data-demo="form-uang-makan"]')
+        setFormKaryawan((f) => ({ ...f, uangMakan: '20000' }))
+        await timer(600)
+        await pindahKursor('[data-demo="form-simpan"]')
+        setDemoKursor((k) => (k ? { ...k, klik: true } : k))
+        await timer(300)
+        setDemoKursor((k) => (k ? { ...k, klik: false } : k))
+        setDemoToast('Tersimpan (simulasi) — data tidak benar-benar disimpan')
+        await timer(2000)
+        setFormTerbuka(false)
+      } else {
+        // campuran -> borongan individu
+        setBagianTerbuka('absensi-harian')
+        await timer(400)
+        const campuranAwal = karyawan.find((k) => k.jenis === 'campuran')
+        if (campuranAwal) ubahBaris(campuranAwal.id, { status: 'hadir' as any })
+        await timer(300)
+        await pindahKursor('[data-demo="borongan-check"]')
+        // set baris pertama campuran ke borongan
+        const campuran = karyawan.find((k) => k.jenis === 'campuran')
+        if (campuran) {
+          ubahBaris(campuran.id, { jenisHari: 'borongan' as any })
+        }
+        setDemoKursor((k) => (k ? { ...k, klik: true } : k))
+        await timer(300)
+        setDemoKursor((k) => (k ? { ...k, klik: false } : k))
+        await pindahKursor('[data-demo="borongan-barang"]')
+        const campuranRow2 = karyawan.find((k) => k.jenis === 'campuran')
+        const hargaPertama = semuaHarga.find((h) => h.karyawan_id === campuranRow2?.id)
+        if (campuranRow2 && hargaPertama) ubahBoronganHarian(campuranRow2.id, 0, 'barangId', hargaPertama.id)
+        await pindahKursor('[data-demo="borongan-jumlah"]')
+        const campuranRow = karyawan.find((k) => k.jenis === 'campuran')
+        if (campuranRow) ubahBoronganHarian(campuranRow.id, 0, 'jumlah', '10')
+        await pindahKursor('[data-demo="simpan-absensi"]')
+        setDemoKursor((k) => (k ? { ...k, klik: true } : k))
+        await timer(300)
+        setDemoKursor((k) => (k ? { ...k, klik: false } : k))
+        setDemoToast('Tersimpan (simulasi) — data tidak benar-benar disimpan')
+        await timer(2000)
+      }
+      if (!dibatalkan) {
+        setDemoToast(null)
+        setDemoKursor(null)
+        onSelesaiDemo?.()
+      }
+    }
+    jalankan()
+    return () => { dibatalkan = true }
+  }, [demoAnimasi, karyawan.length, semuaHarga.length])
 
   useEffect(() => {
     let aktif = true
@@ -2661,6 +2752,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
+                data-demo="form-supir"
                 checked={formKaryawan.isSupir}
                 onChange={(e) => setFormKaryawan((form) => ({ ...form, isSupir: e.target.checked }))}
                 disabled={menyimpan || memuatDaftar}
@@ -2686,11 +2778,12 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
               </label>
               <label className="ruas min-w-0">
                 <span className="label">Uang makan (Rp)</span>
-                <RupiahInput
-                  nilai={formKaryawan.uangMakan}
-                  onNilai={(v) => setFormKaryawan((form) => ({ ...form, uangMakan: v }))}
-                  disabled={menyimpan || memuatDaftar}
-                />
+                                  <RupiahInput
+                    data-demo="form-uang-makan"
+                    nilai={formKaryawan.uangMakan}
+                    onNilai={(v) => setFormKaryawan((form) => ({ ...form, uangMakan: v }))}
+                    disabled={menyimpan || memuatDaftar}
+                  />
               </label>
             </>
           )}
@@ -2922,7 +3015,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2.5">
-            <button type="submit" className="tombol tombol-utama min-h-11" disabled={menyimpan || memuatDaftar}>
+            <button type="submit" data-demo="form-simpan" className="tombol tombol-utama min-h-11" disabled={menyimpan || memuatDaftar}>
               {menyimpan ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
               {formKaryawan.id
                 ? 'Simpan perubahan'
@@ -3476,6 +3569,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                             <label className="flex min-h-9 items-center gap-1.5 text-sm">
                               <input
                                 type="checkbox"
+                                data-demo="borongan-check"
                                 className="cek-bahan"
                                 checked={item.jenisHari === 'borongan'}
                                 onChange={(e) =>
@@ -3510,6 +3604,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                                             : `Barang borongan ${index + 1}`}
                                         </span>
                                         <select
+                                          data-demo={index === 0 ? 'borongan-barang' : undefined}
                                           value={barisBorongan.barangId}
                                           onChange={(e) =>
                                             ubahBoronganHarian(
@@ -3537,6 +3632,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                                         <span className="absensi-label bantuan">Jumlah barang</span>
                                         <input
                                           type="number"
+                                          data-demo={index === 0 ? 'borongan-jumlah' : undefined}
                                           min="0"
                                           step="any"
                                           value={barisBorongan.jumlah}
@@ -3653,6 +3749,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
+                data-demo="simpan-absensi"
                 className="tombol tombol-utama min-h-11"
                 disabled={menyimpan || sedangMemuat || baris.length === 0 || Boolean(pesanBacaDaftar || pesanBacaTanggal)}
                 onClick={() => void simpanAbsensi()}
@@ -4759,6 +4856,29 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
           </div>
         )}
       </section>
+
+      {(demoKursor || demoToast) && (
+        <div className="pointer-events-none fixed inset-0 z-[9999]">
+          {demoKursor && (
+            <div
+              className="absolute transition-all duration-500 ease-out"
+              style={{ left: demoKursor.x, top: demoKursor.y, transform: 'translate(-4px, -4px)' }}
+            >
+              <svg width="20" height="20" viewBox="0 0 20 20" className={demoKursor.klik ? 'scale-90' : 'scale-100'} style={{ transition: 'transform 120ms' }}>
+                <path d="M2 2 L2 16 L6 12 L9 19 L11 18 L8 11 L15 11 Z" fill="#1f2937" stroke="#fff" strokeWidth="1" />
+              </svg>
+            </div>
+          )}
+          {demoToast && (
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-[var(--kaca)] px-4 py-2 text-sm font-semibold shadow">
+              {demoToast}
+            </div>
+          )}
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-[var(--kaca)] px-3 py-1.5 text-xs font-semibold shadow">
+            Mode demo — data tidak disimpan
+          </div>
+        </div>
+      )}
 
     </div>
   )

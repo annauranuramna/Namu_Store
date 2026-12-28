@@ -239,6 +239,7 @@ export default function App() {
   // Ditaruh bersama state lain, sebelum layar masuk yang punya early return.
   const [versiIzin, setVersiIzin] = useState(0)
   const [tutorialBaru, setTutorialBaru] = useState(false)
+  const [demoAnimasi, setDemoAnimasi] = useState<'harian-supir' | 'campuran-borongan' | null>(null)
   const [sibuk, setSibuk] = useState(false)
   const [merestore, setMerestore] = useState(false)
   const [menuHp, setMenuHp] = useState(false)
@@ -812,14 +813,14 @@ export default function App() {
             <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} peran={peranAktif} />
           )}
           {tab === 'laporan' && <LaporanOmset />}
-          {tab === 'absensi' && <AbsensiKaryawan peran={peranAktif} />}
+          {tab === 'absensi' && <AbsensiKaryawan peran={peranAktif} demoAnimasi={demoAnimasi} onSelesaiDemo={() => { setDemoAnimasi(null); setTab('tutorial') }} />}
           {tab === 'biaya-operasional' && <BiayaOperasional />}
           {tab === 'rekap-gaji' && <RekapGaji peran={peranAktif} />}
           {tab === 'laporan-beli' && <LaporanPembelian />}
           {tab === 'keluar' && <LaporanKeluar />}
           {tab === 'packing-keluar' && <PengeluaranPacking />}
           {tab === 'rejeck' && <DataRejeck peran={peranAktif} />}
-          {tab === 'tutorial' && <Tutorial onBukaMenu={(menu) => setTab(menu)} />}
+          {tab === 'tutorial' && <Tutorial onBukaMenu={(menu) => setTab(menu)} onMulaiDemo={(id) => { setDemoAnimasi(id); setTab('absensi') }} />}
         </div>
       </main>
 
