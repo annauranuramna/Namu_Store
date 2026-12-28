@@ -81,8 +81,6 @@ export type PermintaanIzin = {
   dibuat_pada: string
 }
 
-export const TABEL_IZIN = Object.keys(LABEL_TABEL) as TabelIzin[]
-
 /** Kirim permintaan izin. Penolakan (alasan kosong, baris sudah berubah) datang sebagai error. */
 export async function kirimIzin(minta: MintaIzin, alasan: string) {
   return supabase.rpc('minta_izin_tabel', {
