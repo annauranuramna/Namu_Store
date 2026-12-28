@@ -1,5 +1,6 @@
 import { ISTILAH, LANGKAH_AWAL, PANDUAN } from '../lib/tutorial'
 import type { Tab } from '../lib/tab'
+import DemoAnimasi from '../components/DemoAnimasi'
 
 export default function Tutorial({ onBukaMenu }: { onBukaMenu: (tab: Tab) => void }) {
   return (
@@ -52,6 +53,19 @@ export default function Tutorial({ onBukaMenu }: { onBukaMenu: (tab: Tab) => voi
           belum tentu aktif di database produksi. Sebagian tersedia berarti baru sebagian fiturnya yang siap. Belum
           tersedia berarti fitur belum ada.
         </p>
+      </section>
+
+      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+        <div>
+          <h2 className="bagian-judul">Demo animasi (simulasi)</h2>
+          <p className="bagian-sub">
+            Kursor bergerak sendiri dan mengisi contoh. Data tidak benar-benar disimpan.
+          </p>
+        </div>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <DemoAnimasi skenario="harian-supir" />
+          <DemoAnimasi skenario="campuran-borongan" />
+        </div>
       </section>
 
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">

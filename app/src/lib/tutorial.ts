@@ -588,4 +588,19 @@ export const PANDUAN: readonly PoinTutorial[] = [
     ],
     tujuan: { tab: 'produksi', label: 'Produksi' },
   },
+  {
+    nomor: 30,
+    judul: 'Demo animasi (simulasi) di halaman Tutorial',
+    status: 'Tersedia',
+    langkah: [
+      'Buka menu Tutorial, lalu cari bagian Demo animasi (simulasi).',
+      'Tekan Putar demo pada salah satu kartu: karyawan harian menjadi supir/kernet, atau karyawan campuran menjadi borongan individu.',
+      'Kursor bergerak sendiri, mengisi contoh, dan seolah-olah menyimpan. Data tidak benar-benar berubah.',
+      'Tekan Ulangi demo untuk memutar lagi, atau Reset untuk mengosongkan contoh.',
+    ],
+    efek: [
+      'Pengguna bisa melihat contoh langkah tanpa mengubah data toko.',
+    ],
+    tujuan: { tab: 'absensi', label: 'Absensi Karyawan' },
+  },
 ]
