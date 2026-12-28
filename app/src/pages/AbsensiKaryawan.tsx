@@ -1118,7 +1118,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
           karyawanId: item.id,
           nama: item.nama,
           jenis: item.jenis,
-          isSupir: item.is_supir ?? false,
+          isSupir: item.jenis === 'campuran' ? false : (item.is_supir ?? false),
           jamMasukKaryawan: item.jam_masuk,
           shift: jam?.shift ?? 'pagi',
           masuk: masukTersimpan || jam?.masuk || jamSetelan,
@@ -1127,7 +1127,10 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
             catatan?.status === 'hadir' && catatan.jam_lembur ? String(catatan.jam_lembur) : '',
           status: catatan?.status ?? '',
           keterangan: catatan?.keterangan ?? '',
-          jenisHari: (catatan?.jenis_hari ?? '') as BarisAbsensi['jenisHari'],
+          jenisHari:
+            item.jenis === 'campuran'
+              ? ((catatan?.jenis_hari === 'borongan' ? 'borongan' : 'harian') as BarisAbsensi['jenisHari'])
+              : ((catatan?.jenis_hari ?? '') as BarisAbsensi['jenisHari']),
           supirHarian: catatan?.status === 'hadir' && catatan.is_supir,
           uangMakan: item.uang_makan,
         }
@@ -1599,6 +1602,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
   }
 
   async function ubahStatusSupir(item: Karyawan, aktif: boolean) {
+    if (item.jenis === 'campuran') return
     if (menyimpanSupir || menyimpan) return
     setPesan(null)
     if (aktif && !(item.uang_makan !== null && item.uang_makan > 0)) {
@@ -2191,7 +2195,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
         item.tarif_lembur_per_jam === null ? '' : String(item.tarif_lembur_per_jam),
       divisi: item.divisi ?? '',
       gajiHarian: item.gaji_harian === null ? '' : String(item.gaji_harian),
-      isSupir: item.is_supir ?? false,
+      isSupir: item.jenis === 'campuran' ? false : (item.is_supir ?? false),
       uangMakan: item.uang_makan === null ? '' : String(item.uang_makan),
       upahSupir: item.upah_supir === null || item.upah_supir === undefined ? '' : String(item.upah_supir),
       jamMasuk: item.jam_masuk === null ? '' : String(item.jam_masuk),
@@ -2537,6 +2541,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                   setFormKaryawan((form) => ({
                     ...form,
                     jenis: e.target.value as FormKaryawan['jenis'],
+                    isSupir: e.target.value === 'campuran' ? false : form.isSupir,
                   }))
                 }
                 disabled={menyimpan || memuatDaftar}
@@ -2652,16 +2657,21 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
               </label>
             </div>
           )}
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={formKaryawan.isSupir}
-              onChange={(e) => setFormKaryawan((form) => ({ ...form, isSupir: e.target.checked }))}
-              disabled={menyimpan || memuatDaftar}
-            />
-            Supir / kernet
-          </label>
-          {formKaryawan.isSupir && (
+          {formKaryawan.jenis !== 'campuran' && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={formKaryawan.isSupir}
+                onChange={(e) => setFormKaryawan((form) => ({ ...form, isSupir: e.target.checked }))}
+                disabled={menyimpan || memuatDaftar}
+              />
+              Supir / kernet
+            </label>
+          )}
+          {formKaryawan.jenis === 'campuran' && (
+            <p className="bantuan">Karyawan campuran tidak bisa ditandai supir/kernet.</p>
+          )}
+          {formKaryawan.isSupir && formKaryawan.jenis !== 'campuran' && (
             <>
               <label className="ruas min-w-0">
                 <span className="label">Gaji supir/kernet per hari (opsional)</span>
@@ -2974,18 +2984,20 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                   <Pencil size={14} />
                   Ubah
                 </button>
-                <button
-                  type="button"
-                  className="tombol min-h-11"
-                  disabled={menyimpan || menyimpanSupir || memuatDaftar}
-                  onClick={() => void ubahStatusSupir(karyawanDetail, !karyawanDetail.is_supir)}
-                >
-                  {menyimpanSupir
-                    ? 'Menyimpan…'
-                    : karyawanDetail.is_supir
-                      ? 'Matikan supir/kernet'
-                      : 'Jadikan supir/kernet'}
-                </button>
+                {karyawanDetail.jenis !== 'campuran' && (
+                  <button
+                    type="button"
+                    className="tombol min-h-11"
+                    disabled={menyimpan || menyimpanSupir || memuatDaftar}
+                    onClick={() => void ubahStatusSupir(karyawanDetail, !karyawanDetail.is_supir)}
+                  >
+                    {menyimpanSupir
+                      ? 'Menyimpan…'
+                      : karyawanDetail.is_supir
+                        ? 'Matikan supir/kernet'
+                        : 'Jadikan supir/kernet'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="tombol min-h-11"
@@ -3443,7 +3455,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                             </span>
                             {setengahHari(item) && <span className="chip">Setengah hari</span>}
                           </span>
-                          {item.isSupir && item.uangMakan !== null && (
+                          {item.isSupir && item.uangMakan !== null && item.jenis !== 'campuran' && (
                             <label className="flex min-h-9 items-center gap-1.5 text-sm">
                               <input
                                 type="checkbox"
@@ -3461,21 +3473,23 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                             </label>
                           )}
                           {item.jenis === 'campuran' && (
-                            <select
-                              value={item.jenisHari}
-                              onChange={(e) =>
-                                ubahBaris(item.karyawanId, {
-                                  jenisHari: e.target.value as 'harian' | 'borongan' | '',
-                                })
-                              }
-                              disabled={menyimpan || sedangMemuat}
-                              className="isian isian-ringkas"
-                              aria-label={`Jenis hari ${item.nama}`}
-                            >
-                              <option value="">Jenis hari…</option>
-                              <option value="harian">Harian</option>
-                              <option value="borongan">Borongan</option>
-                            </select>
+                            <label className="flex min-h-9 items-center gap-1.5 text-sm">
+                              <input
+                                type="checkbox"
+                                className="cek-bahan"
+                                checked={item.jenisHari === 'borongan'}
+                                onChange={(e) =>
+                                  ubahBaris(item.karyawanId, {
+                                    jenisHari: (e.target.checked ? 'borongan' : 'harian') as BarisAbsensi['jenisHari'],
+                                  })
+                                }
+                                disabled={menyimpan || sedangMemuat}
+                              />
+                              <span>
+                                Borongan{" "}
+                                <span className="bantuan">· hari ini borongan</span>
+                              </span>
+                            </label>
                           )}
                           {(item.jenis === 'borongan' ||
                             (item.jenis === 'campuran' && item.jenisHari === 'borongan')) && (

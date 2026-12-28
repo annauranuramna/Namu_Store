@@ -1645,7 +1645,7 @@ export function buatKlienDemo() {
       bpjs: Object.prototype.hasOwnProperty.call(args, 'p_bpjs') ? bpjs : (lama?.bpjs ?? null),
       divisi: Object.prototype.hasOwnProperty.call(args, 'p_divisi') ? divisi : (lama?.divisi ?? null),
       gaji_harian: Object.prototype.hasOwnProperty.call(args, 'p_gaji_harian') ? (gajiHarian === null ? null : uang(gajiHarian ?? 0)) : (lama?.gaji_harian ?? null),
-      is_supir: isSupir === null ? (lama?.is_supir ?? false) : isSupir,
+      is_supir: jenis === 'campuran' ? false : (isSupir === null ? (lama?.is_supir ?? false) : isSupir),
       uang_makan: uangMakan === null ? (lama?.uang_makan ?? null) : uang(uangMakan),
       upah_supir: Object.prototype.hasOwnProperty.call(args, 'p_upah_supir') ? (upahSupir === null ? null : uang(upahSupir)) : (lama?.upah_supir ?? null),
       jam_masuk: Object.prototype.hasOwnProperty.call(args, 'p_jam_masuk') ? jamMasuk : (lama?.jam_masuk ?? null),
@@ -2468,15 +2468,16 @@ export function buatKlienDemo() {
           String(baris.nama).trim().toLowerCase() === nama.toLowerCase(),
       )
       if (!pegawai) throw buatGalat(`Karyawan ${nama} tidak ditemukan pada daftar.`)
-      const jenisHari = item.jenis_hari === 'harian' || item.jenis_hari === 'borongan' ? item.jenis_hari : null
+      let jenisHari = item.jenis_hari === 'harian' || item.jenis_hari === 'borongan' ? item.jenis_hari : null
+      if (pegawai.jenis === 'campuran' && status === 'hadir' && !jenisHari) {
+        jenisHari = 'harian'
+      }
       const terlambat = item.terlambat === true && status === 'hadir'
       const setengahHari = item.setengah_hari === true && status === 'hadir'
-      const isSupir = item.is_supir === true && status === 'hadir'
+      const isSupir = item.is_supir === true && status === 'hadir' && pegawai.jenis !== 'campuran'
       const jamMasuk = typeof item.jam_masuk === 'string' && item.jam_masuk.trim() ? item.jam_masuk.trim() : null
       const jamKeluar = typeof item.jam_keluar === 'string' && item.jam_keluar.trim() ? item.jam_keluar.trim() : null
-      if (pegawai.jenis === 'campuran' && status === 'hadir' && !jenisHari) {
-        throw buatGalat(`Pilih jenis hari (harian/borongan) untuk ${nama} yang masuk.`)
-      }
+
       const bolehBorongan =
         pegawai.jenis === 'borongan' || (pegawai.jenis === 'campuran' && jenisHari === 'borongan')
       let boronganHargaId: string | null = null
