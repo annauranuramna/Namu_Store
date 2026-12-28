@@ -1843,6 +1843,48 @@ export function buatKlienDemo() {
       Math.round((Date.parse(`${selesai}T00:00:00Z`) - Date.parse(`${mulai}T00:00:00Z`)) / 86_400_000) + 1
     if (!Number.isSafeInteger(jumlahHari) || jumlahHari < 1) throw buatGalat('Bulan gajian tidak valid.')
     if (jumlahHari > 367) throw buatGalat('Periode borongan maksimal 367 hari.')
+    const total = Number(args.p_total)
+    if (!Number.isFinite(total) || total <= 0 || total > 999999999999.99) {
+      throw buatGalat('Total pendapatan kelompok harus lebih dari nol.')
+    }
+    if (Math.round(total * 100) / 100 !== total) {
+      throw buatGalat('Total pendapatan kelompok maksimal dua angka desimal.')
+    }
+    const barangItems: { nama: string; jumlah: number }[] = []
+    if (args.p_barang_items != null) {
+      if (!Array.isArray(args.p_barang_items)) {
+        throw buatGalat('Daftar barang produksi kelompok tidak valid.')
+      }
+      if (args.p_barang_items.length > 50) {
+        throw buatGalat('Barang produksi kelompok maksimal 50 baris.')
+      }
+      for (const it of args.p_barang_items as Record<string, unknown>[]) {
+        if (!it || typeof it !== 'object') {
+          throw buatGalat('Baris barang produksi kelompok tidak valid.')
+        }
+        const namaBarang = String(it?.nama ?? '').trim()
+        const teksJumlah = String(it?.jumlah ?? '').trim()
+        if (namaBarang === '' && teksJumlah === '') continue
+        if (namaBarang === '') {
+          throw buatGalat(`Isi nama barang produksi kelompok pada baris ${barangItems.length + 1}.`)
+        }
+        if (namaBarang.length > 200) {
+          throw buatGalat('Nama barang produksi kelompok maksimal 200 karakter.')
+        }
+        const jumlahBarang = teksJumlah === '' ? 0 : Number(teksJumlah)
+        if (
+          !Number.isFinite(jumlahBarang) ||
+          jumlahBarang < 0 ||
+          jumlahBarang > 999999999999.99 ||
+          Math.round(jumlahBarang * 100) / 100 !== jumlahBarang
+        ) {
+          throw buatGalat(
+            `Jumlah barang ${namaBarang} harus angka 0 atau lebih dengan maksimal dua desimal.`,
+          )
+        }
+        barangItems.push({ nama: namaBarang, jumlah: jumlahBarang })
+      }
+    }
     const anggotaMasuk = Array.isArray(args.p_anggota) ? (args.p_anggota as Baris[]) : []
     if (anggotaMasuk.length === 0) throw buatGalat('Tambahkan minimal satu anggota kelompok.')
     if (anggotaMasuk.length > 50) throw buatGalat('Anggota kelompok maksimal 50 orang.')
@@ -1857,11 +1899,7 @@ export function buatKlienDemo() {
       nama: string
       pemimpin: boolean
       hari_masuk: number
-      upah: number
       urutan: number
-      nama_barang: string | null
-      jumlah_barang: number | null
-      barang_items: { nama: string; jumlah: number }[]
     }[] = []
     for (const item of anggotaMasuk) {
       if (!item || typeof item !== 'object') throw buatGalat('Daftar anggota kelompok tidak valid.')
@@ -1879,55 +1917,27 @@ export function buatKlienDemo() {
       if (!Number.isFinite(hari) || !Number.isInteger(hari) || hari < 0 || hari > jumlahHari) {
         throw buatGalat(`Hari masuk ${anggota.nama} harus bilangan bulat 0 sampai ${jumlahHari}.`)
       }
-      const upah = Number(item?.upah)
-      if (!Number.isFinite(upah) || upah < 0 || upah > 999999999999.99) {
-        throw buatGalat(`Pendapatan ${anggota.nama} harus angka 0 atau lebih.`)
-      }
-      if (Math.round(upah * 100) / 100 !== upah) {
-        throw buatGalat(`Pendapatan ${anggota.nama} maksimal dua angka desimal.`)
-      }
-      const barangItems: { nama: string; jumlah: number }[] = []
-      if (Array.isArray(item?.items)) {
-        if (item.items.length > 50) throw buatGalat(`Barang untuk ${anggota.nama} maksimal 50 baris.`)
-        for (const it of item.items as Record<string, unknown>[]) {
-          const namaBarang = String(it?.nama ?? '').trim()
-          if (!namaBarang) continue
-          if (namaBarang.length > 200) throw buatGalat(`Nama barang ${anggota.nama} maksimal 200 karakter.`)
-          const teksJumlah = String(it?.jumlah ?? '').trim()
-          const jumlahBarang = teksJumlah === '' ? 0 : Number(teksJumlah)
-          if (!Number.isFinite(jumlahBarang) || jumlahBarang < 0 || jumlahBarang > 999999999999.99 || Math.round(jumlahBarang * 100) / 100 !== jumlahBarang) {
-            throw buatGalat(`Jumlah barang ${anggota.nama} harus angka 0 atau lebih dengan maksimal dua desimal.`)
-          }
-          barangItems.push({ nama: namaBarang, jumlah: jumlahBarang })
-        }
-      } else {
-        const namaBarang = String(item?.barang ?? '').trim()
-        if (namaBarang) {
-          if (namaBarang.length > 200) throw buatGalat(`Nama barang ${anggota.nama} maksimal 200 karakter.`)
-          const teksJumlah = String(item?.jumlah ?? '').trim()
-          const jumlahBarang = teksJumlah === '' ? 0 : Number(teksJumlah)
-          if (!Number.isFinite(jumlahBarang) || jumlahBarang < 0 || jumlahBarang > 999999999999.99 || Math.round(jumlahBarang * 100) / 100 !== jumlahBarang) {
-            throw buatGalat(`Jumlah barang ${anggota.nama} harus angka 0 atau lebih dengan maksimal dua desimal.`)
-          }
-          barangItems.push({ nama: namaBarang, jumlah: jumlahBarang })
-        }
-      }
-      const pertama = barangItems[0]
       baris.push({
         nama: String(anggota.nama),
         pemimpin: anggota.pemimpin === true,
         hari_masuk: hari,
-        upah,
         urutan: Number(anggota.urutan ?? 0),
-        nama_barang: pertama ? pertama.nama : null,
-        jumlah_barang: pertama ? pertama.jumlah : null,
-        barang_items: barangItems,
       })
     }
     const totalHari = baris.reduce((n, b) => n + b.hari_masuk, 0)
     if (totalHari === 0) throw buatGalat('Isi hari masuk minimal satu anggota.')
-    const total = baris.reduce((n, b) => n + b.upah, 0)
-    if (total <= 0) throw buatGalat('Isi pendapatan lebih dari nol.')
+    // Upah = total pendapatan kelompok x hari masuk anggota / total hari masuk anggota.
+    const upahBaris = baris.map((b) => uang((total * b.hari_masuk) / totalHari))
+    let selisih = uang(total - upahBaris.reduce((n, v) => n + v, 0))
+    if (selisih !== 0) {
+      for (let i = baris.length - 1; i >= 0; i -= 1) {
+        if (baris[i].hari_masuk > 0) {
+          upahBaris[i] = uang(upahBaris[i] + selisih)
+          selisih = 0
+          break
+        }
+      }
+    }
     let header = boronganKelompokMingguan.find(
       (m) =>
         String(m.kelompok_id) === kelompokId &&
@@ -1938,6 +1948,7 @@ export function buatKlienDemo() {
       header.selesai = selesai
       header.total_pendapatan = uang(total)
       header.total_hari = totalHari
+      header.barang_items = barangItems
       header.diperbarui_pada = new Date().toISOString()
     } else {
       header = {
@@ -1948,6 +1959,7 @@ export function buatKlienDemo() {
         selesai,
         total_pendapatan: uang(total),
         total_hari: totalHari,
+        barang_items: barangItems,
         dibuat_pada: new Date().toISOString(),
         diperbarui_pada: new Date().toISOString(),
       }
@@ -1981,7 +1993,7 @@ export function buatKlienDemo() {
       }
     }
     const hasil: Baris[] = []
-    baris.forEach((b) => {
+    baris.forEach((b, i) => {
       const row: Baris = {
         id: idBaru('bma'),
         pemilik: uidSekarang,
@@ -1989,11 +2001,11 @@ export function buatKlienDemo() {
         nama: b.nama,
         pemimpin: b.pemimpin,
         hari_masuk: b.hari_masuk,
-        upah: b.upah,
+        upah: upahBaris[i],
         urutan: b.urutan,
-        nama_barang: b.nama_barang,
-        jumlah_barang: b.jumlah_barang,
-        barang_items: b.barang_items,
+        nama_barang: null,
+        jumlah_barang: null,
+        barang_items: [],
         dibuat_pada: new Date().toISOString(),
       }
       boronganKelompokMingguanAnggota.push(row)

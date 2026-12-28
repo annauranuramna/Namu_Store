@@ -8051,6 +8051,7 @@ declare
   v_selesai_sebelum_ditolak boolean := false;
   v_mingguan_id2 uuid;
   v_jumlah_biaya int;
+  v_barang_salah_ditolak boolean := false;
   v_ok boolean := false;
   v_detail text := '';
 begin
@@ -8102,11 +8103,16 @@ begin
     v_kelompok.id,
     date '2027-08-02',
     date '2027-08-08',
+    2100000,
     jsonb_build_array(
-      jsonb_build_object('nama', 'A', 'hari_masuk', 7, 'upah', 700000),
-      jsonb_build_object('nama', 'B', 'hari_masuk', 5, 'upah', 500000),
-      jsonb_build_object('nama', 'C', 'hari_masuk', 5, 'upah', 500000),
-      jsonb_build_object('nama', 'D', 'hari_masuk', 4, 'upah', 400000)
+      jsonb_build_object('nama', 'A', 'hari_masuk', 7),
+      jsonb_build_object('nama', 'B', 'hari_masuk', 5),
+      jsonb_build_object('nama', 'C', 'hari_masuk', 5),
+      jsonb_build_object('nama', 'D', 'hari_masuk', 4)
+    ),
+    jsonb_build_array(
+      jsonb_build_object('nama', 'Barang A', 'jumlah', 10),
+      jsonb_build_object('nama', 'Barang B', 'jumlah', 2.5)
     )
   );
   select id, total_hari into v_mingguan_id, v_total_hari
@@ -8130,7 +8136,9 @@ begin
   v_gajian_pertama := v_total_hari = 21
     and v_upah_a = 700000 and v_upah_b = 500000 and v_upah_c = 500000 and v_upah_d = 400000
     and v_jumlah_upah = 2100000
-    and (select selesai from public.borongan_kelompok_mingguan where id = v_mingguan_id) = date '2027-08-08';
+    and (select selesai from public.borongan_kelompok_mingguan where id = v_mingguan_id) = date '2027-08-08'
+    and (select barang_items from public.borongan_kelompok_mingguan where id = v_mingguan_id)
+      = '[{"nama": "Barang A", "jumlah": 10}, {"nama": "Barang B", "jumlah": 2.5}]'::jsonb;
   v_detail := 'anggota=' || v_jumlah_anggota || ', hari=' || coalesce(v_total_hari::text, 'null')
     || ', upah=' || coalesce(v_upah_a::text, 'null') || '/' || coalesce(v_upah_b::text, 'null')
     || '/' || coalesce(v_upah_c::text, 'null') || '/' || coalesce(v_upah_d::text, 'null')
@@ -8158,11 +8166,12 @@ begin
     v_kelompok.id,
     date '2027-08-02',
     date '2027-08-08',
+    1000,
     jsonb_build_array(
-      jsonb_build_object('nama', 'A', 'hari_masuk', 1, 'upah', 333.33),
-      jsonb_build_object('nama', 'B', 'hari_masuk', 1, 'upah', 333.33),
-      jsonb_build_object('nama', 'C', 'hari_masuk', 1, 'upah', 333.34),
-      jsonb_build_object('nama', 'D', 'hari_masuk', 0, 'upah', 0)
+      jsonb_build_object('nama', 'A', 'hari_masuk', 1),
+      jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+      jsonb_build_object('nama', 'C', 'hari_masuk', 1),
+      jsonb_build_object('nama', 'D', 'hari_masuk', 0)
     )
   );
   select count(*) into v_jumlah_mingguan
@@ -8203,12 +8212,12 @@ begin
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
-      v_kelompok.id, date '2027-08-09', date '2027-08-15',
+      v_kelompok.id, date '2027-08-09', date '2027-08-15', 1000,
       jsonb_build_array(
-        jsonb_build_object('nama', 'A', 'hari_masuk', 8, 'upah', 250),
-        jsonb_build_object('nama', 'B', 'hari_masuk', 1, 'upah', 250),
-        jsonb_build_object('nama', 'C', 'hari_masuk', 1, 'upah', 250),
-        jsonb_build_object('nama', 'D', 'hari_masuk', 1, 'upah', 250)
+        jsonb_build_object('nama', 'A', 'hari_masuk', 8),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 1)
       )
     );
   exception when raise_exception then
@@ -8217,12 +8226,12 @@ begin
 
   -- Periode bebas: 4 hari, hari masuk 4 diterima dan hari 5 ditolak.
   perform public.simpan_borongan_kelompok_mingguan(
-    v_kelompok.id, date '2027-09-01', date '2027-09-04',
+    v_kelompok.id, date '2027-09-01', date '2027-09-04', 500,
     jsonb_build_array(
-      jsonb_build_object('nama', 'A', 'hari_masuk', 4, 'upah', 400),
-      jsonb_build_object('nama', 'B', 'hari_masuk', 1, 'upah', 100),
-      jsonb_build_object('nama', 'C', 'hari_masuk', 0, 'upah', 0),
-      jsonb_build_object('nama', 'D', 'hari_masuk', 0, 'upah', 0)
+      jsonb_build_object('nama', 'A', 'hari_masuk', 4),
+      jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+      jsonb_build_object('nama', 'C', 'hari_masuk', 0),
+      jsonb_build_object('nama', 'D', 'hari_masuk', 0)
     )
   );
   select id into v_mingguan_id2
@@ -8241,12 +8250,12 @@ begin
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
-      v_kelompok.id, date '2027-09-01', date '2027-09-04',
+      v_kelompok.id, date '2027-09-01', date '2027-09-04', 500,
       jsonb_build_array(
-        jsonb_build_object('nama', 'A', 'hari_masuk', 5, 'upah', 400),
-        jsonb_build_object('nama', 'B', 'hari_masuk', 1, 'upah', 100),
-        jsonb_build_object('nama', 'C', 'hari_masuk', 0, 'upah', 0),
-        jsonb_build_object('nama', 'D', 'hari_masuk', 0, 'upah', 0)
+        jsonb_build_object('nama', 'A', 'hari_masuk', 5),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 0),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 0)
       )
     );
   exception when raise_exception then
@@ -8255,12 +8264,12 @@ begin
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
-      v_kelompok.id, date '2027-09-10', date '2027-09-09',
+      v_kelompok.id, date '2027-09-10', date '2027-09-09', 200,
       jsonb_build_array(
-        jsonb_build_object('nama', 'A', 'hari_masuk', 1, 'upah', 100),
-        jsonb_build_object('nama', 'B', 'hari_masuk', 1, 'upah', 100),
-        jsonb_build_object('nama', 'C', 'hari_masuk', 0, 'upah', 0),
-        jsonb_build_object('nama', 'D', 'hari_masuk', 0, 'upah', 0)
+        jsonb_build_object('nama', 'A', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 0),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 0)
       )
     );
   exception when raise_exception then
@@ -8274,12 +8283,12 @@ begin
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
-      v_kelompok.id, date '2027-08-09', date '2027-08-15',
+      v_kelompok.id, date '2027-08-09', date '2027-08-15', 1000,
       jsonb_build_array(
-        jsonb_build_object('nama', 'A', 'hari_masuk', 0, 'upah', 0),
-        jsonb_build_object('nama', 'B', 'hari_masuk', 0, 'upah', 0),
-        jsonb_build_object('nama', 'C', 'hari_masuk', 0, 'upah', 0),
-        jsonb_build_object('nama', 'D', 'hari_masuk', 0, 'upah', 0)
+        jsonb_build_object('nama', 'A', 'hari_masuk', 0),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 0),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 0),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 0)
       )
     );
   exception when raise_exception then
@@ -8288,12 +8297,12 @@ begin
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
-      v_kelompok.id, date '2027-08-09', date '2027-08-15',
+      v_kelompok.id, date '2027-08-09', date '2027-08-15', 1000,
       jsonb_build_array(
-        jsonb_build_object('nama', 'A', 'hari_masuk', 1, 'upah', 250),
-        jsonb_build_object('nama', 'B', 'hari_masuk', 1, 'upah', 250),
-        jsonb_build_object('nama', 'C', 'hari_masuk', 1, 'upah', 250),
-        jsonb_build_object('nama', 'Z', 'hari_masuk', 1, 'upah', 250)
+        jsonb_build_object('nama', 'A', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'Z', 'hari_masuk', 1)
       )
     );
   exception when raise_exception then
@@ -8302,16 +8311,31 @@ begin
 
   begin
     perform public.simpan_borongan_kelompok_mingguan(
-      v_kelompok.id, date '2027-08-09', date '2027-08-15',
+      v_kelompok.id, date '2027-08-09', date '2027-08-15', 0,
       jsonb_build_array(
-        jsonb_build_object('nama', 'A', 'hari_masuk', 1, 'upah', 0),
-        jsonb_build_object('nama', 'B', 'hari_masuk', 1, 'upah', 0),
-        jsonb_build_object('nama', 'C', 'hari_masuk', 1, 'upah', 0),
-        jsonb_build_object('nama', 'D', 'hari_masuk', 1, 'upah', 0)
+        jsonb_build_object('nama', 'A', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 1)
       )
     );
   exception when raise_exception then
     v_total_nol_ditolak := true;
+  end;
+
+  begin
+    perform public.simpan_borongan_kelompok_mingguan(
+      v_kelompok.id, date '2027-08-09', date '2027-08-15', 1000,
+      jsonb_build_array(
+        jsonb_build_object('nama', 'A', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'B', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'C', 'hari_masuk', 1),
+        jsonb_build_object('nama', 'D', 'hari_masuk', 1)
+      ),
+      jsonb_build_array(jsonb_build_object('nama', 'Barang A', 'jumlah', -1))
+    );
+  exception when raise_exception then
+    v_barang_salah_ditolak := true;
   end;
 
   begin
@@ -8352,15 +8376,16 @@ begin
     and v_anggota_asing_ditolak and v_total_nol_ditolak
     and v_kelompok_terpakai_ditolak and v_hapus_mingguan and v_hapus_kelompok
     and v_biaya_pertama and v_biaya_ulang and v_biaya_hapus
-    and v_periode_bebas and v_hari_lewat_ditolak and v_selesai_sebelum_ditolak;
+    and v_periode_bebas and v_hari_lewat_ditolak and v_selesai_sebelum_ditolak
+    and v_barang_salah_ditolak;
 
   insert into uji (nama, lulus, catatan)
-  values ('125. borongan kelompok mingguan mencatat upah per anggota sesuai laporan leader',
+  values ('125. borongan kelompok membagi total pendapatan menurut hari masuk',
           v_ok, v_detail
             || ' | ulang=' || v_gajian_ulang
             || ' | tolak dobel/leader=' || v_duplikat_ditolak || '/' || v_leader_ditolak
-            || ' | tolak hari8/nol/asing/total0=' || v_hari_lebih_ditolak || '/' || v_hari_nol_ditolak
-            || '/' || v_anggota_asing_ditolak || '/' || v_total_nol_ditolak
+            || ' | tolak hari8/nol/asing/total0/barang=' || v_hari_lebih_ditolak || '/' || v_hari_nol_ditolak
+            || '/' || v_anggota_asing_ditolak || '/' || v_total_nol_ditolak || '/' || v_barang_salah_ditolak
             || ' | tolak hapus terpakai=' || v_kelompok_terpakai_ditolak
             || ' | hapus mingguan/kelompok=' || v_hapus_mingguan || '/' || v_hapus_kelompok
             || ' | biaya pertama/ulang/hapus=' || v_biaya_pertama || '/' || v_biaya_ulang
@@ -8371,7 +8396,7 @@ exception when others then
   reset role;
   set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","email":"uji-admin@namu.test"}';
   insert into uji (nama, lulus, catatan)
-  values ('125. borongan kelompok mingguan mencatat upah per anggota sesuai laporan leader',
+  values ('125. borongan kelompok membagi total pendapatan menurut hari masuk',
           false, 'galat: ' || sqlerrm);
 end $$;
 

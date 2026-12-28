@@ -83,6 +83,7 @@ type MingguanBorongan = {
   selesai: string
   totalPendapatan: number
   totalHari: number
+  barangItems: BarangMingguan[]
   anggota: AnggotaMingguanBorongan[]
 }
 
@@ -358,19 +359,14 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
     const d = new Date()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
   })
-  const [pendapatanMingguan, setPendapatanMingguan] = useState<Record<string, string>>({})
+  const [totalPendapatanMingguan, setTotalPendapatanMingguan] = useState('')
   const [hariMasukMingguan, setHariMasukMingguan] = useState<Record<string, string>>({})
-  const [barangItemsMingguan, setBarangItemsMingguan] = useState<
-    Record<string, { nama: string; jumlah: string }[]>
-  >({})
+  const [barangProduksiMingguan, setBarangProduksiMingguan] = useState<
+    { nama: string; jumlah: string }[]
+  >([])
   const [menyimpanMingguan, setMenyimpanMingguan] = useState(false)
   const [pesanMingguan, setPesanMingguan] = useState<string | null>(null)
   const [detailMingguanId, setDetailMingguanId] = useState<string | null>(null)
-  const [aturHargaAnggota, setAturHargaAnggota] = useState<string | null>(null)
-  const [formHargaAnggotaBarang, setFormHargaAnggotaBarang] = useState('')
-  const [formHargaAnggotaNominal, setFormHargaAnggotaNominal] = useState('')
-  const [menyimpanHargaAnggota, setMenyimpanHargaAnggota] = useState(false)
-  const [pesanHargaAnggota, setPesanHargaAnggota] = useState<string | null>(null)
 
   useEffect(() => {
     const peta: typeof boronganHarian = {}
@@ -697,7 +693,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
         bacaSemua((dari, sampai) =>
           supabase
             .from('borongan_kelompok_mingguan')
-            .select('id,pemilik,kelompok_id,mulai,selesai,total_pendapatan,total_hari')
+            .select('id,pemilik,kelompok_id,mulai,selesai,total_pendapatan,total_hari,barang_items')
             .eq('pemilik', pemilik)
             .order('mulai', { ascending: false })
             .order('id', { ascending: true })
@@ -740,6 +736,15 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
           selesai: String(r.selesai),
           totalPendapatan: Number(r.total_pendapatan),
           totalHari: Number(r.total_hari),
+          barangItems: Array.isArray(r.barang_items)
+            ? (r.barang_items as unknown[])
+                .filter((it): it is Record<string, unknown> => !!it && typeof it === 'object')
+                .map((it) => ({
+                  nama: String(it.nama ?? '').trim(),
+                  jumlah: Number(it.jumlah ?? 0),
+                }))
+                .filter((it) => it.nama !== '')
+            : [],
           anggota: detailMentah
             .filter((a) => String(a.mingguan_id) === String(r.id))
             .map((a) => {
@@ -810,33 +815,41 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
   useEffect(() => {
     if (!kelompokAktif) {
       setHariMasukMingguan({})
-      setPendapatanMingguan({})
-      setBarangItemsMingguan({})
+      setTotalPendapatanMingguan('')
+      setBarangProduksiMingguan([])
       return
     }
     const petaHari: Record<string, string> = {}
-    const petaUang: Record<string, string> = {}
-    const petaItems: Record<string, { nama: string; jumlah: string }[]> = {}
     for (const anggota of kelompokAktif.anggota) {
       const tersimpan = mingguanAktif?.anggota.find(
         (a) => kunciNama(a.nama) === kunciNama(anggota.nama),
       )
-      const kunci = kunciNama(anggota.nama)
-      petaHari[kunci] = tersimpan ? String(tersimpan.hariMasuk) : ''
-      petaUang[kunci] = tersimpan ? String(tersimpan.upah) : ''
-      const items = tersimpan?.barangItems?.length
-        ? tersimpan.barangItems
-        : tersimpan?.namaBarang
-          ? [{ nama: tersimpan.namaBarang, jumlah: tersimpan.jumlahBarang }]
-          : []
-      petaItems[kunci] = items.map((it) => ({
-        nama: it.nama,
-        jumlah: it.jumlah > 0 ? String(it.jumlah) : '',
-      }))
+      petaHari[kunciNama(anggota.nama)] = tersimpan ? String(tersimpan.hariMasuk) : ''
     }
     setHariMasukMingguan(petaHari)
-    setPendapatanMingguan(petaUang)
-    setBarangItemsMingguan(petaItems)
+    setTotalPendapatanMingguan(
+      mingguanAktif && mingguanAktif.totalPendapatan > 0 ? String(mingguanAktif.totalPendapatan) : '',
+    )
+    let items = mingguanAktif?.barangItems ?? []
+    // Catatan lama menyimpan barang per anggota. Gabungkan ke daftar barang kelompok.
+    if (items.length === 0 && mingguanAktif) {
+      const peta = new Map<string, { nama: string; jumlah: number }>()
+      for (const a of mingguanAktif.anggota) {
+        for (const it of a.barangItems) {
+          const k = kunciNama(it.nama)
+          const lama = peta.get(k)
+          if (lama) lama.jumlah += it.jumlah
+          else peta.set(k, { nama: it.nama, jumlah: it.jumlah })
+        }
+      }
+      items = [...peta.values()]
+    }
+    setBarangProduksiMingguan(
+      items.map((it) => ({
+        nama: it.nama,
+        jumlah: it.jumlah > 0 ? String(it.jumlah) : '',
+      })),
+    )
     if (mingguanAktif) {
       setBulanGajian(mingguanAktif.mulai.slice(0, 7))
     }
@@ -961,144 +974,42 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
     setPenandaKelompok((n) => n + 1)
   }
 
-  function hargaUntukAnggota(namaAnggota: string, namaBarang: string): number | null {
-    const pegawai = karyawan.find((k) => kunciNama(k.nama) === kunciNama(namaAnggota))
-    if (!pegawai) return null
-    const h = semuaHarga.find(
-      (x) => x.karyawan_id === pegawai.id && kunciNama(x.nama_barang) === kunciNama(namaBarang),
+  function upahAnggotaMingguan(hari: (number | null)[], total: number): number[] {
+    const totalHari = hari.reduce<number>((n, h) => n + (h ?? 0), 0)
+    if (!(total > 0) || totalHari <= 0) return hari.map(() => 0)
+    const hasil = hari.map((h) => Math.round((total * (h ?? 0) * 100) / totalHari) / 100)
+    const selisih = Math.round((total - hasil.reduce((n, v) => n + v, 0)) * 100) / 100
+    if (selisih !== 0) {
+      for (let i = hari.length - 1; i >= 0; i -= 1) {
+        if ((hari[i] ?? 0) > 0) {
+          hasil[i] = Math.round((hasil[i] + selisih) * 100) / 100
+          break
+        }
+      }
+    }
+    return hasil
+  }
+
+  function ubahBarangProduksi(index: number, patch: Partial<{ nama: string; jumlah: string }>) {
+    setBarangProduksiMingguan((daftar) =>
+      daftar.map((it, i) => (i === index ? { ...it, ...patch } : it)),
     )
-    return h ? h.harga : null
   }
 
-  function hitungUpahItems(namaAnggota: string, items: { nama: string; jumlah: string }[]): number | null {
-    let total = 0
-    let ada = false
-    for (const it of items) {
-      const nm = it.nama.trim()
-      if (nm === '') continue
-      const harga = hargaUntukAnggota(namaAnggota, nm)
-      if (harga === null) return null
-      const jt = it.jumlah.trim()
-      const j = jt === '' ? 0 : Number(jt)
-      if (!Number.isFinite(j) || j < 0) return null
-      total += j * harga
-      ada = true
-    }
-    return ada ? Math.round(total * 100) / 100 : null
-  }
-
-  function setItemMingguan(namaAnggota: string, daftar: { nama: string; jumlah: string }[]) {
-    const k = kunciNama(namaAnggota)
-    setBarangItemsMingguan((lama) => ({ ...lama, [k]: daftar }))
-    const total = hitungUpahItems(namaAnggota, daftar)
-    if (total !== null) {
-      setPendapatanMingguan((lama) => ({ ...lama, [k]: String(total) }))
-    }
-  }
-
-  function ubahItemMingguan(nama: string, index: number, patch: Partial<{ nama: string; jumlah: string }>) {
-    const k = kunciNama(nama)
-    const daftar = (barangItemsMingguan[k] ?? []).map((it, i) => (i === index ? { ...it, ...patch } : it))
-    setItemMingguan(nama, daftar)
-  }
-
-  function tambahItemMingguan(nama: string) {
-    const k = kunciNama(nama)
-    const daftar = barangItemsMingguan[k] ?? []
-    if (daftar.length >= 50) return
-    setItemMingguan(nama, [...daftar, { nama: '', jumlah: '' }])
-  }
-
-  function hapusItemMingguan(nama: string, index: number) {
-    const k = kunciNama(nama)
-    const daftar = (barangItemsMingguan[k] ?? []).filter((_, i) => i !== index)
-    setItemMingguan(nama, daftar)
-  }
-
-  async function simpanHargaAnggota(e: React.FormEvent<HTMLFormElement>, namaAnggota: string) {
-    e.preventDefault()
-    if (menyimpanHargaAnggota) return
-    const pegawai = karyawan.find((k) => kunciNama(k.nama) === kunciNama(namaAnggota))
-    if (!pegawai) return setPesanHargaAnggota(`Karyawan ${namaAnggota} belum terdaftar.`)
-    const namaBarang = formHargaAnggotaBarang.trim()
-    if (!namaBarang) return setPesanHargaAnggota('Isi nama barang.')
-    const harga = Number(formHargaAnggotaNominal.replace(',', '.'))
-    if (!Number.isFinite(harga) || harga <= 0) {
-      return setPesanHargaAnggota('Harga per barang harus lebih dari nol.')
-    }
-    if (
-      semuaHarga.some(
-        (h) => h.karyawan_id === pegawai.id && kunciNama(h.nama_barang) === kunciNama(namaBarang),
-      )
-    ) {
-      return setPesanHargaAnggota(`Barang ${namaBarang} sudah ada. Hapus dulu bila ingin mengubah harga.`)
-    }
-    setMenyimpanHargaAnggota(true)
-    setPesanHargaAnggota(null)
-    const hasil = await supabase.rpc('simpan_karyawan_borongan_harga', {
-      p_karyawan_id: pegawai.id,
-      p_nama_barang: namaBarang,
-      p_harga: harga,
-    })
-    setMenyimpanHargaAnggota(false)
-    if (hasil.error) {
-      return setPesanHargaAnggota(`Gagal menyimpan harga: ${pesanGalat(hasil.error, 'tulis')}`)
-    }
-    const r = hasil.data as Record<string, unknown>
-    const baru: HargaBoronganKaryawan = {
-      id: String(r.id),
-      pemilik: String(r.pemilik),
-      karyawan_id: String(r.karyawan_id),
-      nama_barang: String(r.nama_barang),
-      harga: Number(r.harga),
-      dibuat_pada: String(r.dibuat_pada),
-    }
-    setSemuaHarga((semua) =>
-      [...semua.filter((item) => item.id !== baru.id), baru].sort((a, b) =>
-        a.nama_barang.localeCompare(b.nama_barang),
-      ),
+  function tambahBarangProduksi() {
+    setBarangProduksiMingguan((daftar) =>
+      daftar.length >= 50 ? daftar : [...daftar, { nama: '', jumlah: '' }],
     )
-    setHargaBorongan((semua) =>
-      semua.some((item) => item.karyawan_id === baru.karyawan_id) || detailId === baru.karyawan_id
-        ? [...semua.filter((item) => item.id !== baru.id), baru].sort((a, b) =>
-            a.nama_barang.localeCompare(b.nama_barang),
-          )
-        : semua,
-    )
-    setFormHargaAnggotaBarang('')
-    setFormHargaAnggotaNominal('')
-    setPesanHargaAnggota(`Harga ${namaBarang} tersimpan.`)
   }
 
-  async function hapusHargaAnggota(id: string) {
-    if (menyimpanHargaAnggota) return
-    if (!izinMaster(peran)) {
-      const item = semuaHarga.find((h) => h.id === id)
-      setMinta({
-        tabel: 'karyawan_borongan_harga',
-        barisId: id,
-        aksi: 'hapus',
-        ringkas: `harga borongan “${item?.nama_barang ?? 'barang'}”`,
-        judul: 'Minta izin menghapus harga borongan',
-      })
-      return
-    }
-    setMenyimpanHargaAnggota(true)
-    setPesanHargaAnggota(null)
-    const hasil = await supabase.rpc('hapus_karyawan_borongan_harga', { p_id: id })
-    setMenyimpanHargaAnggota(false)
-    if (hasil.error) {
-      return setPesanHargaAnggota(`Gagal menghapus harga: ${pesanGalat(hasil.error, 'tulis')}`)
-    }
-    setSemuaHarga((semua) => semua.filter((item) => item.id !== id))
-    setHargaBorongan((semua) => semua.filter((item) => item.id !== id))
+  function hapusBarangProduksi(index: number) {
+    setBarangProduksiMingguan((daftar) => daftar.filter((_, i) => i !== index))
   }
 
   function pilihKelompok(id: string) {
     setKelompokDipilihId(id)
     setDetailMingguanId(null)
     setPesanMingguan(null)
-    setAturHargaAnggota(null)
   }
 
   async function simpanMingguan(e: React.FormEvent<HTMLFormElement>) {
@@ -1110,78 +1021,51 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
     }
     const jumlahHari = jumlahHariTanggal(mingguMulai, mingguSelesai)
     if (!jumlahHari) return setPesanMingguan('Bulan gajian tidak valid.')
-    const anggota: {
-      nama: string
-      hari_masuk: number
-      upah: number
-      barang: string
-      jumlah: number
-      items: { nama: string; jumlah: string }[]
-    }[] = []
+    const totalTeks = totalPendapatanMingguan.trim()
+    const totalAngka = totalTeks === '' ? 0 : Number(totalTeks)
+    if (!Number.isFinite(totalAngka) || totalAngka <= 0) {
+      return setPesanMingguan('Isi total pendapatan kelompok lebih dari nol.')
+    }
+    if (Math.round(totalAngka * 100) / 100 !== totalAngka) {
+      return setPesanMingguan('Total pendapatan kelompok maksimal dua angka desimal.')
+    }
+    if (barangProduksiMingguan.length > 50) {
+      return setPesanMingguan('Barang produksi kelompok maksimal 50 baris.')
+    }
+    const barang: { nama: string; jumlah: string }[] = []
+    for (const it of barangProduksiMingguan) {
+      const nm = (it.nama ?? '').trim()
+      const jt = (it.jumlah ?? '').trim()
+      if (nm === '' && jt === '') continue
+      if (nm === '') return setPesanMingguan('Isi nama barang produksi kelompok.')
+      if (nm.length > 200) return setPesanMingguan(`Nama barang ${nm} maksimal 200 karakter.`)
+      const ja = jt === '' ? 0 : Number(jt)
+      if (!Number.isFinite(ja) || ja < 0) {
+        return setPesanMingguan(`Jumlah barang ${nm} harus angka 0 atau lebih.`)
+      }
+      if (Math.round(ja * 100) / 100 !== ja) {
+        return setPesanMingguan(`Jumlah barang ${nm} maksimal dua angka desimal.`)
+      }
+      barang.push({ nama: nm, jumlah: jt === '' ? '0' : jt })
+    }
+    const anggota: { nama: string; hari_masuk: number }[] = []
     for (const a of kelompokAktif.anggota) {
       const hari = hariMasukValid(hariMasukMingguan[kunciNama(a.nama)] ?? '', jumlahHari)
       if (hari === null) {
         return setPesanMingguan(`Hari masuk ${a.nama} harus bilangan bulat 0 sampai ${jumlahHari}.`)
       }
-      const itemsMentah = barangItemsMingguan[kunciNama(a.nama)] ?? []
-      if (itemsMentah.length > 50) {
-        return setPesanMingguan(`Barang ${a.nama} maksimal 50 baris.`)
-      }
-      const items: { nama: string; jumlah: string }[] = []
-      for (const it of itemsMentah) {
-        const nm = (it.nama ?? '').trim()
-        const jt = (it.jumlah ?? '').trim()
-        if (nm === '' && jt === '') continue
-        if (nm === '') return setPesanMingguan(`Isi nama barang ${a.nama}.`)
-        if (hargaUntukAnggota(a.nama, nm) === null) {
-          return setPesanMingguan(`Harga barang ${nm} untuk ${a.nama} belum diatur. Tekan Atur harga.`)
-        }
-        const ja = jt === '' ? 0 : Number(jt)
-        if (!Number.isFinite(ja) || ja < 0) {
-          return setPesanMingguan(`Jumlah barang ${a.nama} harus angka 0 atau lebih.`)
-        }
-        if (Math.round(ja * 100) / 100 !== ja) {
-          return setPesanMingguan(`Jumlah barang ${a.nama} maksimal dua angka desimal.`)
-        }
-        items.push({ nama: nm, jumlah: jt === '' ? '0' : jt })
-      }
-      let upahAngka: number
-      if (items.length > 0) {
-        const hitung = hitungUpahItems(a.nama, items)
-        if (hitung === null) {
-          return setPesanMingguan(`Lengkapi barang dan jumlah ${a.nama}.`)
-        }
-        upahAngka = hitung
-      } else {
-        const upahTeks = (pendapatanMingguan[kunciNama(a.nama)] ?? '').trim()
-        upahAngka = upahTeks === '' ? 0 : Number(upahTeks)
-        if (!Number.isFinite(upahAngka) || upahAngka < 0) {
-          return setPesanMingguan(`Pendapatan ${a.nama} harus angka 0 atau lebih.`)
-        }
-        if (Math.round(upahAngka * 100) / 100 !== upahAngka) {
-          return setPesanMingguan(`Pendapatan ${a.nama} maksimal dua angka desimal.`)
-        }
-      }
-      const pertama = items[0]
-      anggota.push({
-        nama: a.nama,
-        hari_masuk: hari,
-        upah: upahAngka,
-        barang: pertama?.nama ?? '',
-        jumlah: pertama ? Number(pertama.jumlah) : 0,
-        items,
-      })
+      anggota.push({ nama: a.nama, hari_masuk: hari })
     }
     const totalHari = anggota.reduce((n, a) => n + a.hari_masuk, 0)
-    const totalUang = anggota.reduce((n, a) => n + a.upah, 0)
     if (totalHari <= 0) return setPesanMingguan('Isi hari masuk minimal satu anggota.')
-    if (totalUang <= 0) return setPesanMingguan('Isi pendapatan lebih dari nol.')
     setMenyimpanMingguan(true)
     const hasil = await supabase.rpc('simpan_borongan_kelompok_mingguan', {
       p_kelompok_id: kelompokAktif.id,
       p_mulai: mingguMulai,
       p_selesai: mingguSelesai,
+      p_total: totalAngka,
       p_anggota: anggota,
+      p_barang_items: barang,
     })
     setMenyimpanMingguan(false)
     if (hasil.error) {
@@ -2430,21 +2314,22 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
     )
   }
 
-  const anggotaMingguanTampil = kelompokAktif
+  const totalPendapatanAngka = Number(totalPendapatanMingguan.trim() || 0)
+  const anggotaMingguanDasar = kelompokAktif
     ? kelompokAktif.anggota.map((a) => {
         const teks = hariMasukMingguan[kunciNama(a.nama)] ?? ''
-        const uang = pendapatanMingguan[kunciNama(a.nama)] ?? ''
-        return {
-          ...a,
-          teks,
-          hari: hariMasukValid(teks, jumlahHariMingguan ?? 0),
-          uang,
-          upah: uang.trim() === '' ? 0 : Number(uang),
-        }
+        return { ...a, teks, hari: hariMasukValid(teks, jumlahHariMingguan ?? 0) }
       })
     : []
+  const upahMingguanTampil = upahAnggotaMingguan(
+    anggotaMingguanDasar.map((a) => a.hari),
+    Number.isFinite(totalPendapatanAngka) ? totalPendapatanAngka : 0,
+  )
+  const anggotaMingguanTampil = anggotaMingguanDasar.map((a, i) => ({
+    ...a,
+    upah: upahMingguanTampil[i] ?? 0,
+  }))
   const totalHariMingguan = anggotaMingguanTampil.reduce((n, a) => n + (a.hari ?? 0), 0)
-  const totalPendapatanAngka = anggotaMingguanTampil.reduce((n, a) => n + (Number.isFinite(a.upah) ? a.upah : 0), 0)
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -4043,51 +3928,90 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                 </div>
                 <p className="bantuan">
                   {jumlahHariMingguan
-                    ? `Bulan ${labelBulan(mingguMulai)} (${jumlahHariMingguan} hari). Isi hari masuk tiap anggota, pilih barang dan isi jumlah, lalu simpan. Pendapatan dihitung otomatis dari harga barang.`
+                    ? `Bulan ${labelBulan(mingguMulai)} (${jumlahHariMingguan} hari). Isi total pendapatan kelompok dan barang produksi kelompok, lalu isi hari masuk tiap anggota. Upah dihitung otomatis dari total pendapatan dibagi total hari masuk.`
                     : 'Pilih bulan gajian.'}
                 </p>
+                <label className="ruas w-full sm:max-w-xs">
+                  <span className="label">Total pendapatan kelompok (Rp)</span>
+                  <RupiahInput
+                    nilai={totalPendapatanMingguan}
+                    onNilai={setTotalPendapatanMingguan}
+                    disabled={menyimpanMingguan}
+                    aria-label="Total pendapatan kelompok"
+                  />
+                </label>
+                <div className="flex flex-col gap-2">
+                  <span className="label">Barang produksi kelompok</span>
+                  {barangProduksiMingguan.length === 0 && (
+                    <span className="bantuan">Belum ada barang untuk periode ini.</span>
+                  )}
+                  {barangProduksiMingguan.map((it, idx) => (
+                    <div key={idx} className="flex flex-wrap items-end gap-2">
+                      <label className="ruas min-w-0 flex-1 basis-48">
+                        <span className="absensi-label bantuan">Barang {idx + 1}</span>
+                        <input
+                          type="text"
+                          maxLength={200}
+                          value={it.nama}
+                          onChange={(e) => ubahBarangProduksi(idx, { nama: e.target.value })}
+                          disabled={menyimpanMingguan}
+                          className="isian"
+                          placeholder="Nama barang"
+                          aria-label={`Nama barang produksi ${idx + 1}`}
+                        />
+                      </label>
+                      <label className="ruas w-28">
+                        <span className="absensi-label bantuan">Jumlah</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={it.jumlah}
+                          onChange={(e) => ubahBarangProduksi(idx, { jumlah: e.target.value })}
+                          disabled={menyimpanMingguan}
+                          className="isian isian-ringkas angka"
+                          placeholder="0"
+                          aria-label={`Jumlah barang produksi ${idx + 1}`}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="tombol min-h-11"
+                        disabled={menyimpanMingguan}
+                        onClick={() => hapusBarangProduksi(idx)}
+                        aria-label={`Hapus barang produksi ${idx + 1}`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className="tombol min-h-9 self-start"
+                    disabled={menyimpanMingguan || barangProduksiMingguan.length >= 50}
+                    onClick={tambahBarangProduksi}
+                  >
+                    <Plus size={14} />
+                    Tambah barang
+                  </button>
+                </div>
                 <div className="tabel-gulir">
                   <table className="tabel">
                     <thead>
                       <tr>
                         <th>Anggota</th>
                         <th className="angka">Hari masuk</th>
-                        <th colSpan={2}>Barang dikerjakan</th>
-                        <th className="angka">Pendapatan (Rp)</th>
+                        <th className="angka">Upah (Rp)</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {anggotaMingguanTampil.map((a) => {
-                        const pegawai = karyawan.find((k) => kunciNama(k.nama) === kunciNama(a.nama))
-                        const daftarHarga = pegawai
-                          ? semuaHarga.filter((h) => h.karyawan_id === pegawai.id)
-                          : []
-                        const itemsBarang = barangItemsMingguan[kunciNama(a.nama)] ?? []
-                        const pakaiOtomatis = itemsBarang.some((it) => it.nama.trim() !== '')
-                        const upahOtomatis = pakaiOtomatis ? hitungUpahItems(a.nama, itemsBarang) : null
-                        const hargaPanelTerbuka = aturHargaAnggota === a.nama
-                        return (
-                        <Fragment key={a.nama}>
-                        <tr>
+                      {anggotaMingguanTampil.map((a) => (
+                        <tr key={a.nama}>
                           <td>
-                            <div className="flex flex-col gap-1.5">
-                              <span className="flex flex-wrap items-center gap-1.5">
-                                {a.nama}
-                                {a.pemimpin && <span className="chip">Leader</span>}
-                              </span>
-                              <button
-                                type="button"
-                                className="tombol tombol-halus min-h-9 self-start"
-                                onClick={() => {
-                                  setAturHargaAnggota(hargaPanelTerbuka ? null : a.nama)
-                                  setPesanHargaAnggota(null)
-                                  setFormHargaAnggotaBarang('')
-                                  setFormHargaAnggotaNominal('')
-                                }}
-                              >
-                                {hargaPanelTerbuka ? 'Tutup harga' : 'Atur harga'}
-                              </button>
-                            </div>
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              {a.nama}
+                              {a.pemimpin && <span className="chip">Leader</span>}
+                            </span>
                           </td>
                           <td>
                             <input
@@ -4108,182 +4032,21 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                               aria-label={`Hari masuk ${a.nama}`}
                             />
                           </td>
-                          <td colSpan={2}>
-                            <div className="flex flex-col gap-1.5">
-                              {itemsBarang.length === 0 && (
-                                <span className="bantuan">Belum ada barang</span>
-                              )}
-                              {itemsBarang.map((it, idx) => (
-                                <div key={idx} className="flex flex-wrap items-center gap-1.5">
-                                  <select
-                                    value={it.nama}
-                                    onChange={(e) => ubahItemMingguan(a.nama, idx, { nama: e.target.value })}
-                                    disabled={menyimpanMingguan}
-                                    className="isian isian-ringkas w-48"
-                                    aria-label={`Barang ${a.nama} ${idx + 1}`}
-                                  >
-                                    <option value="">Pilih barang…</option>
-                                    {daftarHarga.map((h) => (
-                                      <option key={h.id} value={h.nama_barang}>
-                                        {h.nama_barang} (Rp.{angka(h.harga)})
-                                      </option>
-                                    ))}
-                                    {it.nama !== '' &&
-                                      !daftarHarga.some(
-                                        (h) => kunciNama(h.nama_barang) === kunciNama(it.nama),
-                                      ) && (
-                                        <option value={it.nama}>{it.nama} (harga belum diatur)</option>
-                                      )}
-                                  </select>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step="0.01"
-                                    value={it.jumlah}
-                                    onChange={(e) => ubahItemMingguan(a.nama, idx, { jumlah: e.target.value })}
-                                    disabled={menyimpanMingguan}
-                                    className="isian isian-ringkas w-24"
-                                    placeholder="Jumlah"
-                                    aria-label={`Jumlah barang ${a.nama} ${idx + 1}`}
-                                  />
-                                  <button
-                                    type="button"
-                                    className="tombol min-h-9"
-                                    disabled={menyimpanMingguan}
-                                    onClick={() => hapusItemMingguan(a.nama, idx)}
-                                    aria-label={`Hapus barang ${idx + 1} ${a.nama}`}
-                                  >
-                                    <Trash2 size={14} />
-                                  </button>
-                                </div>
-                              ))}
-                              <button
-                                type="button"
-                                className="tombol min-h-9 self-start"
-                                disabled={menyimpanMingguan || itemsBarang.length >= 50}
-                                onClick={() => tambahItemMingguan(a.nama)}
-                              >
-                                <Plus size={14} />
-                                Tambah barang
-                              </button>
-                            </div>
-                          </td>
-                          <td>
-                            {pakaiOtomatis ? (
-                              <div className="flex flex-col items-end gap-1">
-                                <span className="isian-tetap isian-ringkas whitespace-nowrap">
-                                  {upahOtomatis === null ? '—' : `Rp.${angka(upahOtomatis)}`}
-                                </span>
-                                <span className="bantuan">Otomatis dari barang</span>
-                              </div>
-                            ) : (
-                              <RupiahInput
-                                nilai={a.uang}
-                                onNilai={(v) =>
-                                  setPendapatanMingguan((lama) => ({
-                                    ...lama,
-                                    [kunciNama(a.nama)]: v,
-                                  }))
-                                }
-                                disabled={menyimpanMingguan}
-                                aria-label={`Pendapatan ${a.nama}`}
-                              />
-                            )}
-                          </td>
+                          <td className="angka whitespace-nowrap">Rp.{angka(a.upah)}</td>
                         </tr>
-                        {hargaPanelTerbuka && (
-                          <tr>
-                            <td colSpan={5}>
-                              <div className="kaca-dalam flex flex-col gap-2 p-3">
-                                <p className="text-sm font-semibold">Harga barang {a.nama}</p>
-                                {!pegawai ? (
-                                  <p className="bantuan">
-                                    Karyawan {a.nama} belum terdaftar. Daftarkan dulu di Data karyawan.
-                                  </p>
-                                ) : (
-                                  <>
-                                    {daftarHarga.length === 0 ? (
-                                      <p className="bantuan">Belum ada harga barang.</p>
-                                    ) : (
-                                      <ul className="flex flex-col gap-1.5">
-                                        {daftarHarga.map((h) => (
-                                          <li key={h.id} className="flex items-center justify-between gap-2 text-sm">
-                                            <span className="min-w-0 truncate">{h.nama_barang}</span>
-                                            <span className="flex items-center gap-2">
-                                              <span className="angka">Rp.{angka(h.harga)}</span>
-                                              <button
-                                                type="button"
-                                                className="tombol min-h-9"
-                                                disabled={menyimpanHargaAnggota}
-                                                onClick={() => void hapusHargaAnggota(h.id)}
-                                              >
-                                                Hapus
-                                              </button>
-                                            </span>
-                                          </li>
-                                        ))}
-                                      </ul>
-                                    )}
-                                    <form
-                                      className="flex flex-wrap items-end gap-2"
-                                      onSubmit={(e) => void simpanHargaAnggota(e, a.nama)}
-                                    >
-                                      <label className="ruas min-w-0 flex-1">
-                                        <span className="label">Nama barang</span>
-                                        <input
-                                          type="text"
-                                          maxLength={200}
-                                          value={formHargaAnggotaBarang}
-                                          onChange={(e) => setFormHargaAnggotaBarang(e.target.value)}
-                                          disabled={menyimpanHargaAnggota}
-                                          className="isian"
-                                          placeholder="Mis. barang A"
-                                        />
-                                      </label>
-                                      <label className="ruas w-32">
-                                        <span className="label">Harga (Rp)</span>
-                                        <RupiahInput
-                                          nilai={formHargaAnggotaNominal}
-                                          onNilai={setFormHargaAnggotaNominal}
-                                          disabled={menyimpanHargaAnggota}
-                                        />
-                                      </label>
-                                      <button
-                                        type="submit"
-                                        className="tombol tombol-utama min-h-11"
-                                        disabled={menyimpanHargaAnggota}
-                                      >
-                                        Tambah
-                                      </button>
-                                    </form>
-                                    {pesanHargaAnggota && (
-                                      <p role="status" className="bantuan">
-                                        {pesanHargaAnggota}
-                                      </p>
-                                    )}
-                                  </>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                        </Fragment>
-                        )
-                      })}
+                      ))}
                       <tr>
                         <td className="font-semibold">Total</td>
                         <td className="angka font-semibold">{totalHariMingguan} hari</td>
-                        <td colSpan={2} />
                         <td className="angka font-semibold">Rp.{angka(totalPendapatanAngka)}</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
                 <p className="bantuan">
-                  Isi hari masuk dan barang yang dikerjakan tiap anggota. Pendapatan dihitung otomatis dari
-                  jumlah barang × harga barang karyawan. Bila tidak memilih barang, Pendapatan bisa diisi manual.
-                  Tekan Atur harga untuk menambah atau menghapus harga barang anggota. Total semua anggota
-                  tercatat sebagai Gaji borongan di Biaya Operasional.
+                  Upah tiap anggota = total pendapatan kelompok ÷ total hari masuk semua anggota × hari
+                  masuk anggota itu. Sisa pembulatan masuk ke anggota terakhir yang punya hari masuk. Total
+                  pendapatan kelompok tercatat sebagai Gaji borongan di Biaya Operasional.
                 </p>
                 {mingguanAktif && (
                   <p className="bantuan">Bulan ini sudah tercatat. Ubah isian lalu simpan untuk memperbarui.</p>
@@ -4357,6 +4120,14 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
                                       <p className="bantuan">
                                         {kelompokAktif.nama} · {labelBulan(m.mulai)}
                                       </p>
+                                      {m.barangItems.length > 0 && (
+                                        <p className="bantuan">
+                                          Barang produksi:{' '}
+                                          {m.barangItems
+                                            .map((it) => `${it.nama}${it.jumlah > 0 ? ` × ${it.jumlah}` : ''}`)
+                                            .join(', ')}
+                                        </p>
+                                      )}
                                       <ul className="flex flex-col gap-1.5">
                                         {m.anggota.map((a, i) => (
                                           <li
