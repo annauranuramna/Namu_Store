@@ -1908,6 +1908,47 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
       }
       totalPeta.set(kunci, total)
     }
+    // Gabungkan upah kelompok mingguan yang periodenya beririsan dengan rentang tanggal.
+    if (boronganMulai && boronganSelesai && boronganMulai <= boronganSelesai) {
+      for (const m of mingguanBorongan) {
+        if (m.selesai < boronganMulai || m.mulai > boronganSelesai) continue
+        for (const a of m.anggota) {
+          const pegawai = karyawan.find((k) => kunciNama(k.nama) === kunciNama(a.nama))
+          if (!pegawai) continue
+          if (pegawai.jenis !== 'borongan' && pegawai.jenis !== 'campuran') continue
+          const hariKontribusi = a.hariMasuk > 0 ? a.hariMasuk : 0
+          const adaBarang = a.namaBarang.trim() !== '' && a.jumlahBarang > 0
+          if (hariKontribusi <= 0 && a.upah <= 0 && !adaBarang) continue
+          const kunci = kunciNama(a.nama)
+          if (!namaPeta.has(kunci)) namaPeta.set(kunci, pegawai.nama)
+          hariPeta.set(kunci, (hariPeta.get(kunci) ?? 0) + hariKontribusi)
+          let itemMap = itemPeta.get(kunci)
+          if (!itemMap) {
+            itemMap = new Map()
+            itemPeta.set(kunci, itemMap)
+          }
+          let total = totalPeta.get(kunci) ?? 0
+          if (adaBarang) {
+            const harga = Math.round((a.upah / a.jumlahBarang) * 100) / 100
+            const kunciItem = `${a.namaBarang}|${harga}`
+            const lama = itemMap.get(kunciItem)
+            if (lama) {
+              lama.jumlah += a.jumlahBarang
+              lama.hasil += a.upah
+            } else {
+              itemMap.set(kunciItem, {
+                namaBarang: a.namaBarang,
+                jumlah: a.jumlahBarang,
+                harga,
+                hasil: a.upah,
+              })
+            }
+          }
+          total += a.upah
+          totalPeta.set(kunci, total)
+        }
+      }
+    }
     const daftar = [...namaPeta.keys()].map((kunci) => ({
       nama: namaPeta.get(kunci) ?? kunci,
       items: [...(itemPeta.get(kunci)?.values() ?? [])],
@@ -1915,7 +1956,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
       total: totalPeta.get(kunci) ?? 0,
     }))
     return daftar
-  }, [rekapBoronganAbsensi, karyawan, semuaHarga])
+  }, [rekapBoronganAbsensi, karyawan, semuaHarga, mingguanBorongan, boronganMulai, boronganSelesai])
   const rekapBoronganPeriodeUrut = useMemo(
     () =>
       urutkan(rekapBoronganPeriode, urutBorongan, {
