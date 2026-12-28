@@ -2284,7 +2284,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
   function ringkasanKaryawan(item: Karyawan) {
     if (item.jenis === 'borongan' || item.jenis === 'harian') {
       const bagian: string[] = ['Bayaran per pekerjaan']
-      if (item.gaji_harian !== null) bagian.push(`harian Rp.${angka(item.gaji_harian)}`)
+      if (item.jenis !== 'borongan' && item.gaji_harian !== null) bagian.push(`harian Rp.${angka(item.gaji_harian)}`)
       if (item.is_supir && item.upah_supir !== null) bagian.push(`supir Rp.${angka(item.upah_supir)}`)
       if (item.is_supir && item.uang_makan !== null) bagian.push(`uang makan Rp.${angka(item.uang_makan)}`)
       if (item.tarif_lembur_per_jam !== null) bagian.push(`lembur Rp.${angka(item.tarif_lembur_per_jam)}/jam`)
@@ -3037,7 +3037,7 @@ export default function AbsensiKaryawan({ peran }: { peran: Peran }) {
               {(karyawanDetail.persen_reward_mk ?? 0) > 0 && barisDetail('Reward MK', `${angka(karyawanDetail.persen_reward_mk ?? 0)}%`)}
               {(karyawanDetail.persen_tunjangan_divisi ?? 0) > 0 && barisDetail('Tunjangan divisi', `${angka(karyawanDetail.persen_tunjangan_divisi ?? 0)}%`)}
               {(karyawanDetail.persen_gaji_tk ?? 0) > 0 && barisDetail('Gaji TK', `${angka(karyawanDetail.persen_gaji_tk ?? 0)}%`)}
-              {karyawanDetail.gaji_harian !== null && barisDetail('Gaji harian', `Rp.${angka(karyawanDetail.gaji_harian)}`)}
+              {karyawanDetail.jenis !== 'borongan' && karyawanDetail.gaji_harian !== null && barisDetail('Gaji harian', `Rp.${angka(karyawanDetail.gaji_harian)}`)}
               {karyawanDetail.is_supir && barisDetail('Supir/kernet', 'Ya')}
               {karyawanDetail.is_supir && karyawanDetail.upah_supir !== null && barisDetail('Gaji supir/kernet per hari', `Rp.${angka(karyawanDetail.upah_supir)}`)}
               {karyawanDetail.is_supir && karyawanDetail.uang_makan !== null && barisDetail('Uang makan', `Rp.${angka(karyawanDetail.uang_makan)}`)}
