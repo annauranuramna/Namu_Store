@@ -353,6 +353,7 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
     catatan:
       'Return punya menu sendiri karena satu kiriman bisa diretur berkali-kali dan jumlahnya bisa sebagian. Sisa kiriman yang belum diretur terlihat saat memilih kiriman.',
     tujuan: { tab: 'return', label: 'Data Return' },
+    tur: [{ id: 'tur-return', label: 'Tonton tur: gambaran menu Data Return' }],
   },  {
     nomor: 19,
     judul: 'Membagi barang return ke beberapa tindakan',
@@ -558,6 +559,10 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
     catatan:
       'Dana bonus bulanan disimpan per bulan. Rentang tanggal hanya mengubah periode hitung, bukan data absensi atau biaya. Tombol Simpan di bagian Catat gaji dan biaya karyawan dipakai untuk potongan dan biaya gaji lain. Tombol Simpan ke Biaya Operasional di bagian paling bawah Rekap gaji bulanan dipakai untuk menyimpan gaji rekap.',
     tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },
+    tur: [
+      { id: 'tur-rekap-gaji', label: 'Tonton tur: gambaran menu Rekap Gaji' },
+      { id: 'tur-biaya-operasional', label: 'Tonton tur: gambaran menu Biaya Operasional' },
+    ],
   },  {
     nomor: 28,
     judul: 'Mengimpor data payroll dari file Excel klien',

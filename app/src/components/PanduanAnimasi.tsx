@@ -15,6 +15,9 @@ export type SkenarioTur =
   | 'tur-produksi'
   | 'tur-pengiriman'
   | 'tur-laporan-omset'
+  | 'tur-return'
+  | 'tur-rekap-gaji'
+  | 'tur-biaya-operasional'
 
 type Langkah = {
   teks: string
@@ -505,6 +508,51 @@ const TUR_LANGKAH: Record<SkenarioTur, Langkah[]> = {
     {
       teks: 'Di sini Anda melihat untung, HPP, biaya usaha, dan laba per periode.',
       target: '[data-tur="laporan-omset-judul"]',
+      aksi: 'lihat',
+      tunggu: 2200,
+    },
+    ...AKHIR,
+  ],
+  'tur-return': [
+    {
+      teks: 'Aplikasi membuka menu Data Return sendiri lewat menu di kiri.',
+      target: '[data-nav="return"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Di sini Anda mencatat barang yang sudah dikirim lalu dikembalikan pembeli, dan membaginya ke stok, perbaikan, atau buang.',
+      target: '[data-tur="return-judul"]',
+      aksi: 'lihat',
+      tunggu: 2200,
+    },
+    ...AKHIR,
+  ],
+  'tur-rekap-gaji': [
+    {
+      teks: 'Aplikasi membuka menu Rekap Gaji sendiri lewat menu di kiri.',
+      target: '[data-nav="rekap-gaji"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Di sini Anda melihat rekap gaji tiap karyawan untuk satu periode, termasuk reward dan potongan.',
+      target: '[data-tur="rekap-gaji-judul"]',
+      aksi: 'lihat',
+      tunggu: 2200,
+    },
+    ...AKHIR,
+  ],
+  'tur-biaya-operasional': [
+    {
+      teks: 'Aplikasi membuka menu Biaya Operasional sendiri lewat menu di kiri.',
+      target: '[data-nav="biaya-operasional"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Di sini Anda mencatat gaji dan pengeluaran usaha, lalu melihat rincian per periode.',
+      target: '[data-tur="biaya-operasional-judul"]',
       aksi: 'lihat',
       tunggu: 2200,
     },
