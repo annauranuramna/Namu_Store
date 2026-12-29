@@ -809,7 +809,7 @@ export default function App() {
         {demoAnimasi && <PanduanAnimasi skenario={demoAnimasi} onSelesai={() => setDemoAnimasi(null)} />}
 
         <div key={`${tab}-${versiIzin}`} className="halaman-masuk">
-          {tab === 'bahan' && <DaftarBahan peran={peranAktif} />}
+          {tab === 'bahan' && <DaftarBahan peran={peranAktif} demoAnimasi={demoAnimasi} />}
           {tab === 'produksi' && <Produksi peran={peranAktif} />}
           {tab === 'pengiriman' && <DataPengiriman bukaReturn={bukaReturn} peran={peranAktif} />}
           {tab === 'return' && (

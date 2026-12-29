@@ -16,7 +16,16 @@ export type PoinTutorial = {
   tujuan?: { tab: Tab; label: string }
   catatan?: string
   demo?: {
-    id: 'harian-supir' | 'harian-supir-naik' | 'harian-borongan' | 'campuran-borongan'
+    id:
+      | 'harian-supir'
+      | 'harian-supir-naik'
+      | 'harian-borongan'
+      | 'campuran-borongan'
+      | 'bahan-per-kemasan'
+      | 'cari-bahan'
+      | 'riwayat-stok'
+      | 'urut-ubah-hapus'
+      | 'penggunaan-bahan'
     label: string
   }[]
 }
@@ -89,6 +98,7 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
       'Potongan lain menambah pilihan ukuran di Produksi. Harga kemasan tidak berubah.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
+    demo: [{ id: 'bahan-per-kemasan', label: 'Tonton panduan: menghitung bahan per kemasan' }],
   },  {
     nomor: 2,
     judul: 'Mencari bahan',
@@ -100,6 +110,7 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
     ],
     efek: ['Pencarian hanya menyaring tampilan daftar. Stok, harga, dan HPP tidak berubah.'],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
+    demo: [{ id: 'cari-bahan', label: 'Tonton panduan: mencari bahan' }],
   },  {
     nomor: 3,
     judul: 'Melihat riwayat stok bahan',
@@ -113,6 +124,7 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
       'Riwayat menunjukkan sisa stok di tiap lapisan harga. Pemakaian mengambil lapisan paling tua lebih dulu, jadi HPP mengikuti harga lapisan itu.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
+    demo: [{ id: 'riwayat-stok', label: 'Tonton panduan: melihat riwayat stok bahan' }],
   },  {
     nomor: 4,
     judul: 'Mengurutkan daftar, mengubah, dan menghapus bahan',
@@ -129,6 +141,7 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
       'Bahan yang masih dipakai tidak bisa dihapus, jadi komposisi dan HPP lama tetap utuh.',
     ],
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
+    demo: [{ id: 'urut-ubah-hapus', label: 'Tonton panduan: mengurutkan, mengubah, dan menghapus bahan' }],
   },  {
     nomor: 5,
     judul: 'Memakai satu bahan untuk beberapa tempat',
@@ -145,6 +158,7 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
     ],
     catatan: 'Bahan yang dimasukkan terpisah di Input Bahan Packing memiliki saldo sendiri.',
     tujuan: { tab: 'bahan', label: 'Daftar Bahan' },
+    demo: [{ id: 'penggunaan-bahan', label: 'Tonton panduan: memakai satu bahan untuk beberapa tempat' }],
   },  {
     nomor: 6,
     judul: 'Melihat nilai persediaan',

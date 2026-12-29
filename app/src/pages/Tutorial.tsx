@@ -97,6 +97,46 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
           >
             Demo: karyawan campuran menjadi borongan individu
           </button>
+          <button
+            type="button"
+            title="Kursor mengisi form bahan: kategori, nama, harga, kuantitas, satuan, cara pakai per kemasan, lalu produk per kemasan."
+            className="tombol tombol-utama tombol-bungkus min-h-11 text-left"
+            onClick={() => onMulaiDemo?.('bahan-per-kemasan')}
+          >
+            Demo: menghitung bahan per kemasan
+          </button>
+          <button
+            type="button"
+            title="Kursor mengetik dua huruf pada Cari bahan, lalu daftar menyaring."
+            className="tombol tombol-utama tombol-bungkus min-h-11 text-left"
+            onClick={() => onMulaiDemo?.('cari-bahan')}
+          >
+            Demo: mencari bahan
+          </button>
+          <button
+            type="button"
+            title="Kursor mengklik baris bahan yang punya lebih dari satu harga, lalu melihat lapisan stok."
+            className="tombol tombol-utama tombol-bungkus min-h-11 text-left"
+            onClick={() => onMulaiDemo?.('riwayat-stok')}
+          >
+            Demo: melihat riwayat stok bahan
+          </button>
+          <button
+            type="button"
+            title="Kursor mengurutkan daftar, lalu menekan ikon pensil dan tempat sampah."
+            className="tombol tombol-utama tombol-bungkus min-h-11 text-left"
+            onClick={() => onMulaiDemo?.('urut-ubah-hapus')}
+          >
+            Demo: mengurutkan, mengubah, dan menghapus bahan
+          </button>
+          <button
+            type="button"
+            title="Kursor mencentang lokasi penggunaan bahan pada form Tambah bahan."
+            className="tombol tombol-utama tombol-bungkus min-h-11 text-left"
+            onClick={() => onMulaiDemo?.('penggunaan-bahan')}
+          >
+            Demo: memakai satu bahan untuk beberapa tempat
+          </button>
         </div>
       </section>
 

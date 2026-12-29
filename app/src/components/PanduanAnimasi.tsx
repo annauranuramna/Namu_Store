@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 
-export type SkenarioDemo = 'harian-supir' | 'harian-supir-naik' | 'harian-borongan' | 'campuran-borongan'
+export type SkenarioDemo =
+  | 'harian-supir'
+  | 'harian-supir-naik'
+  | 'harian-borongan'
+  | 'campuran-borongan'
+  | 'bahan-per-kemasan'
+  | 'cari-bahan'
+  | 'riwayat-stok'
+  | 'urut-ubah-hapus'
+  | 'penggunaan-bahan'
 
 type Langkah = {
   teks: string
   target: string
-  aksi?: 'klik' | 'ketik' | 'pilih'
+  aksi?: 'klik' | 'ketik' | 'pilih' | 'lihat'
   nilai?: string
   tunggu?: number
 }
@@ -251,6 +260,198 @@ const LANGKAH: Record<SkenarioDemo, Langkah[]> = {
     {
       teks: 'Tekan Simpan. Data contoh tidak benar-benar disimpan.',
       target: '[data-panduan="simpan-absensi"]',
+      aksi: 'klik',
+      tunggu: 1700,
+    },
+    ...AKHIR,
+  ],
+  'bahan-per-kemasan': [
+    {
+      teks: 'Aplikasi membuka menu Daftar Bahan lewat menu di kiri.',
+      target: '[data-nav="bahan"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Langkah 1: pilih kategori bahan, misalnya Bahan mentah.',
+      target: '[data-panduan="kategori"]',
+      aksi: 'pilih',
+      nilai: 'Bahan mentah',
+      tunggu: 800,
+    },
+    {
+      teks: 'Isi nama bahan, misalnya Resin epoxy.',
+      target: '[data-panduan="nama-bahan"]',
+      aksi: 'ketik',
+      nilai: 'Resin epoxy',
+      tunggu: 700,
+    },
+    {
+      teks: 'Isi harga 1 kemasan, misalnya Rp150.000.',
+      target: '[data-panduan="harga-bahan"]',
+      aksi: 'ketik',
+      nilai: '150000',
+      tunggu: 700,
+    },
+    {
+      teks: 'Isi kuantitas 1 kemasan.',
+      target: '[data-panduan="kuantitas-bahan"]',
+      aksi: 'ketik',
+      nilai: '1',
+      tunggu: 600,
+    },
+    {
+      teks: 'Isi satuannya, misalnya kg.',
+      target: '[data-panduan="satuan-bahan"]',
+      aksi: 'ketik',
+      nilai: 'kg',
+      tunggu: 600,
+    },
+    {
+      teks: 'Langkah 2: pada Cara pakai pilih Dihitung per kemasan, karena bahan ini dipakai sedikit-sedikit.',
+      target: '[data-panduan="cara-pakai"]',
+      aksi: 'pilih',
+      nilai: 'kemasan',
+      tunggu: 900,
+    },
+    {
+      teks: 'Isi berapa produk yang bisa dibuat dari 1 kemasan, misalnya 150.',
+      target: '[data-panduan="per-kemasan"]',
+      aksi: 'ketik',
+      nilai: '150',
+      tunggu: 800,
+    },
+    {
+      teks: 'Opsional: tambah potongan lain bila 1 kemasan juga dipotong jadi ukuran lain.',
+      target: '[data-panduan="tambah-potongan"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Tekan Simpan. HPP tiap produk memakai 1/150 kg resin.',
+      target: '[data-panduan="simpan-bahan"]',
+      aksi: 'klik',
+      tunggu: 1700,
+    },
+    ...AKHIR,
+  ],
+  'cari-bahan': [
+    {
+      teks: 'Aplikasi membuka menu Daftar Bahan lewat menu di kiri.',
+      target: '[data-nav="bahan"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Langkah 1: ketik sedikitnya dua huruf pada kolom Cari bahan.',
+      target: '[data-panduan="cari-bahan"]',
+      aksi: 'ketik',
+      nilai: 're',
+      tunggu: 900,
+    },
+    {
+      teks: 'Daftar di bawahnya langsung menyaring sesuai nama atau kode.',
+      target: '[data-panduan="daftar-bahan"]',
+      aksi: 'lihat',
+      tunggu: 1200,
+    },
+    {
+      teks: 'Kosongkan kolom cari untuk melihat semua bahan lagi.',
+      target: '[data-panduan="cari-bahan"]',
+      aksi: 'ketik',
+      nilai: '',
+      tunggu: 900,
+    },
+    ...AKHIR,
+  ],
+  'riwayat-stok': [
+    {
+      teks: 'Aplikasi membuka menu Daftar Bahan lewat menu di kiri.',
+      target: '[data-nav="bahan"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Langkah 1: cari bahan yang punya lebih dari satu harga (lebih dari satu lapisan stok).',
+      target: '[data-panduan="baris-bahan"]',
+      aksi: 'lihat',
+      tunggu: 900,
+    },
+    {
+      teks: 'Klik baris itu. Baris akan terbuka dan menampilkan rincian lapisan.',
+      target: '[data-panduan="baris-bahan"]',
+      aksi: 'klik',
+      tunggu: 1000,
+    },
+    {
+      teks: 'Periksa tanggal masuk, jumlah awal, harga, dan sisa tiap lapisan. Lapisan paling tua dipakai lebih dulu.',
+      target: '[data-panduan="lapisan-bahan"]',
+      aksi: 'lihat',
+      tunggu: 1500,
+    },
+    ...AKHIR,
+  ],
+  'urut-ubah-hapus': [
+    {
+      teks: 'Aplikasi membuka menu Daftar Bahan lewat menu di kiri.',
+      target: '[data-nav="bahan"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Langkah 1: klik judul kolom (misalnya Nama) untuk mengubah urutan daftar.',
+      target: '[data-panduan="judul-kolom"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Klik lagi untuk membalik urutan. Klik No. untuk kembali ke urutan awal.',
+      target: '[data-panduan="judul-kolom"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Langkah 2: ikon pensil di ujung baris membuka isian bahan itu untuk diubah.',
+      target: '[data-panduan="ikon-ubah"]',
+      aksi: 'klik',
+      tunggu: 1000,
+    },
+    {
+      teks: 'Langkah 3: ikon tempat sampah menghapus bahan. Bahan yang masih dipakai tidak bisa dihapus.',
+      target: '[data-panduan="ikon-hapus"]',
+      aksi: 'klik',
+      tunggu: 1200,
+    },
+    ...AKHIR,
+  ],
+  'penggunaan-bahan': [
+    {
+      teks: 'Aplikasi membuka menu Daftar Bahan lewat menu di kiri.',
+      target: '[data-nav="bahan"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Langkah 1: buka form Tambah bahan atau Ubah bahan, lalu cari bagian Penggunaan barang.',
+      target: '[data-panduan="penggunaan"]',
+      aksi: 'lihat',
+      tunggu: 900,
+    },
+    {
+      teks: 'Centang lokasi yang memakai bahan ini: Proses Barang 1, 2, 3, atau Template Packing.',
+      target: '[data-panduan="centang-penggunaan"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Bahan baru mulai dengan semua centang kosong. Tanpa centang, bahan itu tidak muncul saat menyusun komposisi.',
+      target: '[data-panduan="penggunaan"]',
+      aksi: 'lihat',
+      tunggu: 1200,
+    },
+    {
+      teks: 'Tekan Simpan. Centang menentukan bahan muncul saat menyusun komposisi.',
+      target: '[data-panduan="simpan-bahan"]',
       aksi: 'klik',
       tunggu: 1700,
     },
