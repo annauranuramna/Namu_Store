@@ -50,7 +50,7 @@ import type { Tab } from './lib/tab'
 import { PANDUAN } from './lib/tutorial'
 import DaftarBahan from './pages/DaftarBahan'
 import KotakIzin from './components/KotakIzin'
-import PanduanAnimasi from './components/PanduanAnimasi'
+import PanduanAnimasi, { type SkenarioDemo } from './components/PanduanAnimasi'
 import DataPengiriman from './pages/DataPengiriman'
 import DataRejeck from './pages/DataRejeck'
 import DataReturn from './pages/DataReturn'
@@ -240,7 +240,7 @@ export default function App() {
   // Ditaruh bersama state lain, sebelum layar masuk yang punya early return.
   const [versiIzin, setVersiIzin] = useState(0)
   const [tutorialBaru, setTutorialBaru] = useState(false)
-  const [demoAnimasi, setDemoAnimasi] = useState<'harian-supir' | 'campuran-borongan' | null>(null)
+  const [demoAnimasi, setDemoAnimasi] = useState<SkenarioDemo | null>(null)
   const [sibuk, setSibuk] = useState(false)
   const [merestore, setMerestore] = useState(false)
   const [menuHp, setMenuHp] = useState(false)

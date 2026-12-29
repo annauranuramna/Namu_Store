@@ -15,7 +15,7 @@ export type PoinTutorial = {
   efek: string[]
   tujuan?: { tab: Tab; label: string }
   catatan?: string
-  demo?: { id: 'harian-supir' | 'campuran-borongan'; label: string }[]
+  demo?: { id: 'harian-supir' | 'harian-borongan' | 'campuran-borongan'; label: string }[]
 }
 
 export const LANGKAH_AWAL: readonly { judul: string; teks: string; tab: Tab; label: string }[] = [
@@ -463,7 +463,8 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Centang Supir/kernet dan isi Uang makan untuk pegawai yang bisa bertugas sebagai supir/kernet. Nominal ini menjadi uang makan satu hari saat dia bertugas sebagai supir/kernet.',
       'Isi juga Gaji supir/kernet per hari bila upah supir berbeda dengan gaji harian biasa. Kosongkan bila sama. Setelah data tersimpan, status Supir/kernet bisa dimatikan atau dihidupkan lagi lewat tombol di detail karyawan. Nominal Uang makan dan Gaji supir/kernet tetap tersimpan.',
       'Isi Gaji harian dan Tarif lembur (opsional) untuk Borongan, Harian, dan Campuran. Tarif lembur berlaku jika ada jam lembur.',
-      'Harga borongan per jenis barang diatur di Detail karyawan, bagian Harga per jenis barang. Harga ini dipakai untuk absensi harian borongan, bukan untuk upah kelompok.',
+      'Harga borongan per jenis barang diatur di Detail karyawan, bagian Harga per jenis barang. Isi Nama barang dan Harga (Rp), lalu tekan Tambah. Harga ini dipakai untuk absensi harian borongan, bukan untuk upah kelompok.',
+      'Jenis karyawan bisa diganti lewat tombol Ubah pada daftar karyawan di Data karyawan. Pilih Jenis baru, misalnya Harian menjadi Borongan, lalu tekan Simpan. Untuk karyawan Harian yang menjadi Borongan, tambahkan dulu nama barang dan harganya di Harga per jenis barang.',
       'Saat absensi harian untuk karyawan Borongan atau Campuran dengan Jenis hari Borongan, pilih Barang borongan lalu isi Jumlah barang. Tekan Tambah barang untuk mencatat barang lain di hari yang sama.',
       'Nominal tiap barang dan totalnya tampil di bawah baris. Pilih Tanpa barang dikerjakan bila tidak ada hasil.',
       'Rincian absensi dibuka dari Rekap absensi. Atur rentang tanggal, lalu tekan Lihat pada baris karyawan. Rincian muncul sebaris di bawah namanya, berisi tanggal, status, jam kerja, lembur, dan hasil borongan (barang × harga).',
@@ -502,6 +503,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
     tujuan: { tab: 'absensi', label: 'Absensi Karyawan' },
     demo: [
       { id: 'harian-supir', label: 'Tonton panduan: karyawan harian → supir' },
+      { id: 'harian-borongan', label: 'Tonton panduan: karyawan harian → borongan' },
       { id: 'campuran-borongan', label: 'Tonton panduan: karyawan campuran → borongan' },
     ],
   },
@@ -598,10 +600,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
     judul: 'Panduan animasi: aplikasi bergerak sendiri',
     status: 'Tersedia',
     langkah: [
-      'Buka menu Tutorial, lalu buka Poin 25 (Fitur karyawan terbaru) dan tekan tombol Tonton panduan. Bisa juga lewat bagian Demo animasi (simulasi).',
-      'Aplikasi lalu bergerak sendiri. Kursor pink membuka menu Absensi Karyawan lewat menu di kiri, lalu menunjuk bagian panduan di dalam halaman itu.',
-      'Kursor mencentang Supir / kernet (atau Borongan untuk karyawan campuran), mengisi contoh, dan menekan Simpan. Data tidak benar-benar disimpan.',
-      'Setelah selesai, kursor membuka menu Tutorial lagi dan panduan berhenti. Tekan Tutup kapan saja untuk menghentikan panduan.',
+      'Buka menu Tutorial, lalu buka Poin 25 (Fitur karyawan terbaru) dan tekan salah satu tombol Tonton panduan. Bisa juga lewat bagian Demo animasi (simulasi).',
+      'Aplikasi lalu bergerak sendiri. Kursor pink membuka menu Absensi Karyawan, memilih karyawan dari daftar, lalu mengisi form Ubah karyawan atau Absensi harian langkah demi langkah.',
+      'Panduan harian ke supir mengisi Gaji supir/kernet per hari dan Uang makan, lalu mencentang Supir/kernet di absensi hari itu. Panduan harian ke borongan mengganti Jenis menjadi Borongan, menambah Nama barang dan Harga, lalu memilih barang dan Jumlah barang di absensi. Panduan campuran mencentang Borongan di absensi, memilih barang, dan mengisi jumlahnya.',
+      'Setelah selesai, kursor membuka menu Tutorial lagi dan panduan berhenti. Data contoh tidak benar-benar disimpan. Tekan Tutup kapan saja untuk menghentikan panduan.',
     ],
     efek: [
       'Pengguna bisa melihat contoh langkah langsung di dalam menu aplikasi tanpa mengubah data toko.',

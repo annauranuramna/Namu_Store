@@ -1,7 +1,8 @@
 import { ISTILAH, LANGKAH_AWAL, PANDUAN } from '../lib/tutorial'
 import type { Tab } from '../lib/tab'
+import type { SkenarioDemo } from '../components/PanduanAnimasi'
 
-export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab: Tab) => void; onMulaiDemo?: (id: 'harian-supir' | 'campuran-borongan') => void }) {
+export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab: Tab) => void; onMulaiDemo?: (id: SkenarioDemo) => void }) {
   return (
     <div className="flex flex-col gap-3">
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
@@ -58,9 +59,9 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
         <div>
           <h2 className="bagian-judul">Demo animasi (simulasi)</h2>
           <p className="bagian-sub">
-            Aplikasi bergerak sendiri. Kursor pink membuka menu Absensi Karyawan, menunjuk bagian panduan, mengisi
-            contoh, lalu seolah-olah menyimpan. Data tidak benar-benar disimpan. Setelah selesai, aplikasi kembali ke
-            Tutorial.
+            Aplikasi bergerak sendiri. Kursor pink membuka menu Absensi Karyawan, memilih karyawan dari daftar, mengisi
+            form Ubah karyawan atau Absensi harian, lalu seolah-olah menyimpan. Data tidak benar-benar disimpan. Setelah
+            selesai, aplikasi kembali ke Tutorial.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -70,6 +71,13 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
             onClick={() => onMulaiDemo?.('harian-supir')}
           >
             Demo: karyawan harian → supir/kernet
+          </button>
+          <button
+            type="button"
+            className="tombol tombol-utama min-h-11"
+            onClick={() => onMulaiDemo?.('harian-borongan')}
+          >
+            Demo: karyawan harian → borongan
           </button>
           <button
             type="button"

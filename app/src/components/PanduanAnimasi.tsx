@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-type Skenario = 'harian-supir' | 'campuran-borongan'
+export type SkenarioDemo = 'harian-supir' | 'harian-borongan' | 'campuran-borongan'
 
 type Langkah = {
   teks: string
@@ -10,79 +10,198 @@ type Langkah = {
   tunggu?: number
 }
 
-const LANGKAH: Record<Skenario, Langkah[]> = {
+const AKHIR: Langkah[] = [
+  {
+    teks: 'Selesai. Kembali ke halaman Tutorial.',
+    target: '[data-nav="tutorial"]',
+    aksi: 'klik',
+    tunggu: 500,
+  },
+]
+
+const LANGKAH: Record<SkenarioDemo, Langkah[]> = {
   'harian-supir': [
     {
       teks: 'Aplikasi membuka menu Absensi Karyawan sendiri lewat menu di kiri.',
       target: '[data-nav="absensi"]',
       aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Langkah 1: pilih karyawan. Ketik namanya di Cari karyawan, atau pilih langsung dari daftar.',
+      target: '[data-panduan="cari-karyawan"]',
+      aksi: 'ketik',
+      nilai: 'Joko',
+      tunggu: 700,
+    },
+    {
+      teks: 'Klik Joko Widodo (Harian). Form Ubah karyawan terbuka.',
+      target: '[data-panduan="pilih-joko"]',
+      aksi: 'klik',
       tunggu: 800,
     },
     {
-      teks: 'Pegawai harian ada di sini. Centang Supir / kernet untuk mengubahnya menjadi supir.',
+      teks: 'Langkah 2: centang Supir/kernet. Karyawan harian bisa bertugas sebagai supir atau kernet.',
       target: '[data-panduan="supir"]',
       aksi: 'klik',
       tunggu: 700,
     },
     {
-      teks: 'Isi uang makan untuk hari dia bertugas sebagai supir.',
+      teks: 'Isi Gaji supir/kernet per hari, misalnya Rp150.000. Kosongkan bila sama dengan gaji harian Rp100.000.',
+      target: '[data-panduan="gaji-supir"]',
+      aksi: 'ketik',
+      nilai: '150000',
+      tunggu: 600,
+    },
+    {
+      teks: 'Isi Uang makan, misalnya Rp20.000. Uang makan diberikan hanya pada hari dia bertugas sebagai supir/kernet.',
       target: '[data-panduan="uang-makan"]',
       aksi: 'ketik',
       nilai: '20000',
+      tunggu: 600,
+    },
+    {
+      teks: 'Tekan Simpan. Data karyawan kini bertanda Supir/kernet.',
+      target: '[data-panduan="simpan-karyawan"]',
+      aksi: 'klik',
+      tunggu: 1100,
+    },
+    {
+      teks: 'Langkah 3: di Absensi harian, centang Supir/kernet pada hari dia bertugas. Hari yang tidak dicentang memakai gaji harian biasa.',
+      target: '[data-panduan="supir-harian"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Tekan Simpan. Upah hari itu = gaji supir Rp150.000 + uang makan Rp20.000.',
+      target: '[data-panduan="simpan-absensi"]',
+      aksi: 'klik',
+      tunggu: 1700,
+    },
+    ...AKHIR,
+  ],
+  'harian-borongan': [
+    {
+      teks: 'Aplikasi membuka menu Absensi Karyawan sendiri lewat menu di kiri.',
+      target: '[data-nav="absensi"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Langkah 1: pilih karyawan. Ketik namanya di Cari karyawan, atau pilih langsung dari daftar.',
+      target: '[data-panduan="cari-karyawan"]',
+      aksi: 'ketik',
+      nilai: 'Budi',
+      tunggu: 700,
+    },
+    {
+      teks: 'Klik Budi Santoso (Harian). Form Ubah karyawan terbuka.',
+      target: '[data-panduan="pilih-budi"]',
+      aksi: 'klik',
+      tunggu: 800,
+    },
+    {
+      teks: 'Langkah 2: ganti Jenis dari Harian menjadi Borongan.',
+      target: '[data-panduan="jenis"]',
+      aksi: 'pilih',
+      nilai: 'borongan',
+      tunggu: 900,
+    },
+    {
+      teks: 'Tekan Simpan. Budi Santoso sekarang berjenis Borongan, jadi dibayar per barang.',
+      target: '[data-panduan="simpan-karyawan"]',
+      aksi: 'klik',
+      tunggu: 1100,
+    },
+    {
+      teks: 'Langkah 3: isi Nama barang di Harga per jenis barang, misalnya Jahit label.',
+      target: '[data-panduan="nama-barang"]',
+      aksi: 'ketik',
+      nilai: 'Jahit label',
+      tunggu: 600,
+    },
+    {
+      teks: 'Isi Harga (Rp) per barang, misalnya Rp5.000.',
+      target: '[data-panduan="harga-barang"]',
+      aksi: 'ketik',
+      nilai: '5000',
+      tunggu: 600,
+    },
+    {
+      teks: 'Tekan Tambah. Nama barang dan harganya masuk ke daftar barang karyawan.',
+      target: '[data-panduan="tambah-barang"]',
+      aksi: 'klik',
+      tunggu: 1000,
+    },
+    {
+      teks: 'Langkah 4: di Absensi harian, pilih Barang borongan (opsional), yaitu Jahit label (Rp.5.000).',
+      target: '[data-panduan="barang"]',
+      aksi: 'pilih',
+      nilai: 'Jahit label',
+      tunggu: 800,
+    },
+    {
+      teks: 'Isi Jumlah barang, misalnya 100. Upah borongan = 100 × Rp5.000 = Rp500.000.',
+      target: '[data-panduan="jumlah"]',
+      aksi: 'ketik',
+      nilai: '100',
       tunggu: 900,
     },
     {
       teks: 'Tekan Simpan. Data contoh tidak benar-benar disimpan.',
-      target: '[data-panduan="simpan"]',
+      target: '[data-panduan="simpan-absensi"]',
       aksi: 'klik',
-      tunggu: 1800,
+      tunggu: 1700,
     },
-    {
-      teks: 'Kembali ke halaman Tutorial.',
-      target: '[data-nav="tutorial"]',
-      aksi: 'klik',
-      tunggu: 500,
-    },
+    ...AKHIR,
   ],
   'campuran-borongan': [
     {
       teks: 'Aplikasi membuka menu Absensi Karyawan sendiri lewat menu di kiri.',
       target: '[data-nav="absensi"]',
       aksi: 'klik',
-      tunggu: 800,
+      tunggu: 900,
     },
     {
-      teks: 'Untuk pegawai campuran, centang Borongan pada hari borongan.',
+      teks: 'Langkah 1: pilih karyawan. Ketik namanya di Cari karyawan, atau pilih langsung dari daftar.',
+      target: '[data-panduan="cari-karyawan"]',
+      aksi: 'ketik',
+      nilai: 'Mega',
+      tunggu: 700,
+    },
+    {
+      teks: 'Klik Mega Puspita (Campuran). Karyawan campuran bisa harian atau borongan di tiap hari.',
+      target: '[data-panduan="pilih-mega"]',
+      aksi: 'klik',
+      tunggu: 900,
+    },
+    {
+      teks: 'Langkah 2: di Absensi harian, centang Borongan · hari ini borongan. Hari yang tidak dicentang dihitung gaji harian.',
       target: '[data-panduan="borongan"]',
       aksi: 'klik',
-      tunggu: 700,
+      tunggu: 900,
     },
     {
-      teks: 'Pilih barang borongan yang dikerjakan.',
+      teks: 'Langkah 3: pilih barang di Barang borongan (opsional), misalnya Obras (Rp.4.000). Nama barang diatur di Harga per jenis barang pada Data karyawan.',
       target: '[data-panduan="barang"]',
       aksi: 'pilih',
-      nilai: 'dus',
-      tunggu: 700,
+      nilai: 'Obras',
+      tunggu: 900,
     },
     {
-      teks: 'Isi jumlah barang yang dikerjakan.',
+      teks: 'Isi Jumlah barang, misalnya 50. Upah borongan = 50 × Rp4.000 = Rp200.000.',
       target: '[data-panduan="jumlah"]',
       aksi: 'ketik',
-      nilai: '10',
+      nilai: '50',
       tunggu: 900,
     },
     {
       teks: 'Tekan Simpan. Data contoh tidak benar-benar disimpan.',
-      target: '[data-panduan="simpan"]',
+      target: '[data-panduan="simpan-absensi"]',
       aksi: 'klik',
-      tunggu: 1800,
+      tunggu: 1700,
     },
-    {
-      teks: 'Kembali ke halaman Tutorial.',
-      target: '[data-nav="tutorial"]',
-      aksi: 'klik',
-      tunggu: 500,
-    },
+    ...AKHIR,
   ],
 }
 
@@ -109,7 +228,7 @@ export default function PanduanAnimasi({
   skenario,
   onSelesai,
 }: {
-  skenario: Skenario
+  skenario: SkenarioDemo
   onSelesai?: () => void
 }) {
   const selesaiRef = useRef(onSelesai)
@@ -136,13 +255,13 @@ export default function PanduanAnimasi({
         if (batal) return
         setTeks(l.teks)
         if (el) {
-          el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-          await jeda(250)
+          el.scrollIntoView({ block: 'center' })
+          await jeda(180)
           if (batal) return
           const r = el.getBoundingClientRect()
           setKursor({ x: r.left + r.width / 2, y: r.top + r.height / 2, klik: false, tampil: true })
         }
-        await jeda(650)
+        await jeda(700)
         if (batal) return
         if (el && l.aksi === 'klik') {
           setKursor((k) => ({ ...k, klik: true }))
@@ -171,7 +290,7 @@ export default function PanduanAnimasi({
             if (batal) return
           }
         }
-        if (l.target === '[data-panduan="simpan"]') {
+        if (l.target === '[data-panduan="simpan-absensi"]') {
           await jeda(400)
           if (batal) return
           setToast('Tersimpan (simulasi). Data tidak benar-benar disimpan')
@@ -219,13 +338,13 @@ export default function PanduanAnimasi({
       </div>
 
       {teks && (
-        <div className="absolute bottom-4 left-1/2 w-[min(92vw,420px)] -translate-x-1/2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-[var(--kaca)] px-4 py-3 text-sm font-semibold shadow-lg">
+        <div className="absolute bottom-4 left-1/2 w-[min(92vw,460px)] -translate-x-1/2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-[var(--kaca)] px-4 py-3 text-sm font-semibold shadow-lg">
           {teks}
         </div>
       )}
 
       {toast && (
-        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-[var(--kaca)] px-4 py-2 text-sm font-semibold shadow">
+        <div className="absolute bottom-28 left-1/2 -translate-x-1/2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-[var(--kaca)] px-4 py-2 text-sm font-semibold shadow">
           {toast}
         </div>
       )}
