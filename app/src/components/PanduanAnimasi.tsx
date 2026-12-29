@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 // 4. Tambah field demo pada poin terkait di app/src/lib/tutorial.ts dengan id dan label.
 // 5. (Opsional) Buat panel simulasi jika halaman asli tidak boleh disentuh (lihat PanelPanduanBahan.tsx).
 // Catatan: tur sorotan (highlight + tooltip) sudah dihapus; cakupan baru cukup lewat demo di atas atau panduan teks.
-// Anchor tunggal: pakai data-panduan untuk semua target kursor demo. Jangan pakai data-tur lagi; konvensi data-tur sudah digabung ke data-panduan.
+// Anchor tunggal: pakai data-panduan untuk semua target sorotan demo. Jangan pakai data-tur lagi; konvensi data-tur sudah digabung ke data-panduan.
 export type SkenarioDemo =
   | 'harian-supir'
   | 'harian-supir-naik'
@@ -499,7 +499,6 @@ export default function PanduanAnimasi({
 }) {
   const selesaiRef = useRef(onSelesai)
   selesaiRef.current = onSelesai
-  const [kursor, setKursor] = useState({ x: 24, y: 24, klik: false, tampil: false })
   const [teks, setTeks] = useState('')
   const [toast, setToast] = useState<string | null>(null)
   const [nomorLangkah, setNomorLangkah] = useState(0)
@@ -507,6 +506,7 @@ export default function PanduanAnimasi({
 
   useEffect(() => {
     let batal = false
+    let sorotanSebelumnya: HTMLElement | null = null
     const langkah = LANGKAH[skenario]
 
     const jalankan = async () => {
@@ -517,7 +517,7 @@ export default function PanduanAnimasi({
         let el: HTMLElement | null = null
         for (let i = 0; i < 40; i++) {
           // Di layar sempit menu samping tersembunyi. Buka lembar Menu dulu supaya
-          // menu tujuan terlihat dan kursor bisa menunjuk ke tombol yang benar.
+          // menu tujuan terlihat supaya target sorotan bisa ditemukan.
           if (l.target.startsWith('[data-nav=') && !adaTerlihat(l.target)) {
             const tombolMenu = cari('[data-panduan="menu-hp"]')
             if (tombolMenu && terlihat(tombolMenu)) {
@@ -539,30 +539,28 @@ export default function PanduanAnimasi({
           el.scrollIntoView({ block: 'center' })
           await jeda(180)
           if (batal) return
-          const r = el.getBoundingClientRect()
-          const x = Math.min(Math.max(r.left + r.width / 2, 12), window.innerWidth - 12)
-          const y = Math.min(Math.max(r.top + r.height / 2, 12), window.innerHeight - 12)
-          setKursor({ x, y, klik: false, tampil: true })
+          // Sorotan: outline pada elemen target, ganti sorotan sebelumnya.
+          if (sorotanSebelumnya && sorotanSebelumnya !== el) {
+            sorotanSebelumnya.style.outline = ''
+            sorotanSebelumnya.style.outlineOffset = ''
+          }
+          el.style.outline = '2px solid #ec4899'
+          el.style.outlineOffset = '2px'
+          sorotanSebelumnya = el
         }
         await jeda(700)
         if (batal) return
         if (el && l.aksi === 'klik') {
-          setKursor((k) => ({ ...k, klik: true }))
           await jeda(150)
           if (batal) return
           el.click()
-          setKursor((k) => ({ ...k, klik: false }))
         }
         if (el && l.aksi === 'pilih') {
-          setKursor((k) => ({ ...k, klik: true }))
           await jeda(150)
           setNilaiInput(el as HTMLSelectElement, l.nilai ?? '')
-          setKursor((k) => ({ ...k, klik: false }))
         }
         if (el && l.aksi === 'ketik') {
-          setKursor((k) => ({ ...k, klik: true }))
           await jeda(120)
-          setKursor((k) => ({ ...k, klik: false }))
           ;(el as HTMLInputElement).focus()
           const nilai = l.nilai ?? ''
           let bagian = ''
@@ -587,28 +585,15 @@ export default function PanduanAnimasi({
     void jalankan()
     return () => {
       batal = true
+      if (sorotanSebelumnya) {
+        sorotanSebelumnya.style.outline = ''
+        sorotanSebelumnya.style.outlineOffset = ''
+      }
     }
   }, [skenario])
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[10000]">
-      {kursor.tampil && (
-        <div
-          className="absolute transition-all duration-500 ease-out"
-          style={{ left: kursor.x, top: kursor.y, transform: 'translate(-4px, -4px)' }}
-        >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 20 20"
-            className={kursor.klik ? 'scale-90' : 'scale-100'}
-            style={{ transition: 'transform 120ms' }}
-          >
-            <path d="M2 2 L2 16 L6 12 L9 19 L11 18 L8 11 L15 11 Z" fill="#ec4899" stroke="#fff" strokeWidth="1.5" />
-          </svg>
-        </div>
-      )}
-
       <div className="absolute left-1/2 top-3 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-white px-3 py-1.5 text-xs font-semibold shadow">
         <span className="min-w-0 whitespace-nowrap min-[901px]:hidden">Panduan berjalan</span>
         <span className="hidden min-w-0 whitespace-nowrap min-[901px]:inline">

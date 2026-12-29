@@ -61,8 +61,8 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
         <div>
           <h2 className="bagian-judul">Demo animasi (simulasi)</h2>
           <p className="bagian-sub">
-            Aplikasi bergerak sendiri. Kursor pink membuka menu, memilih data dari daftar, mengisi form, lalu
-            seolah-olah menyimpan. Tersedia untuk Absensi Karyawan dan Daftar Bahan. Data tidak benar-benar disimpan.
+            Aplikasi bergerak sendiri. Elemen yang disorot ditandai outline pink, lalu form diisi dan disimpan
+            seolah-olah. Tersedia untuk Absensi Karyawan dan Daftar Bahan. Data tidak benar-benar disimpan.
             Setelah selesai, aplikasi kembali ke Tutorial. Tombol Tonton panduan ada di tiap poin yang punya demo.
           </p>
         </div>
