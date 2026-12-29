@@ -64,34 +64,38 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
             selesai, aplikasi kembali ke Tutorial.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid gap-2 sm:grid-cols-2">
           <button
             type="button"
-            className="tombol tombol-utama tombol-bungkus min-h-11"
+            title="Kursor membuka form Ubah karyawan, mencentang Supir/kernet, lalu mencatat absensi harian."
+            className="tombol tombol-utama tombol-bungkus min-h-11 text-left"
             onClick={() => onMulaiDemo?.('harian-supir')}
           >
             Demo: supir tipe 1, gaji sama dengan harian + uang makan
           </button>
           <button
             type="button"
-            className="tombol tombol-utama tombol-bungkus min-h-11"
+            title="Kursor mengisi Gaji supir/kernet per hari 2 kali gaji harian, lalu mencatat absensi harian."
+            className="tombol tombol-utama tombol-bungkus min-h-11 text-left"
             onClick={() => onMulaiDemo?.('harian-supir-naik')}
           >
             Demo: supir tipe 2, gaji supir 2 kali harian + uang makan
           </button>
           <button
             type="button"
-            className="tombol tombol-utama tombol-bungkus min-h-11"
+            title="Kursor mengganti jenis karyawan menjadi Borongan, menambah nama barang dan harga, lalu mencatat absensi."
+            className="tombol tombol-utama tombol-bungkus min-h-11 text-left"
             onClick={() => onMulaiDemo?.('harian-borongan')}
           >
-            Demo: karyawan harian → borongan
+            Demo: karyawan harian menjadi borongan
           </button>
           <button
             type="button"
-            className="tombol tombol-utama tombol-bungkus min-h-11"
+            title="Kursor mencentang Borongan pada hari borongan, memilih barang, lalu mencatat jumlah barang."
+            className="tombol tombol-utama tombol-bungkus min-h-11 text-left"
             onClick={() => onMulaiDemo?.('campuran-borongan')}
           >
-            Demo: karyawan campuran → borongan individu
+            Demo: karyawan campuran menjadi borongan individu
           </button>
         </div>
       </section>

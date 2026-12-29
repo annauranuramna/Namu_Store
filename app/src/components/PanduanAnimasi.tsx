@@ -293,6 +293,8 @@ export default function PanduanAnimasi({
   const [kursor, setKursor] = useState({ x: 24, y: 24, klik: false, tampil: false })
   const [teks, setTeks] = useState('')
   const [toast, setToast] = useState<string | null>(null)
+  const [nomorLangkah, setNomorLangkah] = useState(0)
+  const [aksiLangkah, setAksiLangkah] = useState('')
 
   useEffect(() => {
     let batal = false
@@ -300,7 +302,8 @@ export default function PanduanAnimasi({
 
     const jalankan = async () => {
       await jeda(300)
-      for (const l of langkah) {
+      for (let i = 0; i < langkah.length; i++) {
+        const l = langkah[i]
         if (batal) return
         let el: HTMLElement | null = null
         for (let i = 0; i < 40; i++) {
@@ -320,6 +323,8 @@ export default function PanduanAnimasi({
           await jeda(100)
         }
         if (batal) return
+        setNomorLangkah(i + 1)
+        setAksiLangkah(l.aksi ?? 'lihat')
         setTeks(l.teks)
         if (el) {
           el.scrollIntoView({ block: 'center' })
@@ -417,8 +422,20 @@ export default function PanduanAnimasi({
             </div>
           )}
           {teks && (
-            <div className="w-full rounded-[var(--radius-component)] border border-[var(--garis)] bg-white px-4 py-3 text-sm font-semibold shadow-lg">
-              {teks}
+            <div className="w-full rounded-[var(--radius-component)] border border-[var(--garis)] bg-white px-4 py-3 text-sm shadow-lg">
+              <div className="mb-1 flex items-center gap-2">
+                <span className="chip chip-kaca">Langkah {nomorLangkah} dari {LANGKAH[skenario].length}</span>
+                <span className="chip chip-kaca">
+                  {aksiLangkah === 'klik'
+                    ? 'Klik'
+                    : aksiLangkah === 'ketik'
+                      ? 'Ketik'
+                      : aksiLangkah === 'pilih'
+                        ? 'Pilih'
+                        : 'Lihat'}
+                </span>
+              </div>
+              <p className="font-semibold">{teks}</p>
             </div>
           )}
         </div>
