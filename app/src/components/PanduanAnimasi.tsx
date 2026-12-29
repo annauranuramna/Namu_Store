@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 // 4. Tambah field demo pada poin terkait di app/src/lib/tutorial.ts dengan id dan label.
 // 5. (Opsional) Buat panel simulasi jika halaman asli tidak boleh disentuh (lihat PanelPanduanBahan.tsx).
 // Catatan: tur sorotan (highlight + tooltip) sudah dihapus; cakupan baru cukup lewat demo di atas atau panduan teks.
+// Anchor tunggal: pakai data-panduan untuk semua target kursor demo. Jangan pakai data-tur lagi; konvensi data-tur sudah digabung ke data-panduan.
 export type SkenarioDemo =
   | 'harian-supir'
   | 'harian-supir-naik'
