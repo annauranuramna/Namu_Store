@@ -59,6 +59,17 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
 
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
         <div>
+          <h2 className="bagian-judul">Demo animasi (simulasi)</h2>
+          <p className="bagian-sub">
+            Aplikasi bergerak sendiri. Kursor pink membuka menu, memilih data dari daftar, mengisi form, lalu
+            seolah-olah menyimpan. Tersedia untuk Absensi Karyawan dan Daftar Bahan. Data tidak benar-benar disimpan.
+            Setelah selesai, aplikasi kembali ke Tutorial. Tombol Tonton panduan ada di tiap poin yang punya demo.
+          </p>
+        </div>
+      </section>
+
+      <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
+        <div>
           <h2 className="bagian-judul">Panduan poin 1–{PANDUAN.length}</h2>
           <p className="bagian-sub">
             Pilih satu poin untuk membuka langkahnya. Semua poin mulai tertutup. Tekan judul poin sekali lagi untuk
