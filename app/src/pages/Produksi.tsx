@@ -3284,7 +3284,7 @@ export default function Produksi({ peran = 'admin' }: { peran?: 'admin' | 'staff
                   {ubahT ? <Pencil size={15} /> : <Plus size={15} />}
                 </span>
                 <div>
-                  <h2 className="bagian-judul">{ubahT ? `Ubah ${namaWizard}` : `Buat ${namaWizard}`}</h2>
+                  <h2 className="bagian-judul" data-tur="produksi-judul">{ubahT ? `Ubah ${namaWizard}` : `Buat ${namaWizard}`}</h2>
                   <p className="bagian-sub">
                     {jenisTab === 'setengah'
                       ? 'Tulis nama barang ½ jadinya dulu, mis. body celengan atau tutup, lalu centang bahan dan packing yang dipakai untuk membuat 1 buah.'

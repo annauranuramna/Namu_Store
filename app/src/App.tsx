@@ -50,7 +50,7 @@ import type { Tab } from './lib/tab'
 import { PANDUAN } from './lib/tutorial'
 import DaftarBahan from './pages/DaftarBahan'
 import KotakIzin from './components/KotakIzin'
-import PanduanAnimasi, { type SkenarioDemo } from './components/PanduanAnimasi'
+import PanduanAnimasi, { type SkenarioDemo, type SkenarioTur } from './components/PanduanAnimasi'
 import DataPengiriman from './pages/DataPengiriman'
 import DataRejeck from './pages/DataRejeck'
 import DataReturn from './pages/DataReturn'
@@ -241,6 +241,7 @@ export default function App() {
   const [versiIzin, setVersiIzin] = useState(0)
   const [tutorialBaru, setTutorialBaru] = useState(false)
   const [demoAnimasi, setDemoAnimasi] = useState<SkenarioDemo | null>(null)
+  const [turAktif, setTurAktif] = useState<SkenarioTur | null>(null)
   const [sibuk, setSibuk] = useState(false)
   const [merestore, setMerestore] = useState(false)
   const [menuHp, setMenuHp] = useState(false)
@@ -807,6 +808,7 @@ export default function App() {
 
         <KotakIzin peran={peranAktif} onSelesai={() => setVersiIzin((v) => v + 1)} />
         {demoAnimasi && <PanduanAnimasi skenario={demoAnimasi} onSelesai={() => setDemoAnimasi(null)} />}
+        {turAktif && <PanduanAnimasi tur={turAktif} onSelesai={() => setTurAktif(null)} />}
 
         <div key={`${tab}-${versiIzin}`} className="halaman-masuk">
           {tab === 'bahan' && <DaftarBahan peran={peranAktif} demoAnimasi={demoAnimasi} />}
@@ -823,7 +825,7 @@ export default function App() {
           {tab === 'keluar' && <LaporanKeluar />}
           {tab === 'packing-keluar' && <PengeluaranPacking />}
           {tab === 'rejeck' && <DataRejeck peran={peranAktif} />}
-          {tab === 'tutorial' && <Tutorial onBukaMenu={(menu) => setTab(menu)} onMulaiDemo={(id) => setDemoAnimasi(id)} />}
+          {tab === 'tutorial' && <Tutorial onBukaMenu={(menu) => setTab(menu)} onMulaiDemo={(id) => setDemoAnimasi(id)} onMulaiTur={(id) => setTurAktif(id as SkenarioTur)} />}
         </div>
       </main>
 

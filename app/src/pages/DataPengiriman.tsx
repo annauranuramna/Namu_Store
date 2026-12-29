@@ -1193,7 +1193,7 @@ export default function DataPengiriman({ bukaReturn, peran }: { bukaReturn: (id:
               <Plus size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul">
+              <h2 className="bagian-judul" data-tur="pengiriman-judul">
                 {hariId ? (menambah ? 'Tambah kiriman' : 'Perbaiki daftar kirim') : 'Catat kirim'}{' '}
                 {tanggalPendek(pilihTanggal)} ({namaHari(pilihTanggal)})
               </h2>
