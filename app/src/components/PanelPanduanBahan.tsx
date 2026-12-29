@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Pencil, Trash2 } from 'lucide-react'
 import type { SkenarioDemo } from './PanduanAnimasi'
 
 type Lapisan = { tanggal: string; awal: number; sisa: number; harga: number }
@@ -146,7 +147,7 @@ export default function PanelPanduanBahan({ skenario }: { skenario: SkenarioDemo
                 className="tautan-ikon"
                 aria-label="Ubah"
               >
-                ✎
+                <Pencil size={14} />
               </button>
               <button
                 type="button"
@@ -157,7 +158,7 @@ export default function PanelPanduanBahan({ skenario }: { skenario: SkenarioDemo
                 className="tautan-ikon tautan-bahaya"
                 aria-label="Hapus"
               >
-                🗑
+                <Trash2 size={14} />
               </button>
             </div>
             {buka.has(b.id) && (
