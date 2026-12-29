@@ -25,6 +25,7 @@ type Langkah = {
   aksi?: 'klik' | 'ketik' | 'pilih' | 'lihat'
   nilai?: string
   tunggu?: number
+  toast?: string
 }
 
 const AKHIR: Langkah[] = [
@@ -87,6 +88,7 @@ const LANGKAH: Record<SkenarioDemo, Langkah[]> = {
       target: '[data-panduan="simpan-absensi"]',
       aksi: 'klik',
       tunggu: 1700,
+      toast: 'Tersimpan (simulasi). Data tidak benar-benar disimpan',
     },
     ...AKHIR,
   ],
@@ -147,6 +149,7 @@ const LANGKAH: Record<SkenarioDemo, Langkah[]> = {
       target: '[data-panduan="simpan-absensi"]',
       aksi: 'klik',
       tunggu: 1700,
+      toast: 'Tersimpan (simulasi). Data tidak benar-benar disimpan',
     },
     ...AKHIR,
   ],
@@ -222,6 +225,7 @@ const LANGKAH: Record<SkenarioDemo, Langkah[]> = {
       target: '[data-panduan="simpan-absensi"]',
       aksi: 'klik',
       tunggu: 1700,
+      toast: 'Tersimpan (simulasi). Data tidak benar-benar disimpan',
     },
     ...AKHIR,
   ],
@@ -270,6 +274,7 @@ const LANGKAH: Record<SkenarioDemo, Langkah[]> = {
       target: '[data-panduan="simpan-absensi"]',
       aksi: 'klik',
       tunggu: 1700,
+      toast: 'Tersimpan (simulasi). Data tidak benar-benar disimpan',
     },
     ...AKHIR,
   ],
@@ -340,6 +345,7 @@ const LANGKAH: Record<SkenarioDemo, Langkah[]> = {
       target: '[data-panduan="simpan-bahan"]',
       aksi: 'klik',
       tunggu: 1700,
+      toast: 'Tersimpan (simulasi). Data tidak benar-benar disimpan',
     },
     ...AKHIR,
   ],
@@ -462,6 +468,7 @@ const LANGKAH: Record<SkenarioDemo, Langkah[]> = {
       target: '[data-panduan="simpan-bahan"]',
       aksi: 'klik',
       tunggu: 1700,
+      toast: 'Tersimpan (simulasi). Data tidak benar-benar disimpan',
     },
     ...AKHIR,
   ],
@@ -571,10 +578,10 @@ export default function PanduanAnimasi({
             if (batal) return
           }
         }
-        if (l.target === '[data-panduan="simpan-absensi"]') {
+        if (l.toast) {
           await jeda(400)
           if (batal) return
-          setToast('Tersimpan (simulasi). Data tidak benar-benar disimpan')
+          setToast(l.toast)
         }
         await jeda(l.tunggu ?? 600)
       }
