@@ -517,7 +517,7 @@ export default function PanduanAnimasi({
     const langkah = LANGKAH[skenario]
 
     const jalankan = async () => {
-      await jeda(300)
+      await jeda(800)
       for (let i = 0; i < langkah.length; i++) {
         const l = langkah[i]
         if (batal) return
@@ -544,7 +544,7 @@ export default function PanduanAnimasi({
         setTeks(l.teks)
         if (el) {
           el.scrollIntoView({ block: 'center' })
-          await jeda(180)
+          await jeda(400)
           if (batal) return
           // Sorotan: outline pada elemen target, ganti sorotan sebelumnya.
           if (sorotanSebelumnya && sorotanSebelumnya !== el) {
@@ -555,35 +555,35 @@ export default function PanduanAnimasi({
           el.style.outlineOffset = '2px'
           sorotanSebelumnya = el
         }
-        await jeda(700)
+        await jeda(1500)
         if (batal) return
         if (el && l.aksi === 'klik') {
-          await jeda(150)
+          await jeda(500)
           if (batal) return
           el.click()
         }
         if (el && l.aksi === 'pilih') {
-          await jeda(150)
+          await jeda(500)
           setNilaiInput(el as HTMLSelectElement, l.nilai ?? '')
         }
         if (el && l.aksi === 'ketik') {
-          await jeda(120)
+          await jeda(400)
           ;(el as HTMLInputElement).focus()
           const nilai = l.nilai ?? ''
           let bagian = ''
           for (const huruf of nilai) {
             bagian += huruf
             setNilaiInput(el as HTMLInputElement, bagian)
-            await jeda(90)
+            await jeda(180)
             if (batal) return
           }
         }
         if (l.toast) {
-          await jeda(400)
+          await jeda(1000)
           if (batal) return
           setToast(l.toast)
         }
-        await jeda(l.tunggu ?? 600)
+        await jeda(l.tunggu ?? 1200)
       }
       if (batal) return
       selesaiRef.current?.()
