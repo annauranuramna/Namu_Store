@@ -70,7 +70,14 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
             className="tombol tombol-utama min-h-11"
             onClick={() => onMulaiDemo?.('harian-supir')}
           >
-            Demo: karyawan harian → supir/kernet
+            Demo: supir tipe 1, gaji sama dengan harian + uang makan
+          </button>
+          <button
+            type="button"
+            className="tombol tombol-utama min-h-11"
+            onClick={() => onMulaiDemo?.('harian-supir-naik')}
+          >
+            Demo: supir tipe 2, gaji supir 2 kali harian + uang makan
           </button>
           <button
             type="button"

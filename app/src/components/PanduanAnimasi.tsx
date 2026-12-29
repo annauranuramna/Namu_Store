@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-export type SkenarioDemo = 'harian-supir' | 'harian-borongan' | 'campuran-borongan'
+export type SkenarioDemo = 'harian-supir' | 'harian-supir-naik' | 'harian-borongan' | 'campuran-borongan'
 
 type Langkah = {
   teks: string
@@ -41,39 +41,92 @@ const LANGKAH: Record<SkenarioDemo, Langkah[]> = {
       tunggu: 800,
     },
     {
-      teks: 'Langkah 2: centang Supir/kernet. Karyawan harian bisa bertugas sebagai supir atau kernet.',
+      teks: 'Langkah 2: centang Supir/kernet. Ini tipe 1: gaji supir sama dengan gaji harian produksi. Contoh gaji harian Joko Rp10.000.',
       target: '[data-panduan="supir"]',
       aksi: 'klik',
-      tunggu: 700,
+      tunggu: 800,
     },
     {
-      teks: 'Isi Gaji supir/kernet per hari, misalnya Rp150.000. Kosongkan bila sama dengan gaji harian Rp100.000.',
-      target: '[data-panduan="gaji-supir"]',
-      aksi: 'ketik',
-      nilai: '150000',
-      tunggu: 600,
-    },
-    {
-      teks: 'Isi Uang makan, misalnya Rp20.000. Uang makan diberikan hanya pada hari dia bertugas sebagai supir/kernet.',
+      teks: 'Kosongkan Gaji supir/kernet per hari. Isi Uang makan, misalnya Rp20.000. Upah sehari = Rp10.000 + Rp20.000 = Rp30.000.',
       target: '[data-panduan="uang-makan"]',
       aksi: 'ketik',
       nilai: '20000',
-      tunggu: 600,
+      tunggu: 700,
     },
     {
-      teks: 'Tekan Simpan. Data karyawan kini bertanda Supir/kernet.',
+      teks: 'Tekan Simpan. Data karyawan kini bertanda Supir/kernet dengan gaji supir sama dengan gaji harian.',
       target: '[data-panduan="simpan-karyawan"]',
       aksi: 'klik',
       tunggu: 1100,
     },
     {
-      teks: 'Langkah 3: di Absensi harian, centang Supir/kernet pada hari dia bertugas. Hari yang tidak dicentang memakai gaji harian biasa.',
+      teks: 'Langkah 3: di Absensi harian, centang Supir/kernet pada hari dia bertugas. Hari yang tidak dicentang dihitung gaji harian Rp10.000 saja.',
       target: '[data-panduan="supir-harian"]',
+      aksi: 'klik',
+      tunggu: 1000,
+    },
+    {
+      teks: 'Tekan Simpan. Upah hari itu = gaji harian Rp10.000 + uang makan Rp20.000 = Rp30.000.',
+      target: '[data-panduan="simpan-absensi"]',
+      aksi: 'klik',
+      tunggu: 1700,
+    },
+    ...AKHIR,
+  ],
+  'harian-supir-naik': [
+    {
+      teks: 'Aplikasi membuka menu Absensi Karyawan sendiri lewat menu di kiri.',
+      target: '[data-nav="absensi"]',
       aksi: 'klik',
       tunggu: 900,
     },
     {
-      teks: 'Tekan Simpan. Upah hari itu = gaji supir Rp150.000 + uang makan Rp20.000.',
+      teks: 'Langkah 1: pilih karyawan. Ketik namanya di Cari karyawan, atau pilih langsung dari daftar.',
+      target: '[data-panduan="cari-karyawan"]',
+      aksi: 'ketik',
+      nilai: 'Budi',
+      tunggu: 700,
+    },
+    {
+      teks: 'Klik Budi Santoso (Harian). Gaji harian produksinya Rp10.000 per hari.',
+      target: '[data-panduan="pilih-budi"]',
+      aksi: 'klik',
+      tunggu: 800,
+    },
+    {
+      teks: 'Langkah 2: centang Supir/kernet. Ini tipe 2: saat menjadi supir, gajinya dinaikkan. Contoh: 2 kali gaji harian.',
+      target: '[data-panduan="supir"]',
+      aksi: 'klik',
+      tunggu: 800,
+    },
+    {
+      teks: 'Isi Gaji supir/kernet per hari Rp20.000, yaitu 2 × Rp10.000. Gaji harian tidak dihapus, hanya dipakai saat dia tidak bertugas sebagai supir.',
+      target: '[data-panduan="gaji-supir"]',
+      aksi: 'ketik',
+      nilai: '20000',
+      tunggu: 700,
+    },
+    {
+      teks: 'Isi Uang makan, misalnya Rp20.000. Upah sehari sebagai supir = Rp20.000 + Rp20.000 = Rp40.000.',
+      target: '[data-panduan="uang-makan"]',
+      aksi: 'ketik',
+      nilai: '20000',
+      tunggu: 700,
+    },
+    {
+      teks: 'Tekan Simpan. Data karyawan kini bertanda Supir/kernet dengan gaji supir Rp20.000 per hari.',
+      target: '[data-panduan="simpan-karyawan"]',
+      aksi: 'klik',
+      tunggu: 1100,
+    },
+    {
+      teks: 'Langkah 3: di Absensi harian, centang Supir/kernet pada hari dia bertugas. Hari yang tidak dicentang dihitung gaji harian Rp10.000 saja.',
+      target: '[data-panduan="supir-harian"]',
+      aksi: 'klik',
+      tunggu: 1000,
+    },
+    {
+      teks: 'Tekan Simpan. Upah hari itu = gaji supir Rp20.000 + uang makan Rp20.000 = Rp40.000.',
       target: '[data-panduan="simpan-absensi"]',
       aksi: 'klik',
       tunggu: 1700,

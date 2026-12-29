@@ -10,6 +10,8 @@ const CONTOH_KARYAWAN = [
 type Barang = { nama: string; harga: string }
 type Jenis = 'bulanan' | 'harian' | 'borongan' | 'campuran'
 
+const GAJI_HARIAN_CONTOH = '10000'
+
 const LABEL_JENIS: Record<Jenis, string> = {
   bulanan: 'Bulanan',
   harian: 'Harian',
@@ -56,6 +58,9 @@ export default function PanelPanduanAbsensi({ skenario }: { skenario: SkenarioDe
   const pegawai = CONTOH_KARYAWAN.find((k) => k.id === dipilih) ?? null
   const hargaTerpilih = barang.find((b) => b.nama === barangDipilih)?.harga ?? '0'
   const upah = (Number(jumlah) || 0) * (Number(hargaTerpilih) || 0)
+  const gajiSupirAngka = Number(gajiSupir.replace(/\./g, '')) || 0
+  const gajiSupirDipakai = gajiSupirAngka > 0 ? gajiSupirAngka : Number(GAJI_HARIAN_CONTOH)
+  const upahSupirHari = gajiSupirDipakai + (Number(uangMakan.replace(/\./g, '')) || 0)
 
   function pilihKaryawan(id: string) {
     const k = CONTOH_KARYAWAN.find((item) => item.id === id)
@@ -164,17 +169,23 @@ export default function PanelPanduanAbsensi({ skenario }: { skenario: SkenarioDe
         )}
       </div>
 
-      {skenario === 'harian-supir' && pegawai && (
+      {(skenario === 'harian-supir' || skenario === 'harian-supir-naik') && pegawai && (
         <>
           <div className="kaca-dalam flex flex-col gap-3 p-3 sm:p-4">
             <p className="text-sm font-semibold">2. Ubah karyawan: {pegawai.nama}</p>
+            <p className="bantuan">
+              Contoh gaji harian produksi: Rp10.000 per hari.{' '}
+              {skenario === 'harian-supir'
+                ? 'Tipe 1: saat menjadi supir, gajinya tetap Rp10.000 ditambah uang makan.'
+                : 'Tipe 2: saat menjadi supir, gajinya naik menjadi 2 kali lipat, yaitu Rp20.000, ditambah uang makan.'}
+            </p>
             <label className="ruas min-w-0">
               <span className="label">Jenis</span>
               {pilihanJenis}
             </label>
             <label className="ruas min-w-0">
               <span className="label">Gaji harian (Rp)</span>
-              <input type="text" className="isian" value="100.000" readOnly />
+              <input type="text" className="isian" value="10.000" readOnly />
             </label>
             <label className="flex min-h-9 items-center gap-2 text-sm">
               <input
@@ -198,6 +209,10 @@ export default function PanelPanduanAbsensi({ skenario }: { skenario: SkenarioDe
                     value={gajiSupir}
                     onChange={(e) => setGajiSupir(e.target.value)}
                   />
+                  <span className="bantuan">
+                    Kosongkan bila gaji supir sama dengan gaji harian Rp10.000. Isi bila lebih besar, misalnya
+                    Rp20.000 (2 kali gaji harian).
+                  </span>
                 </label>
                 <label className="ruas min-w-0">
                   <span className="label">Uang makan (Rp)</span>
@@ -209,6 +224,7 @@ export default function PanelPanduanAbsensi({ skenario }: { skenario: SkenarioDe
                     value={uangMakan}
                     onChange={(e) => setUangMakan(e.target.value)}
                   />
+                  <span className="bantuan">Diberikan hanya pada hari dia bertugas sebagai supir/kernet.</span>
                 </label>
               </div>
             )}
@@ -222,8 +238,10 @@ export default function PanelPanduanAbsensi({ skenario }: { skenario: SkenarioDe
             </button>
             {tersimpanKaryawan && (
               <p className="bantuan">
-                Data karyawan tersimpan (simulasi): {pegawai.nama} bertanda Supir/kernet. Gaji supir{' '}
-                {rupiah(gajiSupir)} per hari, uang makan {rupiah(uangMakan)}.
+                Data karyawan tersimpan (simulasi): {pegawai.nama} bertanda Supir/kernet.{' '}
+                {gajiSupirAngka > 0
+                  ? `Gaji supir ${rupiah(gajiSupir)} per hari, uang makan ${rupiah(uangMakan)}.`
+                  : `Gaji supir sama dengan gaji harian Rp10.000, uang makan ${rupiah(uangMakan)}.`}
               </p>
             )}
           </div>
@@ -247,8 +265,8 @@ export default function PanelPanduanAbsensi({ skenario }: { skenario: SkenarioDe
               </label>
               <p className="bantuan">
                 {supirHarian
-                  ? `Hari ini memakai gaji supir ${rupiah(gajiSupir)} ditambah uang makan ${rupiah(uangMakan)}.`
-                  : 'Belum dicentang: hari ini dihitung dengan gaji harian biasa.'}
+                  ? `Hari ini memakai ${gajiSupirAngka > 0 ? `gaji supir ${rupiah(gajiSupir)}` : 'gaji harian Rp10.000'} ditambah uang makan ${rupiah(uangMakan)} = ${rupiah(String(upahSupirHari))}.`
+                  : 'Belum dicentang: hari ini dihitung gaji harian produksi Rp10.000.'}
               </p>
               {simpanAbsensi}
             </div>
@@ -267,7 +285,7 @@ export default function PanelPanduanAbsensi({ skenario }: { skenario: SkenarioDe
             {jenis === 'harian' ? (
               <label className="ruas min-w-0">
                 <span className="label">Gaji harian (Rp)</span>
-                <input type="text" className="isian" value="100.000" readOnly />
+                <input type="text" className="isian" value="10.000" readOnly />
               </label>
             ) : (
               <p className="bantuan">
