@@ -519,6 +519,7 @@ export default function PanduanAnimasi({
 }) {
   const selesaiRef = useRef(onSelesai)
   selesaiRef.current = onSelesai
+  const [kursor, setKursor] = useState({ x: 24, y: 24, klik: false, tampil: false })
   const [teks, setTeks] = useState('')
   const [toast, setToast] = useState<string | null>(null)
   const [nomorLangkah, setNomorLangkah] = useState(0)
@@ -526,7 +527,6 @@ export default function PanduanAnimasi({
 
   useEffect(() => {
     let batal = false
-    let sorotanSebelumnya: HTMLElement | null = null
     const langkah = LANGKAH[skenario]
 
     const jalankan = async () => {
@@ -559,25 +559,31 @@ export default function PanduanAnimasi({
           el.scrollIntoView({ block: 'center' })
           await jeda(JEDA.sorot)
           if (batal) return
-          // Sorotan: outline pada elemen target, ganti sorotan sebelumnya.
-          if (sorotanSebelumnya && sorotanSebelumnya !== el) {
-            sorotanSebelumnya.style.outline = ''
-            sorotanSebelumnya.style.outlineOffset = ''
-          }
-          el.style.outline = '2px solid #ec4899'
-          el.style.outlineOffset = '2px'
-          sorotanSebelumnya = el
+          const r = el.getBoundingClientRect()
+          const x = Math.min(Math.max(r.left + r.width / 2, 12), window.innerWidth - 12)
+          const y = Math.min(Math.max(r.top + r.height / 2, 12), window.innerHeight - 12)
+          setKursor({ x, y, klik: false, tampil: true })
         }
         await jeda(JEDA.langkah)
         if (batal) return
         if (el && l.aksi === 'klik') {
+          setKursor((k) => ({ ...k, klik: true }))
+          await jeda(150)
+          if (batal) return
           el.click()
+          setKursor((k) => ({ ...k, klik: false }))
         }
         if (el && l.aksi === 'pilih') {
+          setKursor((k) => ({ ...k, klik: true }))
+          await jeda(150)
           setNilaiInput(el as HTMLSelectElement, l.nilai ?? '')
+          setKursor((k) => ({ ...k, klik: false }))
         }
         if (el && l.aksi === 'ketik') {
-          await jeda(JEDA.ketikMulai)
+          setKursor((k) => ({ ...k, klik: true }))
+          await jeda(150)
+          setKursor((k) => ({ ...k, klik: false }))
+          await jeda(JEDA.ketikMulai - 150)
           ;(el as HTMLInputElement).focus()
           const nilai = l.nilai ?? ''
           let bagian = ''
@@ -602,15 +608,34 @@ export default function PanduanAnimasi({
     void jalankan()
     return () => {
       batal = true
-      if (sorotanSebelumnya) {
-        sorotanSebelumnya.style.outline = ''
-        sorotanSebelumnya.style.outlineOffset = ''
-      }
+      setKursor((k) => ({ ...k, tampil: false }))
     }
   }, [skenario])
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[10000]">
+      {kursor.tampil && (
+        <div
+          className="absolute transition-all duration-500 ease-out"
+          style={{ left: kursor.x, top: kursor.y, transform: 'translate(-50%, -50%)' }}
+        >
+          <svg
+            width="44"
+            height="44"
+            viewBox="0 0 44 44"
+            className={kursor.klik ? 'scale-75' : 'scale-100'}
+            style={{ transition: 'transform 120ms' }}
+          >
+            {/* Lingkaran luar (cincin) */}
+            <circle cx="22" cy="22" r="18" fill="none" stroke="#ec4899" strokeWidth="3" opacity="0.9" />
+            {/* Titik tengah */}
+            <circle cx="22" cy="22" r="6" fill="#ec4899" stroke="#fff" strokeWidth="2" />
+            {/* Ekor penunjuk ke bawah */}
+            <path d="M22 40 L16 30 L28 30 Z" fill="#ec4899" stroke="#fff" strokeWidth="1.5" />
+          </svg>
+        </div>
+      )}
+
       <div className="absolute left-1/2 top-3 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-white px-3 py-1.5 text-xs font-semibold shadow">
         <span className="min-w-0 whitespace-nowrap min-[901px]:hidden">Panduan berjalan</span>
         <span className="hidden min-w-0 whitespace-nowrap min-[901px]:inline">
