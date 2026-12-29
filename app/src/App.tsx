@@ -50,6 +50,7 @@ import type { Tab } from './lib/tab'
 import { PANDUAN } from './lib/tutorial'
 import DaftarBahan from './pages/DaftarBahan'
 import KotakIzin from './components/KotakIzin'
+import PanduanAnimasi from './components/PanduanAnimasi'
 import DataPengiriman from './pages/DataPengiriman'
 import DataRejeck from './pages/DataRejeck'
 import DataReturn from './pages/DataReturn'
@@ -667,6 +668,7 @@ export default function App() {
                 type="button"
                 onClick={() => setTab(t.id)}
                 className="nav-tombol"
+                data-nav={t.id}
                 aria-current={tab === t.id ? 'page' : undefined}
               >
                 <Ikon size={17} />
@@ -804,6 +806,7 @@ export default function App() {
         )}
 
         <KotakIzin peran={peranAktif} onSelesai={() => setVersiIzin((v) => v + 1)} />
+        {demoAnimasi && <PanduanAnimasi skenario={demoAnimasi} onSelesai={() => setDemoAnimasi(null)} />}
 
         <div key={`${tab}-${versiIzin}`} className="halaman-masuk">
           {tab === 'bahan' && <DaftarBahan peran={peranAktif} />}
@@ -813,14 +816,14 @@ export default function App() {
             <DataReturn kirimanAwal={kirimanAwal} kirimanSudahDipakai={kirimanSudahDipakai} peran={peranAktif} />
           )}
           {tab === 'laporan' && <LaporanOmset />}
-          {tab === 'absensi' && <AbsensiKaryawan peran={peranAktif} demoAnimasi={demoAnimasi} onSelesaiDemo={() => { setDemoAnimasi(null); setTab('tutorial') }} />}
+          {tab === 'absensi' && <AbsensiKaryawan peran={peranAktif} demoAnimasi={demoAnimasi} />}
           {tab === 'biaya-operasional' && <BiayaOperasional />}
           {tab === 'rekap-gaji' && <RekapGaji peran={peranAktif} />}
           {tab === 'laporan-beli' && <LaporanPembelian />}
           {tab === 'keluar' && <LaporanKeluar />}
           {tab === 'packing-keluar' && <PengeluaranPacking />}
           {tab === 'rejeck' && <DataRejeck peran={peranAktif} />}
-          {tab === 'tutorial' && <Tutorial onBukaMenu={(menu) => setTab(menu)} onMulaiDemo={(id) => { setDemoAnimasi(id); setTab('absensi') }} />}
+          {tab === 'tutorial' && <Tutorial onBukaMenu={(menu) => setTab(menu)} onMulaiDemo={(id) => setDemoAnimasi(id)} />}
         </div>
       </main>
 
@@ -883,6 +886,7 @@ export default function App() {
                     key={t.id}
                     type="button"
                     className="nav-tombol"
+                    data-nav={t.id}
                     aria-current={tab === t.id ? 'page' : undefined}
                     onClick={() => {
                       setTab(t.id)

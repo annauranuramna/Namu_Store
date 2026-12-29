@@ -58,8 +58,9 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
         <div>
           <h2 className="bagian-judul">Demo animasi (simulasi)</h2>
           <p className="bagian-sub">
-            Aplikasi pindah ke menu Absensi Karyawan dan menampilkan kursor yang bergerak sendiri, mengisi contoh,
-            lalu seolah-olah menyimpan. Data tidak benar-benar disimpan. Setelah selesai, kembali ke sini.
+            Aplikasi bergerak sendiri. Kursor pink membuka menu Absensi Karyawan, menunjuk bagian panduan, mengisi
+            contoh, lalu seolah-olah menyimpan. Data tidak benar-benar disimpan. Setelah selesai, aplikasi kembali ke
+            Tutorial.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -137,6 +138,16 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
                       Buka {tujuan.label}
                     </button>
                   )}
+                  {poin.demo?.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      className="tombol tombol-utama min-h-11"
+                      onClick={() => onMulaiDemo?.(d.id)}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
                 </div>
               </details>
             )

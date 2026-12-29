@@ -4,7 +4,6 @@ import { supabase } from '../lib/supabase'
 import { bacaSemua } from '../lib/baca-semua'
 import { angka, pesanGalat, tanggalTampil } from '../lib/format'
 import RupiahInput from '../components/RupiahInput'
-import DemoAnimasi from '../components/DemoAnimasi'
 import {
   hitungJamKerja,
   jamTerlambat,
@@ -305,7 +304,7 @@ function cocokSaringan(
   return cocokJenis && cocokCari
 }
 
-export default function AbsensiKaryawan({ peran, demoAnimasi = null, onSelesaiDemo }: { peran: Peran; demoAnimasi?: 'harian-supir' | 'campuran-borongan' | null; onSelesaiDemo?: () => void }) {
+export default function AbsensiKaryawan({ peran, demoAnimasi = null }: { peran: Peran; demoAnimasi?: 'harian-supir' | 'campuran-borongan' | null }) {
   const [tanggal, setTanggal] = useState(hariIni)
   const [rekapMulai, setRekapMulai] = useState(awalBulanIni)
   const [rekapSelesai, setRekapSelesai] = useState(akhirBulanIni)
@@ -327,6 +326,20 @@ export default function AbsensiKaryawan({ peran, demoAnimasi = null, onSelesaiDe
   const [memuatDaftar, setMemuatDaftar] = useState(true)
   const [memuatTanggal, setMemuatTanggal] = useState(true)
   const [menyimpan, setMenyimpan] = useState(false)
+  const [panduanSupir, setPanduanSupir] = useState(false)
+  const [panduanUang, setPanduanUang] = useState('')
+  const [panduanBorongan, setPanduanBorongan] = useState(false)
+  const [panduanBarang, setPanduanBarang] = useState('')
+  const [panduanJumlah, setPanduanJumlah] = useState('')
+  const [panduanTersimpan, setPanduanTersimpan] = useState(false)
+  useEffect(() => {
+    setPanduanSupir(false)
+    setPanduanUang('')
+    setPanduanBorongan(false)
+    setPanduanBarang('')
+    setPanduanJumlah('')
+    setPanduanTersimpan(false)
+  }, [demoAnimasi])
   const [menyimpanSupir, setMenyimpanSupir] = useState(false)
   const [minta, setMinta] = useState<MintaIzin | null>(null)
   const [pesanBacaDaftar, setPesanBacaDaftar] = useState<string | null>(null)
@@ -2338,6 +2351,95 @@ export default function AbsensiKaryawan({ peran, demoAnimasi = null, onSelesaiDe
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
+      {demoAnimasi && (
+        <section
+          data-panduan="panel"
+          className="kaca flex flex-col gap-3 border-2 border-[#ec4899] p-4 sm:p-5"
+        >
+          <div>
+            <p className="text-sm font-semibold">Panduan berjalan: data tidak disimpan</p>
+            <p className="bantuan">Ikuti kursor. Aplikasi membuka menu dan mengisi contoh sendiri.</p>
+          </div>
+          {demoAnimasi === 'harian-supir' ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm font-semibold">Data karyawan: Joko Widodo (Harian)</p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  data-panduan="supir"
+                  checked={panduanSupir}
+                  onChange={(e) => setPanduanSupir(e.target.checked)}
+                />
+                Supir / kernet
+              </label>
+              <label className="ruas min-w-0">
+                <span className="label">Uang makan (Rp)</span>
+                <input
+                  data-panduan="uang-makan"
+                  type="text"
+                  value={panduanUang}
+                  onChange={(e) => setPanduanUang(e.target.value)}
+                  className="isian"
+                />
+              </label>
+              <button
+                type="button"
+                data-panduan="simpan"
+                className="tombol tombol-utama min-h-10 self-start"
+                onClick={() => setPanduanTersimpan(true)}
+              >
+                Simpan
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm font-semibold">Absensi harian: Mega Puspita (Campuran)</p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  data-panduan="borongan"
+                  checked={panduanBorongan}
+                  onChange={(e) => setPanduanBorongan(e.target.checked)}
+                />
+                Borongan · hari ini borongan
+              </label>
+              <label className="ruas min-w-0">
+                <span className="label">Barang borongan</span>
+                <select
+                  data-panduan="barang"
+                  value={panduanBarang}
+                  onChange={(e) => setPanduanBarang(e.target.value)}
+                  className="isian"
+                >
+                  <option value="">Tanpa barang dikerjakan</option>
+                  <option value="dus">Dus NHK (Rp5.000)</option>
+                </select>
+              </label>
+              <label className="ruas min-w-0">
+                <span className="label">Jumlah</span>
+                <input
+                  data-panduan="jumlah"
+                  type="text"
+                  value={panduanJumlah}
+                  onChange={(e) => setPanduanJumlah(e.target.value)}
+                  className="isian"
+                />
+              </label>
+              <button
+                type="button"
+                data-panduan="simpan"
+                className="tombol tombol-utama min-h-10 self-start"
+                onClick={() => setPanduanTersimpan(true)}
+              >
+                Simpan
+              </button>
+            </div>
+          )}
+          {panduanTersimpan && (
+            <p className="bantuan font-semibold">Tersimpan (simulasi). Data tidak benar-benar disimpan.</p>
+          )}
+        </section>
+      )}
       {minta && (
         <PanelIzin
           minta={minta}
@@ -4760,8 +4862,6 @@ export default function AbsensiKaryawan({ peran, demoAnimasi = null, onSelesaiDe
           </div>
         )}
       </section>
-
-      {demoAnimasi && <DemoAnimasi skenario={demoAnimasi} onSelesai={onSelesaiDemo} />}
 
     </div>
   )

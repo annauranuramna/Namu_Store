@@ -15,6 +15,7 @@ export type PoinTutorial = {
   efek: string[]
   tujuan?: { tab: Tab; label: string }
   catatan?: string
+  demo?: { id: 'harian-supir' | 'campuran-borongan'; label: string }[]
 }
 
 export const LANGKAH_AWAL: readonly { judul: string; teks: string; tab: Tab; label: string }[] = [
@@ -499,6 +500,10 @@ export const PANDUAN: readonly PoinTutorial[] = [
     catatan:
       'Upah borongan kelompok dicatat sekali per periode sebagai Gaji borongan, jadi jangan catat upah yang sama lagi secara manual.',
     tujuan: { tab: 'absensi', label: 'Absensi Karyawan' },
+    demo: [
+      { id: 'harian-supir', label: 'Tonton panduan: karyawan harian → supir' },
+      { id: 'campuran-borongan', label: 'Tonton panduan: karyawan campuran → borongan' },
+    ],
   },
   {
     nomor: 26,
@@ -590,16 +595,16 @@ export const PANDUAN: readonly PoinTutorial[] = [
   },
   {
     nomor: 30,
-    judul: 'Demo animasi (simulasi) di halaman Tutorial',
+    judul: 'Panduan animasi: aplikasi bergerak sendiri',
     status: 'Tersedia',
     langkah: [
-      'Buka menu Tutorial, lalu cari bagian Demo animasi (simulasi).',
-      'Tekan Putar demo pada salah satu kartu: karyawan harian menjadi supir/kernet, atau karyawan campuran menjadi borongan individu.',
-      'Kursor bergerak sendiri, mengisi contoh, dan seolah-olah menyimpan. Data tidak benar-benar berubah.',
-      'Tekan Ulangi demo untuk memutar lagi, atau Reset untuk mengosongkan contoh.',
+      'Buka menu Tutorial, lalu buka Poin 25 (Fitur karyawan terbaru) dan tekan tombol Tonton panduan. Bisa juga lewat bagian Demo animasi (simulasi).',
+      'Aplikasi lalu bergerak sendiri. Kursor pink membuka menu Absensi Karyawan lewat menu di kiri, lalu menunjuk bagian panduan di dalam halaman itu.',
+      'Kursor mencentang Supir / kernet (atau Borongan untuk karyawan campuran), mengisi contoh, dan menekan Simpan. Data tidak benar-benar disimpan.',
+      'Setelah selesai, kursor membuka menu Tutorial lagi dan panduan berhenti. Tekan Tutup kapan saja untuk menghentikan panduan.',
     ],
     efek: [
-      'Pengguna bisa melihat contoh langkah tanpa mengubah data toko.',
+      'Pengguna bisa melihat contoh langkah langsung di dalam menu aplikasi tanpa mengubah data toko.',
     ],
     tujuan: { tab: 'absensi', label: 'Absensi Karyawan' },
   },
