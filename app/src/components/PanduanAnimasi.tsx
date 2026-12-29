@@ -270,6 +270,10 @@ function cari(selector: string): HTMLElement | null {
   return semua.find(terlihat) ?? semua[0] ?? null
 }
 
+function adaTerlihat(selector: string) {
+  return Array.from(document.querySelectorAll<HTMLElement>(selector)).some(terlihat)
+}
+
 function setNilaiInput(el: HTMLInputElement | HTMLSelectElement, nilai: string) {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype
   const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
@@ -300,6 +304,16 @@ export default function PanduanAnimasi({
         if (batal) return
         let el: HTMLElement | null = null
         for (let i = 0; i < 40; i++) {
+          // Di layar sempit menu samping tersembunyi. Buka lembar Menu dulu supaya
+          // menu tujuan terlihat dan kursor bisa menunjuk ke tombol yang benar.
+          if (l.target.startsWith('[data-nav=') && !adaTerlihat(l.target)) {
+            const tombolMenu = cari('[data-panduan="menu-hp"]')
+            if (tombolMenu && terlihat(tombolMenu)) {
+              tombolMenu.click()
+              await jeda(350)
+              if (batal) return
+            }
+          }
           el = cari(l.target)
           if (el && terlihat(el)) break
           if (batal) return
@@ -312,7 +326,9 @@ export default function PanduanAnimasi({
           await jeda(180)
           if (batal) return
           const r = el.getBoundingClientRect()
-          setKursor({ x: r.left + r.width / 2, y: r.top + r.height / 2, klik: false, tampil: true })
+          const x = Math.min(Math.max(r.left + r.width / 2, 12), window.innerWidth - 12)
+          const y = Math.min(Math.max(r.top + r.height / 2, 12), window.innerHeight - 12)
+          setKursor({ x, y, klik: false, tampil: true })
         }
         await jeda(700)
         if (batal) return
@@ -379,26 +395,32 @@ export default function PanduanAnimasi({
         </div>
       )}
 
-      <div className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-[var(--kaca)] px-3 py-1.5 text-xs font-semibold shadow">
-        <span>Panduan berjalan: data tidak disimpan</span>
+      <div className="absolute left-1/2 top-3 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-white px-3 py-1.5 text-xs font-semibold shadow">
+        <span className="min-w-0 whitespace-nowrap min-[901px]:hidden">Panduan berjalan</span>
+        <span className="hidden min-w-0 whitespace-nowrap min-[901px]:inline">
+          Panduan berjalan: data tidak disimpan
+        </span>
         <button
           type="button"
-          className="tombol tombol-halus pointer-events-auto min-h-7 text-xs"
+          className="tombol tombol-halus pointer-events-auto min-h-11 shrink-0 text-sm min-[901px]:min-h-7 min-[901px]:text-xs"
           onClick={() => onSelesai?.()}
         >
           Tutup
         </button>
       </div>
 
-      {teks && (
-        <div className="absolute bottom-4 left-1/2 w-[min(92vw,460px)] -translate-x-1/2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-[var(--kaca)] px-4 py-3 text-sm font-semibold shadow-lg">
-          {teks}
-        </div>
-      )}
-
-      {toast && (
-        <div className="absolute bottom-28 left-1/2 -translate-x-1/2 rounded-[var(--radius-component)] border border-[var(--garis)] bg-[var(--kaca)] px-4 py-2 text-sm font-semibold shadow">
-          {toast}
+      {(toast || teks) && (
+        <div className="absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] flex flex-col items-center gap-2 min-[901px]:inset-x-auto min-[901px]:bottom-4 min-[901px]:left-1/2 min-[901px]:w-[min(92vw,460px)] min-[901px]:-translate-x-1/2">
+          {toast && (
+            <div className="w-full rounded-[var(--radius-component)] border border-[var(--garis)] bg-white px-4 py-2 text-sm font-semibold shadow">
+              {toast}
+            </div>
+          )}
+          {teks && (
+            <div className="w-full rounded-[var(--radius-component)] border border-[var(--garis)] bg-white px-4 py-3 text-sm font-semibold shadow-lg">
+              {teks}
+            </div>
+          )}
         </div>
       )}
     </div>

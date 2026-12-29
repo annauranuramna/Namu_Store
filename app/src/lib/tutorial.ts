@@ -607,6 +607,7 @@ export const PANDUAN: readonly PoinTutorial[] = [
       'Buka menu Tutorial, lalu buka Poin 25 (Fitur karyawan terbaru) dan tekan salah satu tombol Tonton panduan. Bisa juga lewat bagian Demo animasi (simulasi).',
       'Aplikasi lalu bergerak sendiri. Kursor pink membuka menu Absensi Karyawan, memilih karyawan dari daftar, lalu mengisi form Ubah karyawan atau Absensi harian langkah demi langkah.',
       'Panduan supir tipe 1 membiarkan Gaji supir/kernet per hari kosong (upah = gaji harian + uang makan), sedangkan panduan supir tipe 2 mengisi Gaji supir/kernet per hari 2 kali gaji harian (upah = gaji supir + uang makan). Keduanya mengisi Uang makan lalu mencentang Supir/kernet di absensi hari itu. Panduan harian ke borongan mengganti Jenis menjadi Borongan, menambah Nama barang dan Harga, lalu memilih barang dan Jumlah barang di absensi. Panduan campuran mencentang Borongan di absensi, memilih barang, dan mengisi jumlahnya.',
+      'Di layar sempit, kursor membuka lembar Menu di bawah dulu untuk pindah ke Absensi Karyawan atau kembali ke Tutorial.',
       'Setelah selesai, kursor membuka menu Tutorial lagi dan panduan berhenti. Data contoh tidak benar-benar disimpan. Tekan Tutup kapan saja untuk menghentikan panduan.',
     ],
     efek: [

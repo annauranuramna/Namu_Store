@@ -848,6 +848,7 @@ export default function App() {
           aria-expanded={menuHp}
           aria-controls="menu-hp"
           aria-haspopup="dialog"
+          data-panduan="menu-hp"
         >
           <MenuIkon size={17} />
           <span>Menu</span>

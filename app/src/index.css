@@ -377,6 +377,14 @@ select.isian {
     color 0.16s ease;
 }
 
+/* Tombol dengan label panjang: boleh turun baris di layar sempit supaya tidak keluar layar. */
+.tombol-bungkus {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
+}
+
 .tombol:active:not(:disabled) {
   transform: translateY(1px);
 }

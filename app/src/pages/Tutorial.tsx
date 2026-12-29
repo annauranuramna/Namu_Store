@@ -67,28 +67,28 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className="tombol tombol-utama min-h-11"
+            className="tombol tombol-utama tombol-bungkus min-h-11"
             onClick={() => onMulaiDemo?.('harian-supir')}
           >
             Demo: supir tipe 1, gaji sama dengan harian + uang makan
           </button>
           <button
             type="button"
-            className="tombol tombol-utama min-h-11"
+            className="tombol tombol-utama tombol-bungkus min-h-11"
             onClick={() => onMulaiDemo?.('harian-supir-naik')}
           >
             Demo: supir tipe 2, gaji supir 2 kali harian + uang makan
           </button>
           <button
             type="button"
-            className="tombol tombol-utama min-h-11"
+            className="tombol tombol-utama tombol-bungkus min-h-11"
             onClick={() => onMulaiDemo?.('harian-borongan')}
           >
             Demo: karyawan harian → borongan
           </button>
           <button
             type="button"
-            className="tombol tombol-utama min-h-11"
+            className="tombol tombol-utama tombol-bungkus min-h-11"
             onClick={() => onMulaiDemo?.('campuran-borongan')}
           >
             Demo: karyawan campuran → borongan individu
@@ -157,7 +157,7 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab
                     <button
                       key={d.id}
                       type="button"
-                      className="tombol tombol-utama min-h-11"
+                      className="tombol tombol-utama tombol-bungkus min-h-11"
                       onClick={() => onMulaiDemo?.(d.id)}
                     >
                       {d.label}
