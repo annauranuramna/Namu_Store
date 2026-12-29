@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
+// Cara menambah skenario demo baru:
+// 1. Tambah id baru ke union SkenarioDemo di bawah.
+// 2. Tambah entri di LANGKAH dengan langkah-langkahnya (target pakai selector CSS, mis. [data-panduan="..."]).
+// 3. Tambah atribut data-panduan="..." pada elemen halaman asli atau panel simulasi yang ingin disorot/diklik.
+// 4. Tambah field demo pada poin terkait di app/src/lib/tutorial.ts dengan id dan label.
+// 5. (Opsional) Buat panel simulasi jika halaman asli tidak boleh disentuh (lihat PanelPanduanBahan.tsx).
+// Catatan: tur sorotan (highlight + tooltip) sudah dihapus; cakupan baru cukup lewat demo di atas atau panduan teks.
 export type SkenarioDemo =
   | 'harian-supir'
   | 'harian-supir-naik'
