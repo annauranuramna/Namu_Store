@@ -28,6 +28,19 @@ type Langkah = {
   toast?: string
 }
 
+// Waktu tunggu demo (ms). Semua jeda terpusat di sini agar mudah disesuaikan.
+const JEDA = {
+  awal: 800, // sebelum langkah pertama
+  sorot: 400, // setelah scroll ke target, sebelum aksi
+  langkah: 1500, // setelah sorot, sebelum langkah berikutnya
+  klik: 0, // klik langsung setelah sorot
+  pilih: 0,
+  ketikMulai: 400, // sebelum mulai mengetik
+  perHuruf: 180, // antar huruf saat mengetik
+  toast: 1000, // sebelum toast muncul
+  akhir: 1200, // jeda default antar langkah
+}
+
 const AKHIR: Langkah[] = [
   {
     teks: 'Selesai. Kembali ke halaman Tutorial.',
@@ -517,7 +530,7 @@ export default function PanduanAnimasi({
     const langkah = LANGKAH[skenario]
 
     const jalankan = async () => {
-      await jeda(800)
+      await jeda(JEDA.awal)
       for (let i = 0; i < langkah.length; i++) {
         const l = langkah[i]
         if (batal) return
@@ -544,7 +557,7 @@ export default function PanduanAnimasi({
         setTeks(l.teks)
         if (el) {
           el.scrollIntoView({ block: 'center' })
-          await jeda(400)
+          await jeda(JEDA.sorot)
           if (batal) return
           // Sorotan: outline pada elemen target, ganti sorotan sebelumnya.
           if (sorotanSebelumnya && sorotanSebelumnya !== el) {
@@ -555,35 +568,32 @@ export default function PanduanAnimasi({
           el.style.outlineOffset = '2px'
           sorotanSebelumnya = el
         }
-        await jeda(1500)
+        await jeda(JEDA.langkah)
         if (batal) return
         if (el && l.aksi === 'klik') {
-          await jeda(500)
-          if (batal) return
           el.click()
         }
         if (el && l.aksi === 'pilih') {
-          await jeda(500)
           setNilaiInput(el as HTMLSelectElement, l.nilai ?? '')
         }
         if (el && l.aksi === 'ketik') {
-          await jeda(400)
+          await jeda(JEDA.ketikMulai)
           ;(el as HTMLInputElement).focus()
           const nilai = l.nilai ?? ''
           let bagian = ''
           for (const huruf of nilai) {
             bagian += huruf
             setNilaiInput(el as HTMLInputElement, bagian)
-            await jeda(180)
+            await jeda(JEDA.perHuruf)
             if (batal) return
           }
         }
         if (l.toast) {
-          await jeda(1000)
+          await jeda(JEDA.toast)
           if (batal) return
           setToast(l.toast)
         }
-        await jeda(l.tunggu ?? 1200)
+        await jeda(l.tunggu ?? JEDA.akhir)
       }
       if (batal) return
       selesaiRef.current?.()
