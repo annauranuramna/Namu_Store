@@ -2,7 +2,7 @@ import { ISTILAH, LANGKAH_AWAL, PANDUAN } from '../lib/tutorial'
 import type { Tab } from '../lib/tab'
 import type { SkenarioDemo } from '../components/PanduanAnimasi'
 
-export default function Tutorial({ onBukaMenu, onMulaiDemo, onMulaiTur }: { onBukaMenu: (tab: Tab) => void; onMulaiDemo?: (id: SkenarioDemo) => void; onMulaiTur?: (id: string) => void }) {
+export default function Tutorial({ onBukaMenu, onMulaiDemo }: { onBukaMenu: (tab: Tab) => void; onMulaiDemo?: (id: SkenarioDemo) => void }) {
   return (
     <div className="flex flex-col gap-3">
       <section className="kaca flex flex-col gap-3 p-4 sm:p-5">
@@ -133,16 +133,6 @@ export default function Tutorial({ onBukaMenu, onMulaiDemo, onMulaiTur }: { onBu
                       onClick={() => onMulaiDemo?.(d.id)}
                     >
                       {d.label}
-                    </button>
-                  ))}
-                  {poin.tur?.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className="tombol tombol-halus tombol-bungkus min-h-11"
-                      onClick={() => onMulaiTur?.(t.id)}
-                    >
-                      {t.label}
                     </button>
                   ))}
                 </div>

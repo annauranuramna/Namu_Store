@@ -28,10 +28,6 @@ export type PoinTutorial = {
       | 'penggunaan-bahan'
     label: string
   }[]
-  tur?: {
-    id: string
-    label: string
-  }[]
 }
 
 export const LANGKAH_AWAL: readonly { judul: string; teks: string; tab: Tab; label: string }[] = [
@@ -254,7 +250,6 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
     catatan:
       'Pilihan komponen mengikuti tab: Proses 1 hanya memakai bahan. Proses 2 memakai hasil Proses 1 atau barang jadi yang dibeli. Proses 3 memakai hasil Proses 2. Template Barang memakai hasil Proses 3 atau barang jadi yang dibeli.',
     tujuan: { tab: 'produksi', label: 'Produksi' },
-    tur: [{ id: 'tur-produksi', label: 'Tonton tur: gambaran menu Produksi' }],
   },  {
     nomor: 12,
     judul: 'Mencatat penyesuaian stok (SO)',
@@ -329,7 +324,6 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
     ],
     catatan: 'Template paket opsional. Tanpa template, stok packing tidak dipotong.',
     tujuan: { tab: 'pengiriman', label: 'Data Pengiriman' },
-    tur: [{ id: 'tur-pengiriman', label: 'Tonton tur: gambaran menu Data Pengiriman' }],
   },  {
     nomor: 17,
     judul: 'Melihat sisa stok saat input barang keluar',
@@ -353,7 +347,6 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
     catatan:
       'Return punya menu sendiri karena satu kiriman bisa diretur berkali-kali dan jumlahnya bisa sebagian. Sisa kiriman yang belum diretur terlihat saat memilih kiriman.',
     tujuan: { tab: 'return', label: 'Data Return' },
-    tur: [{ id: 'tur-return', label: 'Tonton tur: gambaran menu Data Return' }],
   },  {
     nomor: 19,
     judul: 'Membagi barang return ke beberapa tindakan',
@@ -458,7 +451,6 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
     catatan:
       'Laba kotor = omset − HPP barang − HPP packing, sebelum potongan return. HPP packing diambil dari selisih HPP total kiriman, jadi tidak dihitung dua kali. Setiap pembayaran operasional dicatat satu kali di buku biaya. Periode pemakaian hanya dipakai untuk rata-rata harian, bukan untuk membagi transaksi. Hasil setelah biaya tercatat belum dikurangi rugi return dan bukan laba bersih.',
     tujuan: { tab: 'laporan', label: 'Laporan Omset' },
-    tur: [{ id: 'tur-laporan-omset', label: 'Tonton tur: gambaran menu Laporan Omset' }],
   },  {
     nomor: 25,
     judul: 'Mencetak laporan omset',
@@ -559,10 +551,6 @@ export const PANDUAN: readonly PoinTutorial[] = [  {
     catatan:
       'Dana bonus bulanan disimpan per bulan. Rentang tanggal hanya mengubah periode hitung, bukan data absensi atau biaya. Tombol Simpan di bagian Catat gaji dan biaya karyawan dipakai untuk potongan dan biaya gaji lain. Tombol Simpan ke Biaya Operasional di bagian paling bawah Rekap gaji bulanan dipakai untuk menyimpan gaji rekap.',
     tujuan: { tab: 'rekap-gaji', label: 'Rekap Gaji' },
-    tur: [
-      { id: 'tur-rekap-gaji', label: 'Tonton tur: gambaran menu Rekap Gaji' },
-      { id: 'tur-biaya-operasional', label: 'Tonton tur: gambaran menu Biaya Operasional' },
-    ],
   },  {
     nomor: 28,
     judul: 'Mengimpor data payroll dari file Excel klien',

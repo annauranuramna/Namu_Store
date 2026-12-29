@@ -927,7 +927,7 @@ export default function RekapGaji({
               <Receipt size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul" data-tur="rekap-gaji-judul">Rekap gaji bulanan</h2>
+              <h2 className="bagian-judul">Rekap gaji bulanan</h2>
                       <p className="bagian-sub">
           Pilih periode bulanan atau rentang tanggal gaji. Gaji bulanan, borongan, harian, dan campuran dihitung dari absensi; catatan Biaya Operasional dipakai untuk gaji yang sudah dibayar.
         </p>

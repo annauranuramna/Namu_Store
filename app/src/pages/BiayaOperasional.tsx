@@ -510,7 +510,7 @@ export default function BiayaOperasional() {
               <Receipt size={15} />
             </span>
             <div>
-              <h2 className="bagian-judul" data-tur="biaya-operasional-judul">Catat biaya operasional</h2>
+              <h2 className="bagian-judul">Catat biaya operasional</h2>
               <p className="bagian-sub">
                 Pilih kategori, isi rincian, lalu tekan Simpan. Untuk gaji Borongan, Harian, dan Campuran, tulis
                 nama orangnya supaya masuk ke laporan.

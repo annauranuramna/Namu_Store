@@ -11,14 +11,6 @@ export type SkenarioDemo =
   | 'urut-ubah-hapus'
   | 'penggunaan-bahan'
 
-export type SkenarioTur =
-  | 'tur-produksi'
-  | 'tur-pengiriman'
-  | 'tur-laporan-omset'
-  | 'tur-return'
-  | 'tur-rekap-gaji'
-  | 'tur-biaya-operasional'
-
 type Langkah = {
   teks: string
   target: string
@@ -467,99 +459,6 @@ const LANGKAH: Record<SkenarioDemo, Langkah[]> = {
   ],
 }
 
-const TUR_LANGKAH: Record<SkenarioTur, Langkah[]> = {
-  'tur-produksi': [
-    {
-      teks: 'Aplikasi membuka menu Produksi sendiri lewat menu di kiri.',
-      target: '[data-nav="produksi"]',
-      aksi: 'klik',
-      tunggu: 900,
-    },
-    {
-      teks: 'Di sini Anda menyusun komposisi bahan untuk 1 produk, lalu mencatat berapa produk yang jadi hari ini.',
-      target: '[data-tur="produksi-judul"]',
-      aksi: 'lihat',
-      tunggu: 2200,
-    },
-    ...AKHIR,
-  ],
-  'tur-pengiriman': [
-    {
-      teks: 'Aplikasi membuka menu Data Pengiriman sendiri lewat menu di kiri.',
-      target: '[data-nav="pengiriman"]',
-      aksi: 'klik',
-      tunggu: 900,
-    },
-    {
-      teks: 'Di sini Anda mencatat barang yang dikirim ke pembeli dan mencetak faktur.',
-      target: '[data-tur="pengiriman-judul"]',
-      aksi: 'lihat',
-      tunggu: 2200,
-    },
-    ...AKHIR,
-  ],
-  'tur-laporan-omset': [
-    {
-      teks: 'Aplikasi membuka menu Laporan Omset sendiri lewat menu di kiri.',
-      target: '[data-nav="laporan-omset"]',
-      aksi: 'klik',
-      tunggu: 900,
-    },
-    {
-      teks: 'Di sini Anda melihat untung, HPP, biaya usaha, dan laba per periode.',
-      target: '[data-tur="laporan-omset-judul"]',
-      aksi: 'lihat',
-      tunggu: 2200,
-    },
-    ...AKHIR,
-  ],
-  'tur-return': [
-    {
-      teks: 'Aplikasi membuka menu Data Return sendiri lewat menu di kiri.',
-      target: '[data-nav="return"]',
-      aksi: 'klik',
-      tunggu: 900,
-    },
-    {
-      teks: 'Di sini Anda mencatat barang yang sudah dikirim lalu dikembalikan pembeli, dan membaginya ke stok, perbaikan, atau buang.',
-      target: '[data-tur="return-judul"]',
-      aksi: 'lihat',
-      tunggu: 2200,
-    },
-    ...AKHIR,
-  ],
-  'tur-rekap-gaji': [
-    {
-      teks: 'Aplikasi membuka menu Rekap Gaji sendiri lewat menu di kiri.',
-      target: '[data-nav="rekap-gaji"]',
-      aksi: 'klik',
-      tunggu: 900,
-    },
-    {
-      teks: 'Di sini Anda melihat rekap gaji tiap karyawan untuk satu periode, termasuk reward dan potongan.',
-      target: '[data-tur="rekap-gaji-judul"]',
-      aksi: 'lihat',
-      tunggu: 2200,
-    },
-    ...AKHIR,
-  ],
-  'tur-biaya-operasional': [
-    {
-      teks: 'Aplikasi membuka menu Biaya Operasional sendiri lewat menu di kiri.',
-      target: '[data-nav="biaya-operasional"]',
-      aksi: 'klik',
-      tunggu: 900,
-    },
-    {
-      teks: 'Di sini Anda mencatat gaji dan pengeluaran usaha, lalu melihat rincian per periode.',
-      target: '[data-tur="biaya-operasional-judul"]',
-      aksi: 'lihat',
-      tunggu: 2200,
-    },
-    ...AKHIR,
-  ],
-}
-
 const jeda = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
 function terlihat(el: HTMLElement) {
@@ -585,11 +484,9 @@ function setNilaiInput(el: HTMLInputElement | HTMLSelectElement, nilai: string) 
 
 export default function PanduanAnimasi({
   skenario,
-  tur,
   onSelesai,
 }: {
-  skenario?: SkenarioDemo
-  tur?: SkenarioTur
+  skenario: SkenarioDemo
   onSelesai?: () => void
 }) {
   const selesaiRef = useRef(onSelesai)
@@ -599,11 +496,10 @@ export default function PanduanAnimasi({
   const [toast, setToast] = useState<string | null>(null)
   const [nomorLangkah, setNomorLangkah] = useState(0)
   const [aksiLangkah, setAksiLangkah] = useState('')
-  const langkahAktif = tur ? TUR_LANGKAH[tur] : skenario ? LANGKAH[skenario] : []
 
   useEffect(() => {
     let batal = false
-    const langkah = tur ? TUR_LANGKAH[tur] : LANGKAH[skenario as SkenarioDemo]
+    const langkah = LANGKAH[skenario]
 
     const jalankan = async () => {
       await jeda(300)
@@ -684,7 +580,7 @@ export default function PanduanAnimasi({
     return () => {
       batal = true
     }
-  }, [skenario, tur])
+  }, [skenario])
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[10000]">
@@ -729,7 +625,7 @@ export default function PanduanAnimasi({
           {teks && (
             <div className="w-full rounded-[var(--radius-component)] border border-[var(--garis)] bg-white px-4 py-3 text-sm shadow-lg">
               <div className="mb-1 flex items-center gap-2">
-                <span className="chip chip-kaca">Langkah {nomorLangkah} dari {langkahAktif.length}</span>
+                <span className="chip chip-kaca">Langkah {nomorLangkah} dari {LANGKAH[skenario].length}</span>
                 <span className="chip chip-kaca">
                   {aksiLangkah === 'klik'
                     ? 'Klik'
